@@ -322,7 +322,8 @@ type LimitDirective struct {
 	Directive string `json:"directive"`
 
 	// Why the directive has no effect on the host, from its cgroup facts, such as
-	// a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ.
+	// a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and
+	// no io.cost.
 	NoEffect string `json:"no_effect,omitempty"`
 
 	// The value that systemctl show read back after the restart. Absent when the
@@ -450,6 +451,9 @@ type SliceUse struct {
 
 	// The slice.
 	Name string `json:"name"`
+
+	// The tasks of the slice now. Absent when the pids controller is not on.
+	Tasks int `json:"tasks,omitempty"`
 }
 
 // TimelineActor is the TimelineActor of the spec.

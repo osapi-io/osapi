@@ -471,15 +471,15 @@ A `string`, one of `file`, `hand`.
 
 ### LimitDirective
 
-| Field       | Type     | Description                                                                                                                                           |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Component` | `string` | The component of the unit: agent, broker, controller or nats.                                                                                         |
-| `Differs`   | `string` | Why systemd does not apply the value as set, such as the host has no memory controller.                                                               |
-| `Directive` | `string` | The resource directive of systemd.                                                                                                                    |
-| `NoEffect`  | `string` | Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ. |
-| `Read`      | `string` | The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive.                           |
-| `Set`       | `string` | The value in the unit.                                                                                                                                |
-| `Unit`      | `string` | The unit, such as osapi-nats.service, or osapi-work.slice for the broker.                                                                             |
+| Field       | Type     | Description                                                                                                                                                          |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Component` | `string` | The component of the unit: agent, broker, controller or nats.                                                                                                        |
+| `Differs`   | `string` | Why systemd does not apply the value as set, such as the host has no memory controller.                                                                              |
+| `Directive` | `string` | The resource directive of systemd.                                                                                                                                   |
+| `NoEffect`  | `string` | Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost. |
+| `Read`      | `string` | The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive.                                          |
+| `Set`       | `string` | The value in the unit.                                                                                                                                               |
+| `Unit`      | `string` | The unit, such as osapi-nats.service, or osapi-work.slice for the broker.                                                                                            |
 
 ### ListAgentsResponse
 
@@ -569,14 +569,15 @@ A network routing table entry.
 
 ### SliceUse
 
-| Field           | Type      | Description                                              |
-| --------------- | --------- | -------------------------------------------------------- |
-| `CPUSeconds`    | `float64` | The CPU time of the slice since it started, in seconds.  |
-| `IoReadBytes`   | `int`     | The bytes that the slice read, on all disks.             |
-| `IoWriteBytes`  | `int`     | The bytes that the slice wrote, on all disks.            |
-| `MemoryCurrent` | `int`     | The memory of the slice now, in bytes.                   |
-| `MemoryPeak`    | `int`     | The most memory of the slice since it started, in bytes. |
-| `Name`          | `string`  | The slice.                                               |
+| Field           | Type      | Description                                                            |
+| --------------- | --------- | ---------------------------------------------------------------------- |
+| `CPUSeconds`    | `float64` | The CPU time of the slice since it started, in seconds.                |
+| `IoReadBytes`   | `int`     | The bytes that the slice read, on all disks.                           |
+| `IoWriteBytes`  | `int`     | The bytes that the slice wrote, on all disks.                          |
+| `MemoryCurrent` | `int`     | The memory of the slice now, in bytes.                                 |
+| `MemoryPeak`    | `int`     | The most memory of the slice since it started, in bytes.               |
+| `Name`          | `string`  | The slice.                                                             |
+| `Tasks`         | `int`     | The tasks of the slice now. Absent when the pids controller is not on. |
 
 ### SumStatus
 

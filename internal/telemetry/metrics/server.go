@@ -260,6 +260,13 @@ func (s *Server) RegisterCgroup(
 			}
 		}
 	})
+	gauge(instruments.SliceTasks, func(cg *job.Cgroup, o metric.Float64Observer) {
+		for name, sl := range cg.Slices {
+			if sl.PidsCurrent != nil {
+				point(o, float64(*sl.PidsCurrent), "slice", name)
+			}
+		}
+	})
 	gauge(instruments.SliceCPU, func(cg *job.Cgroup, o metric.Float64Observer) {
 		for name, sl := range cg.Slices {
 			if sl.CPUUsageUsec != nil {

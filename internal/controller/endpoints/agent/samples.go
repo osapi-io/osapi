@@ -138,7 +138,7 @@ var (
 		},
 		Slice: &limits.SliceUse{
 			Name: "osapi.slice", MemoryCurrent: new(uint64(734003200)),
-			MemoryPeak: new(uint64(1073741824)), CPUSeconds: new(5120.5),
+			MemoryPeak: new(uint64(1073741824)), Tasks: new(uint64(37)), CPUSeconds: new(5120.5),
 			IOReadBytes: 10485760, IOWriteBytes: 524288000,
 		},
 		Pressure: []limits.Pressure{

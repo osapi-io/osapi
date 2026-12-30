@@ -112,6 +112,7 @@ $ osapi client agent get --hostname web-01
   [38;2;176;48;176mName:[0m         osapi.slice
   [38;2;176;48;176mMemory:[0m       700.0 MB
   [38;2;176;48;176mMemory peak:[0m  1.0 GB
+  [38;2;176;48;176mTasks:[0m        37
   [38;2;176;48;176mCPU seconds:[0m  5120.50
   [38;2;176;48;176mIO read:[0m      10.0 MB
   [38;2;176;48;176mIO write:[0m     500.0 MB
@@ -309,6 +310,7 @@ With `--json`, the API's response:
       "name": "osapi.slice",
       "memory_current": 734003200,
       "memory_peak": 1073741824,
+      "tasks": 37,
       "cpu_seconds": 5120.5,
       "io_read_bytes": 10485760,
       "io_write_bytes": 524288000

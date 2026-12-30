@@ -615,7 +615,8 @@ func (s *ServerPublicTestSuite) TestRegisterCgroup() {
 			cg: &job.Cgroup{Info: cgroup.Info{
 				Slices: map[string]cgroup.Slice{
 					"osapi.slice": {
-						MemoryCurrent: u(4096), MemoryPeak: u(8192), CPUUsageUsec: u(2500000),
+						MemoryCurrent: u(4096), MemoryPeak: u(8192), PidsCurrent: u(37),
+						CPUUsageUsec: u(2500000),
 						IO: map[string]cgroup.IOStat{
 							"8:0":   {RBytes: 1, WBytes: 2},
 							"253:0": {RBytes: 10, WBytes: 20},
@@ -633,6 +634,8 @@ func (s *ServerPublicTestSuite) TestRegisterCgroup() {
 				s.Contains(body, `osapi_slice_memory_bytes{kind="current",`)
 				s.Contains(body, `slice="osapi.slice"} 4096`)
 				s.Contains(body, `slice="osapi.slice"} 8192`)
+				s.Contains(body, `osapi_slice_tasks{`)
+				s.Contains(body, `slice="osapi.slice"} 37`)
 				s.Contains(body, `osapi_slice_cpu_seconds{`)
 				s.Contains(body, `slice="osapi.slice"} 2.5`)
 				s.Contains(body, `osapi_slice_io_bytes{direction="read",`)
@@ -660,6 +663,7 @@ func (s *ServerPublicTestSuite) TestRegisterCgroup() {
 			},
 			validateFunc: func(body string) {
 				s.NotContains(body, "osapi_slice_cpu_seconds{")
+				s.NotContains(body, "osapi_slice_tasks{")
 				s.NotContains(body, "osapi_host_pressure_ratio{")
 			},
 		},

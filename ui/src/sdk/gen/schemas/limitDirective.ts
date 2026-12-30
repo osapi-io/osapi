@@ -12,7 +12,7 @@ export interface LimitDirective {
   differs?: string;
   /** The resource directive of systemd. */
   directive: string;
-  /** Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ. */
+  /** Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost. */
   no_effect?: string;
   /** The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive. */
   read?: string;

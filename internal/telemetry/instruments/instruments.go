@@ -113,6 +113,11 @@ var (
 		Doc: "The memory of each systemd slice under the root of the cgroups: kind current " +
 			"now, and peak since the slice started.",
 	}
+	SliceTasks = Instrument{
+		Name: "slice_tasks", Kind: KindGauge, Component: componentAgent,
+		Labels: []string{labelSlice},
+		Doc:    "The tasks of each systemd slice under the root of the cgroups now.",
+	}
 	SliceCPU = Instrument{
 		Name:      "slice_cpu_seconds",
 		Kind:      KindGauge,
@@ -272,7 +277,7 @@ var (
 func All() []Instrument {
 	return []Instrument{
 		ComponentUp, SubsystemUp, HeartbeatAge, ResourceLimit,
-		SliceMemory, SliceCPU, SliceIO, HostPressure,
+		SliceMemory, SliceTasks, SliceCPU, SliceIO, HostPressure,
 		JobStoreBytes, JobStoreMaxBytes,
 		AuditWrites, AuditWrite, AuditDropped, AuditRefused, AuditWaiting,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,

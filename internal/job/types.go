@@ -442,6 +442,9 @@ type Cgroup struct {
 	// Schedulers are the IO scheduler of each disk, by its name, such as
 	// vda: mq-deadline.
 	Schedulers map[string]string `json:"schedulers,omitempty"`
+	// IOCostDisks are the disks, by name, on which io.cost is on: the
+	// disks of the block_device fact whose major:minor is in IOCost.
+	IOCostDisks []string `json:"io_cost_disks,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.

@@ -66,6 +66,12 @@ func limitsScenarios() []scenario {
 					},
 				},
 				{
+					name:   "osapi.slice has its tasks, from pids.current",
+					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					skipIf: &check{path: "limits.slice", op: "absent"},
+					checks: []check{{path: "limits.slice.tasks", op: "nonempty"}},
+				},
+				{
 					name: "the cgroup facts are fact keys of one value, which a reference takes",
 					cli:  []string{"client", "agent", "facts", "list", "--json"},
 					checks: []check{

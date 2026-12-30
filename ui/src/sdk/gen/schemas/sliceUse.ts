@@ -18,4 +18,6 @@ export interface SliceUse {
   memory_peak?: number;
   /** The slice. */
   name: string;
+  /** The tasks of the slice now. Absent when the pids controller is not on. */
+  tasks?: number;
 }

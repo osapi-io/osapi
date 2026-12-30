@@ -129,17 +129,18 @@ osapi client agent get --hostname web-01 --json
 - `no_effect` tells why the kernel does nothing with a directive that systemd
   takes:
 
-  | Directives                                              | No effect when                           |
-  | ------------------------------------------------------- | ---------------------------------------- |
-  | `MemoryMin`, `MemoryLow`, `MemoryHigh`, `MemorySwapMax` | the host has cgroup v1 or hybrid         |
-  | `IOWeight`, `StartupIOWeight`                           | a disk has a scheduler that is not `bfq` |
+  | Directives                                              | No effect when                       |
+  | ------------------------------------------------------- | ------------------------------------ |
+  | `MemoryMin`, `MemoryLow`, `MemoryHigh`, `MemorySwapMax` | the host has cgroup v1 or hybrid     |
+  | `IOWeight`, `StartupIOWeight`                           | a disk has no `bfq` and no `io.cost` |
 
   On cgroup v1, systemd applies `MemoryMax`, `CPUWeight` and `IOWeight` as
-  `MemoryLimit`, `CPUShares` and `BlockIOWeight`. osapi does not read `io.cost`,
-  so a disk with `io.cost` and no BFQ shows `IOWeight` with no effect.
+  `MemoryLimit`, `CPUShares` and `BlockIOWeight`. A disk has `io.cost` when
+  `/sys/fs/cgroup/io.cost.qos` has `enable=1` for it.
 
-- `slice` is the use of `osapi.slice`: the memory now and at its peak, the CPU
-  time, and the bytes that it read and wrote. It counts each component.
+- `slice` is the use of `osapi.slice`: the memory now and at its peak, its
+  tasks, the CPU time, and the bytes that it read and wrote. It counts each
+  component.
 - `pressure` is the pressure stall information (PSI) of the host.
 - A host with no cgroups, such as macOS, has `applies` false and `reason`.
 - A systemd host whose agent reports no cgroup facts, because

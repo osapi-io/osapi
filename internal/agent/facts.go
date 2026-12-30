@@ -405,8 +405,8 @@ func factsFromGohai(
 	return reg
 }
 
-// cgroupOf is the cgroup facts of f, with the IO scheduler of each disk, or
-// nil when f has no cgroup fact, as on macOS.
+// cgroupOf is the cgroup facts of f, with the IO scheduler of each disk and
+// the disks with io.cost on, or nil when f has no cgroup fact, as on macOS.
 func cgroupOf(
 	f *gohai.Facts,
 ) *job.Cgroup {
@@ -419,6 +419,9 @@ func cgroupOf(
 		for _, d := range f.BlockDevice.Devices {
 			if d.Scheduler != "" {
 				cg.Schedulers[d.Name] = d.Scheduler
+			}
+			if d.Dev != "" && slices.Contains(f.Cgroup.IOCost, d.Dev) {
+				cg.IOCostDisks = append(cg.IOCostDisks, d.Name)
 			}
 		}
 	}

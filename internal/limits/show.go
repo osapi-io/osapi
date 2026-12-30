@@ -51,24 +51,25 @@ type Host struct {
 type Directive struct {
 	_ struct{} `schema:"LimitDirective"`
 
-	Component string `json:"component"           doc:"The component of the unit: agent, broker, controller or nats."                                                                                         example:"nats"`
-	Unit      string `json:"unit"                doc:"The unit, such as osapi-nats.service, or osapi-work.slice for the broker."                                                                             example:"osapi-nats.service"`
-	Directive string `json:"directive"           doc:"The resource directive of systemd."                                                                                                                    example:"MemoryHigh"`
-	Set       string `json:"set"                 doc:"The value in the unit."                                                                                                                                example:"1G"`
-	Read      string `json:"read,omitempty"      doc:"The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive."                           example:"1073741824"`
+	Component string `json:"component"           doc:"The component of the unit: agent, broker, controller or nats."                                                                                                        example:"nats"`
+	Unit      string `json:"unit"                doc:"The unit, such as osapi-nats.service, or osapi-work.slice for the broker."                                                                                            example:"osapi-nats.service"`
+	Directive string `json:"directive"           doc:"The resource directive of systemd."                                                                                                                                   example:"MemoryHigh"`
+	Set       string `json:"set"                 doc:"The value in the unit."                                                                                                                                               example:"1G"`
+	Read      string `json:"read,omitempty"      doc:"The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive."                                          example:"1073741824"`
 	Differs   string `json:"differs,omitempty"   doc:"Why systemd does not apply the value as set, such as the host has no memory controller."`
-	NoEffect  string `json:"no_effect,omitempty" doc:"Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ."                              label:"No effect"`
+	NoEffect  string `json:"no_effect,omitempty" doc:"Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost."                              label:"No effect"`
 }
 
 // SliceUse is the use of one systemd slice, from the cgroup facts of the
 // host. A value that the host does not give is absent.
 type SliceUse struct {
-	Name          string   `json:"name"                     doc:"The slice."                                               example:"osapi.slice"`
-	MemoryCurrent *uint64  `json:"memory_current,omitempty" doc:"The memory of the slice now, in bytes."                   example:"734003200"   render:"bytes" label:"Memory"`
-	MemoryPeak    *uint64  `json:"memory_peak,omitempty"    doc:"The most memory of the slice since it started, in bytes." example:"1073741824"  render:"bytes" label:"Memory peak"`
-	CPUSeconds    *float64 `json:"cpu_seconds,omitempty"    doc:"The CPU time of the slice since it started, in seconds."  example:"5120.5"                     label:"CPU seconds"`
-	IOReadBytes   uint64   `json:"io_read_bytes"            doc:"The bytes that the slice read, on all disks."             example:"10485760"    render:"bytes" label:"IO read"`
-	IOWriteBytes  uint64   `json:"io_write_bytes"           doc:"The bytes that the slice wrote, on all disks."            example:"524288000"   render:"bytes" label:"IO write"`
+	Name          string   `json:"name"                     doc:"The slice."                                                             example:"osapi.slice"`
+	MemoryCurrent *uint64  `json:"memory_current,omitempty" doc:"The memory of the slice now, in bytes."                                 example:"734003200"   render:"bytes" label:"Memory"`
+	MemoryPeak    *uint64  `json:"memory_peak,omitempty"    doc:"The most memory of the slice since it started, in bytes."               example:"1073741824"  render:"bytes" label:"Memory peak"`
+	Tasks         *uint64  `json:"tasks,omitempty"          doc:"The tasks of the slice now. Absent when the pids controller is not on." example:"37"                         label:"Tasks"`
+	CPUSeconds    *float64 `json:"cpu_seconds,omitempty"    doc:"The CPU time of the slice since it started, in seconds."                example:"5120.5"                     label:"CPU seconds"`
+	IOReadBytes   uint64   `json:"io_read_bytes"            doc:"The bytes that the slice read, on all disks."                           example:"10485760"    render:"bytes" label:"IO read"`
+	IOWriteBytes  uint64   `json:"io_write_bytes"           doc:"The bytes that the slice wrote, on all disks."                          example:"524288000"   render:"bytes" label:"IO write"`
 }
 
 // Pressure is the pressure stall information of one resource of the host:
@@ -146,7 +147,9 @@ func sliceUse(
 	if !ok {
 		return nil
 	}
-	u := &SliceUse{Name: name, MemoryCurrent: s.MemoryCurrent, MemoryPeak: s.MemoryPeak}
+	u := &SliceUse{
+		Name: name, MemoryCurrent: s.MemoryCurrent, MemoryPeak: s.MemoryPeak, Tasks: s.PidsCurrent,
+	}
 	if s.CPUUsageUsec != nil {
 		sec := float64(*s.CPUUsageUsec) / 1e6
 		u.CPUSeconds = &sec
@@ -201,9 +204,6 @@ var virtualDisks = []string{"loop", "ram", "zram", "dm-", "md", "sr"}
 // NoEffect is why l has no effect on the host of cg: systemd takes it, and
 // the kernel does nothing with it. It is "" when l has an effect, when it
 // differs, which Differs says, and when the host has no cgroup facts.
-//
-// shortcut: gohai reads no io.cost, so a disk with io.cost and no BFQ shows
-// IOWeight with no effect; read io.cost.qos when gohai has it.
 func NoEffect(
 	l job.Limit,
 	cg *job.Cgroup,
@@ -220,7 +220,7 @@ func NoEffect(
 			virtual := slices.ContainsFunc(virtualDisks, func(p string) bool {
 				return strings.HasPrefix(name, p)
 			})
-			if !virtual && sched != "bfq" {
+			if !virtual && sched != "bfq" && !slices.Contains(cg.IOCostDisks, name) {
 				off = append(off, name+" has the scheduler "+sched)
 			}
 		}

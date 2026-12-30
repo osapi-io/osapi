@@ -52,6 +52,7 @@ func (s *ShowPublicTestSuite) v2Host() *job.Cgroup {
 		"/sys/fs/cgroup/cgroup.controllers":         "cpu io memory pids\n",
 		"/sys/fs/cgroup/osapi.slice/cpu.stat":       "user_usec 40\nusage_usec 4200000\n",
 		"/sys/fs/cgroup/osapi.slice/memory.current": "4096\n",
+		"/sys/fs/cgroup/osapi.slice/pids.current":   "37\n",
 		"/sys/fs/cgroup/osapi.slice/memory.peak":    "8192\n",
 		"/sys/fs/cgroup/osapi.slice/io.stat": "8:0 rbytes=1 wbytes=2 rios=3 wios=4\n" +
 			"253:0 rbytes=10 wbytes=20 rios=3 wios=4\n",
@@ -123,7 +124,7 @@ func (s *ShowPublicTestSuite) TestShow() {
 				}, h.Directives)
 				s.Equal(&limits.SliceUse{
 					Name: "osapi.slice", MemoryCurrent: new(uint64(4096)),
-					MemoryPeak: new(uint64(8192)), CPUSeconds: new(4.2),
+					MemoryPeak: new(uint64(8192)), Tasks: new(uint64(37)), CPUSeconds: new(4.2),
 					IOReadBytes: 11, IOWriteBytes: 22,
 				}, h.Slice)
 				s.Equal([]limits.Pressure{
@@ -251,6 +252,20 @@ func (s *ShowPublicTestSuite) TestNoEffect() {
 			validateFunc: func(got string) {
 				s.Equal("vda has the scheduler mq-deadline, vdb has the scheduler none: "+
 					"IOWeight needs BFQ or io.cost", got)
+			},
+		},
+		{
+			name:  "when IOWeight is on a disk with no BFQ and with io.cost, it has an effect there",
+			limit: job.Limit{Directive: "IOWeight", Set: "200", Read: "200"},
+			cg: func() *job.Cgroup {
+				cg := s.v2Host()
+				cg.Schedulers = map[string]string{"vda": "mq-deadline", "vdb": "none"}
+				cg.IOCostDisks = []string{"vda"}
+
+				return cg
+			},
+			validateFunc: func(got string) {
+				s.Equal("vdb has the scheduler none: IOWeight needs BFQ or io.cost", got)
 			},
 		},
 		{

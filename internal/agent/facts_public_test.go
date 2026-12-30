@@ -166,7 +166,11 @@ var (
 	cgroupV2Files = map[string]string{
 		"/sys/fs/cgroup/cgroup.controllers":         "cpu io memory pids\n",
 		"/sys/fs/cgroup/osapi.slice/memory.current": "4096\n",
+		"/sys/fs/cgroup/osapi.slice/pids.current":   "37\n",
+		"/sys/fs/cgroup/io.cost.qos":                "253:0 enable=1 ctrl=auto\n7:0 enable=0 ctrl=auto\n",
+		"/sys/block/vda/dev":                        "253:0\n",
 		"/sys/block/vda/queue/scheduler":            "[mq-deadline] none\n",
+		"/sys/block/loop0/dev":                      "7:0\n",
 		"/sys/block/loop0/queue/scheduler":          "[none]\n",
 	}
 	cgroupV1Files = map[string]string{
@@ -519,7 +523,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when the host has cgroup v2 and a disk with no BFQ, the facts and the registration get them",
+			name: "when the host has cgroup v2 and a disk with no BFQ and with io.cost, the facts and the registration get them",
 			setupMock: func() {
 				s.collectCgroups("debian", cgroupV2Files, "systemd 255 (255.4-1ubuntu8)\n")
 				s.expectCgroupFacts("v2", 255)
@@ -531,7 +535,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.Equal(255, cg.SystemdVersion)
 				s.Equal([]string{"cpu", "io", "memory", "pids"}, cg.Controllers)
 				s.Equal(map[string]string{"vda": "mq-deadline", "loop0": "none"}, cg.Schedulers)
+				s.Equal([]string{"vda"}, cg.IOCostDisks)
 				s.Equal(new(uint64(4096)), cg.Slices["osapi.slice"].MemoryCurrent)
+				s.Equal(new(uint64(37)), cg.Slices["osapi.slice"].PidsCurrent)
 			},
 		},
 		{

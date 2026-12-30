@@ -636,7 +636,7 @@ components:
           example: MemoryHigh
           type: string
         no_effect:
-          description: Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ.
+          description: Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost.
           type: string
         read:
           description: The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive.
@@ -856,6 +856,10 @@ components:
           description: The slice.
           example: osapi.slice
           type: string
+        tasks:
+          description: The tasks of the slice now. Absent when the pids controller is not on.
+          example: 37
+          type: integer
       required:
         - name
         - io_read_bytes
