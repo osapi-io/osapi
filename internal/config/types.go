@@ -791,14 +791,14 @@ type AgentBroker struct {
 // are (ADR 0050).
 type BrokerResources struct {
 	// Systemd are the resource directives of systemd on osapi-work.slice.
-	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install of the agent writes on osapi-work.slice, where the root broker and each call and step that it runs are, such as MemoryHigh: 1G. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. osapi config list has the directives." choice:"empty sets no limit on osapi-work.slice"`
+	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install of the agent writes on osapi-work.slice, where the root broker and each call and step that it runs are, such as MemoryHigh: 1G. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. The refusal names each directive that the map takes." choice:"empty sets no limit on osapi-work.slice"`
 }
 
 // Resources are the resource limits of the unit of a component, which the
 // install writes in the unit (ADR 0050).
 type Resources struct {
 	// Systemd are the resource directives of systemd in the unit.
-	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install writes in the unit of the component, such as MemoryHigh: 512M or CPUWeight: 100. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. osapi config list has the directives." choice:"empty sets no limit in the unit"`
+	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install writes in the unit of the component, such as MemoryHigh: 512M or CPUWeight: 100. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. The refusal names each directive that the map takes." choice:"empty sets no limit in the unit"`
 	// GOMEMLimitPercent is GOMEMLIMIT of the component, a percent of the
 	// MemoryHigh of Systemd.
 	GOMEMLimitPercent int `mapstructure:"gomemlimit_percent" validate:"min=0,max=100" doc:"GOMEMLIMIT of the component, which the install sets in its unit when systemd sets MemoryHigh, as a percent of MemoryHigh. The garbage collector of Go then frees memory before the kernel slows the process. 0 sets no GOMEMLIMIT."`
