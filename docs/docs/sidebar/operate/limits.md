@@ -142,6 +142,9 @@ osapi client agent get --hostname web-01 --json
   time, and the bytes that it read and wrote. It counts each component.
 - `pressure` is the pressure stall information (PSI) of the host.
 - A host with no cgroups, such as macOS, has `applies` false and `reason`.
+- A systemd host whose agent reports no cgroup facts, because
+  `agent.facts.disabled` has `cgroup` or the read failed, has `applies` true,
+  its directives and `reason`. It has no `no_effect`, `slice` or `pressure`.
 
 The agent reads these facts with its other facts, each `agent.facts.interval`.
 The Agents page has a Limits chip, which lists the hosts with `LimitsDiffer` or

@@ -451,6 +451,34 @@ describe("AgentPage", () => {
     expect(screen.queryByText("No effect")).toBeNull();
   });
 
+  test("a systemd host with no cgroup facts has the reason and the directives", async () => {
+    agent = {
+      ...base,
+      limits: {
+        applies: true,
+        reason:
+          "the agent reports no cgroup facts: agent.facts.disabled can leave out cgroup",
+        directives: [
+          {
+            component: "agent",
+            unit: "osapi-agent.service",
+            directive: "TasksMax",
+            set: "512",
+            read: "512",
+          },
+        ],
+      },
+    };
+    show();
+    await loaded();
+    expect(
+      screen.getByText(
+        "the agent reports no cgroup facts: agent.facts.disabled can leave out cgroup",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("TasksMax")).toBeTruthy();
+  });
+
   test("a host with no extension has no table of them", async () => {
     show();
     await loaded();

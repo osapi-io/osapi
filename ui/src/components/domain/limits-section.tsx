@@ -15,7 +15,8 @@ const dash = <span className="text-text-muted">-</span>;
  * each component on the host, with `no_effect` in amber, then the use of
  * osapi.slice and the pressure of the host. The API computes each value,
  * so the page shows the same rows as the CLI. A host where the limits do
- * not apply, such as macOS, shows the reason of the API, not a table.
+ * not apply, such as macOS, shows the reason of the API, not a table. A
+ * systemd host with no cgroup facts shows the reason above the table.
  */
 export function LimitsSection({ limits }: { limits: HostLimits }) {
   if (!limits.applies) {
@@ -30,6 +31,7 @@ export function LimitsSection({ limits }: { limits: HostLimits }) {
   return (
     <section className="space-y-3">
       <SectionLabel>Limits</SectionLabel>
+      {limits.reason && <p className="text-text-muted">{limits.reason}</p>}
       <KVList
         pairs={[
           ["cgroup version", limits.cgroup_version],

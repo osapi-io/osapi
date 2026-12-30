@@ -436,15 +436,15 @@ A `string`, one of `off`, `on`, `only`.
 
 ### HostLimits
 
-| Field            | Type               | Description                                                                                                   |
-| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `Applies`        | `bool`             | Whether systemd and cgroups limit the components of the host. False on a host with no cgroups, such as macOS. |
-| `CgroupVersion`  | `string`           | The cgroup version of the host: v1, v2 or hybrid.                                                             |
-| `Directives`     | `[]LimitDirective` | Each resource directive of each component on the host, as the install wrote it and as systemd read it back.   |
-| `Pressure`       | `[]HostPressure`   | The pressure stall information (PSI) of the host, for each resource. Absent on a kernel with no PSI.          |
-| `Reason`         | `string`           | Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd.     |
-| `Slice`          | `SliceUse`         |                                                                                                               |
-| `SystemdVersion` | `int`              | The version of systemd of the host.                                                                           |
+| Field            | Type               | Description                                                                                                                                                                                             |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Applies`        | `bool`             | Whether systemd and cgroups limit the components of the host. False on a host with no cgroups and no systemd, such as macOS.                                                                            |
+| `CgroupVersion`  | `string`           | The cgroup version of the host: v1, v2 or hybrid.                                                                                                                                                       |
+| `Directives`     | `[]LimitDirective` | Each resource directive of each component on the host, as the install wrote it and as systemd read it back.                                                                                             |
+| `Pressure`       | `[]HostPressure`   | The pressure stall information (PSI) of the host, for each resource. Absent on a kernel with no PSI.                                                                                                    |
+| `Reason`         | `string`           | Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd. On a systemd host with no cgroup facts, why no_effect, the slice and the pressure are absent. |
+| `Slice`          | `SliceUse`         |                                                                                                                                                                                                         |
+| `SystemdVersion` | `int`              | The version of systemd of the host.                                                                                                                                                                     |
 
 ### HostPressure
 

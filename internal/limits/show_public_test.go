@@ -157,15 +157,22 @@ func (s *ShowPublicTestSuite) TestShow() {
 			},
 		},
 		{
-			name:       "when a systemd host reports no cgroup facts, the reason names the key that leaves them out",
+			name:       "when a systemd host reports no cgroup facts, the directives apply, and the reason names the key that leaves them out",
+			machineID:  "m-1",
 			cg:         func() *job.Cgroup { return nil },
 			serviceMgr: "systemd",
 			validateFunc: func(h *limits.Host) {
-				s.False(h.Applies)
+				s.True(h.Applies)
 				s.Equal(
 					"the agent reports no cgroup facts: agent.facts.disabled can leave out cgroup",
 					h.Reason,
 				)
+				s.Len(h.Directives, 3)
+				for _, d := range h.Directives {
+					s.Empty(d.NoEffect)
+				}
+				s.Empty(h.CgroupVersion)
+				s.Nil(h.Slice)
 			},
 		},
 		{

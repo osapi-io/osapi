@@ -258,7 +258,7 @@ type FactKeysResponse struct {
 // HostLimits is the HostLimits of the spec.
 type HostLimits struct {
 	// Whether systemd and cgroups limit the components of the host. False on a
-	// host with no cgroups, such as macOS.
+	// host with no cgroups and no systemd, such as macOS.
 	Applies bool `json:"applies"`
 
 	// The cgroup version of the host: v1, v2 or hybrid.
@@ -273,7 +273,8 @@ type HostLimits struct {
 	Pressure []HostPressure `json:"pressure,omitempty"`
 
 	// Why the limits do not apply on the host, such as the host has no cgroups:
-	// its service manager is launchd.
+	// its service manager is launchd. On a systemd host with no cgroup facts, why
+	// no_effect, the slice and the pressure are absent.
 	Reason string `json:"reason,omitempty"`
 
 	// Slice is the property slice.

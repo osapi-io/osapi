@@ -37,10 +37,10 @@ import (
 type Host struct {
 	_ struct{} `schema:"HostLimits"`
 
-	Applies        bool        `json:"applies"                   doc:"Whether systemd and cgroups limit the components of the host. False on a host with no cgroups, such as macOS."`
-	Reason         string      `json:"reason,omitempty"          doc:"Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd."`
-	CgroupVersion  string      `json:"cgroup_version,omitempty"  doc:"The cgroup version of the host: v1, v2 or hybrid."                                                                              label:"cgroup version"  example:"v2"`
-	SystemdVersion int         `json:"systemd_version,omitempty" doc:"The version of systemd of the host."                                                                                            label:"systemd version" example:"255"`
+	Applies        bool        `json:"applies"                   doc:"Whether systemd and cgroups limit the components of the host. False on a host with no cgroups and no systemd, such as macOS."`
+	Reason         string      `json:"reason,omitempty"          doc:"Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd. On a systemd host with no cgroup facts, why no_effect, the slice and the pressure are absent."`
+	CgroupVersion  string      `json:"cgroup_version,omitempty"  doc:"The cgroup version of the host: v1, v2 or hybrid."                                                                                                                                                       label:"cgroup version"  example:"v2"`
+	SystemdVersion int         `json:"systemd_version,omitempty" doc:"The version of systemd of the host."                                                                                                                                                                     label:"systemd version" example:"255"`
 	Directives     []Directive `json:"directives,omitempty"      doc:"Each resource directive of each component on the host, as the install wrote it and as systemd read it back."`
 	Slice          *SliceUse   `json:"slice,omitempty"           doc:"The use of osapi.slice, which holds each component, from the cgroup facts of the host. Absent when the host has no such slice."`
 	Pressure       []Pressure  `json:"pressure,omitempty"        doc:"The pressure stall information (PSI) of the host, for each resource. Absent on a kernel with no PSI."`
@@ -98,7 +98,8 @@ func componentOf(
 // the limits of each component of components with the machine ID
 // machineID, and the cgroup facts cg of the host. serviceMgr is the service
 // manager of the host, which the reason names when the host has no
-// cgroups.
+// cgroups. systemd applies the directives also when the agent reports no
+// cgroup facts, so a systemd host has limits that apply.
 func Show(
 	agent []job.Limit,
 	components []job.ComponentRegistration,
@@ -112,7 +113,7 @@ func Show(
 			all = append(all, c.Limits...)
 		}
 	}
-	h := &Host{Applies: cg != nil}
+	h := &Host{Applies: cg != nil || serviceMgr == "systemd"}
 	for _, l := range all {
 		h.Directives = append(h.Directives, Directive{
 			Component: componentOf(l.Unit), Unit: l.Unit, Directive: l.Directive,

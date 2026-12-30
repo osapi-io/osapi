@@ -15295,7 +15295,7 @@ components:
     HostLimits:
       properties:
         applies:
-          description: Whether systemd and cgroups limit the components of the host. False on a host with no cgroups, such as macOS.
+          description: Whether systemd and cgroups limit the components of the host. False on a host with no cgroups and no systemd, such as macOS.
           type: boolean
         cgroup_version:
           description: 'The cgroup version of the host: v1, v2 or hybrid.'
@@ -15312,7 +15312,7 @@ components:
             $ref: '#/components/schemas/HostPressure'
           type: array
         reason:
-          description: 'Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd.'
+          description: 'Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd. On a systemd host with no cgroup facts, why no_effect, the slice and the pressure are absent.'
           type: string
         slice:
           $ref: '#/components/schemas/SliceUse'
