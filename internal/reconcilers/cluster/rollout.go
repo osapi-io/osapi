@@ -194,6 +194,8 @@ func progress(
 // check changes is in the record, with the entry cluster.rollout.gate. The
 // start is the entry cluster.rollout.batch, in a cluster.rollout.batch span.
 // It gives the record after the check: the batch has no start when it waits.
+// A record of a later revision is an error, as in progress: the plan of the
+// batch can be another one.
 func start(
 	ctx context.Context,
 	d Deps,
@@ -212,9 +214,13 @@ func start(
 	id := clusterspec.GateID(revision, batch)
 	out, err = d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		pending, started = nil, false
+		if p.Revision != revision {
+			return false, fmt.Errorf("the record of the rollout is of revision %d, "+
+				"after the spec %d that the reconcile read", p.Revision, revision)
+		}
 		b := &p.Batches[batch]
 		hosts = len(b.Hosts)
-		if p.Revision != revision || !b.Started.IsZero() || p.Stopped() || !p.Turn(batch) {
+		if !b.Started.IsZero() || p.Stopped() || !p.Turn(batch) {
 			return false, nil
 		}
 		open := true

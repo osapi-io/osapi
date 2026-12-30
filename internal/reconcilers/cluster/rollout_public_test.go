@@ -513,6 +513,23 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when a later revision with fewer batches wrote the record before the start, " +
+				"it is an error and starts nothing",
+			key: thirdID,
+			setup: func() {
+				s.rollout.EXPECT().Progress(gomock.Any()).
+					Return(record(func(*clusterspec.Progress) {}), uint64(1), nil)
+				s.keep(clusterspec.NewProgress(planned+1, clusterspec.Rollout{
+					Batches: []clusterspec.Batch{{Hosts: []string{canaryID}}},
+				}))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the record of the rollout is of revision 4, after the spec 3")
+				s.Zero(s.writes)
+				s.Empty(s.actions)
+			},
+		},
+		{
 			name: "when another holder ended the host first, its end writes nothing",
 			key:  canaryID,
 			setup: func() {
