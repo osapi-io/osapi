@@ -28,6 +28,7 @@ internal/skills/resources/
     build-a-dsl/           what the three DSLs share, and how to add a DSL
     build-a-reconciler/
     build-a-sink/
+    build-a-vault/
     build-an-endpoint/
 ```
 

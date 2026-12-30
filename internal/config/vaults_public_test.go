@@ -218,3 +218,54 @@ func (s *VaultsPublicTestSuite) TestVaultKeys() {
 	}, names, "a type with no settings, nats, adds none")
 	s.Equal("Type store: The address of the store.", config.VaultKeys()[4].Doc)
 }
+
+func (s *VaultsPublicTestSuite) TestVaultTypeKeys() {
+	tests := []struct {
+		name string
+		typ  vault.Type
+		// validateFunc gets each key of the type by its name, without the
+		// Go type that a Key keeps.
+		validateFunc func(map[string]config.Key)
+	}{
+		{
+			name: "when a key is required it has its rules and its doc, by its name in the block",
+			typ:  vault.Define[storeConfig]("acme.store", "Each secret in the store.", nil, nil),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Equal(config.Key{
+					Name:     "address",
+					Type:     "string",
+					Validate: "required",
+					Doc:      "The address of the store.",
+				}, keys["address"])
+			},
+		},
+		{
+			name: "when the config is not a struct the type has no keys",
+			typ:  vault.Define[*struct{}]("acme.pointer", "A pointer.", nil, nil),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
+			},
+		},
+		{
+			name: "when the type has no config it has no keys",
+			typ:  vault.Type{Name: "acme.none"},
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			keys := map[string]config.Key{}
+			for _, k := range config.VaultTypeKeys(tt.typ) {
+				keys[k.Name] = config.Key{
+					Name: k.Name, Type: k.Type, Default: k.Default,
+					Validate: k.Validate, Doc: k.Doc, Env: k.Env,
+				}
+			}
+
+			tt.validateFunc(keys)
+		})
+	}
+}

@@ -46,6 +46,7 @@ skill: a copy is not correct after the next release.
 | `go tool osapi dsl endpoint spec get --json`    | Each option, method, error and field tag of an endpoint group   |
 | `go tool osapi dsl reconciler spec get --json`  | Each option of a reconciler, its handler, a fix and the checks  |
 | `go tool osapi dsl sink spec get --json`        | Each part of a sink type: its config, open, `Env` and `Send`    |
+| `go tool osapi dsl vault spec get --json`       | Each part of a vault type: its config, open, `Env` and `Vault`  |
 | `go tool osapi sdk get --name <package> --json` | Each name of a package of the extension kit, such as `behavior` |
 | `go tool osapi dsl behavior list --json`        | The built-in behaviors, which a behavior can require            |
 | `osapi extension create --help`                 | The files that create writes                                    |
@@ -105,9 +106,9 @@ obey it:
   config struct a `mapstructure` name, a `doc` tag and its `validate` rules.
   Read a secret only with `Env.Secret`, for each batch, and put none in an
   error. An error of `Send` makes osapi try the batch again.
-- A vault type: its sentence names its backend, which the approval shows.
-  Return `vault.ErrNotFound` for a key that is not there. Put no value in an
-  error.
+- A vault type: `go tool osapi dsl vault spec get --json`. Its sentence names
+  its backend, which the approval shows. Return `vault.ErrNotFound` for a key
+  that is not there. Put no value in an error.
 
 ## 3. Generate and test it
 

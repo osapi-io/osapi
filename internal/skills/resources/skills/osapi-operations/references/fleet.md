@@ -284,10 +284,15 @@ osapi client secret vault list --json
 osapi client secret create --vault default --key registry-token --value - --json   # the value on standard input
 osapi client secret update --vault default --key registry-token --value - --json   # a new value for a key that exists
 osapi client secret list --vault default --json # names and metadata, never a value
+osapi dsl vault list --json                     # each vault type of this build
+osapi dsl vault get --name nats --json          # each key of the config block of a type
 ```
 
 `osapi client secret reveal` prints a value: it needs `secret:reveal`, which
 only admin has. Never print a secret in an answer.
+
+A vault names its type: `nats`, or the vault type of an extension. A vault that
+does not answer sets the condition `VaultUnreachable` of the controller.
 
 ## Traces and the catalog
 

@@ -107,3 +107,21 @@ func VaultKeys() []Key {
 
 	return keys
 }
+
+// VaultTypeKeys lists the settings of the config block of the vault type t,
+// by their names in the block, as Keys lists a key of osapi. A config that
+// is not a struct has no keys: osapi dsl vault validate reports it as the
+// rule config. osapi dsl vault get shows them.
+func VaultTypeKeys(
+	t vault.Type,
+) []Key {
+	if t.Config == nil || t.Config.Kind() != reflect.Struct {
+		return nil
+	}
+	keys := walk(t.Config, "", reflect.New(t.Config).Elem())
+	for i := range keys {
+		keys[i].Env = ""
+	}
+
+	return keys
+}
