@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Validate | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Validate | OSAPI"><meta data-rh="true" name="description" content="Check a cluster file before osapi cluster apply runs it."><meta data-rh="true" property="og:description" content="Check a cluster file before osapi cluster apply runs it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Cluster","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/"},{"@type":"ListItem","position":4,"name":"Validate","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.596005f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.cd9c5a14.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -60,6 +60,19 @@ takes, and what its type needs, such as the key of a nats vault. Fix: Correct
 the vault that the message names. osapi config get --key
 controller.secrets.vaults describes a vault, and the message names the types
 and the settings that there are.</li>
+<li class=""><code>sink</code>: Each sink of controller.audit.sinks has its own name of lower case
+letters, digits and hyphens, an audit log to push, nats.audit.stream, a type
+of the build, and a start, new or all. Each prefix of its actions is letters,
+digits, ., _ and -, once. Its config block has only the keys of its type,
+passes their rules and the check of the type, and each reference in it,
+secret://&lt;vault&gt;/&lt;key&gt;, names a vault of
+controller.secrets.vaults. A webhook has an https:// URL with no user and a
+secret that is a reference. The waits of the delivery, controller.audit.wait,
+timeout and retry_min, are above 0, and retry_max is not below retry_min. Fix:
+Correct the sink or the key that the message names. osapi config get --key
+controller.audit.sinks describes a sink and the config block of each type. Put
+a secret of a sink in a vault with osapi client secret create, and give its
+reference.</li>
 <li class=""><code>reference</code>: Each reference, secret://&lt;vault&gt;/&lt;key&gt;, is in a
 secret field that can take one, and names a vault of controller.secrets.vaults
 and a key of 1 to 128 letters, digits, - or _. A NATS password cannot be a

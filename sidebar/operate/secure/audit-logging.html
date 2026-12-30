@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Audit logging | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/audit-logging"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Audit logging | OSAPI"><meta data-rh="true" name="description" content="OSAPI records a structured audit trail of every API request. Audit entries"><meta data-rh="true" property="og:description" content="OSAPI records a structured audit trail of every API request. Audit entries"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/audit-logging"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/audit-logging" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/audit-logging" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Audit logging","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/audit-logging"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.596005f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.cd9c5a14.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -308,6 +308,465 @@ log in memory.</p>
 <p>Without <code>--json</code>, the command shows each page as a table. With <code>--json</code>, each
 page is one JSON document. To keep them, send the JSON to a file:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client audit </span><span class="token builtin class-name" style="color:#00d5ff">export</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--json</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> audit.json</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Count the entries</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">jq </span><span class="token parameter variable" style="color:#6b5cff">-s</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&#x27;map(.items | length) | add&#x27;</span><span class="token plain"> audit.json</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Find the entries of a user</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">jq </span><span class="token string" style="color:#ffd100">&#x27;.items[] | select(.user == &quot;ops@example.com&quot;)&#x27;</span><span class="token plain"> audit.json</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Write one entry on each line (JSONL)</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">jq </span><span class="token parameter variable" style="color:#6b5cff">-c</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&#x27;.items[]&#x27;</span><span class="token plain"> audit.json </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> audit.jsonl</span><br></div></code></pre></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sinks">Sinks<a href="#sinks" class="hash-link" aria-label="Direct link to Sinks" title="Direct link to Sinks" translate="no">​</a></h2>
+<p>A sink gets each audit entry from the controller, with no request. The type of a
+sink sends the entries to a receiver, such as the collector of a SIEM. osapi has
+the types <code>webhook</code>, <code>syslog</code> and <code>otlp</code>, and an extension can add a type
+(<a href="#a-sink-type-of-an-extension" class="">A sink type of an extension</a>). Give the sinks in
+<code>controller.audit.sinks</code>. Each sink has a name, a type, where it starts, an
+optional filter, and the <code>config</code> block of its type:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token key atrule" style="color:#ff00ff">controller</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token key atrule" style="color:#ff00ff">audit</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token key atrule" style="color:#ff00ff">sinks</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain"> </span><span class="token key atrule" style="color:#ff00ff">name</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> siem</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">type</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> webhook</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">start</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> new</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">config</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">url</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> https</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//siem.example.com/osapi</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">secret</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> secret</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//default/audit</span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain">webhook</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain"> </span><span class="token key atrule" style="color:#ff00ff">name</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> logs</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">type</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> syslog</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">start</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> all</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">actions</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">agent.</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> jointoken.</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> PutNode</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">config</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">address</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> syslog.example.com</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token number" style="color:#6b5cff">6514</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">tls</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">            </span><span class="token key atrule" style="color:#ff00ff">enabled</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token boolean important" style="color:#ff00ff">true</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">            </span><span class="token key atrule" style="color:#ff00ff">ca_file</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> /etc/osapi/syslog</span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain">ca.pem</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain"> </span><span class="token key atrule" style="color:#ff00ff">name</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> otel</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">type</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> otlp</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">start</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> new</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token key atrule" style="color:#ff00ff">config</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">url</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> https</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//otel.example.com</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">4318/v1/logs</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">protocol</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> http</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">          </span><span class="token key atrule" style="color:#ff00ff">headers</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">            </span><span class="token key atrule" style="color:#ff00ff">authorization</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> secret</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//default/otlp</span><span class="token punctuation" style="color:#8a8a8a">-</span><span class="token plain">token</span><br></div></code></pre></div></div>
+<ul>
+<li class="">A webhook posts to an <code>https://</code> URL. Its <code>secret</code> is a reference to a key in
+a vault, never the key itself. Put the key in a vault first:
+<code>osapi client secret create --vault default --key audit-webhook</code>.</li>
+<li class="">A syslog sink sends to <code>address</code>, the host and the port of its server, over
+TCP. With <code>tls.enabled</code>, it uses TLS.</li>
+<li class="">An OTLP sink sends to <code>url</code> over TLS, with the <code>protocol</code> <code>http</code> or <code>grpc</code>.
+For <code>http</code>, the URL has the path of the logs, such as <code>/v1/logs</code>. For <code>grpc</code>,
+it has no path. Each value of <code>headers</code> is a reference to a vault, such as the
+token of the intake of a log store.</li>
+<li class=""><code>tls</code> takes the settings of each TLS client of osapi: <code>ca_file</code>,
+<code>fingerprint</code>, <code>cert_file</code> and <code>key_file</code>, and <code>server_name</code>.</li>
+<li class=""><code>start</code> is where a new sink starts: <code>new</code> gets the entries after the
+controller makes its consumer, and <code>all</code> gets each entry that the audit stream
+still keeps. It has no default, because a sink is an item of a list. The
+consumer keeps its start, so a change of <code>start</code> changes only a new sink. To
+start a sink again, rename it.</li>
+<li class=""><code>actions</code> is a list of prefixes. A sink with a list gets only an entry whose
+action starts with one of them. The action of an entry is its <code>action</code>, such
+as <code>agent.admit</code>, or for a request through the API its <code>operation_id</code>, such as
+<code>PutNodeHostname</code>. A sink with no list gets each entry.</li>
+</ul>
+<p><code>osapi config validate</code> refuses a sink with no audit stream, two sinks with one
+name, a name that is not lower case letters, digits and hyphens, and a type that
+the build does not have. It refuses a <code>start</code> that is not <code>new</code> or <code>all</code>, and a
+prefix of <code>actions</code> that is not letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, or that is
+there twice. It refuses a key of a <code>config</code> block that its type does not have, a
+value that breaks the rule of its key, and each problem that the check of the
+type finds. For a webhook, these are a URL that is not <code>https://</code> or that has a
+user, and a secret that is not a reference. It refuses a reference that names a
+vault that the config does not have. It also refuses a <code>wait</code>, <code>timeout</code> or
+<code>retry_min</code> of 0, and a <code>retry_max</code> below <code>retry_min</code>. <code>osapi cluster validate</code>
+does the same checks.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>controller.audit.sinks</code></td><td>list</td><td>none: each sink that the controller pushes the log to; empty pushes none</td><td><code>OSAPI_CONTROLLER_AUDIT_SINKS</code></td><td>The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type.</td></tr><tr><td><code>controller.audit.batch</code></td><td>int</td><td><code>100</code></td><td><code>OSAPI_CONTROLLER_AUDIT_BATCH</code></td><td>The most audit entries in one delivery to a sink.</td></tr><tr><td><code>controller.audit.wait</code></td><td>string</td><td><code>1s</code></td><td><code>OSAPI_CONTROLLER_AUDIT_WAIT</code></td><td>How long one read of the audit stream for a sink waits for a new entry (Go duration).</td></tr><tr><td><code>controller.audit.timeout</code></td><td>string</td><td><code>10s</code></td><td><code>OSAPI_CONTROLLER_AUDIT_TIMEOUT</code></td><td>The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this.</td></tr><tr><td><code>controller.audit.retry_min</code></td><td>string</td><td><code>1s</code></td><td><code>OSAPI_CONTROLLER_AUDIT_RETRY_MIN</code></td><td>The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure.</td></tr><tr><td><code>controller.audit.retry_max</code></td><td>string</td><td><code>5m</code></td><td><code>OSAPI_CONTROLLER_AUDIT_RETRY_MAX</code></td><td>The longest wait after a delivery to a sink that failed (Go duration).</td></tr><tr><td><code>controller.audit.behind</code></td><td>int</td><td><code>1000</code></td><td><code>OSAPI_CONTROLLER_AUDIT_BEHIND</code></td><td>The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind.</td></tr><tr><td><code>controller.audit.sinks[].name</code></td><td>string</td><td>none</td><td>none</td><td>The name of the sink: lower case letters, digits and hyphens, at most 53. It also names its consumer of the audit stream, sink-<name>, and its reconciler, audit-sink-<name>.</name></name></td></tr><tr><td><code>controller.audit.sinks[].type</code></td><td>string</td><td>none</td><td>none</td><td>The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension.</td></tr><tr><td><code>controller.audit.sinks[].start</code></td><td>string</td><td>none: no default: a sink is an item of a list</td><td>none</td><td>Where a new sink starts: new, the entries after the controller makes its consumer, or all, each entry that the audit stream still keeps. The consumer keeps its start, so a change of start changes only a new sink.</td></tr><tr><td><code>controller.audit.sinks[].actions</code></td><td>list</td><td>none: empty gets each entry</td><td>none</td><td>The prefixes of the actions that the sink gets, such as agent. or PutNode. The action of an entry is its action, or the operation ID of a request through the API.</td></tr><tr><td><code>controller.audit.sinks[].config</code></td><td>map</td><td>none</td><td>none</td><td>The settings of the type. The struct of the type gives its keys.</td></tr><tr><td><code>controller.audit.sinks[].config.url</code></td><td>string</td><td>none</td><td>none</td><td>Type otlp: The https:// URL of the OTLP receiver: with the path of the logs, such as <a href="https://otel.example.com:4318/v1/logs" target="_blank" rel="noopener noreferrer" class="">https://otel.example.com:4318/v1/logs</a>, for http, and with no path, such as <a href="https://otel.example.com:4317" target="_blank" rel="noopener noreferrer" class="">https://otel.example.com:4317</a>, for grpc.</td></tr><tr><td><code>controller.audit.sinks[].config.protocol</code></td><td>string</td><td>none</td><td>none</td><td>Type otlp: The protocol of OTLP: http, protobuf in a POST, or grpc, the Export call of the logs service.</td></tr><tr><td><code>controller.audit.sinks[].config.headers</code></td><td>map</td><td>none</td><td>none</td><td>Type otlp: The headers of each request, such as authorization. Each value is a reference, secret://<vault>/<key>, so that the config file has no token.</key></vault></td></tr><tr><td><code>controller.audit.sinks[].config.tls.enabled</code></td><td>bool</td><td>none</td><td>none</td><td>Type otlp: Connect with TLS. A URL that starts with https:// uses TLS without it.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.ca_file</code></td><td>string</td><td>none: a certificate of the operator; empty trusts the system roots</td><td>none</td><td>Type otlp: A PEM certificate to trust besides the system&#x27;s roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.fingerprint</code></td><td>string</td><td>none: the certificate of the server; empty checks it against the roots and ca_file</td><td>none</td><td>Type otlp: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.</hex></td></tr><tr><td><code>controller.audit.sinks[].config.tls.cert_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type otlp: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.key_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type otlp: The PEM private key of cert_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.server_name</code></td><td>string</td><td>none: empty checks the host of the address</td><td>none</td><td>Type otlp: The name to check the server&#x27;s certificate against, when it is not the host of the address.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.insecure_skip_verify</code></td><td>bool</td><td>none</td><td>none</td><td>Type otlp: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.</td></tr><tr><td><code>controller.audit.sinks[].config.address</code></td><td>string</td><td>none</td><td>none</td><td>Type syslog: The host and the port of the syslog server, such as syslog.example.com:6514.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.enabled</code></td><td>bool</td><td>none</td><td>none</td><td>Type syslog: Connect with TLS. A URL that starts with https:// uses TLS without it.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.ca_file</code></td><td>string</td><td>none: a certificate of the operator; empty trusts the system roots</td><td>none</td><td>Type syslog: A PEM certificate to trust besides the system&#x27;s roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.fingerprint</code></td><td>string</td><td>none: the certificate of the server; empty checks it against the roots and ca_file</td><td>none</td><td>Type syslog: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.</hex></td></tr><tr><td><code>controller.audit.sinks[].config.tls.cert_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type syslog: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.key_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type syslog: The PEM private key of cert_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.server_name</code></td><td>string</td><td>none: empty checks the host of the address</td><td>none</td><td>Type syslog: The name to check the server&#x27;s certificate against, when it is not the host of the address.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.insecure_skip_verify</code></td><td>bool</td><td>none</td><td>none</td><td>Type syslog: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.</td></tr><tr><td><code>controller.audit.sinks[].config.url</code></td><td>string</td><td>none</td><td>none</td><td>Type webhook: The HTTPS URL that the webhook posts each batch to.</td></tr><tr><td><code>controller.audit.sinks[].config.secret</code></td><td>string</td><td>none</td><td>none</td><td>Type webhook: The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch, which the header X-Osapi-Signature carries.</key></vault></td></tr><tr><td><code>controller.audit.sinks[].config.tls.enabled</code></td><td>bool</td><td>none</td><td>none</td><td>Type webhook: Connect with TLS. A URL that starts with https:// uses TLS without it.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.ca_file</code></td><td>string</td><td>none: a certificate of the operator; empty trusts the system roots</td><td>none</td><td>Type webhook: A PEM certificate to trust besides the system&#x27;s roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.fingerprint</code></td><td>string</td><td>none: the certificate of the server; empty checks it against the roots and ca_file</td><td>none</td><td>Type webhook: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.</hex></td></tr><tr><td><code>controller.audit.sinks[].config.tls.cert_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type webhook: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.key_file</code></td><td>string</td><td>none: a certificate of the operator; empty sends none</td><td>none</td><td>Type webhook: The PEM private key of cert_file.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.server_name</code></td><td>string</td><td>none: empty checks the host of the address</td><td>none</td><td>Type webhook: The name to check the server&#x27;s certificate against, when it is not the host of the address.</td></tr><tr><td><code>controller.audit.sinks[].config.tls.insecure_skip_verify</code></td><td>bool</td><td>none</td><td>none</td><td>Type webhook: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-a-sink-gets-the-log">How a sink gets the log<a href="#how-a-sink-gets-the-log" class="hash-link" aria-label="Direct link to How a sink gets the log" title="Direct link to How a sink gets the log" translate="no">​</a></h3>
+<p>Each sink has its own durable consumer of the audit stream, <code>sink-&lt;name&gt;</code>. The
+consumer keeps the position of the sink. The controller sends each batch of at
+most <code>controller.audit.batch</code> entries, oldest first, and sends the next batch
+only after the sink took the one before it. Thus a sink gets each entry at least
+once, in the order of the log. A new sink starts at the oldest entry that the
+stream keeps.</p>
+<p>With more than one controller, each one reads the same consumer. NATS gives the
+entries to one controller at a time, and keeps them with that controller while
+it pulls. A controller that has a batch pulls at each try and during each wait,
+and adds the new entries to the batch. When that controller stops, another one
+continues after three times <code>controller.audit.timeout</code>. It gets the batch that
+was on its way first, then the entries after it. Thus each entry goes to a sink
+once, except after a failure. A receiver drops an entry that it got again by its
+<code>id</code>.</p>
+<p>The log never waits for a sink. A sink that is down or slow only falls behind.
+Its backlog grows to the limits of the stream at most, <code>nats.audit.max_age</code> and
+<code>nats.audit.max_bytes</code>: an entry that the stream removes is lost for each sink
+that did not get it. A delivery that fails is tried again after
+<code>controller.audit.retry_min</code>, then after twice as long each time, up to
+<code>controller.audit.retry_max</code>.</p>
+<p>The controller sets the condition <code>AuditSinkBehind</code> while a sink has
+<code>controller.audit.behind</code> entries or more to send. Its reason names each such
+sink.</p>
+<p>A webhook posts each batch as one JSON document. Each entry is the entry that
+the stream keeps, with <code>seq</code>, its sequence in the stream. A gap in <code>seq</code> is an
+entry that the stream removed before the sink got it:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-json codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;entries&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;id&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;timestamp&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;2026-12-29T10:00:00Z&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;user&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;ops@example.com&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;method&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;POST&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;path&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;/api/node/hostname&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;response_code&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">200</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;seq&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">1287</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><br></div></code></pre></div></div>
+<p>The header <code>X-Osapi-Signature</code> has <code>sha256=</code>, then the HMAC-SHA256 of the body
+with the secret, in hex. Check it before you trust the body. An answer of 2xx
+takes the batch. Any other answer, also a redirect, fails the delivery. The
+controller reads the secret from its vault for each batch, so a new value of the
+secret takes effect at the next batch.</p>
+<p>A syslog sink sends each entry as one RFC 5424 message, with its length before
+it (octet counting, RFC 6587). The facility is <code>log audit</code> and the severity is
+<code>informational</code>, so the priority is 110. The time is the time of the entry, the
+host is the host of the controller, the app is <code>osapi</code> and the message ID is
+<code>audit</code>. The message is the entry as JSON, the same as an entry of a webhook:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">&lt;110&gt;1 2026-12-29T10:00:00.000000Z controller-01 osapi - audit - {&quot;id&quot;:&quot;0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39&quot;,...,&quot;seq&quot;:1287}</span><br></div></code></pre></div></div>
+<p>Syslog has no answer. Thus a batch that the TCP connection takes is delivered.</p>
+<p>An OTLP sink sends each batch as one <code>ExportLogsServiceRequest</code>, so ELK, Loki,
+Splunk or Datadog take the audit log at their OTLP intake, or through an
+OpenTelemetry Collector. Each entry is one log record. Its body is the entry as
+JSON, its time is the time of the entry, and its severity is <code>INFO</code>. Its
+attributes are <code>osapi.audit.seq</code> and <code>osapi.audit.action</code>. The resource has
+<code>service.name</code> <code>osapi-controller</code> and <code>host.name</code>, the host of the controller.
+An answer of 2xx, or a gRPC <code>OK</code>, takes the batch. The controller reads each
+header from its vault for each batch.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-sink-type-of-an-extension">A sink type of an extension<a href="#a-sink-type-of-an-extension" class="hash-link" aria-label="Direct link to A sink type of an extension" title="Direct link to A sink type of an extension" translate="no">​</a></h3>
+<p>A sink type is a part of an extension, as a behavior is. Make a module with a
+sink type, and build osapi with it:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi extension create </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> acme.relay </span><span class="token parameter variable" style="color:#6b5cff">--kind</span><span class="token plain"> sink </span><span class="token parameter variable" style="color:#6b5cff">--module</span><span class="token plain"> example.com/acme/osapi-relay </span><span class="token parameter variable" style="color:#6b5cff">--json</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token builtin class-name" style="color:#00d5ff">cd</span><span class="token plain"> acme-relay </span><span class="token operator" style="color:#8a8a8a">&amp;&amp;</span><span class="token plain"> go </span><span class="token builtin class-name" style="color:#00d5ff">test</span><span class="token plain"> ./</span><span class="token punctuation" style="color:#8a8a8a">..</span><span class="token plain">.</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">go tool osapi xbuild </span><span class="token parameter variable" style="color:#6b5cff">--with</span><span class="token plain"> example.com/acme/osapi-relay</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">. </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> bin/osapi </span><span class="token parameter variable" style="color:#6b5cff">--json</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">bin/osapi extension get </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> acme.relay </span><span class="token parameter variable" style="color:#6b5cff">--json</span><br></div></code></pre></div></div>
+<p>The type has a name, the struct of its <code>config</code> block, a check of the block, and
+the function that opens a sink of it. The <code>osapi-extension</code> skill has the steps.
+A sink with <code>type: acme.relay</code> then uses it. osapi gives the sink its consumer,
+its retries, its status, its spans and its metrics, as for a built-in type.
+<code>osapi sdk get --name sink --json</code> gives each name of the package of the kit.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="each-sink-is-a-reconciler">Each sink is a reconciler<a href="#each-sink-is-a-reconciler" class="hash-link" aria-label="Direct link to Each sink is a reconciler" title="Direct link to Each sink is a reconciler" translate="no">​</a></h3>
+<p>Each sink is a reconciler of the controller, <code>audit-sink-&lt;name&gt;</code>, in each
+controller. Each 10 seconds, it makes the consumer of the sink again when it is
+gone, and reports the error of the last try of a delivery. Thus the Reconcilers
+page and <code>osapi client reconciler get --name audit-sink-siem</code> show each sink
+with its last run, its last error and its retries. The reconciler has no pause,
+because the delivery would continue.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-status-of-each-sink">The status of each sink<a href="#the-status-of-each-sink" class="hash-link" aria-label="Direct link to The status of each sink" title="Direct link to The status of each sink" translate="no">​</a></h3>
+<p><code>osapi client audit sink list</code> shows each sink: where it sends, its reconciler,
+its position (the <code>seq</code> of the last entry that it took), its backlog, and its
+last delivery and its last error. The audit page links the reconciler of each
+sink to its page. The audit page of the UI shows the same fields under the
+table. Each controller answers the same status, because the position and the
+backlog come from the consumer, and the controller that delivers writes the rest
+to the state bucket.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client audit sink list </span><span class="token parameter variable" style="color:#6b5cff">--json</span><br></div></code></pre></div></div>
+<p>Refer to <a class="" href="/osapi/sidebar/usage/cli/client/audit/sink/list">sink list</a> for the output.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-a-sink-sends">What a sink sends<a href="#what-a-sink-sends" class="hash-link" aria-label="Direct link to What a sink sends" title="Direct link to What a sink sends" translate="no">​</a></h3>
+<p>The metrics of the controller measure what each sink sends, each with the labels
+<code>osapi_audit_sink</code> and <code>osapi_audit_sink_type</code>:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Metric</th><th>Is</th></tr></thead><tbody><tr><td><code>osapi_audit_sink_entries_total</code></td><td>the entries that the sink took</td></tr><tr><td><code>osapi_audit_sink_bytes_total</code></td><td>the bytes of those entries, as JSON</td></tr><tr><td><code>osapi_audit_sink_batches_total</code></td><td>the batches that the sink took</td></tr><tr><td><code>osapi_audit_sink_failures_total</code></td><td>each try of a delivery that failed</td></tr><tr><td><code>osapi_audit_sink_retries_total</code></td><td>each try of a batch after its first try</td></tr><tr><td><code>osapi_audit_sink_delivery_seconds</code></td><td>the time of each try, as a histogram</td></tr><tr><td><code>osapi_audit_sink_backlog</code></td><td>the entries that the sink did not take yet</td></tr><tr><td><code>osapi_audit_sink_last_delivery_timestamp_seconds</code></td><td>the time of the last delivery that the sink took, in Unix seconds</td></tr></tbody></table>
+<p>The bytes are of the entries as JSON, so the count is the same for each type of
+sink. An alert on <code>time() - osapi_audit_sink_last_delivery_timestamp_seconds</code>
+finds a sink that stopped.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="audit-and-spans">Audit and spans<a href="#audit-and-spans" class="hash-link" aria-label="Direct link to Audit and spans" title="Direct link to Audit and spans" translate="no">​</a></h3>
+<p>Each try of a delivery is a span, <code>audit.sink.deliver</code>, with the sink, its type,
+the number of entries, the first and the last <code>seq</code>, the attempt, and
+<code>osapi.audit.sink.result</code>, <code>delivered</code> or <code>failed</code>. A batch that the filter
+leaves empty sends nothing and has no span. No span attribute and no metric
+label has a secret, the query of a URL or the content of an entry, and a test
+checks it. A delivery writes no audit entry: it changes no state of osapi, and
+each entry of a delivery would be a new entry to deliver. The make and the
+delete of the consumer of a sink write <code>audit_sink.create</code> and
+<code>audit_sink.delete</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="retention">Retention<a href="#retention" class="hash-link" aria-label="Direct link to Retention" title="Direct link to Retention" translate="no">​</a></h2>
 <p>osapi stores audit entries in a NATS JetStream stream, with retention settings
 that you can set. When entries are older than <code>max_age</code>, or when the stream is
@@ -326,9 +785,9 @@ permission of each method.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
 <ul>
 <li class=""><a class="" href="/osapi/sidebar/usage/cli/client/audit">CLI Reference</a>: audit commands (list,
-get, export)</li>
+get, export, sink list)</li>
 <li class=""><a class="" href="/osapi/gen/api/audit-log-api-audit">API Reference</a>: REST API documentation</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a>: full configuration reference</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/add-a-gohai-extension"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Add a gohai extension</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#what-the-request-asked-for" class="table-of-contents__link toc-highlight">What the request asked for</a></li><li><a href="#the-chain-of-the-job" class="table-of-contents__link toc-highlight">The chain of the job</a></li><li><a href="#changes-that-do-not-go-through-the-api" class="table-of-contents__link toc-highlight">Changes that do not go through the API</a></li></ul></li><li><a href="#viewing-audit-logs" class="table-of-contents__link toc-highlight">Viewing audit logs</a></li><li><a href="#export" class="table-of-contents__link toc-highlight">Export</a></li><li><a href="#retention" class="table-of-contents__link toc-highlight">Retention</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/add-a-gohai-extension"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Add a gohai extension</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#what-the-request-asked-for" class="table-of-contents__link toc-highlight">What the request asked for</a></li><li><a href="#the-chain-of-the-job" class="table-of-contents__link toc-highlight">The chain of the job</a></li><li><a href="#changes-that-do-not-go-through-the-api" class="table-of-contents__link toc-highlight">Changes that do not go through the API</a></li></ul></li><li><a href="#viewing-audit-logs" class="table-of-contents__link toc-highlight">Viewing audit logs</a></li><li><a href="#export" class="table-of-contents__link toc-highlight">Export</a></li><li><a href="#sinks" class="table-of-contents__link toc-highlight">Sinks</a><ul><li><a href="#how-a-sink-gets-the-log" class="table-of-contents__link toc-highlight">How a sink gets the log</a></li><li><a href="#a-sink-type-of-an-extension" class="table-of-contents__link toc-highlight">A sink type of an extension</a></li><li><a href="#each-sink-is-a-reconciler" class="table-of-contents__link toc-highlight">Each sink is a reconciler</a></li><li><a href="#the-status-of-each-sink" class="table-of-contents__link toc-highlight">The status of each sink</a></li><li><a href="#what-a-sink-sends" class="table-of-contents__link toc-highlight">What a sink sends</a></li><li><a href="#audit-and-spans" class="table-of-contents__link toc-highlight">Audit and spans</a></li></ul></li><li><a href="#retention" class="table-of-contents__link toc-highlight">Retention</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Audit | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/audit"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Audit | OSAPI"><meta data-rh="true" name="description" content="c.Audit calls the API&#x27;s Audit group. Audit log endpoints for viewing API"><meta data-rh="true" property="og:description" content="c.Audit calls the API&#x27;s Audit group. Audit log endpoints for viewing API"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/audit" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Audit","item":"https://osapi-io.github.io/osapi/sidebar/sdk/audit/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.596005f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.cd9c5a14.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -44,7 +44,13 @@ activity.</p>
 
 
 
-<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx, params)</code></a></td><td><code>*Response[ListAuditResponse]</code></td><td><code>audit:read</code></td><td>List audit log entries.</td></tr><tr><td><a href="#export" class=""><code>Export(ctx, params)</code></a></td><td><code>*Response[ExportAuditResponse]</code></td><td><code>audit:read</code></td><td>Export the audit log, a page at a time.</td></tr><tr><td><a href="#get" class=""><code>Get(ctx, id)</code></a></td><td><code>*Response[AuditEntryResponse]</code></td><td><code>audit:read</code></td><td>Get a single audit log entry.</td></tr></tbody></table>
+
+
+
+
+
+
+<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx, params)</code></a></td><td><code>*Response[ListAuditResponse]</code></td><td><code>audit:read</code></td><td>List audit log entries.</td></tr><tr><td><a href="#export" class=""><code>Export(ctx, params)</code></a></td><td><code>*Response[ExportAuditResponse]</code></td><td><code>audit:read</code></td><td>Export the audit log, a page at a time.</td></tr><tr><td><a href="#sinks" class=""><code>Sinks(ctx)</code></a></td><td><code>*Response[SinksResponse]</code></td><td><code>audit:read</code></td><td>List the sinks of the audit log.</td></tr><tr><td><a href="#get" class=""><code>Get(ctx, id)</code></a></td><td><code>*Response[AuditEntryResponse]</code></td><td><code>audit:read</code></td><td>Get a single audit log entry.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="list">List<a href="#list" class="hash-link" aria-label="Direct link to List" title="Direct link to List" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">AuditService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">List</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	params AuditListParams</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">ListAuditResponse</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>List audit log entries.</p>
@@ -86,6 +92,17 @@ are only their length and their SHA-256.</p>
 <p>Export the audit log, a page at a time, with --limit 100,
 <code>go run audit.go export-2</code>:</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Audit</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Export</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">AuditExportParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain">Limit</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">100</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sinks">Sinks<a href="#sinks" class="hash-link" aria-label="Direct link to Sinks" title="Direct link to Sinks" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">AuditService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Sinks</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">SinksResponse</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the sinks of the audit log.</p>
+<p>Returns each sink of controller.audit.sinks, in the order of the config, with
+its position in the audit stream, its backlog, its last delivery and its last
+error. The position and the backlog come from the consumer of the sink, so each
+controller answers the same state.</p>
+<p>It sends <code>GET /api/audit/sinks</code>, and needs the permission <code>audit:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>List the sinks of the audit log, <code>go run audit.go sinks</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Audit</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Sinks</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="get">Get<a href="#get" class="hash-link" aria-label="Direct link to Get" title="Direct link to Get" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">AuditService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Get</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	id </span><span class="token builtin" style="color:#ff00ff">string</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">AuditEntryResponse</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>Get a single audit log entry.</p>
@@ -260,6 +277,63 @@ docker create are only their length and their SHA-256.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host that answered the job, or the host of the key that a request with no job wrote.</td></tr><tr><td><code>Steps</code></td><td><code>[]Step</code></td><td>The calls, in the order that the method made them.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="auditsink">AuditSink<a href="#auditsink" class="hash-link" aria-label="Direct link to AuditSink" title="Direct link to AuditSink" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Backlog</code></td><td><code>int</code></td><td>The entries of the audit stream that the sink did not take yet.</td></tr><tr><td><code>DeliveredAt</code></td><td><code>time.Time</code></td><td>When the sink took its last delivery. Absent before its first.</td></tr><tr><td><code>Destination</code></td><td><code>string</code></td><td>Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>The error of the last delivery to the sink that failed. Absent when none failed.</td></tr><tr><td><code>ErrorAt</code></td><td><code>time.Time</code></td><td>When the last delivery to the sink failed. Absent when none failed.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the sink, from controller.audit.sinks.</td></tr><tr><td><code>Position</code></td><td><code>int</code></td><td>The seq of the last entry of the audit stream that the sink took, 0 before its first.</td></tr><tr><td><code>Reconciler</code></td><td><code>string</code></td><td>The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop.</name></td></tr><tr><td><code>Type</code></td><td><code>string</code></td><td>The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="exportauditresponse">ExportAuditResponse<a href="#exportauditresponse" class="hash-link" aria-label="Direct link to ExportAuditResponse" title="Direct link to ExportAuditResponse" translate="no">​</a></h3>
 
 
@@ -319,6 +393,28 @@ docker create are only their length and their SHA-256.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Items</code></td><td><code>[]AuditEntry</code></td><td>The audit entries for this page.</td></tr><tr><td><code>Reads</code></td><td><code>int</code></td><td>The number of GET requests that match each filter but writes. With writes set, the list does not have them.</td></tr><tr><td><code>ResultCounts</code></td><td><code>map[string]int</code></td><td>The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items.</td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of audit entries that match each filter.</td></tr><tr><td><code>Writes</code></td><td><code>int</code></td><td>The number of requests that change something (each method but GET) that match each filter but writes.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sinksresponse">SinksResponse<a href="#sinksresponse" class="hash-link" aria-label="Direct link to SinksResponse" title="Direct link to SinksResponse" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Items</code></td><td><code>[]AuditSink</code></td><td>Each sink of controller.audit.sinks, in the order of the config.</td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of sinks.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="step">Step<a href="#step" class="hash-link" aria-label="Direct link to Step" title="Direct link to Step" translate="no">​</a></h3>
 
 
@@ -378,6 +474,6 @@ docker create are only their length and their SHA-256.</p>
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Behavior</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Changed</code></td><td><code>bool</code></td><td></td></tr><tr><td><code>DurationMS</code></td><td><code>int64</code></td><td></td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Method</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Requester</code></td><td><code>string</code></td><td></td></tr><tr><td><code>Root</code></td><td><code>bool</code></td><td></td></tr><tr><td><code>Steps</code></td><td><code>[]Step</code></td><td></td></tr><tr><td><code>Target</code></td><td><code>string</code></td><td></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/audit.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/audit.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/hardware/memory"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Memory</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/admission"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Admission</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#export" class="table-of-contents__link toc-highlight">Export</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#auditentry" class="table-of-contents__link toc-highlight">AuditEntry</a></li><li><a href="#auditentryresponse" class="table-of-contents__link toc-highlight">AuditEntryResponse</a></li><li><a href="#auditentrystepsitem" class="table-of-contents__link toc-highlight">AuditEntryStepsItem</a></li><li><a href="#exportauditresponse" class="table-of-contents__link toc-highlight">ExportAuditResponse</a></li><li><a href="#listauditresponse" class="table-of-contents__link toc-highlight">ListAuditResponse</a></li><li><a href="#step" class="table-of-contents__link toc-highlight">Step</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/hardware/memory"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Memory</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/admission"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Admission</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#export" class="table-of-contents__link toc-highlight">Export</a></li><li><a href="#sinks" class="table-of-contents__link toc-highlight">Sinks</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#auditentry" class="table-of-contents__link toc-highlight">AuditEntry</a></li><li><a href="#auditentryresponse" class="table-of-contents__link toc-highlight">AuditEntryResponse</a></li><li><a href="#auditentrystepsitem" class="table-of-contents__link toc-highlight">AuditEntryStepsItem</a></li><li><a href="#auditsink" class="table-of-contents__link toc-highlight">AuditSink</a></li><li><a href="#exportauditresponse" class="table-of-contents__link toc-highlight">ExportAuditResponse</a></li><li><a href="#listauditresponse" class="table-of-contents__link toc-highlight">ListAuditResponse</a></li><li><a href="#sinksresponse" class="table-of-contents__link toc-highlight">SinksResponse</a></li><li><a href="#step" class="table-of-contents__link toc-highlight">Step</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

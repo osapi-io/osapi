@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Command DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Command DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a local group: a command that runs in the CLI and calls no API."><meta data-rh="true" property="og:description" content="Each part of a local group: a command that runs in the CLI and calls no API."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Command DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/command"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.596005f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.cd9c5a14.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -527,7 +527,7 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 <p>ConditionType is a node or process condition that the agent evaluates, one of
 its Values. Values: MemoryPressure, HighLoad, DiskPressure, DrainStuck,
 ConsumersUnavailable, ProcessMemoryPressure, ProcessHighCPU, KeyMismatch,
-FactsIncomplete.</p>
+FactsIncomplete, AuditSinkBehind.</p>
 <p>Use: A field that takes one of these values: types.ConditionType with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
@@ -558,7 +558,7 @@ validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a na
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesextensionkind"><code>types.ExtensionKind</code><a href="#typesextensionkind" class="hash-link" aria-label="Direct link to typesextensionkind" title="Direct link to typesextensionkind" translate="no">​</a></h3>
 <p>ExtensionKind is the kind of an extension: a gohai collector, or a part of
-osapi. Values: collector, behavior, endpoint, reconciler.</p>
+osapi. Values: collector, behavior, endpoint, reconciler, sink.</p>
 <p>Use: A field that takes one of these values: types.ExtensionKind with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
