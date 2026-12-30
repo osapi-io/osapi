@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Log | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/logs/log"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Log | OSAPI"><meta data-rh="true" name="description" content="c.Log calls the API&#x27;s Log group. The entries of the systemd journal."><meta data-rh="true" property="og:description" content="c.Log calls the API&#x27;s Log group. The entries of the systemd journal."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/logs/log"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/logs/log" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/logs/log" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Log","item":"https://osapi-io.github.io/osapi/sidebar/sdk/logs/log"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ad3a9d7e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.27ebe5a0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.91d1651d.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.bc06a664.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -38,8 +38,10 @@
 <p>Runs journalctl --output=json --reverse: the newest 1001 entries, newest first,
 of one unit when unit says, since a time when since says, and at a priority or
 above when priority says. The limit keeps the newest of them, 100 when it is not
-set. A priority is its name, such as err or info. The hand-written log domain
-read the Debian family only; this reads each Linux host that has journald.</p>
+set. A priority is its name, such as err or info. For a unit of osapi on systemd
+245 or later, it also reads the namespace osapi of the journal, where the
+components of osapi log. The hand-written log domain read the Debian family
+only; this reads each Linux host that has journald.</p>
 <p>It sends <code>GET /api/node/{hostname}/log</code>, and needs the permission <code>log:read</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>
 <p>The newest entries, <code>go run log.go list</code>:</p>

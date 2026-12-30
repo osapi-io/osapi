@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent lifecycle | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent lifecycle | OSAPI"><meta data-rh="true" name="description" content="osapi agents report node conditions that compare values with limits. You can"><meta data-rh="true" property="og:description" content="osapi agents report node conditions that compare values with limits. You can"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent lifecycle","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ad3a9d7e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.27ebe5a0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.91d1651d.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.bc06a664.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -64,7 +64,12 @@ is wrong. The operator does not need to read the raw metrics.</p>
 
 
 
-<table><thead><tr><th>Condition</th><th>Default Threshold</th><th>Data Source</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>Memory used &gt; 90%</td><td>Heartbeat memory</td></tr><tr><td><code>HighLoad</code></td><td>Load1 &gt; 2x CPU count</td><td>Heartbeat load</td></tr><tr><td><code>DiskPressure</code></td><td>Any disk &gt; 90% used</td><td>Heartbeat disk</td></tr><tr><td><code>DrainStuck</code></td><td>A drain waits for its consumers &gt; 1m</td><td>Drain</td></tr><tr><td><code>ConsumersUnavailable</code></td><td>A job consumer cannot be made or bound</td><td>Job consumers</td></tr><tr><td><code>KeyMismatch</code></td><td>The agent&#x27;s keys are not the admitted keys</td><td>The controller</td></tr><tr><td><code>FactsIncomplete</code></td><td>A gohai extension has no full fact</td><td>Facts</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Condition</th><th>Default Threshold</th><th>Data Source</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>Memory used &gt; 90%</td><td>Heartbeat memory</td></tr><tr><td><code>HighLoad</code></td><td>Load1 &gt; 2x CPU count</td><td>Heartbeat load</td></tr><tr><td><code>DiskPressure</code></td><td>Any disk &gt; 90% used</td><td>Heartbeat disk</td></tr><tr><td><code>DrainStuck</code></td><td>A drain waits for its consumers &gt; 1m</td><td>Drain</td></tr><tr><td><code>ConsumersUnavailable</code></td><td>A job consumer cannot be made or bound</td><td>Job consumers</td></tr><tr><td><code>KeyMismatch</code></td><td>The agent&#x27;s keys are not the admitted keys</td><td>The controller</td></tr><tr><td><code>FactsIncomplete</code></td><td>A gohai extension has no full fact</td><td>Facts</td></tr><tr><td><code>LimitsDiffer</code></td><td>systemd does not apply a limit as set</td><td>The install</td></tr></tbody></table>
 <p>The agent evaluates each condition at each heartbeat, and keeps:</p>
 <ul>
 <li class=""><strong>Reason</strong>: an explanation for a person, for example &quot;memory 94% used,
@@ -87,6 +92,14 @@ for a read can give a partial or a failed fact, because the agent runs gohai as
 the user <code>osapi</code>.
 <a class="" href="/osapi/sidebar/features/node/system-facts#facts-of-gohai-extensions">Facts of gohai extensions</a>
 tells which facts the agent keeps.</p>
+<p><code>LimitsDiffer</code> holds while a resource limit of the unit of the agent, or of
+<code>osapi-work.slice</code>, is not as its map sets it. After the restart, the install
+reads each limit back with <code>systemctl show</code>. A limit differs when systemd reads
+another value back, when the systemd of the host does not have the directive, or
+when the host has no cgroup controller for it. The condition also holds while a
+map sets a directive on a host with no systemd. The reason names each one. The
+controller and NATS report the same condition for their own units
+(<a class="" href="/osapi/sidebar/operate/limits">Limit the resources</a>).</p>
 <p><code>KeyMismatch</code> is the one condition that the controller sets, not the agent. It
 holds while the fingerprint of the keys that the agent reports is not the
 fingerprint that the controller admitted for its machine, for example after the
