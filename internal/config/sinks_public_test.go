@@ -27,6 +27,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	// The built-in sink types, which the check of a sink reads.
@@ -411,6 +412,56 @@ func (s *SinksPublicTestSuite) TestSinkKeys() {
 			s.Require().True(ok)
 			s.Contains(k.Doc, tt.want)
 			s.Empty(k.Env)
+		})
+	}
+}
+
+func (s *SinksPublicTestSuite) TestSinkTypeKeys() {
+	tests := []struct {
+		name string
+		typ  string
+		key  string
+		want config.Key
+	}{
+		{
+			name: "when a key is required it has its rules and its doc, by its name in the block",
+			typ:  "webhook",
+			key:  "url",
+			want: config.Key{
+				Name:     "url",
+				Type:     "string",
+				Validate: "required,http_url",
+				Doc:      "The HTTPS URL that the webhook posts each batch to.",
+			},
+		},
+		{
+			name: "when a key is a switch its default is false",
+			typ:  "syslog",
+			key:  "tls.enabled",
+			want: config.Key{
+				Name:    "tls.enabled",
+				Type:    "bool",
+				Default: false,
+				Doc:     "Connect with TLS. A URL that starts with https:// uses TLS without it.",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			t, err := sink.TypeOf(tt.typ)
+			s.Require().NoError(err)
+			for _, k := range config.SinkTypeKeys(t) {
+				if k.Name == tt.key {
+					s.Equal(tt.want, config.Key{
+						Name: k.Name, Type: k.Type, Default: k.Default,
+						Validate: k.Validate, Doc: k.Doc, Env: k.Env,
+					})
+
+					return
+				}
+			}
+			s.Failf("no key", "%s has no key %s", tt.typ, tt.key)
 		})
 	}
 }

@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
@@ -73,6 +74,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/sinkdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
@@ -204,6 +206,7 @@ func init() {
 	command.Provide(behaviordsl.Group, behaviorDSLDeps)
 	command.Provide(chain.Group, chainDeps)
 	command.Provide(reconcilerdsl.Group, reconcilerDSLDeps)
+	command.Provide(sinkdsl.Group, sinkDSLDeps)
 	command.Provide(clidocs.Group, func() clidocs.Deps {
 		return clidocs.Deps{
 			Root:   rootCmd,
@@ -411,6 +414,16 @@ func reconcilerDSLDeps() reconcilerdsl.Deps {
 		Validate:    reconciler.Validate,
 		Spec:        func() guide.Spec { return reconciler.Spec },
 		Dir:         ".",
+	}
+}
+
+// sinkDSLDeps is what the sinkdsl commands use.
+func sinkDSLDeps() sinkdsl.Deps {
+	return sinkdsl.Deps{
+		Types:    sink.Types,
+		Keys:     config.SinkTypeKeys,
+		Validate: sink.Validate,
+		Spec:     func() guide.Spec { return sink.Spec },
 	}
 }
 

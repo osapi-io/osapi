@@ -60,9 +60,9 @@ The rules:
   secret that is a reference. The waits of the delivery, controller.audit.wait,
   timeout and retry_min, are above 0, and retry_max is not below retry_min. Fix:
   Correct the sink or the key that the message names. osapi config get --key
-  controller.audit.sinks describes a sink and the config block of each type. Put
-  a secret of a sink in a vault with osapi client secret create, and give its
-  reference.
+  controller.audit.sinks describes a sink, and osapi dsl sink get --name
+  &lt;type&gt; describes the config block of its type. Put a secret of a sink in
+  a vault with osapi client secret create, and give its reference.
 - `reference`: Each reference, secret://&lt;vault&gt;/&lt;key&gt;, is in a
   secret field that can take one, and names a vault of controller.secrets.vaults
   and a key of 1 to 128 letters, digits, - or _. A NATS password cannot be a

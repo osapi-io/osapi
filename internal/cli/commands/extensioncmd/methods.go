@@ -96,11 +96,6 @@ func Get(
 		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
 	case types.ExtensionEndpoint:
 		out.Powers = groupPowers(endpoint.Lookup(it.Name))
-	case types.ExtensionSink:
-		// A sink type has no DSL command: the config of a sink describes it.
-		out.More = append(out.More, Step{Step: "osapi config get --key controller.audit.sinks"})
-
-		return out, nil
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 

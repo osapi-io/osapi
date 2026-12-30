@@ -311,11 +311,38 @@ func (s *SinkPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			var got []string
 			for _, p := range sink.Validate(tt.typ) {
+				s.Equal(tt.typ.Name, p.Type)
 				s.NotEmpty(p.Message)
-				s.NotEmpty(p.Fix)
+				s.Equal(sink.Checks.Fix(p.Rule), p.Fix)
 				got = append(got, p.Rule)
 			}
 			s.Equal(tt.want, got)
+		})
+	}
+}
+
+// TestChecks: each rule has a check with what it requires and its fix, and
+// each check has a rule that a row of TestValidate triggers.
+func (s *SinkPublicTestSuite) TestChecks() {
+	tests := []struct {
+		name  string
+		rules []string
+	}{
+		{
+			name:  "when the checks are read, each rule has one",
+			rules: []string{sink.RuleName, sink.RuleDoc, sink.RuleOpen, sink.RuleConfig},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := make([]string, 0, len(sink.Checks))
+			for _, c := range sink.Checks {
+				got = append(got, c.Rule)
+				s.NotEmpty(c.Requires)
+				s.NotEmpty(c.Fix)
+			}
+			s.ElementsMatch(tc.rules, got)
 		})
 	}
 }
