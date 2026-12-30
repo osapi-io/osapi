@@ -144,12 +144,12 @@ var programNeeds = map[string][]Rule{
 		{Access: Network, Target: "udp"},
 		{Access: Network, Target: "unix"},
 	},
-	"df": {{Access: Statfs, Target: "/"}},
-	// ethtool asks the kernel with an ioctl on an inet datagram socket when
-	// its netlink does not have the request.
-	"ethtool":    {{Access: Network, Target: "udp"}},
+	"df":         {{Access: Statfs, Target: "/"}},
 	"dpkg":       {{Access: Read, Target: "/etc/dpkg"}},
 	"dpkg-query": {{Access: Read, Target: "/var/lib/dpkg"}},
+	// ethtool asks the kernel with an ioctl on an inet datagram socket when
+	// its netlink does not have the request.
+	"ethtool": {{Access: Network, Target: "udp"}},
 	// getent asks systemd for the users and the groups that it makes.
 	"getent":      {{Access: Connect, Target: "/run/systemd/userdb"}},
 	"hostnamectl": {{Access: Bus, Target: "org.freedesktop.hostname1"}},
