@@ -74,6 +74,7 @@ type Heartbeat struct {
 	binarySHA256    string
 	limits          func() ([]job.Limit, error)
 	unapplied       []string
+	nearPercent     int
 	prevLimits      []job.Condition
 	// registered is true after the first registration that NATS took.
 	registered bool
@@ -143,6 +144,9 @@ type Options struct {
 	// set a directive on a host with no systemd, as limits.Unapplied gives
 	// them.
 	Unapplied []string
+	// NearPercent is the percent of MemoryHigh or MemoryMax of the unit at
+	// which the RSS of the process sets LimitsNear, or 0 for no check.
+	NearPercent int
 }
 
 // deregisterTimeout is the longest wait for the delete of the registration
@@ -175,6 +179,7 @@ func New(
 		binarySHA256:    opts.BinarySHA256,
 		limits:          opts.Limits,
 		unapplied:       opts.Unapplied,
+		nearPercent:     opts.NearPercent,
 	}
 }
 
@@ -223,8 +228,13 @@ func (h *Heartbeat) Write(
 		var err error
 		reg.Limits, err = h.limits()
 		c := limits.Condition(reg.Limits, err, h.unapplied, h.prevLimits)
-		h.prevLimits = []job.Condition{c}
-		reg.Conditions = append(reg.Conditions, c)
+		var rss int64
+		if reg.Process != nil {
+			rss = reg.Process.RSSBytes
+		}
+		near := limits.Near(reg.Limits, rss, h.nearPercent, nil, 0, h.prevLimits)
+		h.prevLimits = []job.Condition{c, near}
+		reg.Conditions = append(reg.Conditions, c, near)
 	}
 
 	data, err := heartbeatMarshalFn(reg)

@@ -188,6 +188,10 @@ type Agent struct {
 	// incompleteFacts is the reason of the FactsIncomplete condition: each
 	// gohai extension that the last facts do not have in full, or "".
 	incompleteFacts atomic.Pointer[string]
+	// cachedCgroup holds the cgroup facts of the last facts, which the
+	// registration reports for the limits of the host, or nil on a host
+	// with no cgroups.
+	cachedCgroup atomic.Pointer[job.Cgroup]
 
 	// lifecycleMu guards state and the consumer context below. A transition is
 	// a state change and a consumer start or stop together, so the two must be

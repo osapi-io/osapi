@@ -285,6 +285,8 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `KeyStored`         | `bool`                       | Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement.                                                                                                                                                                              |
 | `LabelOwners`       | `map[string]LabelOwner`      | The owner of each label of labels: file, a key that the stored Cluster spec declares for the host of the agent, which osapi cluster apply changes, or hand, a key that a person sets with osapi client agent config update. Absent when the controller cannot read the spec.                                                                                                                               |
 | `Labels`            | `map[string]string`          | The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. |
+| `LimitConditions`   | `[]LimitCondition`           | The conditions of the resource limits that hold now on the host: LimitsDiffer and LimitsNear of the agent and of each controller and NATS server on it. The Limits chip of the Agents page lists each host that has one.                                                                                                                                                                                   |
+| `Limits`            | `HostLimits`                 |                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `LoadAverage`       | `LoadAverageResponse`        | The system load averages for 1, 5, and 15 minutes.                                                                                                                                                                                                                                                                                                                                                         |
 | `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                                                                                                                                                                                                          |
 | `Memory`            | `MemoryResponse`             | Memory usage information.                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -340,7 +342,7 @@ A condition that an agent or a component evaluates.
 A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 `ConsumersUnavailable`, `ProcessMemoryPressure`, `ProcessHighCPU`,
 `KeyMismatch`, `FactsIncomplete`, `AuditSinkBehind`, `LimitsDiffer`,
-`AuditBehind`, `VaultUnreachable`.
+`AuditBehind`, `VaultUnreachable`, `LimitsNear`.
 
 ### CryptoAlgorithm
 
@@ -433,6 +435,27 @@ A `string`, one of `off`, `on`, `only`.
 | `Items`      | `[]FactKeyEntry` | Available fact keys for @fact. references. |
 | `TotalItems` | `int`            | Total number of fact keys.                 |
 
+### HostLimits
+
+| Field            | Type               | Description                                                                                                                                                                                             |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Applies`        | `bool`             | Whether systemd and cgroups limit the components of the host. False on a host with no cgroups and no systemd, such as macOS.                                                                            |
+| `CgroupVersion`  | `string`           | The cgroup version of the host: v1, v2 or hybrid.                                                                                                                                                       |
+| `Directives`     | `[]LimitDirective` | Each resource directive of each component on the host, as the install wrote it and as systemd read it back.                                                                                             |
+| `Pressure`       | `[]HostPressure`   | The pressure stall information (PSI) of the host, for each resource. Absent on a kernel with no PSI.                                                                                                    |
+| `Reason`         | `string`           | Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd. On a systemd host with no cgroup facts, why no_effect, the slice and the pressure are absent. |
+| `Slice`          | `SliceUse`         |                                                                                                                                                                                                         |
+| `SystemdVersion` | `int`              | The version of systemd of the host.                                                                                                                                                                     |
+
+### HostPressure
+
+| Field       | Type      | Description                                                                                                                 |
+| ----------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `FullAvg60` | `float64` | The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU. |
+| `Resource`  | `string`  | The resource: cpu, memory or io.                                                                                            |
+| `SomeAvg10` | `float64` | The percent of the last 10 seconds in which at least one task stalled on the resource.                                      |
+| `SomeAvg60` | `float64` | The percent of the last 60 seconds in which at least one task stalled on the resource.                                      |
+
 ### JoinResponse
 
 | Field                 | Type     | Description                                                                                                        |
@@ -446,6 +469,26 @@ Cluster spec is the record: a key that the spec declares for the host of the
 agent is of the cluster file, and each other key is of a person.
 
 A `string`, one of `file`, `hand`.
+
+### LimitCondition
+
+| Field       | Type            | Description                                                      |
+| ----------- | --------------- | ---------------------------------------------------------------- |
+| `Component` | `string`        | The component that has the condition: agent, controller or nats. |
+| `Reason`    | `string`        | Why the condition holds, as the component reports it.            |
+| `Type`      | `ConditionType` | A condition that an agent or a component evaluates.              |
+
+### LimitDirective
+
+| Field       | Type     | Description                                                                                                                                                          |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Component` | `string` | The component of the unit: agent, broker, controller or nats.                                                                                                        |
+| `Differs`   | `string` | Why systemd does not apply the value as set, such as the host has no memory controller.                                                                              |
+| `Directive` | `string` | The resource directive of systemd.                                                                                                                                   |
+| `NoEffect`  | `string` | Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost. |
+| `Read`      | `string` | The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive.                                          |
+| `Set`       | `string` | The value in the unit.                                                                                                                                               |
+| `Unit`      | `string` | The unit, such as osapi-nats.service, or osapi-work.slice for the broker.                                                                                            |
 
 ### ListAgentsResponse
 
@@ -532,6 +575,18 @@ A network routing table entry.
 | `Interface`   | `string` | Network interface name.        |
 | `Mask`        | `string` | Network mask in CIDR notation. |
 | `Metric`      | `int`    | Route metric.                  |
+
+### SliceUse
+
+| Field           | Type      | Description                                                            |
+| --------------- | --------- | ---------------------------------------------------------------------- |
+| `CPUSeconds`    | `float64` | The CPU time of the slice since it started, in seconds.                |
+| `IoReadBytes`   | `int`     | The bytes that the slice read, on all disks.                           |
+| `IoWriteBytes`  | `int`     | The bytes that the slice wrote, on all disks.                          |
+| `MemoryCurrent` | `int`     | The memory of the slice now, in bytes.                                 |
+| `MemoryPeak`    | `int`     | The most memory of the slice since it started, in bytes.               |
+| `Name`          | `string`  | The slice.                                                             |
+| `Tasks`         | `int`     | The tasks of the slice now. Absent when the pids controller is not on. |
 
 ### SumStatus
 

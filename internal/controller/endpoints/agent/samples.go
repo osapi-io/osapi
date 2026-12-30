@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -110,6 +111,42 @@ var (
 		PendingChanges: new(0),
 	}
 
+	// sampleGet is web-01 as agent get gives it, with the limits of its
+	// host, which the list leaves out.
+	sampleGet = func() Info {
+		i := sampleWeb01
+		i.Limits = &sampleLimits
+
+		return i
+	}()
+	sampleLimits = limits.Host{
+		Applies: true, CgroupVersion: "v2", SystemdVersion: 255,
+		Directives: []limits.Directive{
+			{
+				Component: "agent", Unit: "osapi-agent.service", Directive: "MemoryHigh",
+				Set: "512M", Read: "536870912",
+			},
+			{
+				Component: "nats", Unit: "osapi-nats.service", Directive: "IOWeight",
+				Set: "200", Read: "200",
+				NoEffect: "vda has the scheduler mq-deadline: IOWeight needs BFQ or io.cost",
+			},
+			{
+				Component: "broker", Unit: "osapi-work.slice", Directive: "TasksMax",
+				Set: "512", Read: "512",
+			},
+		},
+		Slice: &limits.SliceUse{
+			Name: "osapi.slice", MemoryCurrent: new(uint64(734003200)),
+			MemoryPeak: new(uint64(1073741824)), Tasks: new(uint64(37)), CPUSeconds: new(5120.5),
+			IOReadBytes: 10485760, IOWriteBytes: 524288000,
+		},
+		Pressure: []limits.Pressure{
+			{Resource: "cpu", SomeAvg10: 1.5, SomeAvg60: 0.8},
+			{Resource: "memory", SomeAvg10: 0.5, SomeAvg60: 0.2, FullAvg60: new(0.1)},
+			{Resource: "io", SomeAvg10: 2.1, SomeAvg60: 1.4, FullAvg60: new(0.9)},
+		},
+	}
 	sampleList = ListAgentsResponse{Items: []Info{sampleWeb01, sampleDB01}, TotalItems: 2}
 )
 

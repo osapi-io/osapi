@@ -34,6 +34,7 @@ import { TLSListeners } from "@/components/domain/tls-section";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
 import { ExtensionTable } from "@/components/domain/extension-table";
+import { LimitsSection } from "@/components/domain/limits-section";
 import { RolloutOf } from "@/components/domain/rollout-of";
 
 /**
@@ -41,7 +42,8 @@ import { RolloutOf } from "@/components/domain/rollout-of";
  * osapi client agent get prints it, in tabs: its fields with its
  * extensions, its network and the fact of each gohai extension, each field
  * with its type when the catalog has it; its timeline, from
- * GET /api/timeline; its conditions; and the JSON of the answer.
+ * GET /api/timeline; its conditions; and the JSON of the answer. The
+ * Overview has the limits of the host after the extensions.
  * Drain and Undrain are labeled buttons, for a role that may call them.
  */
 export function AgentPage() {
@@ -337,6 +339,8 @@ function Overview({ agent }: { agent: AgentInfo }) {
           <ExtensionTable rows={agent.extensions} />
         </section>
       ) : null}
+
+      {agent.limits && <LimitsSection limits={agent.limits} />}
 
       {agent.crypto?.listeners?.length ? (
         <section>

@@ -112,6 +112,7 @@ func Components(
 		ms.RegisterSubsystems(metrics.Subsystems(a.SubComponents))
 		ms.RegisterHeartbeatAge(a.LastHeartbeatTime)
 		ms.RegisterLimits(d.FS, initsys.AgentLimits)
+		ms.RegisterCgroup(a.Cgroup)
 		components = append(components, ms)
 	}
 

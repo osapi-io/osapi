@@ -33,6 +33,7 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -568,6 +569,65 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.True(byType[types.ConditionLimitsDiffer].Status)
 				s.Equal("osapi-work.slice IOWeight: the host has no io controller",
 					byType[types.ConditionLimitsDiffer].Reason)
+			},
+		},
+		{
+			name: "when a pressure of the host is at the threshold, the registration has LimitsNear",
+			setup: func() {
+				agent.SetCachedCgroup(s.testAgent, &job.Cgroup{Info: cgroup.Info{
+					Version: "v2",
+					Pressure: &cgroup.Pressure{Memory: &cgroup.PressureResource{
+						Some: &cgroup.Stall{Avg60: 31.2},
+					}},
+				}})
+				cfg := agent.GetAgentAppConfig(s.testAgent)
+				s.T().Cleanup(func() {
+					agent.SetAgentAppConfig(s.testAgent, cfg)
+					agent.SetCachedCgroup(s.testAgent, nil)
+				})
+				with := cfg
+				with.Agent.Conditions.PressureThreshold = 20
+				agent.SetAgentAppConfig(s.testAgent, with)
+				// The start of the condition is an event of the timeline.
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.True(byType[types.ConditionLimitsNear].Status)
+				s.Equal("memory pressure some avg60 31.20%, at or over 20%",
+					byType[types.ConditionLimitsNear].Reason)
+			},
+		},
+		{
+			name: "when the agent collected the cgroup facts, the registration has them",
+			setup: func() {
+				// LimitsNear of the row before clears, an event of the timeline.
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+				agent.SetCachedCgroup(s.testAgent, &job.Cgroup{
+					Info:       cgroup.Info{Version: "v2", Controllers: []string{"cpu", "memory"}},
+					Schedulers: map[string]string{"vda": "mq-deadline"},
+				})
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal(&job.Cgroup{
+					Info: cgroup.Info{
+						Version: "v2", Controllers: []string{"cpu", "memory"},
+						Slices: map[string]cgroup.Slice(nil),
+					},
+					Schedulers: map[string]string{"vda": "mq-deadline"},
+				}, regs[0].Cgroup)
+				agent.SetCachedCgroup(s.testAgent, nil)
 			},
 		},
 		{

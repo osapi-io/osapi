@@ -156,6 +156,13 @@ components:
             type: string
           description: 'The labels that select the agent: the labels of its join token, then the labels of the controller''s config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none.'
           type: object
+        limit_conditions:
+          description: 'The conditions of the resource limits that hold now on the host: LimitsDiffer and LimitsNear of the agent and of each controller and NATS server on it. The Limits chip of the Agents page lists each host that has one.'
+          items:
+            $ref: '#/components/schemas/LimitCondition'
+          type: array
+        limits:
+          $ref: '#/components/schemas/HostLimits'
         load_average:
           $ref: '#/components/schemas/LoadAverageResponse'
         machine_id:
@@ -255,6 +262,7 @@ components:
         - LimitsDiffer
         - AuditBehind
         - VaultUnreachable
+        - LimitsNear
       type: string
     CryptoAlgorithm:
       properties:
@@ -501,6 +509,63 @@ components:
         - items
         - total_items
       type: object
+    HostLimits:
+      properties:
+        applies:
+          description: Whether systemd and cgroups limit the components of the host. False on a host with no cgroups and no systemd, such as macOS.
+          type: boolean
+        cgroup_version:
+          description: 'The cgroup version of the host: v1, v2 or hybrid.'
+          example: v2
+          type: string
+        directives:
+          description: Each resource directive of each component on the host, as the install wrote it and as systemd read it back.
+          items:
+            $ref: '#/components/schemas/LimitDirective'
+          type: array
+        pressure:
+          description: The pressure stall information (PSI) of the host, for each resource. Absent on a kernel with no PSI.
+          items:
+            $ref: '#/components/schemas/HostPressure'
+          type: array
+        reason:
+          description: 'Why the limits do not apply on the host, such as the host has no cgroups: its service manager is launchd. On a systemd host with no cgroup facts, why no_effect, the slice and the pressure are absent.'
+          type: string
+        slice:
+          $ref: '#/components/schemas/SliceUse'
+        systemd_version:
+          description: The version of systemd of the host.
+          example: 255
+          type: integer
+      required:
+        - applies
+      type: object
+    HostPressure:
+      properties:
+        full_avg60:
+          description: The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU.
+          example: 0.1
+          format: double
+          type: number
+        resource:
+          description: 'The resource: cpu, memory or io.'
+          example: memory
+          type: string
+        some_avg10:
+          description: The percent of the last 10 seconds in which at least one task stalled on the resource.
+          example: 0.5
+          format: double
+          type: number
+        some_avg60:
+          description: The percent of the last 60 seconds in which at least one task stalled on the resource.
+          example: 0.2
+          format: double
+          type: number
+      required:
+        - resource
+        - some_avg10
+        - some_avg60
+      type: object
     JoinRequest:
       properties:
         encryption_key:
@@ -563,6 +628,55 @@ components:
         - file
         - hand
       type: string
+    LimitCondition:
+      properties:
+        component:
+          description: 'The component that has the condition: agent, controller or nats.'
+          example: nats
+          type: string
+        reason:
+          description: Why the condition holds, as the component reports it.
+          type: string
+        type:
+          $ref: '#/components/schemas/ConditionType'
+      required:
+        - component
+        - type
+      type: object
+    LimitDirective:
+      properties:
+        component:
+          description: 'The component of the unit: agent, broker, controller or nats.'
+          example: nats
+          type: string
+        differs:
+          description: Why systemd does not apply the value as set, such as the host has no memory controller.
+          type: string
+        directive:
+          description: The resource directive of systemd.
+          example: MemoryHigh
+          type: string
+        no_effect:
+          description: Why the directive has no effect on the host, from its cgroup facts, such as a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and no io.cost.
+          type: string
+        read:
+          description: The value that systemctl show read back after the restart. Absent when the systemd of the host does not have the directive.
+          example: "1073741824"
+          type: string
+        set:
+          description: The value in the unit.
+          example: 1G
+          type: string
+        unit:
+          description: The unit, such as osapi-nats.service, or osapi-work.slice for the broker.
+          example: osapi-nats.service
+          type: string
+      required:
+        - component
+        - unit
+        - directive
+        - set
+      type: object
     ListAgentsResponse:
       properties:
         items:
@@ -735,6 +849,42 @@ components:
         - destination
         - gateway
         - interface
+      type: object
+    SliceUse:
+      properties:
+        cpu_seconds:
+          description: The CPU time of the slice since it started, in seconds.
+          example: 5120.5
+          format: double
+          type: number
+        io_read_bytes:
+          description: The bytes that the slice read, on all disks.
+          example: 10485760
+          type: integer
+        io_write_bytes:
+          description: The bytes that the slice wrote, on all disks.
+          example: 524288000
+          type: integer
+        memory_current:
+          description: The memory of the slice now, in bytes.
+          example: 734003200
+          type: integer
+        memory_peak:
+          description: The most memory of the slice since it started, in bytes.
+          example: 1073741824
+          type: integer
+        name:
+          description: The slice.
+          example: osapi.slice
+          type: string
+        tasks:
+          description: The tasks of the slice now. Absent when the pids controller is not on.
+          example: 37
+          type: integer
+      required:
+        - name
+        - io_read_bytes
+        - io_write_bytes
       type: object
     SumStatus:
       description: SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension.

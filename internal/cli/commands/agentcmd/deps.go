@@ -50,6 +50,7 @@ type Agent interface {
 	SetMeterProvider(mp *sdkmetric.MeterProvider)
 	SubComponents() map[string]job.SubComponentInfo
 	LastHeartbeatTime() time.Time
+	Cgroup() *job.Cgroup
 	SetVersion(version string)
 	SetLogLevel(level *slog.LevelVar)
 }

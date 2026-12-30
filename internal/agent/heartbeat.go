@@ -26,9 +26,11 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
@@ -157,6 +159,7 @@ func (a *Agent) writeRegistration(
 		Crypto:          &report,
 		NATS:            natsconn.From(a.natsClient.Connection()),
 		Limits:          lims,
+		Cgroup:          a.cachedCgroup.Load(),
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	if next := a.natsCertNext.Load(); next != nil {
@@ -199,6 +202,27 @@ func (a *Agent) writeRegistration(
 		diskStats = stats
 	}
 
+	var processConditions []job.Condition
+	if a.processProvider != nil {
+		if pm, err := a.processProvider.GetMetrics(); err == nil {
+			reg.Process = &job.ProcessMetrics{
+				CPUPercent: pm.CPUPercent,
+				RSSBytes:   pm.RSSBytes,
+				Goroutines: pm.Goroutines,
+			}
+
+			processConditions = process.EvaluateProcessConditions(
+				pm,
+				process.ConditionThresholds{
+					MemoryPressureBytes: cfg.Agent.ProcessConditions.MemoryPressureBytes,
+					HighCPUPercent:      cfg.Agent.ProcessConditions.HighCPUPercent,
+				},
+				a.prevProcessConditions,
+			)
+			a.prevProcessConditions = processConditions
+		}
+	}
+
 	conditions := []job.Condition{
 		evaluateMemoryPressure(
 			memStats,
@@ -223,31 +247,10 @@ func (a *Agent) writeRegistration(
 			"agent.resources.systemd":        len(cfg.Agent.Resources.Systemd),
 			"agent.broker.resources.systemd": len(cfg.Agent.Broker.Resources.Systemd),
 		}), a.prevConditions),
+		a.nearCondition(cfg, reg),
 	}
 	a.prevConditions = conditions
-
-	if a.processProvider != nil {
-		if pm, err := a.processProvider.GetMetrics(); err == nil {
-			reg.Process = &job.ProcessMetrics{
-				CPUPercent: pm.CPUPercent,
-				RSSBytes:   pm.RSSBytes,
-				Goroutines: pm.Goroutines,
-			}
-
-			processConditions := process.EvaluateProcessConditions(
-				pm,
-				process.ConditionThresholds{
-					MemoryPressureBytes: cfg.Agent.ProcessConditions.MemoryPressureBytes,
-					HighCPUPercent:      cfg.Agent.ProcessConditions.HighCPUPercent,
-				},
-				a.prevProcessConditions,
-			)
-			a.prevProcessConditions = processConditions
-			conditions = append(conditions, processConditions...)
-		}
-	}
-
-	reg.Conditions = conditions
+	reg.Conditions = append(slices.Clip(conditions), processConditions...)
 	// A change of the OS, the labels or a condition is an event of the
 	// agent's timeline.
 	a.noteRegistration(ctx, reg)
@@ -351,6 +354,26 @@ func (a *Agent) readLimits() ([]job.Limit, error) {
 	}
 
 	return limits.Read(a.appFs, initsys.AgentLimits)
+}
+
+// nearCondition is LimitsNear of the agent: the RSS of its process of reg
+// against the caps of its unit, and the pressure of the host from its last
+// cgroup facts, with the thresholds of cfg.
+func (a *Agent) nearCondition(
+	cfg config.Config,
+	reg job.AgentRegistration,
+) job.Condition {
+	var rss int64
+	if reg.Process != nil {
+		rss = reg.Process.RSSBytes
+	}
+	var pressure *cgroup.Pressure
+	if reg.Cgroup != nil {
+		pressure = reg.Cgroup.Pressure
+	}
+
+	return limits.Near(reg.Limits, rss, cfg.Agent.Resources.NearPercent, pressure,
+		cfg.Agent.Conditions.PressureThreshold, a.prevConditions)
 }
 
 // certificates are the certificates that the agent of cfg serves, as its

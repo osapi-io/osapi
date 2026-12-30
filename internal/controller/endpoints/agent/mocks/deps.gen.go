@@ -319,6 +319,21 @@ func (mr *MockJobsMockRecorder) ListAgents(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgents", reflect.TypeOf((*MockJobs)(nil).ListAgents), ctx)
 }
 
+// ListComponents mocks base method.
+func (m *MockJobs) ListComponents(ctx context.Context) ([]job.ComponentRegistration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListComponents", ctx)
+	ret0, _ := ret[0].([]job.ComponentRegistration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListComponents indicates an expected call of ListComponents.
+func (mr *MockJobsMockRecorder) ListComponents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListComponents", reflect.TypeOf((*MockJobs)(nil).ListComponents), ctx)
+}
+
 // SetAgentConfig mocks base method.
 func (m *MockJobs) SetAgentConfig(ctx context.Context, machineID string, set job.AgentConfig) (job.AgentConfig, error) {
 	m.ctrl.T.Helper()

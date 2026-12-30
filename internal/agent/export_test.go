@@ -1538,6 +1538,14 @@ func SetIncompleteFacts(
 	a.incompleteFacts.Store(&reason)
 }
 
+// SetCachedCgroup sets the cgroup facts of the last facts of a.
+func SetCachedCgroup(
+	a *Agent,
+	cg *job.Cgroup,
+) {
+	a.cachedCgroup.Store(cg)
+}
+
 // ExportRefused calls a.refused.
 func ExportRefused(
 	a *Agent,

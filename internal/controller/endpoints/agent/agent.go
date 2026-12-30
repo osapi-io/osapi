@@ -111,7 +111,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Get agent details",
 			"This command reads the agent heartbeat registry directly. It makes no job.\nThe data comes from the last heartbeat of the agent. `node status` runs a\nfull inspection through the job system, with disk usage and more metrics.").
 		Example("--hostname web-01").
-		Prints(sampleWeb01).
+		Prints(sampleGet).
 		Check("client agent get", "--hostname web-01", "hostname", sampleHostname, "state", types.AgentReady).
 		Handle(Get).
 		ID("GetAgentDetails").

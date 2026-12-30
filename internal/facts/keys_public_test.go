@@ -72,6 +72,8 @@ func hostFacts() *types.Facts {
 		CPUCount:         4,
 		ServiceMgr:       "systemd",
 		PackageMgr:       "apt",
+		CgroupVersion:    "v2",
+		SystemdVersion:   255,
 		Interfaces:       []types.NetworkInterface{{Name: "eth0", IPv4: "192.0.2.5"}},
 		Routes: []types.Route{
 			{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
@@ -536,6 +538,8 @@ func (s *KeysPublicTestSuite) TestResolve() {
 					facts.KeyCPUCount:         "4",
 					facts.KeyServiceManager:   "systemd",
 					facts.KeyPackageManager:   "apt",
+					facts.KeyCgroupVersion:    "v2",
+					facts.KeySystemdVersion:   "255",
 				}
 				got := map[string]string{}
 				for key := range want {
@@ -544,6 +548,22 @@ func (s *KeysPublicTestSuite) TestResolve() {
 					got[key] = v
 				}
 				s.Equal(want, got)
+			},
+		},
+		{
+			name:  "when a macOS host has no cgroups, the cgroup version is no fact",
+			key:   facts.KeyCgroupVersion,
+			facts: &types.Facts{ServiceMgr: "launchd"},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "cgroup.version"`)
+			},
+		},
+		{
+			name:  "when a host has no systemd, the version of systemd is no fact",
+			key:   facts.KeySystemdVersion,
+			facts: &types.Facts{ServiceMgr: "launchd"},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "systemd.version"`)
 			},
 		},
 		{

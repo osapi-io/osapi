@@ -36,6 +36,11 @@ type Facts struct {
 	ServiceMgr string `json:"service_mgr,omitempty"`
 	// PackageMgr is the package manager, such as apt.
 	PackageMgr string `json:"package_mgr,omitempty"`
+	// CgroupVersion is the cgroup version of the host: v1, v2 or hybrid.
+	// A host with no cgroups, such as macOS, has none.
+	CgroupVersion string `json:"cgroup_version,omitempty"`
+	// SystemdVersion is the version of systemd of the host, such as 255.
+	SystemdVersion int `json:"systemd_version,omitempty"`
 	// Containerized is true when the agent runs in a container.
 	Containerized bool `json:"containerized"`
 	// Interfaces are the network interfaces of the host.

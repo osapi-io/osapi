@@ -69,6 +69,9 @@ const (
 	componentAll        = "all"
 )
 
+// labelSlice is the label of a systemd slice, such as osapi.slice.
+const labelSlice = "slice"
+
 // The labels of an audit sink: its name and its type.
 const (
 	labelAuditSink     = "osapi_audit_sink"
@@ -103,6 +106,37 @@ var (
 		Labels: []string{"unit", "directive"},
 		Doc: "Each resource limit of a unit of osapi as the install read it back after the " +
 			"restart: bytes, a weight, a count, or seconds for a time; +Inf is infinity.",
+	}
+	SliceMemory = Instrument{
+		Name: "slice_memory_bytes", Kind: KindGauge, Unit: "By", Component: componentAgent,
+		Labels: []string{labelSlice, "kind"},
+		Doc: "The memory of each systemd slice under the root of the cgroups: kind current " +
+			"now, and peak since the slice started.",
+	}
+	SliceTasks = Instrument{
+		Name: "slice_tasks", Kind: KindGauge, Component: componentAgent,
+		Labels: []string{labelSlice},
+		Doc:    "The tasks of each systemd slice under the root of the cgroups now.",
+	}
+	SliceCPU = Instrument{
+		Name:      "slice_cpu_seconds",
+		Kind:      KindGauge,
+		Unit:      "s",
+		Component: componentAgent,
+		Labels:    []string{"slice"},
+		Doc:       "The CPU time of each systemd slice under the root of the cgroups since it started.",
+	}
+	SliceIO = Instrument{
+		Name: "slice_io_bytes", Kind: KindGauge, Unit: "By", Component: componentAgent,
+		Labels: []string{labelSlice, "direction"},
+		Doc: "The bytes that each systemd slice under the root of the cgroups read or wrote, " +
+			"on all disks.",
+	}
+	HostPressure = Instrument{
+		Name: "host_pressure_ratio", Kind: KindGauge, Unit: "1", Component: componentAgent,
+		Labels: []string{"resource", "kind", "window"},
+		Doc: "The pressure stall information (PSI) of the host: the part of the window in " +
+			"which a task (some) or each task (full) stalled on the resource.",
 	}
 	JobStoreBytes = Instrument{
 		Name: "job_store_bytes", Kind: KindGauge, Unit: "By", Component: componentController,
@@ -243,6 +277,7 @@ var (
 func All() []Instrument {
 	return []Instrument{
 		ComponentUp, SubsystemUp, HeartbeatAge, ResourceLimit,
+		SliceMemory, SliceTasks, SliceCPU, SliceIO, HostPressure,
 		JobStoreBytes, JobStoreMaxBytes,
 		AuditWrites, AuditWrite, AuditDropped, AuditRefused, AuditWaiting,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,

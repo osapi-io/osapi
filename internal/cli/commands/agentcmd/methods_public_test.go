@@ -166,6 +166,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 				Do(func(*slog.LevelVar) { leveled = true }).AnyTimes()
 			a.EXPECT().IsReady(gomock.Any()).Return(nil).AnyTimes()
 			a.EXPECT().LastHeartbeatTime().Return(time.Time{}).AnyTimes()
+			a.EXPECT().Cgroup().Return(nil).AnyTimes()
 			a.EXPECT().SetMeterProvider(gomock.Any()).
 				Do(func(*sdkmetric.MeterProvider) { metered = true }).AnyTimes()
 			var closed, stopped bool

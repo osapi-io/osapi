@@ -46,7 +46,7 @@ var Defaults = config.AgentConfig{
 	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
 	// map sets no limit until the lab measures the use of the component
 	// (ADR 0050).
-	Resources: config.Resources{GOMEMLimitPercent: 90},
+	Resources: config.Resources{GOMEMLimitPercent: 90, NearPercent: 90},
 	Facts:     config.AgentFacts{Interval: "60s"},
 	Pending:   config.AgentPending{RescueAfter: "90s"},
 	Exec:      config.AgentExec{Timeout: "10m"},
@@ -55,6 +55,7 @@ var Defaults = config.AgentConfig{
 		MemoryPressureThreshold: 90,
 		HighLoadMultiplier:      2.0,
 		DiskPressureThreshold:   90,
+		PressureThreshold:       20,
 	},
 	Metrics: config.MetricsServer{
 		Enabled: true, Host: "0.0.0.0", Port: 9091, TLS: config.ServerTLS{Enabled: true},

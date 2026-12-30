@@ -50,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/provider/gohaitest"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
 	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
@@ -157,6 +158,61 @@ func (s *FactsPublicTestSuite) TearDownSubTest() {
 	agent.ResetMarshalJSON()
 	agent.ResetUnmarshalJSON()
 	agent.ResetCollectFactsFn()
+}
+
+// The gohai fixtures of the cgroups: a cgroup v2 host whose disk vda has
+// no BFQ, and a RHEL 8 host with cgroup v1.
+var (
+	cgroupV2Files = map[string]string{
+		"/sys/fs/cgroup/cgroup.controllers":         "cpu io memory pids\n",
+		"/sys/fs/cgroup/osapi.slice/memory.current": "4096\n",
+		"/sys/fs/cgroup/osapi.slice/pids.current":   "37\n",
+		"/sys/fs/cgroup/io.cost.qos":                "253:0 enable=1 ctrl=auto\n7:0 enable=0 ctrl=auto\n",
+		"/sys/block/vda/dev":                        "253:0\n",
+		"/sys/block/vda/queue/scheduler":            "[mq-deadline] none\n",
+		"/sys/block/loop0/dev":                      "7:0\n",
+		"/sys/block/loop0/queue/scheduler":          "[none]\n",
+	}
+	cgroupV1Files = map[string]string{
+		"/proc/cgroups": "#subsys_name\thierarchy\tnum_cgroups\tenabled\n" +
+			"cpu\t2\t64\t1\nblkio\t9\t64\t1\nmemory\t3\t92\t1\npids\t8\t69\t1\n",
+		"/sys/block/sda/queue/scheduler": "mq-deadline kyber [bfq] none\n",
+	}
+)
+
+// collectCgroups makes the agent collect only the cgroup and block_device
+// facts, on a host of family with files, whose systemctl --version is
+// systemd.
+func (s *FactsPublicTestSuite) collectCgroups(
+	family string,
+	files map[string]string,
+	systemd string,
+) {
+	src := gohaitest.Linux(s.T(), files, map[string]string{"systemctl --version": systemd})
+	src.Family = family
+	agent.SetCollectFactsFn(func(ctx context.Context) (*gohai.Facts, error) {
+		return agent.ExportGohaiFacts(ctx,
+			gohai.WithCollectors("cgroup", "block_device"), gohai.WithSources(src))
+	})
+}
+
+// expectCgroupFacts expects one write of the facts entry, with the cgroup
+// version version and the version of systemd systemd, the fact keys
+// cgroup.version and systemd.version.
+func (s *FactsPublicTestSuite) expectCgroupFacts(
+	version string,
+	systemd int,
+) {
+	s.mockFactsKV.EXPECT().
+		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+			var reg types.Facts
+			s.NoError(json.Unmarshal(data, &reg))
+			s.Equal(version, reg.CgroupVersion)
+			s.Equal(systemd, reg.SystemdVersion)
+
+			return uint64(1), nil
+		})
 }
 
 func (s *FactsPublicTestSuite) TestWriteFacts() {
@@ -464,6 +520,66 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						s.Equal(types.Facts{}, reg)
 						return uint64(1), nil
 					})
+			},
+		},
+		{
+			name: "when the host has cgroup v2 and a disk with no BFQ and with io.cost, the facts and the registration get them",
+			setupMock: func() {
+				s.collectCgroups("debian", cgroupV2Files, "systemd 255 (255.4-1ubuntu8)\n")
+				s.expectCgroupFacts("v2", 255)
+			},
+			validateFunc: func() {
+				cg := s.testAgent.Cgroup()
+				s.Require().NotNil(cg)
+				s.Equal("v2", cg.Version)
+				s.Equal(255, cg.SystemdVersion)
+				s.Equal([]string{"cpu", "io", "memory", "pids"}, cg.Controllers)
+				s.Equal(map[string]string{"vda": "mq-deadline", "loop0": "none"}, cg.Schedulers)
+				s.Equal([]string{"vda"}, cg.IOCostDisks)
+				s.Equal(new(uint64(4096)), cg.Slices["osapi.slice"].MemoryCurrent)
+				s.Equal(new(uint64(37)), cg.Slices["osapi.slice"].PidsCurrent)
+			},
+		},
+		{
+			name: "when the host has cgroup v1, as RHEL 8, the facts and the registration get it",
+			setupMock: func() {
+				s.collectCgroups("rhel", cgroupV1Files, "systemd 239 (239-74.el8_8)\n")
+				s.expectCgroupFacts("v1", 239)
+			},
+			validateFunc: func() {
+				cg := s.testAgent.Cgroup()
+				s.Require().NotNil(cg)
+				s.Equal("v1", cg.Version)
+				s.Equal(239, cg.SystemdVersion)
+				s.Equal(map[string]string{"sda": "bfq"}, cg.Schedulers)
+			},
+		},
+		{
+			name: "when a macOS host has no cgroups, the facts and the registration have none",
+			setupMock: func() {
+				s.collectCgroups("darwin", nil, "")
+				s.expectCgroupFacts("", 0)
+			},
+			validateFunc: func() {
+				s.Nil(s.testAgent.Cgroup())
+			},
+		},
+		{
+			name: "when the host has cgroups and no block devices, the cgroups have no schedulers",
+			setupMock: func() {
+				src := gohaitest.Linux(s.T(), cgroupV2Files, nil)
+				agent.SetCollectFactsFn(func(ctx context.Context) (*gohai.Facts, error) {
+					return agent.ExportGohaiFacts(ctx,
+						gohai.WithCollectors("cgroup"), gohai.WithSources(src))
+				})
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func() {
+				cg := s.testAgent.Cgroup()
+				s.Require().NotNil(cg)
+				s.Nil(cg.Schedulers)
 			},
 		},
 	}

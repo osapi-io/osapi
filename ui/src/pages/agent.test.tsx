@@ -387,6 +387,98 @@ describe("AgentPage", () => {
     ]);
   });
 
+  test("the limits of the host have each directive, no_effect in amber, the use and the pressure", async () => {
+    agent = {
+      ...base,
+      limits: {
+        applies: true,
+        cgroup_version: "v2",
+        systemd_version: 255,
+        directives: [
+          {
+            component: "nats",
+            unit: "osapi-nats.service",
+            directive: "IOWeight",
+            set: "200",
+            read: "200",
+            no_effect:
+              "vda has the scheduler mq-deadline: IOWeight needs BFQ or io.cost",
+          },
+          {
+            component: "agent",
+            unit: "osapi-agent.service",
+            directive: "MemoryHigh",
+            set: "512M",
+            read: "536870912",
+          },
+        ],
+        slice: {
+          name: "osapi.slice",
+          memory_current: 1024,
+          io_read_bytes: 0,
+          io_write_bytes: 2048,
+        },
+        pressure: [{ resource: "memory", some_avg10: 0.5, some_avg60: 0.25 }],
+      },
+    };
+    show();
+    await loaded();
+    expect(screen.getByText("Limits")).toBeTruthy();
+    expect(screen.getByText("v2")).toBeTruthy();
+    const marked = screen.getByText(
+      "vda has the scheduler mq-deadline: IOWeight needs BFQ or io.cost",
+    );
+    expect(marked.className).toContain("text-status-pending");
+    expect(screen.getByText("osapi.slice")).toBeTruthy();
+    expect(screen.getByText("0.25")).toBeTruthy();
+  });
+
+  test("a host where the limits do not apply has the reason, not a table", async () => {
+    agent = {
+      ...base,
+      limits: {
+        applies: false,
+        reason: "the host has no cgroups: its service manager is launchd",
+      },
+    };
+    show();
+    await loaded();
+    expect(
+      screen.getByText(
+        "the host has no cgroups: its service manager is launchd",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("No effect")).toBeNull();
+  });
+
+  test("a systemd host with no cgroup facts has the reason and the directives", async () => {
+    agent = {
+      ...base,
+      limits: {
+        applies: true,
+        reason:
+          "the agent reports no cgroup facts: agent.facts.disabled can leave out cgroup",
+        directives: [
+          {
+            component: "agent",
+            unit: "osapi-agent.service",
+            directive: "TasksMax",
+            set: "512",
+            read: "512",
+          },
+        ],
+      },
+    };
+    show();
+    await loaded();
+    expect(
+      screen.getByText(
+        "the agent reports no cgroup facts: agent.facts.disabled can leave out cgroup",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("TasksMax")).toBeTruthy();
+  });
+
   test("a host with no extension has no table of them", async () => {
     show();
     await loaded();

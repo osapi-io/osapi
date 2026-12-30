@@ -52,6 +52,8 @@ const (
 	KeyCPUCount         = "cpu.count"
 	KeyServiceManager   = "service.manager"
 	KeyPackageManager   = "package.manager"
+	KeyCgroupVersion    = "cgroup.version"
+	KeySystemdVersion   = "systemd.version"
 	KeyInterfaces       = "interfaces"
 	KeyRoutes           = "routes"
 )
@@ -97,6 +99,13 @@ var builtIns = []BuiltInKey{
 	{
 		KeyRoutes, "routes", reflect.TypeFor[[]types.Route](),
 		"Routing table, each route with its Destination, Gateway, Interface, Mask and Metric",
+	},
+	{KeyCgroupVersion, "cgroup_version", stringType, "The cgroup version: v1, v2 or hybrid"},
+	{
+		KeySystemdVersion,
+		"systemd_version",
+		reflect.TypeFor[int](),
+		"The version of systemd, such as 255",
 	},
 }
 

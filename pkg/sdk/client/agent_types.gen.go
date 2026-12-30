@@ -149,6 +149,15 @@ type AgentInfo struct {
 	// agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
 
+	// The conditions of the resource limits that hold now on the host:
+	// LimitsDiffer and LimitsNear of the agent and of each controller and NATS
+	// server on it. The Limits chip of the Agents page lists each host that has
+	// one.
+	LimitConditions []LimitCondition `json:"limit_conditions,omitempty"`
+
+	// Limits is the property limits.
+	Limits HostLimits `json:"limits,omitzero"`
+
 	// The system load averages for 1, 5, and 15 minutes.
 	LoadAverage LoadAverageResponse `json:"load_average,omitzero"`
 
@@ -252,11 +261,98 @@ type FactKeysResponse struct {
 	TotalItems int `json:"total_items"`
 }
 
+// HostLimits is the HostLimits of the spec.
+type HostLimits struct {
+	// Whether systemd and cgroups limit the components of the host. False on a
+	// host with no cgroups and no systemd, such as macOS.
+	Applies bool `json:"applies"`
+
+	// The cgroup version of the host: v1, v2 or hybrid.
+	CgroupVersion string `json:"cgroup_version,omitempty"`
+
+	// Each resource directive of each component on the host, as the install wrote
+	// it and as systemd read it back.
+	Directives []LimitDirective `json:"directives,omitempty"`
+
+	// The pressure stall information (PSI) of the host, for each resource. Absent
+	// on a kernel with no PSI.
+	Pressure []HostPressure `json:"pressure,omitempty"`
+
+	// Why the limits do not apply on the host, such as the host has no cgroups:
+	// its service manager is launchd. On a systemd host with no cgroup facts, why
+	// no_effect, the slice and the pressure are absent.
+	Reason string `json:"reason,omitempty"`
+
+	// Slice is the property slice.
+	Slice SliceUse `json:"slice,omitzero"`
+
+	// The version of systemd of the host.
+	SystemdVersion int `json:"systemd_version,omitempty"`
+}
+
+// HostPressure is the HostPressure of the spec.
+type HostPressure struct {
+	// The percent of the last 60 seconds in which each task that was not idle
+	// stalled. A kernel before 5.13 has none for the CPU.
+	FullAvg60 float64 `json:"full_avg60,omitempty"`
+
+	// The resource: cpu, memory or io.
+	Resource string `json:"resource"`
+
+	// The percent of the last 10 seconds in which at least one task stalled on the
+	// resource.
+	SomeAvg10 float64 `json:"some_avg10"`
+
+	// The percent of the last 60 seconds in which at least one task stalled on the
+	// resource.
+	SomeAvg60 float64 `json:"some_avg60"`
+}
+
 // JoinResponse is the JoinResponse of the spec.
 type JoinResponse struct {
 	// The controller's public signing key, with its suite ID, in base64, which the
 	// agent keeps and checks each job with.
 	ControllerPublicKey string `json:"controller_public_key"`
+}
+
+// LimitCondition is the LimitCondition of the spec.
+type LimitCondition struct {
+	// The component that has the condition: agent, controller or nats.
+	Component string `json:"component"`
+
+	// Why the condition holds, as the component reports it.
+	Reason string `json:"reason,omitempty"`
+
+	// A condition that an agent or a component evaluates.
+	Type types.ConditionType `json:"type"`
+}
+
+// LimitDirective is the LimitDirective of the spec.
+type LimitDirective struct {
+	// The component of the unit: agent, broker, controller or nats.
+	Component string `json:"component"`
+
+	// Why systemd does not apply the value as set, such as the host has no memory
+	// controller.
+	Differs string `json:"differs,omitempty"`
+
+	// The resource directive of systemd.
+	Directive string `json:"directive"`
+
+	// Why the directive has no effect on the host, from its cgroup facts, such as
+	// a directive of cgroup v2 on cgroup v1, or IOWeight on a disk with no BFQ and
+	// no io.cost.
+	NoEffect string `json:"no_effect,omitempty"`
+
+	// The value that systemctl show read back after the restart. Absent when the
+	// systemd of the host does not have the directive.
+	Read string `json:"read,omitempty"`
+
+	// The value in the unit.
+	Set string `json:"set"`
+
+	// The unit, such as osapi-nats.service, or osapi-work.slice for the broker.
+	Unit string `json:"unit"`
 }
 
 // ListAgentsResponse is the ListAgentsResponse of the spec.
@@ -352,6 +448,30 @@ type RouteResponse struct {
 
 	// Route metric.
 	Metric int `json:"metric,omitempty"`
+}
+
+// SliceUse is the SliceUse of the spec.
+type SliceUse struct {
+	// The CPU time of the slice since it started, in seconds.
+	CPUSeconds float64 `json:"cpu_seconds,omitempty"`
+
+	// The bytes that the slice read, on all disks.
+	IoReadBytes int `json:"io_read_bytes"`
+
+	// The bytes that the slice wrote, on all disks.
+	IoWriteBytes int `json:"io_write_bytes"`
+
+	// The memory of the slice now, in bytes.
+	MemoryCurrent int `json:"memory_current,omitempty"`
+
+	// The most memory of the slice since it started, in bytes.
+	MemoryPeak int `json:"memory_peak,omitempty"`
+
+	// The slice.
+	Name string `json:"name"`
+
+	// The tasks of the slice now. Absent when the pids controller is not on.
+	Tasks int `json:"tasks,omitempty"`
 }
 
 // TimelineActor is the TimelineActor of the spec.

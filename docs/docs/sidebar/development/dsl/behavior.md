@@ -1202,8 +1202,9 @@ each with its Name, IPv4, IPv6, MAC and Family. Its fields in a template: name
 .Name, ipv4 .IPv4, ipv6 .IPv6, mac .MAC, family .Family. routes
 (\[]types.Route): Routing table, each route with its Destination, Gateway,
 Interface, Mask and Metric. Its fields in a template: destination .Destination,
-gateway .Gateway, interface .Interface, mask .Mask, metric .Metric. This binary
-has no gohai extension.
+gateway .Gateway, interface .Interface, mask .Mask, metric .Metric.
+cgroup.version (string): The cgroup version: v1, v2 or hybrid. systemd.version
+(int): The version of systemd, such as 255. This binary has no gohai extension.
 
 Use: For a fact that differs from host to host, with the key of osapi client
 agent facts list.
@@ -2099,7 +2100,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ConditionType is a node or process condition that the agent evaluates, one of
 its Values. Values: MemoryPressure, HighLoad, DiskPressure, DrainStuck,
 ConsumersUnavailable, ProcessMemoryPressure, ProcessHighCPU, KeyMismatch,
-FactsIncomplete, AuditSinkBehind, LimitsDiffer, AuditBehind, VaultUnreachable.
+FactsIncomplete, AuditSinkBehind, LimitsDiffer, AuditBehind, VaultUnreachable,
+LimitsNear.
 
 Use: A field that takes one of these values: types.ConditionType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

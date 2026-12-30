@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -59,6 +60,10 @@ func List(
 		return ListAgentsResponse{}, err
 	}
 	reached := reaches(agents, in.Target)
+	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return ListAgentsResponse{}, fmt.Errorf("list the components of the hosts: %w", err)
+	}
 
 	spec, read := storedSpec(ctx, d)
 	infos := make([]Info, 0, len(agents))
@@ -67,8 +72,11 @@ func List(
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		infos = append(infos, withOwners(
-			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read))
+		info := withOwners(
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read)
+		info.LimitConditions = limits.HostConditions(
+			agents[i].Conditions, components, agents[i].MachineID)
+		infos = append(infos, info)
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
@@ -113,11 +121,33 @@ func Get(
 
 	spec, read := storedSpec(ctx, d)
 
-	return withOwners(
+	return withLimits(ctx, d, withOwners(
 		withController(ctx, d, buildAgentInfo(info), info.Extensions),
 		spec,
 		read,
-	), nil
+	), info)
+}
+
+// withLimits is info with the limits of the host of a: each directive of
+// the agent and of each controller and NATS server on the host, with why
+// it has no effect there, and the use of osapi.slice. The API computes them,
+// so the CLI and the UI show the same (ADR 0030). A registry of the
+// components that cannot be read is an error, because the limits of a
+// controller or a NATS server on the host would be missing.
+func withLimits(
+	ctx context.Context,
+	d Deps,
+	info Info,
+	a *job.AgentInfo,
+) (Info, error) {
+	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return Info{}, fmt.Errorf("list the components of the host: %w", err)
+	}
+	info.Limits = limits.Show(a.Limits, components, a.MachineID, a.Cgroup, a.ServiceMgr)
+	info.LimitConditions = limits.HostConditions(a.Conditions, components, a.MachineID)
+
+	return info, nil
 }
 
 // storedSpec is the stored Cluster spec, and whether it read. A controller

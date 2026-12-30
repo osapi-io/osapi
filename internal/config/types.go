@@ -806,6 +806,9 @@ type Resources struct {
 	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install writes in the unit of the component, such as MemoryHigh: 512M or CPUWeight: 100. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. The refusal names each directive that the map takes." choice:"empty sets no limit in the unit"`
 	// GOMEMLimitPercent is GOMEMLIMIT of the component, a percent of the
 	// MemoryHigh of Systemd.
+	// NearPercent is the percent of MemoryHigh or MemoryMax of the unit at
+	// which the RSS of the process sets LimitsNear.
+	NearPercent       int `mapstructure:"near_percent"       validate:"min=0,max=100" doc:"The percent of MemoryHigh or MemoryMax of the unit of the component, as systemd read it back, at which the resident memory (RSS) of its process sets the condition LimitsNear."                                                     choice:"0 turns the check off"`
 	GOMEMLimitPercent int `mapstructure:"gomemlimit_percent" validate:"min=0,max=100" doc:"GOMEMLIMIT of the component, which the install sets in its unit when systemd sets MemoryHigh, as a percent of MemoryHigh. The garbage collector of Go then frees memory before the kernel slows the process. 0 sets no GOMEMLIMIT."`
 }
 
@@ -830,6 +833,7 @@ type AgentConditions struct {
 	MemoryPressureThreshold int     `mapstructure:"memory_pressure_threshold" validate:"min=1,max=100" doc:"Memory pressure threshold (percent used)."`
 	HighLoadMultiplier      float64 `mapstructure:"high_load_multiplier"      validate:"gt=0"          doc:"High load multiplier (load1 / cpu_count)."`
 	DiskPressureThreshold   int     `mapstructure:"disk_pressure_threshold"   validate:"min=1,max=100" doc:"Disk pressure threshold (percent used)."`
+	PressureThreshold       int     `mapstructure:"pressure_threshold"        validate:"min=0,max=100" doc:"The percent of the last 60 seconds in which a task of the host stalled on the CPU, the memory or the IO (PSI some avg60) at which the agent sets the condition LimitsNear." choice:"0 turns the check off"`
 }
 
 // ProcessConditions holds threshold configuration for process-level conditions.

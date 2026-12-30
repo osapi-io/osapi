@@ -153,6 +153,7 @@ func (s *Server) registration(
 		Unapplied: limits.Unapplied(runtime.GOOS, map[string]int{
 			"nats.resources.systemd": len(s.resources.Systemd),
 		}),
+		NearPercent: s.resources.NearPercent,
 	}
 }
 
