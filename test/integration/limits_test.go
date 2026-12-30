@@ -177,3 +177,51 @@ func (s *LimitsSuite) TestReadback() {
 		})
 	}
 }
+
+// TestJournal: on systemd 245 or later, each read of the journal reads the
+// namespace of osapi too, so the lines of the components are in it.
+func (s *LimitsSuite) TestJournal() {
+	if !serviceServer() {
+		s.T().
+			Skip("the components log into the namespace only under their real units, as root, against the suite's own server")
+	}
+	tests := []struct {
+		name         string
+		args         []string
+		validateFunc func(results []map[string]any)
+	}{
+		{
+			name: "when the sources of the journal are listed, osapi is one of them",
+			args: []string{"client", "node", "log", "source", "list"},
+			validateFunc: func(results []map[string]any) {
+				names := make([]any, 0, len(results))
+				for _, r := range results {
+					names = append(names, r["name"])
+				}
+				s.Contains(names, "osapi")
+			},
+		},
+		{
+			name: "when the entries of the agent are listed, they have the lines of the agent",
+			args: []string{"client", "node", "log", "list", "--unit", "osapi-agent.service"},
+			validateFunc: func(results []map[string]any) {
+				units := make([]any, 0, len(results))
+				for _, r := range results {
+					units = append(units, r["unit"])
+				}
+				s.Contains(units, "osapi")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			stdout, _, code := runCLI(append(tc.args, "--target", target, "--json")...)
+			s.Require().Zero(code)
+			var resp struct {
+				Results []map[string]any `json:"results"`
+			}
+			s.Require().NoError(json.Unmarshal([]byte(stdout), &resp))
+			tc.validateFunc(resp.Results)
+		})
+	}
+}

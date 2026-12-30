@@ -26,13 +26,18 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/osapi-io/gohai/pkg/gohai/source"
+
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux reads the sources with journalctl. They are what journald holds
-// now, not a fact of the host, so they are not gohai's.
+// now, not a fact of the host, so they are not gohai's. The version of
+// systemd is a fact, which src reads.
 type linux struct {
 	exec behavior.Exec
+	src  source.Sources
 }
 
 // newLinux is the provider on each Linux host. A container has no journald
@@ -45,15 +50,17 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec}, nil
+	return &linux{exec: h.Exec, src: h.Sources()}, nil
 }
 
 // Sources runs journalctl --field=SYSLOG_IDENTIFIER: each value once, one a
-// line.
+// line. On systemd 245 or later it reads the namespace of osapi too, where
+// the components of osapi log.
 func (l *linux) Sources(
 	ctx context.Context,
 ) ([]string, error) {
-	out, err := l.exec.RunCmd(ctx, "journalctl", []string{"--field=SYSLOG_IDENTIFIER"})
+	out, err := l.exec.RunCmd(ctx, "journalctl",
+		append(initsys.JournalNamespace(ctx, l.src), "--field=SYSLOG_IDENTIFIER"))
 	if err != nil {
 		return nil, fmt.Errorf("read the journal's sources: %w", err)
 	}
