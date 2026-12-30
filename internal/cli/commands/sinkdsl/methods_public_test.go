@@ -22,6 +22,7 @@ package sinkdsl_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -133,8 +134,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
-		name         string
-		in           string
+		name string
+		in   string
+		// types replaces the types of the tests when it is set.
+		types        []sink.Type
 		validateFunc func(sinkdsl.GetOutput, error)
 	}{
 		{
@@ -160,6 +163,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the config of the type is not a struct, the type has no keys",
+			in:   "acme.pointer",
+			types: []sink.Type{{
+				Name: "acme.pointer", Doc: "Posts each batch.", Config: reflect.TypeFor[*relay](),
+			}},
+			validateFunc: func(got sinkdsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(sinkdsl.GetOutput{
+					Name: "acme.pointer", Does: "Posts each batch.", Keys: []sinkdsl.Key{},
+				}, got)
+			},
+		},
+		{
 			name: "when no type has the name, it is not found",
 			in:   "nosuch",
 			validateFunc: func(_ sinkdsl.GetOutput, err error) {
@@ -171,7 +187,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := sinkdsl.Get(context.Background(), deps(nil), sinkdsl.GetInput{Name: tc.in})
+			d := deps(nil)
+			if tc.types != nil {
+				d.Types = func() []sink.Type { return tc.types }
+			}
+			got, err := sinkdsl.Get(context.Background(), d, sinkdsl.GetInput{Name: tc.in})
 
 			tc.validateFunc(got, err)
 		})

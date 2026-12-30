@@ -22,6 +22,7 @@ package config_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -452,6 +453,20 @@ func (s *SinksPublicTestSuite) TestSinkTypeKeys() {
 					Default: false,
 					Doc:     "Connect with TLS. A URL that starts with https:// uses TLS without it.",
 				}, keys["tls.enabled"])
+			},
+		},
+		{
+			name: "when the config is not a struct the type has no keys",
+			typ:  sink.Type{Name: "acme.pointer", Config: reflect.TypeFor[*struct{}]()},
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
+			},
+		},
+		{
+			name: "when the type has no config it has no keys",
+			typ:  sink.Type{Name: "acme.none"},
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
 			},
 		},
 	}
