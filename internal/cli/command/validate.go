@@ -126,7 +126,7 @@ var RootGroups = []RootGroup{
 	},
 	{
 		Name:    "cluster",
-		Purpose: "Install osapi on the hosts of a cluster file over SSH, and remove it",
+		Purpose: "Install osapi on the hosts of a cluster file over SSH, show their state, and remove it",
 	},
 	{Name: "dsl", Purpose: "Describe, check and document the definitions of osapi, for authors"},
 	{Name: "extension", Purpose: "Generate the code of an extension module of osapi, for authors"},

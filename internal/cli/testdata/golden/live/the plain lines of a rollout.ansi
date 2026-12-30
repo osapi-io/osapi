@@ -1,0 +1,25 @@
+check: running
+check: done
+connect: running, 3 hosts
+connect: 192.0.2.10 connected
+connect: 192.0.2.11 connected
+connect: 192.0.2.12 connected
+connect: done
+install: running, 3 hosts
+install: 192.0.2.10 running
+install: 192.0.2.10 updated
+install: 192.0.2.11 planned
+install: 192.0.2.12 planned
+install: done
+spec: running
+spec: done
+wait: running, 3 hosts
+wait: rollout running, batch 1 of 3
+wait: 192.0.2.10 waiting
+wait: 192.0.2.11 waiting
+wait: 192.0.2.12 waiting
+wait: 192.0.2.10 done
+wait: 192.0.2.11 failed: install update exited 1: the unit did not start
+wait: 192.0.2.12 held: the registry had no admitted agent for it one minute after its batch started
+wait: rollout waiting, batch 2 of 3, gate 7-2
+wait: done

@@ -39,6 +39,7 @@ import (
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -143,6 +144,10 @@ func clusterDeps() cluster.Deps {
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
 			return client.New(url, token, client.WithHTTPTransport(t), clientTimeout())
 		},
-		Tracer: startTracer,
+		Tracer:     startTracer,
+		Controller: newClient,
+		Live: func(title string) *cli.Live {
+			return cli.NewLive(os.Stdout, title, jsonOutput)
+		},
 	}
 }

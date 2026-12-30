@@ -1,0 +1,136 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+[3A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 1 late
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+[7A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 2 late
+
+[1;38;2;255;0;255mAttention (2):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+[8A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 3 late
+
+[1;38;2;255;0;255mAttention (3):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+[9A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 4 late
+
+[1;38;2;255;0;255mAttention (4):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+[10A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 5 late
+
+[1;38;2;255;0;255mAttention (5):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.24[0m  late  the registry has no admitted agent for it
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 6 late
+
+[1;38;2;255;0;255mAttention (6):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 2 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 7 late
+
+[1;38;2;255;0;255mAttention (7):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 3 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+  12 hosts: 8 late
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  1 of 12 hosts
+  12 hosts: 8 late, [38;2;103;234;147m1 done[0m
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  2 of 12 hosts
+  12 hosts: 8 late, [38;2;103;234;147m2 done[0m
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  3 of 12 hosts
+  12 hosts: 8 late, [38;2;103;234;147m3 done[0m
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  4 of 12 hosts
+  12 hosts: 8 late, [38;2;103;234;147m4 done[0m
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;239;68;68mfailed[0m  4 of 12 hosts
+  12 hosts: 8 late, [38;2;103;234;147m4 done[0m
+
+[1;38;2;255;0;255mAttention (8):[0m
+  [1m192.0.2.20[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.21[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.22[0m  late  the registry has no admitted agent for it
+  [1m192.0.2.23[0m  late  the registry has no admitted agent for it
+  [38;2;138;138;138mand 4 more[0m

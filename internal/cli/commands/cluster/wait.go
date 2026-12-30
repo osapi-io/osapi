@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -42,12 +44,9 @@ const clusterReconciler = "cluster"
 // A large cluster gets the time that it needs, with a few hosts at a time.
 const hostsStall = 5 * time.Minute
 
-// hostsEvery is how often apply reads the results of the hosts, and hostsNow the
-// clock of the stall. Tests replace them.
-var (
-	hostsEvery = 2 * time.Second
-	hostsNow   = time.Now
-)
+// hostsNow is the clock of the stall and of the wait for the agents. Tests
+// replace it.
+var hostsNow = time.Now
 
 // waitHosts reads the Cluster reconciler until each host of the spec that stays
 // is done at the revision of out, or at a later one. A host of the plan of a
@@ -57,47 +56,73 @@ var (
 // refuses each late host, and when the reconciler is paused. Each late host of
 // out then has its reason in Error. A read that fails does not end the wait: the
 // controller restarts when its own config changes. An ended ctx is the error of
-// the wait, unless the last read showed each host done.
+// the wait, unless the last read showed each host done. live gets the state of
+// each host and of the rollout at each read, which is every apart.
 func waitHosts(
 	ctx context.Context,
 	c *client.Client,
 	out *ApplyOutput,
+	every time.Duration,
+	live *cli.Live,
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait",
 		attribute.Int("osapi.cluster.revision", out.Revision))
-	w := hostWait{c: c, revision: out.Revision}
+	w := hostWait{c: c, revision: out.Revision, every: every, live: live}
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
 		err = opspan.End(span, err)
 	}()
+	late, err := w.wait(ctx, out.Hosts)
+	switch {
+	case err != nil:
+		return err
+	case late:
+		return w.fail(out)
+	}
+
+	return w.end(out)
+}
+
+// wait reads the hosts until none is late, and is whether it ended with late
+// hosts: the revision refuses each one, the reconciler is paused, or, unless w
+// watches, no other host got there in hostsStall. Then a host of hosts that
+// no read gave a result of is late with the error of the read. An ended ctx
+// is its error.
+func (w *hostWait) wait(
+	ctx context.Context,
+	hosts []HostResult,
+) (bool, error) {
 	least, since := -1, hostsNow()
 	for {
 		readErr := w.read(ctx)
+		if readErr == nil {
+			w.show()
+		}
 		switch {
 		case readErr == nil && len(w.late) == 0:
-			return w.end(out)
+			return false, nil
 		case ctx.Err() != nil:
-			return errors.Join(readErr, ctx.Err())
+			return false, errors.Join(readErr, ctx.Err())
 		case readErr == nil && w.over:
-			return w.fail(out)
+			return true, nil
 		case readErr == nil && (least < 0 || len(w.late) < least):
 			least, since = len(w.late), hostsNow()
-		case hostsNow().Sub(since) >= hostsStall:
+		case !w.watching && hostsNow().Sub(since) >= hostsStall:
 			if w.late == nil {
 				w.late = map[string]string{}
-				for _, h := range out.Hosts {
+				for _, h := range hosts {
 					if h.State != HostLeaving {
 						w.late[h.Address] = "the controller gave no result of it: " + readErr.Error()
 					}
 				}
 			}
 
-			return w.fail(out)
+			return true, nil
 		}
 		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-		case <-time.After(hostsEvery):
+		case <-time.After(w.every):
 		}
 	}
 }
@@ -106,6 +131,8 @@ func waitHosts(
 type hostWait struct {
 	c        *client.Client
 	revision int
+	// every is the time between two reads.
+	every time.Duration
 	// hosts are the hosts of the spec, which the first read gives.
 	hosts []client.ClusterHost
 	// late is why each host that is not at the revision is late, by its
@@ -118,6 +145,23 @@ type hostWait struct {
 	// the spec at the last read that had it.
 	planned bool
 	rollout *client.ClusterRolloutStatus
+	// states is the state of each host that stays at the last read, by its
+	// address, and live shows them.
+	states map[string]hostState
+	live   *cli.Live
+	// watching is whether a gate that waits for an admin keeps the wait, and
+	// the wait has no stall: osapi cluster status --watch.
+	watching bool
+}
+
+// noAgent is why a host that the reconciler ran at the revision is not done
+// with, when its result has no error.
+const noAgent = "the registry has no admitted agent for it"
+
+// hostState is the state of a host in the wait, and its reason.
+type hostState struct {
+	state  HostState
+	reason string
 }
 
 // read reads the hosts of the spec, one time, and the result of each host.
@@ -131,6 +175,8 @@ func (w *hostWait) read(
 		}
 		w.hosts = spec.Data.Spec.Hosts
 		w.planned = len(spec.Data.Spec.Rollout.Batches) > 0
+		// The revision of the spec of status, which writes none.
+		w.revision = cmp.Or(w.revision, spec.Data.Revision)
 	}
 	got, err := w.c.Reconciler.Get(ctx, clusterReconciler)
 	if err != nil {
@@ -144,12 +190,16 @@ func (w *hostWait) read(
 	if err != nil {
 		return err
 	}
-	w.late, w.over = map[string]string{}, true
+	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
 	for _, h := range w.hosts {
 		if st, ok := staged[h.MachineID]; ok {
+			w.states[h.Address] = hostState{state: HostState(st.State), reason: st.Error}
 			// A host of the plan waits only while the rollout runs: a rollout
-			// that waits at a gate, stopped or is done ends the wait for it.
-			if w.rollout.State == client.RolloutStateRunning &&
+			// that waits at a gate, stopped or is done ends the wait for it,
+			// unless w watches it through a gate.
+			runs := w.rollout.State == client.RolloutStateRunning ||
+				w.watching && w.rollout.State == client.RolloutStateWaiting
+			if runs &&
 				(st.State == client.HostStateWaiting || st.State == client.HostStateRunning) {
 				w.late[h.Address], w.over = "the rollout runs, and the host is "+string(
 					st.State,
@@ -160,10 +210,15 @@ func (w *hostWait) read(
 		}
 		r := results[h.MachineID]
 		at := r.Revision >= w.revision
-		if h.Remove || at && r.Outcome == string(reconciler.OutcomeDone) {
+		if h.Remove {
 			continue
 		}
-		w.over = w.over && at && r.Outcome == string(reconciler.OutcomeEnded)
+		if at && r.Outcome == string(reconciler.OutcomeDone) {
+			w.states[h.Address] = hostState{state: HostDone}
+			continue
+		}
+		ended := at && r.Outcome == string(reconciler.OutcomeEnded)
+		w.over = w.over && ended
 		switch {
 		case got.Data.Paused:
 			w.late[h.Address] = "the cluster reconciler is paused: run " +
@@ -174,12 +229,49 @@ func (w *hostWait) read(
 		case r.Error != "":
 			w.late[h.Address] = r.Error
 		default:
-			w.late[h.Address] = "the registry has no admitted agent for it"
+			w.late[h.Address] = noAgent
+		}
+		switch {
+		case ended:
+			w.states[h.Address] = hostState{state: HostFailed, reason: w.late[h.Address]}
+		case !at && !got.Data.Paused:
+			w.states[h.Address] = hostState{state: HostWaiting}
+		default:
+			w.states[h.Address] = hostState{state: HostLate, reason: w.late[h.Address]}
 		}
 	}
 	w.over = w.over || got.Data.Paused
 
 	return nil
+}
+
+// show gives live the state of each host of the last read, in the order of
+// the spec, and the rollout.
+func (w *hostWait) show() {
+	for _, h := range w.hosts {
+		if st, ok := w.states[h.Address]; ok {
+			w.live.Host(h.Address, string(st.state), st.reason)
+		}
+	}
+	if r := w.rollout; r != nil {
+		w.live.Rollout(string(r.State), batchOf(r), len(r.Batches), r.Gate)
+	}
+}
+
+// batchOf is the number of the batch of r that runs or waits: the first that
+// is not done, or the last when each is done.
+func batchOf(
+	r *client.ClusterRolloutStatus,
+) int {
+	n := 0
+	for _, b := range r.Batches {
+		n = b.Number
+		if b.State != client.BatchStateDone {
+			return n
+		}
+	}
+
+	return n
 }
 
 // waitReady reads the list of the agents, as osapi client agent list does,
@@ -190,16 +282,19 @@ func (w *hostWait) read(
 // Ready. Ready is that of the new process of an agent that the run restarted:
 // the install over SSH restarts it before the run goes on, and the Cluster
 // reconciler is done with a host whose agent its update restarts only when the
-// registry has the new process.
+// registry has the new process. live gets the state of each agent at each
+// read, which is every apart.
 func waitReady(
 	ctx context.Context,
 	c *client.Client,
 	out *ApplyOutput,
 	timeout time.Duration,
+	every time.Duration,
+	live *cli.Live,
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait.ready",
 		attribute.String("osapi.timeout", timeout.String()))
-	w := readyWait{c: c}
+	w := readyWait{c: c, live: live}
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
 		err = opspan.End(span, err)
@@ -231,14 +326,15 @@ func waitReady(
 		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-		case <-time.After(hostsEvery):
+		case <-time.After(every):
 		}
 	}
 }
 
 // readyWait is what waitReady knows of the agents.
 type readyWait struct {
-	c *client.Client
+	c    *client.Client
+	live *cli.Live
 	// hosts are the hosts of the spec, which the first read gives.
 	hosts []client.ClusterHost
 	// late is why the agent of each host is not Ready, by the address of the
@@ -269,12 +365,18 @@ func (w *readyWait) read(
 	for _, h := range w.hosts {
 		state, ok := states[h.MachineID]
 		switch {
-		case h.Remove || state == types.AgentReady:
+		case h.Remove:
+			continue
+		case state == types.AgentReady:
+			w.live.Host(h.Address, string(HostReady), "")
+
+			continue
 		case !ok:
 			w.late[h.Address] = "the list of the agents has no agent with its machine ID"
 		default:
 			w.late[h.Address] = "its agent is " + string(state) + ", not Ready"
 		}
+		w.live.Host(h.Address, string(HostWaiting), w.late[h.Address])
 	}
 
 	return nil
@@ -333,20 +435,16 @@ func (w *hostWait) fail(
 func (w *hostWait) summarize(
 	out *ApplyOutput,
 ) {
-	r := w.rollout
-	if r == nil {
+	out.Rollout = w.result()
+	if w.rollout == nil {
 		return
-	}
-	out.Rollout = &RolloutResult{
-		Revision: r.Revision, State: string(r.State), Gate: r.Gate,
-		Failures: r.Failures, MaxFailures: r.MaxFailures,
 	}
 	addresses := map[string]string{}
 	for _, h := range w.hosts {
 		addresses[h.MachineID] = h.Address
 	}
 	ended := map[string]string{}
-	for _, b := range r.Batches {
+	for _, b := range w.rollout.Batches {
 		for _, h := range b.Hosts {
 			if h.State == client.HostStateFailed || h.State == client.HostStateHeld {
 				ended[addresses[h.MachineID]] = string(h.State) + ": " + h.Error
@@ -358,13 +456,25 @@ func (w *hostWait) summarize(
 			out.Hosts[i].Error = why
 		}
 	}
+}
+
+// result is the rollout of the last read, with the command that it waits
+// for, or nil for a spec with no plan.
+func (w *hostWait) result() *RolloutResult {
+	r := w.rollout
+	if r == nil {
+		return nil
+	}
+	out := &RolloutResult{
+		Revision: r.Revision, State: string(r.State), Gate: r.Gate,
+		Failures: r.Failures, MaxFailures: r.MaxFailures,
+	}
 	switch {
 	case r.Gate != "":
-		out.Rollout.Next = "osapi client cluster rollout approve --id " + r.Gate
+		out.Next = "osapi client cluster rollout approve --id " + r.Gate
 	case r.Resumable:
-		out.Rollout.Next = fmt.Sprintf(
-			"osapi client cluster rollout resume --revision %d",
-			r.Revision,
-		)
+		out.Next = fmt.Sprintf("osapi client cluster rollout resume --revision %d", r.Revision)
 	}
+
+	return out
 }

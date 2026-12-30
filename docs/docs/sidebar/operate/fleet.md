@@ -160,11 +160,15 @@ rollout:
 ```
 
 1. Check the file with `osapi cluster validate --file osapi-cluster.yaml`.
-1. Run `osapi cluster apply --file osapi-cluster.yaml`. The hosts of the plan
-   are `planned` in the output, and the run ends when the rollout waits at its
-   first gate. `next` of the output is the command that the rollout waits for.
+1. Run `osapi cluster apply --file osapi-cluster.yaml`. While it runs, it shows
+   each phase, the count of the hosts in each state, the batch and its gate. The
+   hosts of the plan are `planned`, and the run ends when the rollout waits at
+   its first gate. `next` of the output is the command that the rollout waits
+   for.
 1. Read the rollout with `osapi client cluster rollout get`, or open Fleet >
    Rollout in the UI.
+1. In a second terminal, run `osapi cluster status --watch`. It shows the same
+   view again, and a gate that waits for an admin does not end it.
 1. Approve the gate with `osapi client cluster rollout approve --id <id>`. The
    canary gets the change. When it is done, the next batch waits at its gate.
    Read the canary, then approve the next gate, or deny it with

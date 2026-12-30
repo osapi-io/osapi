@@ -31,6 +31,7 @@ type ApplyInput struct {
 	File          string `json:"file"           validate:"omitempty"                     doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; binaries, a path for each platform of another OS or CPU; and rollout, which changes the hosts with only the role agent in batches, with max_failures, the failed hosts that it allows, and batches, each with a size, a count such as 1 or a percent such as 25%, and the gates that open it, such as kind: approval. The last item repeats until each host has a batch."`
 	Wait          bool   `json:"wait"           validate:"omitempty"                     doc:"After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout."`
 	WaitTimeout   string `json:"wait_timeout"   validate:"go_duration,positive_duration" doc:"How long --wait waits for the agents to be Ready, as a Go duration such as 5m."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             default:"5m"`
+	Interval      string `json:"interval"       validate:"go_duration,positive_duration" doc:"How often the run reads the results of the hosts, the rollout and the agents while it waits, as a Go duration such as 2s."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  default:"2s"`
 	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty"                     doc:"Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents."`
 }
 
@@ -38,12 +39,19 @@ type ApplyInput struct {
 // token, the config of the CLI that has both, and what the command did on each
 // host.
 type ApplyOutput struct {
-	_        struct{}     `title:"Cluster"`
-	URL      string       `                json:"url"      label:"URL"`
-	Token    string       `                json:"token"    label:"Admin token"`
-	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote, or of the spec of the controller when it was the same."`
-	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
-	Hosts    []HostResult `                json:"hosts"`
+	_        struct{} `title:"Cluster"`
+	URL      string   `                json:"url"      label:"URL"`
+	Token    string   `                json:"token"    label:"Admin token"`
+	Revision int      `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote, or of the spec of the controller when it was the same."`
+	Config   string   `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
+	// StateCounts is the count of the hosts of the file in each state.
+	StateCounts map[HostState]int `json:"state_counts" label:"Hosts" doc:"The count of the hosts of the file in each state."`
+	// Hosts is each host of the file, with what the run did on it. Only
+	// --json shows the list: a person reads the counts and Attention.
+	Hosts []HostResult `json:"hosts" render:"-"`
+	// Attention is each host of Hosts with an error: a late host, a failed
+	// or held host of the rollout, or an agent that is not Ready.
+	Attention []HostResult `json:"attention,omitempty" label:"Hosts that need attention" doc:"Each host with an error: late, failed or held in the rollout, or with an agent that is not Ready. The error tells what to do."`
 	// Binaries are the binaries that the run installed, by platform.
 	Binaries []BinaryResult `json:"binaries"`
 	// Dropped are the hosts that the spec had and that the file does not
@@ -54,6 +62,30 @@ type ApplyOutput struct {
 	Rollout *RolloutResult `json:"rollout,omitempty" doc:"The rollout of the plan of the spec, at the end of the wait: its state, the gate that waits for an admin, the failures, the failures that it allows, and the command that it waits for." label:"Rollout"`
 	// Removed are the binaries that the run removed from the object store.
 	Removed []string `json:"removed,omitempty" doc:"The binaries of osapi, osapi-<version>-<os>-<arch>, that the run removed from the object store before its uploads: the Cluster spec on the controller did not name them, so no host moves to them, and the run did not upload them. A file with another name stays." label:"Removed binaries"`
+}
+
+// StatusInput is whether osapi cluster status watches the Cluster spec, and
+// how often it reads it.
+type StatusInput struct {
+	Watch    bool   `json:"watch"    validate:"omitempty"                     doc:"Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done."`
+	Interval string `json:"interval" validate:"go_duration,positive_duration" doc:"How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s."                                                                                                                                                                    default:"2s"`
+}
+
+// StatusOutput is the state of each host of the Cluster spec at its
+// revision, and the rollout of the spec.
+type StatusOutput struct {
+	_ struct{} `title:"Cluster"`
+	// Revision is the revision of the Cluster spec.
+	Revision int `json:"revision" doc:"The revision of the Cluster spec, 0 when the controller has none."`
+	// StateCounts is the count of the hosts of the spec in each state.
+	StateCounts map[HostState]int `json:"state_counts" label:"Hosts" doc:"The count of the hosts of the spec that stay, in each state: done, waiting, running, late, failed or held."`
+	// Hosts is each host of the spec that stays, with its state. Only
+	// --json shows the list.
+	Hosts []HostResult `json:"hosts" render:"-"`
+	// Attention is each host of Hosts with an error.
+	Attention []HostResult `json:"attention,omitempty" label:"Hosts that need attention" doc:"Each host that is late, or failed or held in the rollout. The error tells what to do."`
+	// Rollout is the rollout of the spec, for a spec with a plan.
+	Rollout *RolloutResult `json:"rollout,omitempty" doc:"The rollout of the plan of the spec: its state, the gate that waits for an admin, the failures, the failures that it allows, and the command that it waits for." label:"Rollout"`
 }
 
 // RolloutResult is the rollout of the spec that apply wrote, at the end of
@@ -123,7 +155,8 @@ type HostResult struct {
 	Error string `json:"error,omitempty"`
 }
 
-// HostState is what the command did on a host.
+// HostState is what a command of the cluster group did on a host, or the
+// state of the host at the revision of the Cluster spec.
 type HostState string
 
 // The states of a host.
@@ -152,6 +185,24 @@ const (
 	HostLeaving HostState = "leaving"
 	// HostUnreachable is a host with remove that reset cannot connect to.
 	HostUnreachable HostState = "unreachable"
+	// HostDone is a host that the Cluster reconciler is done with at the
+	// revision of the spec.
+	HostDone HostState = "done"
+	// HostWaiting is a host that waits for the Cluster reconciler, for its
+	// batch, or for its agent to be Ready.
+	HostWaiting HostState = "waiting"
+	// HostRunning is a host of a batch that runs, whose update has no end.
+	HostRunning HostState = "running"
+	// HostLate is a host that the Cluster reconciler ran at the revision and
+	// is not done with, or that a paused reconciler does not run.
+	HostLate HostState = "late"
+	// HostFailed is a host whose update ended with an error.
+	HostFailed HostState = "failed"
+	// HostHeld is a host of the rollout whose agent was not in the registry
+	// one minute after its batch started.
+	HostHeld HostState = "held"
+	// HostReady is a host whose agent is Ready.
+	HostReady HostState = "ready"
 )
 
 // File is a cluster file: the hosts of osapi, and how to reach them.

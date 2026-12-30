@@ -476,8 +476,18 @@ func (r *run) values(
 	case "!all":
 		return []string{strings.TrimSpace(stdout + stderr)}
 	}
+	// A command with a live view prints one object for each event, then its
+	// result: the path is of the last document.
 	var doc any
-	if json.Unmarshal([]byte(strings.TrimSpace(stdout)), &doc) != nil {
+	dec := json.NewDecoder(strings.NewReader(stdout))
+	for {
+		var next any
+		if dec.Decode(&next) != nil {
+			break
+		}
+		doc = next
+	}
+	if doc == nil {
 		return nil
 	}
 	var out []string

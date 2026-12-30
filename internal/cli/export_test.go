@@ -23,6 +23,9 @@ package cli
 import (
 	"io"
 	"os"
+	"time"
+
+	"golang.org/x/term"
 )
 
 // ExportStatusWeight exposes the private statusWeight function for testing.
@@ -75,4 +78,37 @@ func ExportRenderCell(
 	cell string,
 ) string {
 	return renderCell(header, cell)
+}
+
+// ExportNewLive is NewLive in the form board, lines or json, with a terminal
+// of width and height for a board, and the clock now.
+func ExportNewLive(
+	w io.Writer,
+	title string,
+	form string,
+	width int,
+	height int,
+	now func() time.Time,
+) *Live {
+	l := NewLive(w, title, form == "json")
+	l.now = now
+	if form == "board" {
+		l.board(func() (int, int, error) { return width, height, nil })
+	}
+
+	return l
+}
+
+// SetTerminal makes each file a terminal of width and height, for testing.
+func SetTerminal(
+	width int,
+	height int,
+) {
+	isTerminal = func(int) bool { return true }
+	termSize = func(int) (int, int, error) { return width, height, nil }
+}
+
+// ResetTerminal restores the terminal of x/term.
+func ResetTerminal() {
+	isTerminal, termSize = term.IsTerminal, term.GetSize
 }

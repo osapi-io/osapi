@@ -1,0 +1,17 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 1 host
+[3A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  1 of 1 host
+  1 host: [38;2;239;68;68m1 failed[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit osa…
+[7A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;239;68;68mfailed[0m  1 of 1 host
+  1 host: [38;2;239;68;68m1 failed[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit osa…
