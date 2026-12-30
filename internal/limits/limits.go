@@ -25,35 +25,43 @@ package limits
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
-	"os"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/avfs/avfs"
+
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Read is the limits in the file path, which the install writes in the
-// state of a component, or nil when the host has no such file, as before
-// the first install, or a file that does not parse.
+// Read is the limits in the file path of vfs, which the install writes in
+// the state of a component. They are nil when the host has no such file,
+// as before the first install. A file that does not read or does not parse
+// is the error, which Condition names.
 func Read(
+	vfs avfs.VFS,
 	path string,
-) []job.Limit {
-	data, err := os.ReadFile(path)
+) ([]job.Limit, error) {
+	data, err := vfs.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read the limits: %w", err)
 	}
 	var out []job.Limit
-	if json.Unmarshal(data, &out) != nil {
-		return nil
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("read the limits %s: %w", path, err)
 	}
 
-	return out
+	return out, nil
 }
 
 // Unapplied are the keys of maps, each of which sets a directive, that no
@@ -76,16 +84,21 @@ func Unapplied(
 	return keys
 }
 
-// Condition is LimitsDiffer: true while a directive of limits differs, or
-// while a key of unapplied sets a directive that no systemd applies. Its
-// reason names each directive and each key. prev are the conditions of the
-// last registration, which keep the time of the last change.
+// Condition is LimitsDiffer: true while a directive of limits differs,
+// while a key of unapplied sets a directive that no systemd applies, or
+// while readErr says that the limits do not read. Its reason names each
+// directive, each key and the error. prev are the conditions of the last
+// registration, which keep the time of the last change.
 func Condition(
 	limits []job.Limit,
+	readErr error,
 	unapplied []string,
 	prev []job.Condition,
 ) job.Condition {
 	var reasons []string
+	if readErr != nil {
+		reasons = append(reasons, readErr.Error())
+	}
 	for _, l := range limits {
 		if l.Differs != "" {
 			reasons = append(reasons, fmt.Sprintf("%s %s: %s", l.Unit, l.Directive, l.Differs))

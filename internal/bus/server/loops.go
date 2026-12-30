@@ -148,7 +148,7 @@ func (s *Server) registration(
 		Loops:         func() []job.Loop { return s.loops.Loops() },
 		Crypto:        crypto,
 		StateBucket:   s.stateBucket,
-		Limits:        func() []job.Limit { return limits.Read(initsys.NATSLimits) },
+		Limits:        func() ([]job.Limit, error) { return limits.Read(hostFS, initsys.NATSLimits) },
 		Unapplied: limits.Unapplied(map[string]int{
 			"nats.resources.systemd": len(s.resources.Systemd),
 		}),

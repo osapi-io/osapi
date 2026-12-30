@@ -72,7 +72,7 @@ type Heartbeat struct {
 	extensions      []types.Extension
 	gohaiVersion    string
 	binarySHA256    string
-	limits          func() []job.Limit
+	limits          func() ([]job.Limit, error)
 	unapplied       []string
 	prevLimits      []job.Condition
 	// registered is true after the first registration that NATS took.
@@ -136,8 +136,9 @@ type Options struct {
 	// read.
 	BinarySHA256 string
 	// Limits are the resource limits of the unit of the component, as the
-	// install read them back, or nil for none.
-	Limits func() []job.Limit
+	// install read them back, and the error of a file of limits that does
+	// not read. Nil is none.
+	Limits func() ([]job.Limit, error)
 	// Unapplied are the keys of the maps of resources of the component that
 	// set a directive on a host with no systemd, as limits.Unapplied gives
 	// them.
@@ -219,8 +220,9 @@ func (h *Heartbeat) Write(
 		reg.Conditions = append(reg.Conditions, h.conditions(ctx)...)
 	}
 	if h.limits != nil {
-		reg.Limits = h.limits()
-		c := limits.Condition(reg.Limits, h.unapplied, h.prevLimits)
+		var err error
+		reg.Limits, err = h.limits()
+		c := limits.Condition(reg.Limits, err, h.unapplied, h.prevLimits)
 		h.prevLimits = []job.Condition{c}
 		reg.Conditions = append(reg.Conditions, c)
 	}

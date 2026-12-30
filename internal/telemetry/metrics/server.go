@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus"
@@ -42,7 +43,6 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/telemetry/httplog"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
@@ -187,10 +187,12 @@ func (s *Server) RegisterHeartbeatAge(
 }
 
 // RegisterLimits registers an osapi_resource_limit gauge: each resource
-// limit of the units of the component, from limitsFn, as the install read it
-// back. A limit whose value is not a number has no point.
+// limit of the units of the component, from the file path of vfs, as the
+// install read it back. A limit whose value is not a number has no point. A
+// file that does not read is the error of the collection, and has no point.
 func (s *Server) RegisterLimits(
-	limitsFn func() []job.Limit,
+	vfs avfs.VFS,
+	path string,
 ) {
 	meter := s.meterProvider.Meter("osapi")
 	//nolint:errcheck // a valid name gives no error
@@ -198,7 +200,11 @@ func (s *Server) RegisterLimits(
 		instruments.ResourceLimit.Name,
 		metric.WithDescription(instruments.ResourceLimit.Doc),
 		metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
-			for _, l := range limitsFn() {
+			read, err := limits.Read(vfs, path)
+			if err != nil {
+				return err
+			}
+			for _, l := range read {
 				if v, ok := limits.Value(l); ok {
 					o.Observe(v, metric.WithAttributes(
 						attribute.String("unit", l.Unit),

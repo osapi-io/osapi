@@ -26,12 +26,13 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/avfs/avfs/vfs/osfs"
+
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
@@ -108,7 +109,7 @@ func Components(
 	if ms != nil {
 		ms.SetReadinessFunc(readiness(c))
 		ms.RegisterSubsystems(metrics.Subsystems(c.SubComponents))
-		ms.RegisterLimits(func() []job.Limit { return limits.Read(initsys.ControllerLimits) })
+		ms.RegisterLimits(osfs.NewWithNoIdm(), initsys.ControllerLimits)
 		components = append(components, ms)
 	}
 

@@ -181,11 +181,11 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
 				Component: "nats", Process: s.mockProcess, SubComponents: none,
-				Limits: func() []job.Limit {
+				Limits: func() ([]job.Limit, error) {
 					return []job.Limit{{
 						Unit: "osapi-nats.service", Directive: "MemoryHigh", Set: "512M", Read: "",
 						Differs: "this systemd has no MemoryHigh",
-					}}
+					}}, nil
 				},
 				Unapplied: []string{"nats.resources.systemd"},
 			}),
@@ -207,6 +207,29 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 				s.Equal("osapi-nats.service MemoryHigh: this systemd has no MemoryHigh; "+
 					"the host has no systemd, so nats.resources.systemd sets no limit",
 					reg.Conditions[0].Reason)
+			},
+		},
+		{
+			name: "when the limits do not read, the condition LimitsDiffer has the error",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "nats", Process: s.mockProcess, SubComponents: none,
+				Limits: func() ([]job.Limit, error) {
+					return nil, errors.New("read the limits: permission denied")
+				},
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Empty(reg.Limits)
+				s.Require().Len(reg.Conditions, 1)
+				s.True(reg.Conditions[0].Status)
+				s.Equal("read the limits: permission denied", reg.Conditions[0].Reason)
 			},
 		},
 		{

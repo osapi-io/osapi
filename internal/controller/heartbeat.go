@@ -126,7 +126,9 @@ func newHeartbeat(
 		Extensions:    extensions.List(),
 		GohaiVersion:  gohai.Version(),
 		BinarySHA256:  binarySHA256(),
-		Limits:        func() []job.Limit { return limits.Read(initsys.ControllerLimits) },
+		Limits: func() ([]job.Limit, error) {
+			return limits.Read(hostFS, initsys.ControllerLimits)
+		},
 		Unapplied: limits.Unapplied(map[string]int{
 			"controller.resources.systemd": len(cfg.Controller.Resources.Systemd),
 		}),

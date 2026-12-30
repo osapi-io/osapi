@@ -25,7 +25,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/extensions"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -542,12 +542,13 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 		{
 			name: "when the install read back a limit that differs, the registration has the limits and LimitsDiffer",
 			setup: func() {
-				path := filepath.Join(s.T().TempDir(), "limits.json")
-				s.Require().NoError(os.WriteFile(path, []byte(`[{"unit":"osapi-work.slice",`+
-					`"directive":"IOWeight","set":"200","read":"200",`+
-					`"differs":"the host has no io controller"}]`), 0o600))
-				agent.SetLimitsFile(path)
-				s.T().Cleanup(agent.ResetLimitsFile)
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(filepath.Dir(initsys.AgentLimits), 0o755))
+				s.Require().
+					NoError(fs.WriteFile(initsys.AgentLimits, []byte(`[{"unit":"osapi-work.slice",`+
+						`"directive":"IOWeight","set":"200","read":"200",`+
+						`"differs":"the host has no io controller"}]`), 0o600))
+				agent.SetAppFs(s.testAgent, fs)
 				// The start of the condition is an event of the timeline.
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
@@ -567,6 +568,29 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.True(byType[types.ConditionLimitsDiffer].Status)
 				s.Equal("osapi-work.slice IOWeight: the host has no io controller",
 					byType[types.ConditionLimitsDiffer].Reason)
+			},
+		},
+		{
+			name: "when the file of the limits does not parse, LimitsDiffer has the error",
+			setup: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(filepath.Dir(initsys.AgentLimits), 0o755))
+				s.Require().NoError(fs.WriteFile(initsys.AgentLimits, []byte("{"), 0o600))
+				agent.SetAppFs(s.testAgent, fs)
+				// LimitsDiffer stays on from the row before, so the timeline
+				// has no new event.
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Empty(regs[0].Limits)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.True(byType[types.ConditionLimitsDiffer].Status)
+				s.Contains(byType[types.ConditionLimitsDiffer].Reason,
+					"read the limits "+initsys.AgentLimits+": unexpected end of JSON input")
 			},
 		},
 	}

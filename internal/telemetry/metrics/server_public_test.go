@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,6 +36,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
@@ -522,8 +524,10 @@ func (s *ServerPublicTestSuite) TestRegisterSubsystems() {
 
 func (s *ServerPublicTestSuite) TestRegisterLimits() {
 	tests := []struct {
-		name         string
-		limits       []job.Limit
+		name   string
+		limits []job.Limit
+		// file is the file of the limits, when it is not limits.
+		file         string
 		validateFunc func(string)
 	}{
 		{
@@ -556,6 +560,13 @@ func (s *ServerPublicTestSuite) TestRegisterLimits() {
 				s.NotContains(body, "osapi_resource_limit{")
 			},
 		},
+		{
+			name: "when the file of the limits does not parse, there is no point",
+			file: "{",
+			validateFunc: func(body string) {
+				s.NotContains(body, "osapi_resource_limit{")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -563,7 +574,17 @@ func (s *ServerPublicTestSuite) TestRegisterLimits() {
 			port := s.getFreePort()
 			srv, err := metrics.New("127.0.0.1", port, slog.Default())
 			s.Require().NoError(err)
-			srv.RegisterLimits(func() []job.Limit { return tc.limits })
+			fs := memfs.New()
+			file := tc.file
+			if tc.limits != nil {
+				data, err := json.Marshal(tc.limits)
+				s.Require().NoError(err)
+				file = string(data)
+			}
+			if file != "" {
+				s.Require().NoError(fs.WriteFile("/limits.json", []byte(file), 0o644))
+			}
+			srv.RegisterLimits(fs, "/limits.json")
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 

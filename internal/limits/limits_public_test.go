@@ -21,13 +21,14 @@
 package limits_test
 
 import (
+	"errors"
 	"math"
-	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/job"
@@ -44,41 +45,71 @@ func TestLimitsPublicTestSuite(t *testing.T) {
 }
 
 func (s *LimitsPublicTestSuite) TestRead() {
+	const path = "/var/lib/osapi/nats/limits.json"
 	tests := []struct {
 		name string
-		data string
-		err  error
-		want []job.Limit
+		// data is the file at path, and dir whether path is a directory.
+		data         string
+		dir          bool
+		validateFunc func([]job.Limit, error)
 	}{
 		{
 			name: "when the install wrote the limits, they are the limits of the file",
 			data: `[{"unit":"osapi-nats.service","directive":"MemoryHigh","set":"512M",` +
 				`"read":"536870912"},{"unit":"osapi-work.slice","directive":"TasksMax",` +
 				`"set":"64","read":"64","differs":"the host has no pids controller"}]`,
-			want: []job.Limit{
-				{
-					Unit:      "osapi-nats.service",
-					Directive: "MemoryHigh",
-					Set:       "512M",
-					Read:      "536870912",
-				},
-				{
-					Unit: "osapi-work.slice", Directive: "TasksMax", Set: "64", Read: "64",
-					Differs: "the host has no pids controller",
-				},
+			validateFunc: func(got []job.Limit, err error) {
+				s.Require().NoError(err)
+				s.Equal([]job.Limit{
+					{
+						Unit:      "osapi-nats.service",
+						Directive: "MemoryHigh",
+						Set:       "512M",
+						Read:      "536870912",
+					},
+					{
+						Unit: "osapi-work.slice", Directive: "TasksMax", Set: "64", Read: "64",
+						Differs: "the host has no pids controller",
+					},
+				}, got)
 			},
 		},
-		{name: "when the host has no file, there are none", err: os.ErrNotExist},
-		{name: "when the file does not parse, there are none", data: "{"},
+		{
+			name: "when the host has no file, there are none and no error",
+			validateFunc: func(got []job.Limit, err error) {
+				s.NoError(err)
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when the file does not parse, it is the error",
+			data: "{",
+			validateFunc: func(got []job.Limit, err error) {
+				s.ErrorContains(err, "read the limits "+path+": unexpected end of JSON input")
+				s.Nil(got)
+			},
+		},
+		{
+			name: "when the file does not read, it is the error",
+			dir:  true,
+			validateFunc: func(got []job.Limit, err error) {
+				s.ErrorContains(err, "read the limits: ")
+				s.Nil(got)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			path := filepath.Join(s.T().TempDir(), "limits.json")
-			if tc.err == nil {
-				s.Require().NoError(os.WriteFile(path, []byte(tc.data), 0o600))
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll(filepath.Dir(path), 0o755))
+			if tc.dir {
+				s.Require().NoError(fs.MkdirAll(path, 0o755))
 			}
-			s.Equal(tc.want, limits.Read(path))
+			if tc.data != "" {
+				s.Require().NoError(fs.WriteFile(path, []byte(tc.data), 0o600))
+			}
+			tc.validateFunc(limits.Read(fs, path))
 		})
 	}
 }
@@ -122,6 +153,7 @@ func (s *LimitsPublicTestSuite) TestCondition() {
 	tests := []struct {
 		name         string
 		limits       []job.Limit
+		readErr      error
 		unapplied    []string
 		prev         []job.Condition
 		validateFunc func(job.Condition)
@@ -161,6 +193,14 @@ func (s *LimitsPublicTestSuite) TestCondition() {
 			},
 		},
 		{
+			name:    "when the limits do not read, the condition names the error",
+			readErr: errors.New("read the limits: permission denied"),
+			validateFunc: func(c job.Condition) {
+				s.True(c.Status)
+				s.Equal("read the limits: permission denied", c.Reason)
+			},
+		},
+		{
 			name:   "when the status is the one of the last registration, it keeps the time of its change",
 			limits: []job.Limit{{Unit: "u", Directive: "d", Differs: "x"}},
 			prev: []job.Condition{
@@ -185,7 +225,7 @@ func (s *LimitsPublicTestSuite) TestCondition() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(limits.Condition(tc.limits, tc.unapplied, tc.prev))
+			tc.validateFunc(limits.Condition(tc.limits, tc.readErr, tc.unapplied, tc.prev))
 		})
 	}
 }
