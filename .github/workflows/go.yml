@@ -27,7 +27,8 @@ concurrency:
 jobs:
   # changes says whether the pull request changes a file that can change the
   # result of the Go jobs. When it does not, as in a pull request of docs
-  # only, the Go jobs are skipped. A push to main runs them all.
+  # only, the Go jobs are skipped. A push to main runs them all. runs.txt
+  # and go-int.yml are files that TestCoverageTestSuite reads.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -53,6 +54,7 @@ jobs:
                   .coverignore | justfile | .mise.toml | ui/* | gen/api.yaml | \
                   */gen/api.yaml | internal/controller/api/*.yaml | cfg.yaml | \
                   docs/package.json | docs/bun.lock | \
+                  test/integration/runs.txt | .github/workflows/go-int.yml | \
                   .github/workflows/go.yml | .github/actions/setup/*)
                   go=true ;;
               esac
