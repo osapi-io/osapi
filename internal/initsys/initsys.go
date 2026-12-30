@@ -95,7 +95,7 @@ const SliceLine = "Slice=" + Slice
 func OsapiSlice(
 	unit string,
 ) string {
-	for _, line := range strings.Split(unit, "\n") {
+	for _, line := range unitLines(unit) {
 		key, value, ok := strings.Cut(line, "=")
 		value = strings.TrimSpace(value)
 		if ok && strings.TrimSpace(key) == "Slice" &&
@@ -105,6 +105,34 @@ func OsapiSlice(
 	}
 
 	return ""
+}
+
+// unitLines are the lines of unit as systemd reads them (systemd.syntax(7)).
+// \n, \r\n, \r and NUL end a line. A comment line is left out, also inside
+// a continued line. A line that ends in an odd count of backslashes goes on
+// at the next line, with a space in place of the last backslash.
+func unitLines(
+	unit string,
+) []string {
+	unit = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\x00", "\n").Replace(unit)
+	var out []string
+	continued := ""
+	for _, line := range strings.Split(unit, "\n") {
+		if t := strings.TrimLeft(line, " \t"); t != "" && strings.ContainsAny(t[:1], "#;") {
+			continue
+		}
+		line = continued + line
+		continued = ""
+		if (len(line)-len(strings.TrimRight(line, `\`)))%2 == 1 {
+			continued = line[:len(line)-1] + " "
+
+			continue
+		}
+		out = append(out, line)
+	}
+
+	// systemd reads a line that continues at the end of unit, too.
+	return append(out, continued)
 }
 
 // Namespace is the namespace of the journal of the components of osapi,
