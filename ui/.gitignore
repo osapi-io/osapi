@@ -12,3 +12,5 @@ dist
 dist-ssr
 *.local
 .just/remote/
+test-results
+playwright-report
