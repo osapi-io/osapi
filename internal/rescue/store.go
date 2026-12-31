@@ -788,8 +788,8 @@ func (s *Store) followers(
 		if !e.Type().IsRegular() || validJob(e.Name()) != nil {
 			continue
 		}
-		data, _ := s.fs.ReadFile(filepath.Join(p, followersDir, e.Name()))
-		out = append(out, Follower{Job: e.Name(), Result: data})
+		data, err := s.fs.ReadFile(filepath.Join(p, followersDir, e.Name()))
+		out = append(out, Follower{Job: e.Name(), Result: data, Err: err})
 	}
 
 	return out

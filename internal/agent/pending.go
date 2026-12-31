@@ -182,6 +182,9 @@ func (a *Agent) finishConfirm(
 			slog.String("job_id", jobID), slog.String("error", err.Error()))
 	}
 	for _, f := range a.pending.ConfirmFollowers(jobID) {
+		if f.Err != nil {
+			return fmt.Errorf("read the result of %s: %w", f.Job, f.Err)
+		}
 		// A repeat of the change is done with it, and changed nothing itself.
 		unchanged := false
 		if err := a.jobClient.WriteJobResponse(ctx, f.Job, a.currentHostname(),

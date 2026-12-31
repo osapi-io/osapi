@@ -3134,6 +3134,21 @@ func (s *StorePublicTestSuite) TestFollowers() {
 		s.ErrorIs(st.Follow(job, follower, nil), rescue.ErrNotPending)
 	})
 
+	s.Run("when the result of a follower does not read, the follower has the error", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.Require().NoError(st.Follow(job, follower, []byte("r")))
+		_, _, err := st.Confirm(context.Background(), job)
+		s.Require().NoError(err)
+		s.fail = on(avfs.FnReadFile, "/followers/"+follower)
+
+		got := st.ConfirmFollowers(job)
+
+		s.Require().Len(got, 1)
+		s.Equal(follower, got[0].Job)
+		s.ErrorContains(got[0].Err, "injected")
+	})
+
 	s.Run("when the job has no ID, ConfirmFollowers has none", func() {
 		s.Empty(s.store().ConfirmFollowers("../x"))
 	})

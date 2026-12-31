@@ -607,6 +607,44 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			},
 		},
 		{
+			name: "when the result of a repeat does not read, the confirm stays",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, []byte(`{"n":1}`)))
+				failing := failfs.New(s.fs)
+				s.Require().NoError(failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+						if fn == avfs.FnReadFile && strings.Contains(p.Path, "/followers/") {
+							return errors.New("unreadable")
+						}
+
+						return nil
+					},
+				))
+				s.agent.SetPending(rescue.NewAt(
+					failing,
+					s.run,
+					rescue.Dir,
+					func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
+				).OnPlatform("debian"),
+					time.Minute, s.state, "file-state")
+				s.settled(jetstream.ErrKeyNotFound)
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "read the result of "+holderJobID+": unreadable")
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
+				s.Equal([]string{pendingJobID}, confirming)
+			},
+		},
+		{
 			name: "when the records cannot be settled, it is an error and the confirm stays",
 			op:   job.PendingConfirm,
 			data: `{"job_id":"` + pendingJobID + `"}`,
