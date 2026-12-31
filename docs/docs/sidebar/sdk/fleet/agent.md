@@ -290,6 +290,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `LoadAverage`       | `LoadAverageResponse`        | The system load averages for 1, 5, and 15 minutes.                                                                                                                                                                                                                                                                                                                                                         |
 | `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                                                                                                                                                                                                          |
 | `Memory`            | `MemoryResponse`             | Memory usage information.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Migrations`        | `[]AgentMigration`           | The ledger of the migrations of the host, oldest first: each run of each migration that osapi install ran, as the agent sends it with its registration. A failed run has its error as the result. Absent when the host ran no migration or the agent could not read the ledger.                                                                                                                            |
 | `MissingPrograms`   | `[]string`                   | The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed.                                                                                                                                                                                                                                                                                  |
 | `NATS`              | `NATSConnection`             |                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `NATSCertNext`      | `string`                     | The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.                                                                                                                                                                                                                                                                                                     |
@@ -318,6 +319,17 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `PublicKey`     | `string` | The agent's public signing key, with its suite ID, in base64. The suite gives its size: 1,985 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite.                               |
 | `Signature`     | `string` | The signature of the request by the signing key, with its suite ID, in base64. The suite gives its size: 3,374 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite.              |
 | `Token`         | `string` | The join token, osapi_jt_<id>.<secret>, from osapi controller join token create. A secret: a reference, secret://<vault>/<key>, or the value.                                                                                                              |
+
+### AgentMigration
+
+| Field    | Type        | Description                                                                            |
+| -------- | ----------- | -------------------------------------------------------------------------------------- |
+| `Build`  | `string`    | The version of the build that ran the migration.                                       |
+| `Module` | `string`    | The Go module of the migration: osapi, or the module of an extension.                  |
+| `Name`   | `string`    | The name of the migration, such as move-audit-log, or acme.move-store of an extension. |
+| `Number` | `int`       | The order of the migration in its module.                                              |
+| `Result` | `string`    | ok, or the error of the run.                                                           |
+| `Time`   | `time.Time` | When the install ran the migration.                                                    |
 
 ### AgentSetconfigInput
 

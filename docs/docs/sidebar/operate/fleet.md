@@ -163,7 +163,9 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
 
 - The ledger `/var/lib/osapi/migrations.json` has a row of each run: the name,
   the number, the module, the time, the build and the result. A migration is
-  pending when the ledger has no row of it with the result `ok`.
+  pending when the ledger has no row of it with the result `ok`. The agent sends
+  the rows with its registration:
+  `osapi client agent get --hostname web-01 --json` has them in `migrations`.
 - Before a migration moves a state, the install stops each active unit that the
   migration names. A unit does not start while a migration that names it is
   pending: the component exits with an error that names the migration.

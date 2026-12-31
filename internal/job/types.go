@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -488,6 +489,9 @@ type AgentRegistration struct {
 	// Limits are the resource limits of the unit of the agent and of
 	// osapi-work.slice, as the install read them back after the restart.
 	Limits []Limit `json:"limits,omitempty"`
+	// Migrations are the rows of the ledger of the migrations of the host,
+	// oldest first, or none when the agent cannot read it.
+	Migrations []migration.Row `json:"migrations,omitempty"`
 	// Cgroup are the cgroup facts of the host from the last facts of the
 	// agent, or nil on a host with no cgroups, such as macOS.
 	Cgroup *Cgroup `json:"cgroup,omitempty"`
@@ -614,6 +618,9 @@ type AgentInfo struct {
 	// Limits are the resource limits of the unit of the agent and of
 	// osapi-work.slice, from its registration.
 	Limits []Limit `json:"limits,omitempty"`
+	// Migrations are the rows of the ledger of the migrations of the host,
+	// from its registration.
+	Migrations []migration.Row `json:"migrations,omitempty"`
 	// Cgroup are the cgroup facts of the host, from its registration.
 	Cgroup *Cgroup `json:"cgroup,omitempty"`
 	// State is the agent's scheduling state (Ready, Draining, Cordoned, Pending).

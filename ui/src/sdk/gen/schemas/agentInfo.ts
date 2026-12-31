@@ -8,6 +8,7 @@ import type { AgentInfoFacts } from './agentInfoFacts';
 import type { AgentInfoLabelOwners } from './agentInfoLabelOwners';
 import type { AgentInfoLabels } from './agentInfoLabels';
 import type { AgentInfoReportedLabels } from './agentInfoReportedLabels';
+import type { AgentMigration } from './agentMigration';
 import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
 import type { Extension } from './extension';
@@ -82,6 +83,8 @@ export interface AgentInfo {
   /** The permanent machine identifier. */
   machine_id?: string;
   memory?: MemoryResponse;
+  /** The ledger of the migrations of the host, oldest first: each run of each migration that osapi install ran, as the agent sends it with its registration. A failed run has its error as the result. Absent when the host ran no migration or the agent could not read the ledger. */
+  migrations?: AgentMigration[];
   /** The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed. */
   missing_programs?: string[];
   nats?: NATSConnection;

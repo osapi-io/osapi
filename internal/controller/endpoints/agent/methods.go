@@ -414,6 +414,12 @@ func buildAgentInfo(
 		KeyStored:         &keyStored,
 		Verified:          &verified,
 	}
+	for _, r := range a.Migrations {
+		info.Migrations = append(info.Migrations, MigrationRow{
+			Name: r.Name, Number: r.Number, Module: r.Module, Time: r.Time,
+			Build: r.Build, Result: r.Result,
+		})
+	}
 	if len(a.Labels) > 0 {
 		info.Labels = a.Labels
 	}

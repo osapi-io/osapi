@@ -41,6 +41,7 @@ func scenarios() []scenario {
 	out = append(out, upgradeScenarios()...)
 	out = append(out, cryptoScenarios()...)
 	out = append(out, natsConnScenarios()...)
+	out = append(out, migrationScenarios()...)
 
 	out = append(out, pkiScenarios()...)
 

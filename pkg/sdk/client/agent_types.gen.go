@@ -167,6 +167,12 @@ type AgentInfo struct {
 	// Memory usage information.
 	Memory MemoryResponse `json:"memory,omitzero"`
 
+	// The ledger of the migrations of the host, oldest first: each run of each
+	// migration that osapi install ran, as the agent sends it with its
+	// registration. A failed run has its error as the result. Absent when the host
+	// ran no migration or the agent could not read the ledger.
+	Migrations []AgentMigration `json:"migrations,omitempty"`
+
 	// The programs that the agent's behaviors declare and that the host lacks. A
 	// behavior fails until its program is installed.
 	MissingPrograms []string `json:"missing_programs,omitempty"`
@@ -227,6 +233,28 @@ type AgentInfo struct {
 	// The build version of the agent binary. Absent for an agent that does not
 	// report it.
 	Version string `json:"version,omitempty"`
+}
+
+// AgentMigration is the AgentMigration of the spec.
+type AgentMigration struct {
+	// The version of the build that ran the migration.
+	Build string `json:"build"`
+
+	// The Go module of the migration: osapi, or the module of an extension.
+	Module string `json:"module"`
+
+	// The name of the migration, such as move-audit-log, or acme.move-store of an
+	// extension.
+	Name string `json:"name"`
+
+	// The order of the migration in its module.
+	Number int `json:"number"`
+
+	// ok, or the error of the run.
+	Result string `json:"result"`
+
+	// When the install ran the migration.
+	Time time.Time `json:"time"`
 }
 
 // FactKeyEntry is the FactKeyEntry of the spec.
