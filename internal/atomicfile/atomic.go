@@ -27,6 +27,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -71,7 +72,7 @@ func Write(
 	mode fs.FileMode,
 ) error {
 	return traced(ctx, "file.write", false, func() error {
-		return write(vfs, path, content, mode, nil)
+		return write(vfs, path, bytesOf(content), mode, nil)
 	},
 		attribute.String("file.path", path),
 		attribute.String("file.mode", fmt.Sprintf("%04o", mode.Perm())),
@@ -110,7 +111,7 @@ func Replace(
 	mode := info.Mode().Perm()
 
 	return traced(ctx, "file.write", false, func() error {
-		return write(vfs, path, content, mode, func(tmp avfs.File) error {
+		return write(vfs, path, bytesOf(content), mode, func(tmp avfs.File) error {
 			if err := tmp.Chown(sys.Uid(), sys.Gid()); err != nil {
 				return fmt.Errorf("set owner: %w", err)
 			}
@@ -218,11 +219,46 @@ func traced(
 	return err
 }
 
-// write is Write without the span.
+// Stream writes to path what fill writes, as Write does. fill gets the
+// temporary file, and an error of fill removes it, so path keeps the file
+// that it had. A copy that checks what it writes, such as the copy of a
+// staged file, returns its error from fill. Inside a trace, it is the span
+// file.write, with the path, the mode and size, the length that the caller
+// gives.
+func Stream(
+	ctx context.Context,
+	vfs avfs.VFS,
+	path string,
+	size int64,
+	mode fs.FileMode,
+	fill func(w io.Writer) error,
+) error {
+	return traced(ctx, "file.write", false, func() error {
+		return write(vfs, path, fill, mode, nil)
+	},
+		attribute.String("file.path", path),
+		attribute.String("file.mode", fmt.Sprintf("%04o", mode.Perm())),
+		attribute.Int64("file.size", size),
+	)
+}
+
+// bytesOf is a fill of write that writes content.
+func bytesOf(
+	content []byte,
+) func(w io.Writer) error {
+	return func(w io.Writer) error {
+		_, err := w.Write(content)
+
+		return err
+	}
+}
+
+// write is Write without the span: fill writes the content to the
+// temporary file.
 func write(
 	vfs avfs.VFS,
 	path string,
-	content []byte,
+	fill func(w io.Writer) error,
 	mode fs.FileMode,
 	prepare func(tmp avfs.File) error,
 ) error {
@@ -250,7 +286,7 @@ func write(
 		_ = vfs.Remove(tmpPath)
 	}
 
-	if _, err := tmp.Write(content); err != nil {
+	if err := fill(tmp); err != nil {
 		cleanup()
 
 		return fmt.Errorf("write temp file %q: %w", tmpPath, err)

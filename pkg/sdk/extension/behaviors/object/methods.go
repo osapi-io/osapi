@@ -22,11 +22,16 @@ package object
 
 import "context"
 
-// Get is an object of the object store.
+// Get is an object of the object store, or, with in.Stream, the object
+// with a stream of its content, which the caller reads and closes.
 func Get(
 	ctx context.Context,
 	p Provider,
 	in GetInput,
 ) (Object, error) {
+	if in.Stream {
+		return p.Open(ctx, in.Name)
+	}
+
 	return p.Object(ctx, in.Name)
 }

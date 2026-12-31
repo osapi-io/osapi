@@ -22,9 +22,16 @@ package integration_test
 
 // bigfileScenarios send a file larger than the inline step through the
 // Object Store (ADR 0067): the upload streams the file as the body, with
-// its SHA-256 in the query, and the same file again sends none of it.
+// its SHA-256 in the query, and the same file again sends none of it. The
+// deploy streams the object to a staged file, and the copy step copies it
+// as root, so the host has the file of the upload.
 func bigfileScenarios() []scenario {
 	object := "osapi-int-bigfile-{stamp}"
+	path := "/opt/osapi-int-bigfile-{stamp}.bin"
+	deploy := []string{
+		"client", "node", "file", "update", "--target", "{target}", "--json",
+		"--object-name", object, "--path", path, "--mode", "0640",
+	}
 	upload := []string{
 		"client", "file", "upload", "--name", object,
 		"--file", "{dir:bigfile}/firmware.bin", "--json",
@@ -36,7 +43,7 @@ func bigfileScenarios() []scenario {
 
 	return []scenario{
 		{
-			name:    "a file of 64 MiB streams to the Object Store, and the same file is unchanged",
+			name:    "a file of 64 MiB streams to the Object Store and to a host, and the same file is unchanged",
 			writeOp: "FILE",
 			steps: []step{
 				{
@@ -94,11 +101,44 @@ func bigfileScenarios() []scenario {
 					cli:    []string{"client", "file", "get", "--name", object, "--json"},
 					checks: []check{{path: "sha256", op: "==", want: "{sum}"}},
 				},
+				{
+					name: "the deploy copies the file through a staged file",
+					cli:  deploy,
+					checks: []check{
+						{path: "results[0].changed", op: "==", want: "true"},
+						{path: "results[0].sha256", op: "==", want: "{sum}"},
+					},
+				},
+				{
+					name: "the host has the file of the upload",
+					cli: []string{
+						"client", "node", "file", "get", "--target", "{target}", "--json",
+						"--path", path,
+					},
+					checks: []check{
+						{path: "results[0].state", op: "==", want: "in-sync"},
+						{path: "results[0].sha256", op: "==", want: "{sum}"},
+					},
+				},
+				{
+					name:   "the same deploy is unchanged",
+					cli:    deploy,
+					checks: []check{{path: "results[0].changed", op: "==", want: "false"}},
+				},
 			},
-			cleanup: []step{{
-				name: "delete the object",
-				cli:  []string{"client", "file", "delete", "--name", object, "--json"},
-			}},
+			cleanup: []step{
+				{
+					name: "undeploy the file",
+					cli: []string{
+						"client", "node", "file", "delete", "--target", "{target}", "--json",
+						"--path", path,
+					},
+				},
+				{
+					name: "delete the object",
+					cli:  []string{"client", "file", "delete", "--name", object, "--json"},
+				},
+			},
 		},
 	}
 }

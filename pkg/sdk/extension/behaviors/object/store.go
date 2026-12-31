@@ -65,3 +65,16 @@ func (s *store) Object(
 		SHA256:      hex.EncodeToString(sum[:]),
 	}, nil
 }
+
+// Open is the object name as a stream from the host's object store.
+func (s *store) Open(
+	ctx context.Context,
+	name string,
+) (Object, error) {
+	r, size, contentType, err := s.objects.Open(ctx, name)
+	if err != nil {
+		return Object{}, err
+	}
+
+	return Stream(name, size, contentType, r), nil
+}

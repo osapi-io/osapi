@@ -33,6 +33,10 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
@@ -127,7 +131,13 @@ func (d *debian) Write(
 		DeployedAt:  d.now().UTC().Format(time.RFC3339),
 		Metadata:    f.Metadata,
 	}
-	if !f.Secret {
+	switch {
+	case f.Staged != nil && f.Secret:
+		return false, ErrSecretStaged
+	case f.Staged != nil:
+		state.SHA256 = f.Staged.SHA256
+		state.ObjectSHA256 = f.ObjectSHA256
+	case !f.Secret:
 		state.SHA256 = Checksum(f.Content)
 		state.ObjectSHA256 = f.ObjectSHA256
 	}
@@ -155,10 +165,7 @@ func (d *debian) Write(
 		}
 	}
 
-	changed, err := d.step(ctx, "write", WriteInput{
-		Path: f.Path, Content: f.Content, Mode: behavior.FileMode(mode.Perm()),
-		Owner: f.Owner, Group: f.Group,
-	})
+	changed, err := d.change(ctx, f, behavior.FileMode(mode.Perm()))
 	if err != nil {
 		if first {
 			err = d.restore(ctx, f.Path, before, err)
@@ -178,6 +185,42 @@ func (d *debian) Write(
 	}
 
 	return true, nil
+}
+
+// ErrSecretStaged is the error of a secret in a staged file: a secret stays
+// inline, so its SHA-256 is never in the audit entry of a copy.
+var ErrSecretStaged = errors.New("a secret is never staged: its content goes inline")
+
+// change writes the file of f with mode through the write step, or copies
+// its staged file through the copy step. The copy is the span file.copy,
+// with the path, the size, the SHA-256 and whether it changed the file.
+func (d *debian) change(
+	ctx context.Context,
+	f File,
+	mode behavior.FileMode,
+) (bool, error) {
+	if f.Staged == nil {
+		return d.step(ctx, "write", WriteInput{
+			Path: f.Path, Content: f.Content, Mode: mode, Owner: f.Owner, Group: f.Group,
+		})
+	}
+	ctx, span := otel.Tracer("osapi-managedfile").Start(ctx, "file.copy",
+		trace.WithAttributes(
+			attribute.String("file.path", f.Path),
+			attribute.Int64("file.size", f.Staged.Size),
+			attribute.String("file.sha256", f.Staged.SHA256),
+		))
+	defer span.End()
+	changed, err := d.step(ctx, "copy", CopyInput{
+		Path: f.Path, Name: f.Staged.Name, Size: f.Staged.Size, SHA256: f.Staged.SHA256,
+		Mode: mode, Owner: f.Owner, Group: f.Group,
+	})
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+	}
+	span.SetAttributes(attribute.Bool("file.changed", changed))
+
+	return changed, err
 }
 
 // put writes state as the record of its path.

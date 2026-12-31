@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
@@ -52,8 +53,27 @@ func ResetCollectUsers() {
 	collectUsers = origCollectUsers
 }
 
+// SetFreeSpace sets the read of the free disk of a path.
+func SetFreeSpace(
+	fn func(avfs.VFS, string) (uint64, error),
+) {
+	freeSpace = fn
+}
+
+// ResetFreeSpace puts back what SetFreeSpace replaced.
+func ResetFreeSpace() {
+	freeSpace = origFreeSpace
+}
+
+// FreeSpace is the read of the free disk of a path, as the package has it.
+var FreeSpace = freeSpace
+
+// Defaults are the settings of managedfile when nothing sets them.
+var Defaults = defaults
+
 // The values that the setters replace, as the package has them, which
 // each reset puts back.
 var (
 	origCollectUsers = collectUsers
+	origFreeSpace    = freeSpace
 )

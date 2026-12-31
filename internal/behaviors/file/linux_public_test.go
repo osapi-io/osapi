@@ -23,8 +23,12 @@ package file_test
 import (
 	"context"
 	"errors"
+	"io"
 	"path"
+	"path/filepath"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
@@ -48,6 +52,7 @@ type LinuxPublicTestSuite struct {
 	ctrl    *gomock.Controller
 	objects *objmocks.MockProvider
 	files   *mfmocks.MockProvider
+	vfs     avfs.VFS
 }
 
 func (s *LinuxPublicTestSuite) SetupTest() {
@@ -146,6 +151,26 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 	}
 }
 
+// big is a content that is longer than managedfile.MaxContent.
+var big = strings.Repeat("0123456789abcdef", managedfile.MaxContent/16+1)
+
+// stream is the object name with content as a stream, of content type ct.
+func stream(
+	name string,
+	content string,
+	ct types.ContentType,
+) object.Object {
+	return object.Stream(name, int64(len(content)), ct, io.NopCloser(strings.NewReader(content)))
+}
+
+// stagedPath is the path of the staged file name in the default staging
+// directory.
+func stagedPath(
+	name string,
+) string {
+	return filepath.Join("/var/lib/osapi/agent/staging", name)
+}
+
 func (s *LinuxPublicTestSuite) TestDeploy() {
 	tests := []struct {
 		name         string
@@ -159,12 +184,12 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			in:   file.UpdateInput{ObjectName: "a", Path: "/etc/a"},
 			setup: func() {
 				s.objects.EXPECT().
-					Object(gomock.Any(), "a").
-					Return(object.Object{Name: "a", Content: "x\n", SHA256: "sum"}, nil)
+					Open(gomock.Any(), "a").
+					Return(stream("a", "x\n", ""), nil)
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, f managedfile.File) (bool, error) {
 						s.Equal(types.ContentRaw, f.ContentType)
-						s.Equal("sum", f.ObjectSHA256)
+						s.Equal(managedfile.Checksum([]byte("x\n")), f.ObjectSHA256)
 						s.Equal("a", f.Object)
 						s.Equal("x\n", string(f.Content))
 
@@ -185,14 +210,12 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			in:    file.UpdateInput{ObjectName: "t", Path: "/etc/t", ContentType: "template"},
 			facts: &types.Facts{Architecture: "arm64"},
 			setup: func() {
-				s.objects.EXPECT().Object(gomock.Any(), "t").Return(
-					object.Object{
-						Name: "t", Content: `{{ .Fact "arch" }}`, SHA256: "object",
-					}, nil)
+				s.objects.EXPECT().Open(gomock.Any(), "t").
+					Return(stream("t", `{{ .Fact "arch" }}`, ""), nil)
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, f managedfile.File) (bool, error) {
 						s.Equal("arm64", string(f.Content))
-						s.Equal("object", f.ObjectSHA256)
+						s.Equal(managedfile.Checksum([]byte(`{{ .Fact "arch" }}`)), f.ObjectSHA256)
 
 						return false, nil
 					})
@@ -230,7 +253,7 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			in:   file.UpdateInput{ObjectName: "a", Path: "/etc/a"},
 			setup: func() {
 				s.objects.EXPECT().
-					Object(gomock.Any(), "a").
+					Open(gomock.Any(), "a").
 					Return(object.Object{}, errors.New("not found"))
 			},
 			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorContains(err, "not found") },
@@ -240,8 +263,8 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			in:   file.UpdateInput{ObjectName: "t", Path: "/etc/t", ContentType: "template"},
 			setup: func() {
 				s.objects.EXPECT().
-					Object(gomock.Any(), "t").
-					Return(object.Object{Content: "{{ .Vars.missing }}"}, nil)
+					Open(gomock.Any(), "t").
+					Return(stream("t", "{{ .Vars.missing }}", ""), nil)
 			},
 			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorContains(err, "render template") },
 		},
@@ -250,13 +273,104 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			in:   file.UpdateInput{ObjectName: "a", Path: "/etc/a"},
 			setup: func() {
 				s.objects.EXPECT().
-					Object(gomock.Any(), "a").
-					Return(object.Object{Content: "x"}, nil)
+					Open(gomock.Any(), "a").
+					Return(stream("a", "x", ""), nil)
 				s.files.EXPECT().
 					Write(gomock.Any(), gomock.Any()).
 					Return(false, errors.New("disk full"))
 			},
 			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorContains(err, "disk full") },
+		},
+		{
+			name: "when the object is larger than the inline step it goes through a staged file",
+			in:   file.UpdateInput{ObjectName: "big", Path: "/opt/big.bin"},
+			setup: func() {
+				s.objects.EXPECT().Open(gomock.Any(), "big").Return(stream("big", big, ""), nil)
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Empty(f.Content)
+						s.Require().NotNil(f.Staged)
+						s.Equal(int64(len(big)), f.Staged.Size)
+						s.Equal(managedfile.Checksum([]byte(big)), f.Staged.SHA256)
+						s.Equal(f.Staged.SHA256, f.ObjectSHA256)
+						s.Len(f.Staged.Name, 32)
+						staged, err := s.vfs.ReadFile(stagedPath(f.Staged.Name))
+						s.Require().NoError(err)
+						s.Equal(big, string(staged))
+
+						return true, nil
+					})
+			},
+			validateFunc: func(r file.UpdateResult, err error) {
+				s.Require().NoError(err)
+				s.Equal(managedfile.Checksum([]byte(big)), r.SHA256)
+				entries, err := s.vfs.ReadDir(stagedPath(""))
+				s.Require().NoError(err)
+				// The write removes its staged file at its end.
+				s.Empty(entries)
+			},
+		},
+		{
+			name: "when content in the input is larger than the inline step it is staged",
+			in:   file.UpdateInput{Content: big, Path: "/opt/big.bin"},
+			setup: func() {
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Require().NotNil(f.Staged)
+						s.Empty(f.ObjectSHA256)
+
+						return true, nil
+					})
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.NoError(err) },
+		},
+		{
+			name: "when a template is longer than 1 MiB it is refused before a render",
+			in:   file.UpdateInput{ObjectName: "t", Path: "/etc/t", ContentType: "template"},
+			setup: func() {
+				s.objects.EXPECT().Open(gomock.Any(), "t").
+					Return(stream("t", strings.Repeat("a", 1<<20+1), ""), nil)
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorIs(err, file.ErrTemplateSize) },
+		},
+		{
+			name: "when the template does not read it fails",
+			in:   file.UpdateInput{ObjectName: "t", Path: "/etc/t", ContentType: "template"},
+			setup: func() {
+				s.objects.EXPECT().Open(gomock.Any(), "t").Return(object.Stream("t", 1, "",
+					io.NopCloser(iotest.ErrReader(errors.New("digest mismatch")))), nil)
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorContains(err, "read the template") },
+		},
+		{
+			name: "when the stream fails at its end the write does not happen",
+			in:   file.UpdateInput{ObjectName: "a", Path: "/etc/a"},
+			setup: func() {
+				s.objects.EXPECT().Open(gomock.Any(), "a").Return(object.Stream("a", 1, "",
+					io.NopCloser(iotest.ErrReader(errors.New("digest mismatch")))), nil)
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.ErrorContains(err, "digest mismatch") },
+		},
+		{
+			name: "when a rendered template is larger than the inline step it is staged",
+			in: file.UpdateInput{
+				ObjectName: "t", Path: "/etc/t", ContentType: "template",
+				Vars: map[string]string{"n": big},
+			},
+			setup: func() {
+				s.objects.EXPECT().
+					Open(gomock.Any(), "t").
+					Return(stream("t", "{{ .Vars.n }}", ""), nil)
+				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, f managedfile.File) (bool, error) {
+						s.Require().NotNil(f.Staged)
+						s.Equal(managedfile.Checksum([]byte(big)), f.Staged.SHA256)
+						s.Equal(managedfile.Checksum([]byte("{{ .Vars.n }}")), f.ObjectSHA256)
+
+						return true, nil
+					})
+			},
+			validateFunc: func(_ file.UpdateResult, err error) { s.NoError(err) },
 		},
 	}
 
@@ -264,7 +378,8 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			name := "web-01"
-			p := file.NewLinux(s.objects, s.files, memfs.New(),
+			s.vfs = memfs.New()
+			p := file.NewLinux(s.objects, s.files, s.vfs,
 				func() string { return name }, tc.facts)
 			// A rename after the build reaches the next deploy.
 			name = "web-02"

@@ -90,6 +90,7 @@ behavior.Refusal.Error string	fixture	text that the error of a refusal contains
 behavior.RegisterGroup(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Removed(path string)	path pattern	a path or a path.Match pattern
 behavior.Render(text string)	free text	prose for a page or a message
+behavior.RenderTo(text string)	free text	prose for a page or a message
 behavior.Rescue.ConfigDir string	path pattern	a path or a path.Match pattern
 behavior.Rescue.Extension string	checked	the suffix of the files of a config, which the rescue matches
 behavior.Rescue.Files string	path pattern	a path or a path.Match pattern

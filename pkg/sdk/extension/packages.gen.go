@@ -118,6 +118,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Render",
 		}, {
+			Decl: "func RenderTo(w io.Writer, text string, data TemplateData) error",
+			Doc:  "RenderTo renders text, a Go template, with data to w, as Render does. A writer with a limit stops the render at its error.",
+			Kind: "func",
+			Name: "RenderTo",
+		}, {
 			Decl: "func Require[P any](h Host, b *Behavior) P",
 			Doc:  "Require is the provider of b, a behavior that Requires declares, built for the same host. It is the zero P when the host has no provider of b, such as on a platform that b does not serve.",
 			Kind: "func",
@@ -498,7 +503,7 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Method.Shell",
 		}, {
-			Decl: "type Objects interface {\n\t// Object is the content of the object name, and the content type that\n\t// its uploader gave it. An object that is not there is an error that\n\t// wraps ErrNotFound.\n\tObject(\n\t\tctx context.Context,\n\t\tname string,\n\t) (content []byte, contentType types.ContentType, err error)\n}",
+			Decl: "type Objects interface {\n\t// Object is the content of the object name, and the content type that\n\t// its uploader gave it. An object that is not there is an error that\n\t// wraps ErrNotFound.\n\tObject(\n\t\tctx context.Context,\n\t\tname string,\n\t) (content []byte, contentType types.ContentType, err error)\n\t// Open streams the content of the object name, with its size and its\n\t// content type. The reader fails at the end, in place of io.EOF, when\n\t// the content does not have the digest of the object. The caller\n\t// closes it. An object that is not there is an error that wraps\n\t// ErrNotFound.\n\tOpen(\n\t\tctx context.Context,\n\t\tname string,\n\t) (content io.ReadCloser, size int64, contentType types.ContentType, err error)\n}",
 			Doc:  "Objects reads the objects of the object store of the fleet.",
 			Kind: "type",
 			Name: "Objects",
@@ -944,15 +949,35 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "ErrNoAccount",
 		}, {
+			Decl: "var ErrSecretStaged error",
+			Doc:  "ErrSecretStaged is the error of a secret in a staged file: a secret stays inline, so its SHA-256 is never in the audit entry of a copy.",
+			Kind: "var",
+			Name: "ErrSecretStaged",
+		}, {
 			Decl: "var ErrSpecialMode error",
 			Doc:  "ErrSpecialMode is the error of a mode with a setuid, setgid or sticky bit, which the write step never sets.",
 			Kind: "var",
 			Name: "ErrSpecialMode",
 		}, {
+			Decl: "var ErrStaged error",
+			Doc:  "ErrStaged is the error of a staged file that the copy step does not copy: it is not a regular file with one link that the owner of the staging directory owns, or it does not have the size and the SHA-256 of the input.",
+			Kind: "var",
+			Name: "ErrStaged",
+		}, {
+			Decl: "var ErrStaging error",
+			Doc:  "ErrStaging is the error of a file that the agent cannot stage: it is larger than max_size, the staging directory has max_staged files, or the disk does not have free_disk after it.",
+			Kind: "var",
+			Name: "ErrStaging",
+		}, {
 			Decl: "func Checksum(data []byte) string",
 			Doc:  "Checksum is the SHA-256 of data, in hex: the checksum that a Record keeps of the content that osapi wrote.",
 			Kind: "func",
 			Name: "Checksum",
+		}, {
+			Decl: "func Copy(rootEquivalent bool, writes ...string) github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Option",
+			Doc:  "Copy is the privileged step copy of a behavior that writes a file larger than MaxContent through managedfile, held to the paths of writes: it copies a staged file of the agent as root. Its input has the name, the size and the SHA-256 of the file, never its content (ADR 0067 of specs).",
+			Kind: "func",
+			Name: "Copy",
 		}, {
 			Decl: "func IDs(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, owner string, group string) (int, int, error)",
 			Doc:  "IDs are the uid of owner and the gid of group, as gohai reads the accounts of the host, or -1 for an empty name. The write step gives a file its owner with them, and a reader of a file compares its owner with them.",
@@ -979,12 +1004,27 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "StepsChecked",
 		}, {
+			Decl: "func SumFile(vfs github.com/avfs/avfs.VFS, path string) (string, error)",
+			Doc:  "SumFile is the SHA-256 of the file at path, in hex. It streams the file, through the guard of a step when vfs is one, so a file of each size has a digest.",
+			Kind: "func",
+			Name: "SumFile",
+		}, {
+			Decl: "func Sweep(vfs github.com/avfs/avfs.VFS, now time.Time) error",
+			Doc:  "Sweep removes each staged file that is older than stale_after, as the agent does when it starts.",
+			Kind: "func",
+			Name: "Sweep",
+		}, {
+			Decl: "type CopyInput struct {\n\tPath string `json:\"path\"`\n\t// Name is the name of the staged file: 32 hex characters.\n\tName string `json:\"name\"`\n\t// Size is the length of the staged file, and SHA256 is its SHA-256 in\n\t// hex. The step copies only a file that has them.\n\tSize   int64  `json:\"size\"`\n\tSHA256 string `json:\"sha256\"`\n\t// Mode is the permission bits of the file. Its record is octal, such\n\t// as 0644.\n\tMode  behavior.FileMode `json:\"mode\"`\n\tOwner string            `json:\"owner\"`\n\tGroup string            `json:\"group\"`\n}",
+			Doc:  "CopyInput is the input of the copy step: a staged file of the agent, by its name, to copy to Path as root. The step reads the staging directory of the settings, never a directory of the input.",
+			Kind: "type",
+			Name: "CopyInput",
+		}, {
 			Decl: "type DeleteInput struct {\n\tPath string `json:\"path\" validate:\"required,startswith=/\" doc:\"Absolute path of the file\" telemetry:\"attr\"`\n}",
 			Doc:  "DeleteInput is a file to stop managing.",
 			Kind: "type",
 			Name: "DeleteInput",
 		}, {
-			Decl: "type File struct {\n\tPath    string\n\tContent []byte\n\t// Mode is the file's permissions. Zero keeps the mode of a file that is\n\t// there, and gives a new file 0644.\n\tMode fs.FileMode\n\t// Owner and Group own the file when set, applied with chown.\n\tOwner string\n\tGroup string\n\t// Secret keeps a checksum of the content out of the record, where a short\n\t// secret's could be recovered by guessing.\n\tSecret   bool\n\tMetadata map[string]string\n\t// Object, ContentType and ObjectSHA256 are where the content came from,\n\t// for the record. A secret's record keeps no ObjectSHA256 either.\n\tObject       string\n\tContentType  types.ContentType\n\tObjectSHA256 string\n}",
+			Decl: "type File struct {\n\tPath    string\n\tContent []byte\n\t// Mode is the file's permissions. Zero keeps the mode of a file that is\n\t// there, and gives a new file 0644.\n\tMode fs.FileMode\n\t// Owner and Group own the file when set, applied with chown.\n\tOwner string\n\tGroup string\n\t// Secret keeps a checksum of the content out of the record, where a short\n\t// secret's could be recovered by guessing.\n\tSecret   bool\n\tMetadata map[string]string\n\t// Object, ContentType and ObjectSHA256 are where the content came from,\n\t// for the record. A secret's record keeps no ObjectSHA256 either.\n\tObject       string\n\tContentType  types.ContentType\n\tObjectSHA256 string\n\t// Staged is the staged file that holds the content in place of\n\t// Content, or nil.\n\tStaged *Staged\n}",
 			Doc:  "File is what Write makes a path hold.",
 			Kind: "type",
 			Name: "File",
@@ -1044,6 +1084,61 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Update",
 		}, {
+			Decl: "type Settings struct {\n\t// Staging is the directory of the staged files, in the state of the\n\t// agent.\n\tStaging string `mapstructure:\"staging\" doc:\"The directory where the agent puts a file that is larger than 48 KiB, for the copy step to copy as root. The copy step of the root broker reads the default.\" validate:\"required,startswith=/\"`\n\t// MaxSize is the largest file that a write takes, in bytes.\n\tMaxSize int64 `mapstructure:\"max_size\" doc:\"The largest file that the agent writes, in bytes.\" validate:\"min=1\"`\n\t// Runtime is the longest that the copy step runs.\n\tRuntime string `mapstructure:\"runtime\" doc:\"The longest that the copy step runs (Go duration). The unit of the step stops after it. The root broker uses the default.\" validate:\"required,positive_duration\"`\n\t// FreeDisk is the free disk, in bytes, that a staged file and a copy\n\t// must keep on their filesystem.\n\tFreeDisk int64 `mapstructure:\"free_disk\" doc:\"The free disk, in bytes, that the agent keeps when it stages a file, and that the copy step keeps when it copies one. The copy step of the root broker uses the default.\" validate:\"min=0\"`\n\t// MaxStaged is the most staged files at one time.\n\tMaxStaged int `mapstructure:\"max_staged\" doc:\"The most staged files at one time. A write that needs one more fails.\" validate:\"min=1\"`\n\t// StaleAfter is the age of a staged file that a write no longer uses.\n\tStaleAfter string `mapstructure:\"stale_after\" doc:\"The age (Go duration) after which the agent removes a staged file: when it starts, and before it stages a file.\" validate:\"required,positive_duration\"`\n}",
+			Doc:  "Settings is the configuration of managedfile, under behaviors.managedfile: the limits of a file that is larger than MaxContent, which goes through a staged file and the copy step (ADR 0067 of specs). The root broker reads no config, so the copy step reads the defaults: staging, free_disk and runtime apply to the broker only as their defaults.",
+			Kind: "type",
+			Name: "Settings",
+		}, {
+			Decl: "type Spool struct {\n\t// contains filtered or unexported fields\n}",
+			Doc:  "Spool is the content of a write as its caller makes it. It holds the first MaxContent bytes in memory, and a longer content in a staged file in the staging directory, which the copy step copies as root. It counts and hashes each byte. The caller writes the content, closes the spool, and removes the staged file with Remove when the write ends.",
+			Kind: "type",
+			Name: "Spool",
+		}, {
+			Decl: "func NewSpool(vfs github.com/avfs/avfs.VFS, size int64, now func() time.Time) *Spool",
+			Doc:  "NewSpool is a spool that stages on vfs, the filesystem of the agent. size is the length of the content when the caller knows it, or 0, for the check of the free disk.",
+			Kind: "func",
+			Name: "NewSpool",
+		}, {
+			Decl: "func (*Spool).Close() error",
+			Doc:  "Close closes the staged file, after a sync, so that the copy step reads each byte.",
+			Kind: "method",
+			Name: "Spool.Close",
+		}, {
+			Decl: "func (*Spool).Content() string",
+			Doc:  "Content is the content in memory, or empty when the spool staged it.",
+			Kind: "method",
+			Name: "Spool.Content",
+		}, {
+			Decl: "func (*Spool).Remove(ctx context.Context) error",
+			Doc:  "Remove removes the staged file, when the spool has one.",
+			Kind: "method",
+			Name: "Spool.Remove",
+		}, {
+			Decl: "func (*Spool).SHA256() string",
+			Doc:  "SHA256 is the SHA-256 of the content, in hex.",
+			Kind: "method",
+			Name: "Spool.SHA256",
+		}, {
+			Decl: "func (*Spool).Size() int64",
+			Doc:  "Size is the length of the content.",
+			Kind: "method",
+			Name: "Spool.Size",
+		}, {
+			Decl: "func (*Spool).Staged() string",
+			Doc:  "Staged is the name of the staged file, or empty.",
+			Kind: "method",
+			Name: "Spool.Staged",
+		}, {
+			Decl: "func (*Spool).Write(p []byte) (int, error)",
+			Doc:  "Write adds p to the content. It stages the content when it becomes longer than MaxContent, and fails past max_size.",
+			Kind: "method",
+			Name: "Spool.Write",
+		}, {
+			Decl: "type Staged struct {\n\tName   string\n\tSize   int64\n\tSHA256 string\n}",
+			Doc:  "Staged is a staged file: its name in the staging directory, its length and its SHA-256, in hex.",
+			Kind: "type",
+			Name: "Staged",
+		}, {
 			Decl: "type State struct {\n\tObjectName   string            `json:\"object_name\"`\n\tPath         string            `json:\"path\"`\n\tSHA256       string            `json:\"sha256\"`\n\tObjectSHA256 string            `json:\"object_sha256,omitempty\"`\n\tMode         string            `json:\"mode,omitempty\"`\n\tOwner        string            `json:\"owner,omitempty\"`\n\tGroup        string            `json:\"group,omitempty\"`\n\tDeployedAt   string            `json:\"deployed_at\"`\n\tContentType  types.ContentType `json:\"content_type\"`\n\tUndeployedAt string            `json:\"undeployed_at,omitempty\"`\n\tMetadata     map[string]string `json:\"metadata,omitempty\"`\n\t// Pending is a change of the file that the controller has not\n\t// confirmed. The fields above stay the managed version until it does.\n\tPending *PendingState `json:\"pending,omitempty\"`\n}",
 			Doc:  "State is the record osapi keeps of a file it wrote, in the file-state store: what it wrote, where, with what checksum and when. SHA256 is the checksum of the file, for drift. ObjectSHA256 is the checksum of the object the file came from, for the stale check: the file of a template is the object rendered, so the two differ. Every part of osapi that writes files on a host records them this way, and the controller reads the records to report drift, so the format lives with the behavior that owns managed files.",
 			Kind: "type",
@@ -1064,6 +1159,11 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "StepResult",
 		}, {
+			Decl: "func CopyStep(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, in CopyInput) (StepResult, error)",
+			Doc:  "CopyStep makes in.Path a copy of the staged file in.Name, as root, with its mode, owner and group, and reports whether it changed one. It copies exactly in.Size bytes to a temporary file next to in.Path, requires the end of the staged file after them, and renames the temporary file only when the SHA-256 is in.SHA256. A file that already has the SHA-256 is not written again. It never renames the staged file, and the agent removes it.",
+			Kind: "func",
+			Name: "CopyStep",
+		}, {
 			Decl: "func RemoveStep(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, in RemoveInput) (StepResult, error)",
 			Doc:  "RemoveStep removes in.Path, as root, and reports whether it was there.",
 			Kind: "func",
@@ -1074,7 +1174,7 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "WriteStep",
 		}, {
-			Decl: "type UpdateInput struct {\n\tPath     string            `json:\"path\"     validate:\"required,startswith=/\"  doc:\"Absolute path of the file\"                                                                      telemetry:\"attr\"`\n\tContent  string            `json:\"content\"  validate:\"required\"               doc:\"The file's whole content\"                                                                                        form:\"text\"`\n\tMode     string            `json:\"mode\"     validate:\"omitempty,file_mode\"    doc:\"Permissions in octal, such as 0600; when empty, a file keeps its mode and a new file gets 0644\"`\n\tOwner    string            `json:\"owner\"    validate:\"omitempty,account_name\" doc:\"User that owns the file; left as written when empty\"`\n\tGroup    string            `json:\"group\"    validate:\"omitempty,account_name\" doc:\"Group that owns the file; left as written when empty\"`\n\tSecret   bool              `json:\"secret\"   validate:\"omitempty\"              doc:\"The content is a secret: its record keeps no checksum of it\"`\n\tMetadata map[string]string `json:\"metadata\" validate:\"omitempty\"              doc:\"What the caller keeps in the file's record, such as the setting it holds\"`\n\t// Object is the object of the object store that the content came from,\n\t// which the controller's stale check compares with the object now.\n\tObject string `json:\"object\" validate:\"omitempty\" doc:\"The object of the object store that the content came from; empty when it came from no object\"`\n\t// ContentType is how the content was made from the object: as it is, or\n\t// rendered as a template.\n\tContentType types.ContentType `json:\"content_type\" validate:\"omitempty,enum\" doc:\"How the content was made from its object: raw or template\"`\n\t// ObjectSHA256 is the checksum of the object as it was read, which the\n\t// stale check compares with the object's now. The content's own checksum\n\t// is not it when the object is a template.\n\tObjectSHA256 string `json:\"object_sha256\" validate:\"omitempty\" doc:\"SHA-256 of the object that the content came from, in hex\"`\n}",
+			Decl: "type UpdateInput struct {\n\tPath     string            `json:\"path\"     validate:\"required,startswith=/\"   doc:\"Absolute path of the file\"                                                                      telemetry:\"attr\"`\n\tContent  string            `json:\"content\"  validate:\"required_without=Staged\" doc:\"The file's whole content, or empty for a staged file\"                                                            form:\"text\"`\n\tMode     string            `json:\"mode\"     validate:\"omitempty,file_mode\"     doc:\"Permissions in octal, such as 0600; when empty, a file keeps its mode and a new file gets 0644\"`\n\tOwner    string            `json:\"owner\"    validate:\"omitempty,account_name\"  doc:\"User that owns the file; left as written when empty\"`\n\tGroup    string            `json:\"group\"    validate:\"omitempty,account_name\"  doc:\"Group that owns the file; left as written when empty\"`\n\tSecret   bool              `json:\"secret\"   validate:\"omitempty\"               doc:\"The content is a secret: its record keeps no checksum of it\"`\n\tMetadata map[string]string `json:\"metadata\" validate:\"omitempty\"               doc:\"What the caller keeps in the file's record, such as the setting it holds\"`\n\t// Object is the object of the object store that the content came from,\n\t// which the controller's stale check compares with the object now.\n\tObject string `json:\"object\" validate:\"omitempty\" doc:\"The object of the object store that the content came from; empty when it came from no object\"`\n\t// ContentType is how the content was made from the object: as it is, or\n\t// rendered as a template.\n\tContentType types.ContentType `json:\"content_type\" validate:\"omitempty,enum\" doc:\"How the content was made from its object: raw or template\"`\n\t// ObjectSHA256 is the checksum of the object as it was read, which the\n\t// stale check compares with the object's now. The content's own checksum\n\t// is not it when the object is a template.\n\tObjectSHA256 string `json:\"object_sha256\" validate:\"omitempty\" doc:\"SHA-256 of the object that the content came from, in hex\"`\n\t// Staged, Size and SHA256 are a staged file that holds the content in\n\t// place of Content: a file larger than MaxContent, which a Spool staged\n\t// and the copy step copies. A secret is never staged.\n\tStaged string `json:\"staged\" validate:\"omitempty,len=32,excluded_with=Content Secret\" doc:\"The name of the staged file that holds the content, in place of content\" telemetry:\"attr\"`\n\tSize   int64  `json:\"size\"   validate:\"required_with=Staged,omitempty,min=1\"          doc:\"The length of the staged file, in bytes\"                                 telemetry:\"attr\"`\n\tSHA256 string `json:\"sha256\" validate:\"required_with=Staged,omitempty,sha256_hex\"     doc:\"SHA-256 of the staged file, in hex\"                                      telemetry:\"attr\"`\n}",
 			Doc:  "UpdateInput is a file to write and keep a record of.",
 			Kind: "type",
 			Name: "UpdateInput",
@@ -1241,22 +1341,37 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "Behavior",
 		}, {
-			Decl: "type GetInput struct {\n\tName string `json:\"name\" validate:\"required,min=1,max=255\" doc:\"The name of the object, as osapi client file upload stored it, such as nginx.conf\" telemetry:\"attr\"`\n}",
+			Decl: "type GetInput struct {\n\tName string `json:\"name\" validate:\"required,min=1,max=255\" doc:\"The name of the object, as osapi client file upload stored it, such as nginx.conf\" telemetry:\"attr\"`\n\t// Stream reads the content as a stream, which the caller reads and\n\t// closes, in place of Content.\n\tStream bool `json:\"stream\" validate:\"omitempty\" doc:\"Stream the content: the object has its size and no content or SHA-256, and the caller reads it\"`\n}",
 			Doc:  "GetInput names the object to read.",
 			Kind: "type",
 			Name: "GetInput",
 		}, {
-			Decl: "type Object struct {\n\tName        string            `json:\"name\"         doc:\"The name of the object\"`\n\tContent     string            `json:\"content\"      doc:\"The content of the object\"`\n\tContentType types.ContentType `json:\"content_type\" doc:\"raw, or template for an object whose content is a Go template\"`\n\tSHA256      string            `json:\"sha256\"       doc:\"The SHA-256 of the content, in hex\"`\n}",
+			Decl: "type Object struct {\n\tName        string            `json:\"name\"         doc:\"The name of the object\"`\n\tContent     string            `json:\"content\"      doc:\"The content of the object\"`\n\tContentType types.ContentType `json:\"content_type\" doc:\"raw, or template for an object whose content is a Go template\"`\n\tSHA256      string            `json:\"sha256\"       doc:\"The SHA-256 of the content, in hex\"`\n\t// Size is the length of the content of a stream.\n\tSize int64 `json:\"size,omitempty\" doc:\"The length of the content of a stream, in bytes\"`\n\t// contains filtered or unexported fields\n}",
 			Doc:  "Object is an object of the object store.",
 			Kind: "type",
 			Name: "Object",
 		}, {
 			Decl: "func Get(ctx context.Context, p Provider, in GetInput) (Object, error)",
-			Doc:  "Get is an object of the object store.",
+			Doc:  "Get is an object of the object store, or, with in.Stream, the object with a stream of its content, which the caller reads and closes.",
 			Kind: "func",
 			Name: "Get",
 		}, {
-			Decl: "type Provider interface {\n\t// Object is the object name.\n\tObject(ctx context.Context, name string) (Object, error)\n}",
+			Decl: "func Stream(name string, size int64, contentType github.com/osapi-io/osapi/pkg/sdk/types.ContentType, r io.ReadCloser) Object",
+			Doc:  "Stream is the object name with its size, its content type and r, the stream of its content, as Open gives it.",
+			Kind: "func",
+			Name: "Stream",
+		}, {
+			Decl: "func (Object).Close() error",
+			Doc:  "Close closes the content of a stream.",
+			Kind: "method",
+			Name: "Object.Close",
+		}, {
+			Decl: "func (Object).Read(p []byte) (int, error)",
+			Doc:  "Read reads the content of a stream.",
+			Kind: "method",
+			Name: "Object.Read",
+		}, {
+			Decl: "type Provider interface {\n\t// Object is the object name.\n\tObject(ctx context.Context, name string) (Object, error)\n\t// Open is the object name with its size and a stream of its content,\n\t// which the caller reads and closes.\n\tOpen(ctx context.Context, name string) (Object, error)\n}",
 			Doc:  "Provider reads the objects of the object store of the fleet.",
 			Kind: "type",
 			Name: "Provider",

@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -87,6 +88,11 @@ func (a *Agent) Start() error {
 	}
 
 	a.refreshPrograms()
+
+	// The staged file of a write that the last run did not end is stale.
+	if err := managedfile.Sweep(a.appFs, time.Now()); err != nil {
+		a.logger.Warn("remove the stale staged files", slog.String("error", err.Error()))
+	}
 
 	// The agent has no path to root but the root broker.
 	{

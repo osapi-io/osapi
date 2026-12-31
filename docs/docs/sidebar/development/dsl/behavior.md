@@ -238,11 +238,13 @@ osapi agent privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit,
 with the input as JSON on standard input, and writes one record of each request
 to the journal of the host, with a Secret field as its length. A file that a
 behavior writes through managedfile goes through the steps of managedfile.Steps,
-declared by the behavior with its own paths, and managedfile.Through. The order
-of preference: work in Go as the agent first, then a declared call of Root, then
-a privileged step, then RootEquivalent(). A program that the step runs and that
-changes its SELinux domain when it starts, such as dnf, needs its domain in
-transitions of internal/securitypolicy.
+declared by the behavior with its own paths, and managedfile.Through. A file of
+more than 48 KiB goes through a staged file and the copy step that
+managedfile.Copy declares. The order of preference: work in Go as the agent
+first, then a declared call of Root, then a privileged step, then
+RootEquivalent(). A program that the step runs and that changes its SELinux
+domain when it starts, such as dnf, needs its domain in transitions of
+internal/securitypolicy.
 
 Use: For work that no shape of Root makes safe, such as a write of a file in a
 directory that root owns, a signal, or a command line that the step builds from

@@ -35,6 +35,11 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -57,15 +62,24 @@ type DebianPublicTestSuite struct {
 
 	ctrl  *gomock.Controller
 	state *providermocks.MockFileState
+	// spans records the spans of a row that sets the tracer provider.
+	spans    *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
+
+// stagedName is the name of the staged file of the rows that copy one.
+const stagedName = "0123456789abcdef0123456789abcdef"
 
 func (s *DebianPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.state = providermocks.NewMockFileState(s.ctrl)
+	s.spans = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
 }
 
 func (s *DebianPublicTestSuite) TearDownSubTest() {
 	managedfile.ResetMarshalJSON()
+	otel.SetTracerProvider(s.previous)
 }
 
 func failMarshal(any) ([]byte, error) { return nil, errors.New("cannot encode") }
@@ -242,6 +256,72 @@ func (s *DebianPublicTestSuite) TestWrite() {
 		expect       func()
 		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
 	}{
+		{
+			name: "when the file is staged, the copy step copies it, the record has its SHA-256 and the span its size",
+			file: managedfile.File{Path: path, Mode: 0o644, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				s.Require().NoError(fs.WriteFile(
+					managedfile.Defaults.Staging+"/"+stagedName, []byte("big\n"), 0o600))
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)),
+				)
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(fs avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				data, readErr := fs.ReadFile(path)
+				s.Require().NoError(readErr)
+				s.Equal("big\n", string(data))
+				s.Equal(managedfile.Checksum([]byte("big\n")), saved(st).SHA256)
+				// The write of the copy step is its child span, which ends first.
+				spans := s.spans.Ended()
+				s.Require().Len(spans, 2)
+				span := spans[1]
+				s.Equal("file.copy", span.Name())
+				s.Equal(span.SpanContext().SpanID(), spans[0].Parent().SpanID())
+				attrs := map[string]string{}
+				for _, kv := range span.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.String()
+				}
+				s.Equal(map[string]string{
+					"file.path": path, "file.size": "4", "file.changed": "true",
+					"file.sha256": managedfile.Checksum([]byte("big\n")),
+				}, attrs)
+			},
+		},
+		{
+			name: "when the staged file is not there, the copy fails and its span has the error",
+			file: managedfile.File{Path: path, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)),
+				)
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorContains(err, "open the staged file")
+				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
+			},
+		},
+		{
+			name: "when a secret is staged, it is refused",
+			file: managedfile.File{Path: path, Secret: true, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(avfs.VFS) provider.FileState { return s.state },
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorIs(err, managedfile.ErrSecretStaged)
+			},
+		},
 		{
 			name: "when the record cannot be encoded",
 			file: managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},

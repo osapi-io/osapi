@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // probe reaches the fake host one way per op, and reports what it saw, so
@@ -69,6 +71,15 @@ func (p probe) run(
 		}
 
 		return fmt.Sprintf("%s exit=%d", out.Stdout, out.ExitCode), nil
+	case "object", "noobject":
+		name := map[string]string{"object": "a.conf", "noobject": "nosuch"}[op]
+		r, size, ct, err := p.h.Objects.Open(ctx, name)
+		if err != nil {
+			return "", err
+		}
+		data, err := io.ReadAll(r)
+
+		return fmt.Sprintf("%s size=%d %s", data, size, ct), err
 	case "name":
 		return p.h.Name(), nil
 	case "commands":
@@ -179,6 +190,17 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 				behavior.Exits("any-program x", 2),
 				behavior.Ran("any-program", "x"),
 			},
+		},
+		{
+			name:    "when the provider streams a stored object, it reads its content",
+			in:      probeIn{Op: "object"},
+			want:    "x size=1 raw",
+			options: []behavior.HostOption{behavior.Stored("a.conf", "x", types.ContentRaw)},
+		},
+		{
+			name:    "when the provider streams an object that is not stored, it is not found",
+			in:      probeIn{Op: "noobject"},
+			wantErr: "not found",
 		},
 		{
 			name: "when the provider reads the name of the host, it is the name of the examples",

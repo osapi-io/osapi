@@ -88,6 +88,28 @@ The agent compares with the disk, not with the record of the last deploy. A
 configuration that somebody changed by hand still has the SHA that the record
 keeps. A comparison with the record shows no change, and the drift stays.
 
+The agent streams the object from the Object Store, and a template is 1 MiB or
+less. A file of 48 KiB or less goes to the root broker in the input of the
+`write` step. A larger file goes through a staged copy, so no hop holds the file
+in memory:
+
+1. The agent writes the file to a staged file in
+   `behaviors.managedfile.staging`, in the state directory of the agent.
+2. The `copy` step copies the staged file as root. Its input has the name, the
+   size and the SHA-256 of the file, never the content. The step copies exactly
+   the size, then it requires the end of the file. It renames the copy over the
+   target only when the SHA-256 agrees. It does not write a file that already
+   has the SHA-256.
+3. The agent removes the staged file when the write ends. When it starts, it
+   removes each staged file that is older than
+   `behaviors.managedfile.stale_after`.
+
+A stage and a copy each keep `behaviors.managedfile.free_disk` free on their
+disk. The agent refuses a file larger than `behaviors.managedfile.max_size`, and
+a file when `behaviors.managedfile.max_staged` staged files are there.
+`osapi config default get` gives the defaults. The root broker reads no config,
+so the `copy` step uses the defaults of `staging`, `free_disk` and `runtime`.
+
 The write is atomic. The agent writes the content to a temporary file next to
 the target, gives it the requested mode, and renames it over the target. Thus a
 reader, for example `sshd`, `nginx -t` or `systemctl daemon-reload`, sees the

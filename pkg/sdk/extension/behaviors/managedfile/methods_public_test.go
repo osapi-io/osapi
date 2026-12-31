@@ -75,6 +75,22 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			want:    managedfile.Result{Path: "/etc/motd", Changed: true},
 		},
 		{
+			name: "when the content is in a staged file, the staged file reaches the provider",
+			in: managedfile.UpdateInput{
+				Path: "/opt/big.bin", Staged: "0123456789abcdef0123456789abcdef",
+				Size: 4, SHA256: "sum",
+			},
+			wantFile: &managedfile.File{
+				Path:    "/opt/big.bin",
+				Content: []byte{},
+				Staged: &managedfile.Staged{
+					Name: "0123456789abcdef0123456789abcdef", Size: 4, SHA256: "sum",
+				},
+			},
+			changed: true,
+			want:    managedfile.Result{Path: "/opt/big.bin", Changed: true},
+		},
+		{
 			name: "when a mode, owner and group are given, they reach the provider",
 			in: managedfile.UpdateInput{
 				Path: "/etc/myapp/token", Content: "s\n", Mode: "0600",

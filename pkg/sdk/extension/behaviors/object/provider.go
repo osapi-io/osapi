@@ -26,4 +26,7 @@ import "context"
 type Provider interface {
 	// Object is the object name.
 	Object(ctx context.Context, name string) (Object, error)
+	// Open is the object name with its size and a stream of its content,
+	// which the caller reads and closes.
+	Open(ctx context.Context, name string) (Object, error)
 }
