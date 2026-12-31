@@ -317,7 +317,9 @@ func restartsAgent(
 // started waits until the registry has the agent of machineID with a start
 // other than before. The update restarts the agent some seconds after the
 // answer of its job, and until then the registry has the old process, Ready.
-// Thus the result of the host is done only when the new process runs.
+// Thus the result of the host is done only when the new process runs. The
+// stop of the old process waits for its jobs, up to agent.shutdown_timeout,
+// so the wait goes on while the old process reports a job that runs.
 //
 // The wait is the span cluster.restart, with a link to the trace of the
 // first heartbeat of the new process, which its registration names.
@@ -342,6 +344,9 @@ func started(
 			}
 
 			return true
+		},
+		func(a *job.AgentInfo) bool {
+			return a.StartedAt.Equal(before) && a.RunningJobs != nil && *a.RunningJobs > 0
 		})
 }
 
@@ -353,28 +358,35 @@ func ready(
 	machineID string,
 ) error {
 	return poll(ctx, agents, machineID, "the agent was not Ready again",
-		func(a *job.AgentInfo) bool { return a.State == types.AgentReady })
+		func(a *job.AgentInfo) bool { return a.State == types.AgentReady },
+		func(*job.AgentInfo) bool { return false })
 }
 
 // poll reads the agent of machineID each restartEvery until ok, up to
-// restartWait, with the failure what.
+// restartWait after the last read that is busy, with the failure what.
 func poll(
 	ctx context.Context,
 	agents Agents,
 	machineID string,
 	what string,
 	ok func(a *job.AgentInfo) bool,
+	busy func(a *job.AgentInfo) bool,
 ) error {
-	ctx, cancel := context.WithTimeout(ctx, restartWait)
-	defer cancel()
+	wait := time.NewTimer(restartWait)
+	defer wait.Stop()
 	for {
 		a, err := agents.GetAgent(ctx, machineID)
 		if err == nil && ok(a) {
 			return nil
 		}
+		if err == nil && busy(a) {
+			wait.Reset(restartWait)
+		}
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%s in %s: %w", what, restartWait, ctx.Err())
+		case <-wait.C:
+			return fmt.Errorf("%s in %s: %w", what, restartWait, context.DeadlineExceeded)
 		case <-time.After(restartEvery):
 		}
 	}

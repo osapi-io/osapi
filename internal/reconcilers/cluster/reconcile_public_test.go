@@ -424,30 +424,69 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		},
 		{
 			name: "when the jobs do not end in controller.cluster.quiet_timeout, it sends the update, " +
-				"and the stop of the agent waits for them",
+				"and waits for the new process while the stop of the old one waits for them",
 			key:   agentID,
 			quiet: true,
 			setup: func() {
 				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				// The old process runs its job for three times the restart wait
+				// after the update.
+				var updated time.Time
 				s.registry(func(n int) *job.AgentInfo {
-					if n == 0 {
+					switch {
+					case n == 0:
 						return before()
+					case updated.IsZero() || time.Since(updated) < 150*time.Millisecond:
+						return as(types.AgentDraining, false)
 					}
 
-					return as(types.AgentDraining, false)
+					return as(types.AgentReady, true)
 				})
-				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
-				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
-					Return(reconciler.Fixed{}, nil)
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				gomock.InOrder(
+					s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						DoAndReturn(func(
+							context.Context, reconciler.Request, string, install.UpdateInput,
+						) (reconciler.Fixed, error) {
+							updated = time.Now()
+
+							return restarted(install.Service(install.Agent)), nil
+						}),
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil),
+				)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.NoError(err)
 				s.Contains(s.span("cluster.quiet"), "osapi.cluster.quiet.done=false")
+				s.Contains(s.span("cluster.restart"), "osapi.agent.version=0.3.0")
 				s.Equal(
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
+			},
+		},
+		{
+			name:  "when the old process reports no job that runs, the wait for the new one ends",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(int) *job.AgentInfo {
+					a := as(types.AgentCordoned, false)
+					a.RunningJobs = new(0)
+
+					return a
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Agent)), nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again in 50ms")
+				s.ErrorIs(err, context.DeadlineExceeded)
+				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 restart": 1}, upgrades(s.reader))
 			},
 		},
 		{
@@ -808,6 +847,29 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.ErrorContains(err, "the agent did not start again in ")
 				s.ErrorIs(err, context.DeadlineExceeded)
 				s.Equal(uint64(3), res.Revision)
+			},
+		},
+		{
+			name: "when the reconcile ends in the wait for the new process, it is the error",
+			key:  agentID,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				old := &job.AgentInfo{Verified: true, AgentVersion: "0.3.0", StartedAt: written}
+				gomock.InOrder(
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(old, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						Return(restarted(install.Service(install.Agent)), nil),
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
+						DoAndReturn(func(context.Context, string) (*job.AgentInfo, error) {
+							s.cancel()
+
+							return old, nil
+						}),
+				)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again in ")
+				s.ErrorIs(err, context.Canceled)
 			},
 		},
 		{
