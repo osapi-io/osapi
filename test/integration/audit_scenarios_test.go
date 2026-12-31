@@ -349,7 +349,7 @@ func auditSinkScenarios() []scenario {
 				},
 				{
 					name: "the sink with a filter sends only its actions, and the one with none the others",
-					exec: []string{"cat", sinkActions},
+					exec: []string{"sh", "-c", `cat "$1"`, "sh", sinkActions},
 					checks: []check{
 						{path: "int-filter[*]", op: "prefix", want: "audit_sink."},
 						{path: "int-syslog[*]", op: "has", want: "signer.open"},
