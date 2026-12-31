@@ -382,10 +382,18 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		s.Equal(c.Raw, s.cert(again.CertFile).Raw)
 	})
 	s.Run("a host with no name has the loopback names only", func() {
-		config.SelfSignedHostname = func() (string, error) { return "", errors.New("no name") }
+		config.SelfSignedHostname = func() (string, error) { return "", nil }
 		got, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
 		s.Require().NoError(err)
 		s.Equal([]string{"localhost"}, s.cert(got.CertFile).DNSNames)
+	})
+	s.Run("a hostname that does not read is the error", func() {
+		config.SelfSignedHostname = func() (string, error) { return "", errors.New("no name") }
+		_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
+		s.ErrorContains(err, "read the hostname: no name")
+		_, err = config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(s.T().TempDir(), "api")
+		s.ErrorContains(err, "read the hostname: no name")
+		config.SelfSignedHostname = os.Hostname
 	})
 	s.Run("a key directory that cannot be made is the error", func() {
 		blocked := filepath.Join(s.T().TempDir(), "file")

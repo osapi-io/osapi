@@ -22,6 +22,7 @@ package cluster_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -213,17 +214,14 @@ func newControllerAPI() *controllerAPI {
 		if kind == "cluster" || kind == "file" {
 			code, body := a.store(r, op, kind, name)
 			w.WriteHeader(code)
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
 
 			return
 		}
 		if kind == "build" {
 			var in client.BuildSignInput
-			//nolint:errcheck // a request of the test is JSON
 			_ = json.NewDecoder(r.Body).Decode(&in)
 			a.signs = append(a.signs, in)
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(types.BuildSignature{
 				Key: 3, SHA256: in.SHA256, Release: in.Release, Extensions: in.Extensions,
 			})
@@ -240,7 +238,6 @@ func newControllerAPI() *controllerAPI {
 				res.Key = h.MachineID
 				d.Results = append(d.Results, res)
 			}
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(d)
 
 			return
@@ -250,7 +247,6 @@ func newControllerAPI() *controllerAPI {
 			for _, info := range a.agents {
 				items = append(items, info)
 			}
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(client.ListAgentsResponse{Items: items})
 
 			return
@@ -263,7 +259,6 @@ func newControllerAPI() *controllerAPI {
 
 				return
 			}
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(client.Admission{
 				MachineID: name, State: state, Previous: a.previous[name],
 			})
@@ -279,18 +274,15 @@ func newControllerAPI() *controllerAPI {
 				// With no join token, the labels that count are of the config.
 				info.Labels = a.configs[name].Labels
 			}
-			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(info)
 
 			return
 		}
 		if r.Method == http.MethodPut {
 			var in client.AgentSetconfigInput
-			//nolint:errcheck // a request of the test is JSON
 			_ = json.NewDecoder(r.Body).Decode(&in)
 			a.puts[name] = in
 		}
-		//nolint:errcheck // the client of the test reads what arrives
 		_ = json.NewEncoder(w).Encode(a.configs[name])
 	})
 	a.tls, a.plain = httptest.NewTLSServer(h), httptest.NewServer(h)
@@ -500,7 +492,6 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	out := failfs.New(vfs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = out.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
 		if f == fn {
 			return errors.New("permission denied")
@@ -851,7 +842,7 @@ func (s *MethodsPublicTestSuite) deps(
 	return cluster.Deps{
 		FS:   fs,
 		File: func() string { return "/home/alice/osapi.yaml" },
-		Home: "/home/alice",
+		Home: func() (string, error) { return "/home/alice", nil },
 		Dial: func(
 			_ context.Context,
 			address string,
@@ -894,7 +885,6 @@ func (s *MethodsPublicTestSuite) deps(
 		// main.with: "my arm build" is one.
 		BuildInfo: func(r io.ReaderAt) (*debug.BuildInfo, error) {
 			head := make([]byte, 8)
-			//nolint:errcheck // a binary of the test is longer than the head
 			_, _ = r.ReadAt(head, 0)
 			if string(head) != "my arm b" {
 				return &debug.BuildInfo{}, nil
@@ -1051,6 +1041,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		noFlag bool
 		// wait, when set, is the --wait-timeout of a run with --wait.
 		wait string
+		// interval, when set, is the --interval of the run.
+		interval string
 		// unsigned is a run with --allow-unsigned.
 		unsigned bool
 		// dryRun is a run with --dry-run.
@@ -4461,6 +4453,30 @@ telemetry:
 			},
 		},
 		{
+			name:     "when the interval is not a duration, it is the error",
+			interval: "often",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "parse the interval")
+			},
+		},
+		{
+			name: "when the wait timeout is not a duration, it is the error",
+			wait: "long",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "parse the wait timeout")
+			},
+		},
+		{
+			name: "when the home directory cannot be read, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Home = func() (string, error) { return "", errBoom }
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "read the home directory")
+			},
+		},
+		{
 			name: "when the private key cannot be read, it is the error",
 			file: strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
@@ -4658,7 +4674,10 @@ telemetry:
 			if tc.edit != nil {
 				tc.edit(&d)
 			}
-			in := cluster.ApplyInput{File: "/home/alice/cluster.yaml", Interval: "1ms"}
+			in := cluster.ApplyInput{
+				File:     "/home/alice/cluster.yaml",
+				Interval: cmp.Or(tc.interval, "1ms"),
+			}
 			if tc.noFlag {
 				in.File = ""
 			}

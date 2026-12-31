@@ -1185,7 +1185,6 @@ func Done(
 		return nil, nil, false
 	}
 	in := exampleInput(m.Input(), flags)
-	//nolint:errcheck // a map of strings always marshals
 	body, _ := json.Marshal(map[string]string{keyName(m): keyOf(g, m, in), "result": said(m)})
 
 	return in, body, true

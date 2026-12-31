@@ -27,6 +27,7 @@
 package commandgen
 
 import (
+	"fmt"
 	"go/token"
 	"reflect"
 	"strconv"
@@ -40,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 const (
@@ -375,8 +377,13 @@ func flagKind(
 	case reflect.Bool:
 		return "Bool", jen.Lit(ok && d == "true")
 	case reflect.Int:
-		//nolint:errcheck // the default tag of an int field is a number
-		n, _ := strconv.Atoi(d)
+		if !ok {
+			return "Int", jen.Lit(0)
+		}
+		n, err := strconv.Atoi(d)
+		if err != nil {
+			wiring.Report(fmt.Errorf("command: the default %q of an int flag: %w", d, err))
+		}
 
 		return "Int", jen.Lit(n)
 	default:

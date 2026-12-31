@@ -21,6 +21,7 @@
 package main
 
 import (
+	"fmt"
 	"go/ast"
 	"go/doc"
 	"go/parser"
@@ -64,9 +65,10 @@ func typesDocFile(
 		}
 		files = append(files, f)
 	}
-	// NewFromFiles fails only on a file outside fset, and each is in it.
-	//nolint:errcheck // each file is in fset
-	pkg, _ := doc.NewFromFiles(fset, files, "github.com/osapi-io/osapi/"+typesDir)
+	pkg, err := doc.NewFromFiles(fset, files, "github.com/osapi-io/osapi/"+typesDir)
+	if err != nil {
+		return nil, fmt.Errorf("read the doc of %s: %w", typesDir, err)
+	}
 
 	f := jen.NewFile("types")
 	f.HeaderComment(strings.TrimPrefix(header, "// "))

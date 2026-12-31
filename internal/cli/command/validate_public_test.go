@@ -77,8 +77,12 @@ type badFlags struct {
 	Wide    int64  `validate:"omitempty" doc:"Wide"         json:"wide"`
 	Bare    string `                                        json:"bare"`
 	Skipped string `                                        json:"-"`
-	hidden  string //nolint:unused
+	hidden  string
 }
+
+// A badFlags with hidden set: an unexported field is a field of the code
+// that no flag names.
+var _ = badFlags{hidden: "x"}
 
 // badTags breaks each rule of the output's tags.
 type badTags struct {

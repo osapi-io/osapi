@@ -21,8 +21,6 @@
 // Package netconfig is the netconfig behavior: the network config of an
 // interface that osapi keeps, in parts that the dns, interface and route
 // behaviors write, applied with the network program of the host's family.
-//
-//nolint:goconst // the example data of the definition
 package netconfig
 
 import (
@@ -30,9 +28,25 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// The values that several examples share.
+const (
+	exampleEth0         = "eth0"
+	exampleNameserver   = "192.0.2.53"
+	exampleNetwork      = "203.0.113.0/24"
+	exampleGateway      = "192.0.2.1"
+	exampleDummy        = "osapi0"
+	exampleDummyAddress = "198.51.100.5/24"
+	exampleBridge       = "br0"
+	exampleBond         = "bond0"
+	exampleVLAN         = "eth0.10"
+	exampleEnp0s1       = "enp0s1"
+	exampleBadName      = "eth0;reboot"
 )
 
 // durationPattern is a Go duration, such as 90s or 2m.
@@ -60,13 +74,13 @@ const status = `{"netplan-global-state":{"online":true},` +
 
 // The inputs of the examples.
 var (
-	eth0DNSIn    = UpdateInput{Name: "eth0", DNS: &DNS{Servers: []string{"192.0.2.53"}}}
+	eth0DNSIn    = UpdateInput{Name: exampleEth0, DNS: &DNS{Servers: []string{exampleNameserver}}}
 	eth0RoutesIn = UpdateInput{
-		Name:   "eth0",
-		Routes: []Route{{Destination: "203.0.113.0/24", Via: "192.0.2.1", Metric: 100}},
+		Name:   exampleEth0,
+		Routes: []Route{{Destination: exampleNetwork, Via: exampleGateway, Metric: 100}},
 	}
-	osapi0In = UpdateInput{Name: "osapi0", Config: &Config{
-		Type: types.InterfaceDummy, Addresses: []string{"198.51.100.5/24"},
+	osapi0In = UpdateInput{Name: exampleDummy, Config: &Config{
+		Type: types.InterfaceDummy, Addresses: []string{exampleDummyAddress},
 	}}
 )
 
@@ -79,8 +93,8 @@ var (
 
 // The keyfiles of the examples.
 var (
-	eth0Keyfile   = KeyfileOf("eth0")
-	osapi0Keyfile = KeyfileOf("osapi0")
+	eth0Keyfile   = KeyfileOf(exampleEth0)
+	osapi0Keyfile = KeyfileOf(exampleDummy)
 )
 
 // keyfile is the keyfile of osapi of the interface name, with the groups
@@ -126,7 +140,7 @@ var eth0Base = []behavior.ExampleOption{
 }
 
 // eth0DNSKeyfile is the keyfile of the dns part of eth0 over its base.
-var eth0DNSKeyfile = keyfile("eth0", "ethernet", "[ipv4]\nmethod=auto\ndns=192.0.2.53;\n\n"+
+var eth0DNSKeyfile = keyfile(exampleEth0, "ethernet", "[ipv4]\nmethod=auto\ndns=192.0.2.53;\n\n"+
 	"[ipv6]\nmethod=auto\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\n"+
 	`osapi.base={"type":"ethernet","ipv4":{"method":"auto"},"ipv6":{"method":"auto"}}`+"\n"+
 	`osapi.dns={"servers":["192.0.2.53"]}`+"\n")
@@ -177,14 +191,14 @@ func kindKeyfile(
 	t string,
 	settings map[string]string,
 ) string {
-	//nolint:errcheck // render refuses only DNS of a family with no method, and this DNS is of IPv4, which is manual
-	content, _ := profile{
+	content, err := profile{
 		Base: base{
 			Type: t, IPv4: ipConfig{Method: "manual", Addresses: []string{"192.0.2.10/24"}},
 			IPv6: ipConfig{Method: "ignore"}, Settings: settings,
 		},
 		DNS: eth0DNSIn.DNS,
 	}.render(name)
+	wiring.Report(err)
 
 	return content
 }
@@ -344,35 +358,35 @@ var Behavior = behavior.Register(behavior.Define(
 			"back the content it had, or a new file is removed. A part that is already as given "+
 			"changes nothing.").
 		Example("The dns part of an interface", eth0DNSIn,
-			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			Result{Name: exampleEth0, Part: PartDNS, Changed: true},
 			append(
 				[]behavior.ExampleOption{behavior.Wrote(eth0DNS, eth0DNSYAML)},
 				netplanRuns...)...,
 		).
 		Example("The routes part of an interface", eth0RoutesIn,
-			Result{Name: "eth0", Part: PartRoutes, Changed: true},
+			Result{Name: exampleEth0, Part: PartRoutes, Changed: true},
 			append(
 				[]behavior.ExampleOption{behavior.Wrote(eth0Routes, eth0RoutesYAML)},
 				netplanRuns...)...,
 		).
 		Example("The config part of a dummy, which netplan makes", osapi0In,
-			Result{Name: "osapi0", Part: PartConfig, Changed: true},
+			Result{Name: exampleDummy, Part: PartConfig, Changed: true},
 			append(
 				[]behavior.ExampleOption{behavior.Wrote(osapi0Config, osapi0ConfigYAML)},
 				netplanRuns...)...,
 		).
 		Example("The dns part of an interface, over the profile of NetworkManager that DHCP configures",
 			eth0DNSIn,
-			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			Result{Name: exampleEth0, Part: PartDNS, Changed: true},
 			append(slices.Clone(eth0Base), onLinux,
 				behavior.Wrote(eth0Keyfile, eth0DNSKeyfile),
 				behavior.Ran("nmcli", "connection", "load", eth0Keyfile),
 				behavior.Ran("nmcli", "connection", "up", "id", "osapi-eth0"))...,
 		).
 		Example("The config part of a dummy, which NetworkManager makes", osapi0In,
-			Result{Name: "osapi0", Part: PartConfig, Changed: true},
+			Result{Name: exampleDummy, Part: PartConfig, Changed: true},
 			onLinux,
-			behavior.Wrote(osapi0Keyfile, keyfile("osapi0", "dummy",
+			behavior.Wrote(osapi0Keyfile, keyfile(exampleDummy, "dummy",
 				"[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\n\n[ipv6]\nmethod=ignore\n\n"+
 					"[user]\norg.freedesktop.NetworkManager.origin=osapi\n"+
 					`osapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}`+"\n"+
@@ -381,53 +395,53 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 		).
 		Example("The dns part of a bridge, with the settings of the bridge kept in the profile of NetworkManager",
-			UpdateInput{Name: "br0", DNS: eth0DNSIn.DNS},
-			Result{Name: "br0", Part: PartDNS, Changed: true},
+			UpdateInput{Name: exampleBridge, DNS: eth0DNSIn.DNS},
+			Result{Name: exampleBridge, Part: PartDNS, Changed: true},
 			kindHost(
-				"br0",
+				exampleBridge,
 				"bridge",
 				br0ID,
 				kindFields["bridge"],
 				[]string{"yes", "32768", "15", "2", "20", "300"},
-				behavior.Wrote(KeyfileOf("br0"), kindKeyfile("br0", "bridge", map[string]string{
+				behavior.Wrote(KeyfileOf(exampleBridge), kindKeyfile(exampleBridge, "bridge", map[string]string{
 					"stp": "true", "priority": "32768", "forward-delay": "15", "hello-time": "2",
 					"max-age": "20", "ageing-time": "300",
 				})),
 			)...,
 		).
 		Example("The dns part of a bond, with its options kept in the profile of NetworkManager",
-			UpdateInput{Name: "bond0", DNS: eth0DNSIn.DNS},
-			Result{Name: "bond0", Part: PartDNS, Changed: true},
+			UpdateInput{Name: exampleBond, DNS: eth0DNSIn.DNS},
+			Result{Name: exampleBond, Part: PartDNS, Changed: true},
 			kindHost(
-				"bond0",
+				exampleBond,
 				"bond",
 				bondID,
 				kindFields["bond"],
 				[]string{"mode=active-backup,miimon=100"},
-				behavior.Wrote(KeyfileOf("bond0"), kindKeyfile("bond0", "bond", map[string]string{
+				behavior.Wrote(KeyfileOf(exampleBond), kindKeyfile(exampleBond, "bond", map[string]string{
 					"mode": "active-backup", "miimon": "100",
 				})),
 			)...,
 		).
 		Example("The dns part of a VLAN whose base names its parent by UUID, which the profile of NetworkManager names by interface",
-			UpdateInput{Name: "eth0.10", DNS: eth0DNSIn.DNS},
-			Result{Name: "eth0.10", Part: PartDNS, Changed: true},
+			UpdateInput{Name: exampleVLAN, DNS: eth0DNSIn.DNS},
+			Result{Name: exampleVLAN, Part: PartDNS, Changed: true},
 			kindHost(
-				"eth0.10",
+				exampleVLAN,
 				"vlan",
 				vlanID,
 				kindFields["vlan"],
 				[]string{eth0ID, "10"},
 				behavior.Prints("nmcli -t -f connection.interface-name connection show uuid "+eth0ID,
 					"connection.interface-name:eth0\n"),
-				behavior.Wrote(KeyfileOf("eth0.10"), kindKeyfile("eth0.10", "vlan", map[string]string{
-					"parent": "eth0", "id": "10",
+				behavior.Wrote(KeyfileOf(exampleVLAN), kindKeyfile(exampleVLAN, "vlan", map[string]string{
+					"parent": exampleEth0, "id": "10",
 				})),
 			)...,
 		).
 		Example("The dns part of a bond, in the section that netplan status gives",
-			UpdateInput{Name: "bond0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
-			Result{Name: "bond0", Part: PartDNS, Changed: true},
+			UpdateInput{Name: exampleBond, DNS: &DNS{Servers: []string{exampleNameserver}}},
+			Result{Name: exampleBond, Part: PartDNS, Changed: true},
 			onDebian,
 			behavior.Prints("netplan status --format json",
 				`{"bond0":{"index":4,"type":"bond","id":"bond0"}}`),
@@ -437,10 +451,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "apply"),
 		).
 		Example("The dns part of an interface in a match, under the ID of the match",
-			UpdateInput{Name: "enp0s1", DNS: &DNS{
+			UpdateInput{Name: exampleEnp0s1, DNS: &DNS{
 				SearchDomains: []string{".", "example.com"}, OverrideDHCP: true,
 			}},
-			Result{Name: "enp0s1", Part: PartDNS, Changed: true},
+			Result{Name: exampleEnp0s1, Part: PartDNS, Changed: true},
 			append([]behavior.ExampleOption{
 				behavior.Wrote(NetplanDir+"/osapi-dns-enp0s1.yaml", "network:\n  version: 2\n  ethernets:\n"+
 					"    all:\n      nameservers:\n        search:\n          - example.com\n"+
@@ -449,7 +463,7 @@ var Behavior = behavior.Register(behavior.Define(
 			}, netplanRuns...)...,
 		).
 		Example("The dns part of a Wi-Fi card that netplan does not list",
-			UpdateInput{Name: "wlan0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
+			UpdateInput{Name: "wlan0", DNS: &DNS{Servers: []string{exampleNameserver}}},
 			Result{Name: "wlan0", Part: PartDNS, Changed: true},
 			append([]behavior.ExampleOption{
 				behavior.Exists("/sys/class/net/wlan0/type", "1\n"),
@@ -459,8 +473,8 @@ var Behavior = behavior.Register(behavior.Define(
 			}, netplanRuns...)...,
 		).
 		Example("The dns part of a VLAN on a netplan without status",
-			UpdateInput{Name: "eth0.10", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
-			Result{Name: "eth0.10", Part: PartDNS, Changed: true},
+			UpdateInput{Name: exampleVLAN, DNS: &DNS{Servers: []string{exampleNameserver}}},
+			Result{Name: exampleVLAN, Part: PartDNS, Changed: true},
 			onDebian,
 			behavior.Prints("netplan status --format json", "Invalid command: status\n"),
 			behavior.Exists("/sys/class/net/eth0.10/type", "1\n"),
@@ -471,12 +485,12 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "apply"),
 		).
 		Example("The config part of a bridge on a netplan without status, with each setting",
-			UpdateInput{Name: "br0", Config: &Config{
-				DHCP6: true, Addresses: []string{"198.51.100.5/24"},
+			UpdateInput{Name: exampleBridge, Config: &Config{
+				DHCP6: true, Addresses: []string{exampleDummyAddress},
 				Gateway4: "198.51.100.1", Gateway6: "2001:db8::1",
 				MTU: 9000, MACAddress: "52:54:00:aa:bb:cc", WakeOnLAN: true,
 			}},
-			Result{Name: "br0", Part: PartConfig, Changed: true},
+			Result{Name: exampleBridge, Part: PartConfig, Changed: true},
 			onDebian,
 			behavior.Prints("netplan status --format json", "Invalid command: status\n"),
 			behavior.Exists("/sys/class/net/br0/type", "1\n"),
@@ -491,37 +505,37 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "apply"),
 		).
 		Example("A part that is already as given", eth0DNSIn,
-			Result{Name: "eth0", Part: PartDNS},
+			Result{Name: exampleEth0, Part: PartDNS},
 			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.After(eth0DNSIn),
 		).
-		Fails("No part", UpdateInput{Name: "eth0"}, "required_without_all").
-		Fails("Two parts", UpdateInput{Name: "eth0", DNS: &DNS{}, Config: &Config{}},
+		Fails("No part", UpdateInput{Name: exampleEth0}, "required_without_all").
+		Fails("Two parts", UpdateInput{Name: exampleEth0, DNS: &DNS{}, Config: &Config{}},
 			"excluded_with").
 		Fails("The dns and routes parts", UpdateInput{
-			Name: "eth0", DNS: &DNS{},
-			Routes: []Route{{Destination: "203.0.113.0/24", Via: "192.0.2.1"}},
+			Name: exampleEth0, DNS: &DNS{},
+			Routes: []Route{{Destination: exampleNetwork, Via: exampleGateway}},
 		}, "excluded_with").
 		// JSON drops an empty list, so the check sees no part.
-		Fails("An empty routes part", UpdateInput{Name: "eth0", Routes: []Route{}},
+		Fails("An empty routes part", UpdateInput{Name: exampleEth0, Routes: []Route{}},
 			"required_without_all").
 		Fails("The config part of an interface in a match that takes other interfaces",
-			UpdateInput{Name: "enp0s1", Config: &Config{DHCP4: true}}, "also takes enp0s2",
+			UpdateInput{Name: exampleEnp0s1, Config: &Config{DHCP4: true}}, "also takes enp0s2",
 			onDebian, behavior.Prints("netplan status --format json", status)).
 		Fails("The dns part of a port of a bond, whose profile osapi does not copy",
 			UpdateInput{
 				Name: "eth1",
-				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
+				DNS:  &DNS{Servers: []string{exampleNameserver}},
 			}, "a port of bond0",
 			onLinux,
 			behavior.Prints("nmcli -t -f GENERAL.CON-UUID device show eth1",
 				"GENERAL.CON-UUID:7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b\n"),
 			behavior.Prints("nmcli -t -f "+strings.Join(baseFields, ",")+
 				" connection show uuid 7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b",
-				nmFields(baseFields, "802-3-ethernet", "bond0"))).
+				nmFields(baseFields, "802-3-ethernet", exampleBond))).
 		Fails("The dns part of a bridge whose port names it by the UUID of its profile",
-			UpdateInput{Name: "br0", DNS: eth0DNSIn.DNS},
+			UpdateInput{Name: exampleBridge, DNS: eth0DNSIn.DNS},
 			"nmcli connection modify eth1-port connection.master br0",
 			onLinux,
 			behavior.Prints("nmcli -t -f GENERAL.CON-UUID device show br0", "GENERAL.CON-UUID:"+br0ID+"\n"),
@@ -536,11 +550,11 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("The dns part of an interface with no profile of NetworkManager",
 			UpdateInput{
 				Name: "eth2",
-				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
+				DNS:  &DNS{Servers: []string{exampleNameserver}},
 			}, "no active profile",
 			onLinux).
 		Fails("A name that is not an interface name",
-			UpdateInput{Name: "eth0;reboot", DNS: &DNS{}}, "name"),
+			UpdateInput{Name: exampleBadName, DNS: &DNS{}}, "name"),
 	behavior.Write("delete", Delete).
 		Describe("Remove one part of the config of an interface, and apply what is left").
 		Explain("On the Debian family, removes the netplan file of the part and runs netplan "+
@@ -550,8 +564,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"no part is left, removes the keyfile and loads its path: NetworkManager drops the "+
 			"profile, removes a dummy that the profile made, and connects the interface with "+
 			"its next profile. A part that osapi does not keep does not change.").
-		Example("The dns part of an interface", DeleteInput{Name: "eth0", Part: PartDNS},
-			Result{Name: "eth0", Part: PartDNS, Changed: true},
+		Example("The dns part of an interface", DeleteInput{Name: exampleEth0, Part: PartDNS},
+			Result{Name: exampleEth0, Part: PartDNS, Changed: true},
 			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.After(eth0DNSIn),
@@ -559,46 +573,46 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "apply"),
 		).
 		Example("The last part of an interface, whose keyfile goes",
-			DeleteInput{Name: "eth0", Part: PartDNS},
-			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			DeleteInput{Name: exampleEth0, Part: PartDNS},
+			Result{Name: exampleEth0, Part: PartDNS, Changed: true},
 			append(slices.Clone(eth0Base), onLinux,
 				behavior.After(eth0DNSIn),
 				behavior.Removed(eth0Keyfile),
 				behavior.Ran("nmcli", "connection", "load", eth0Keyfile))...,
 		).
-		Example("The config part of a dummy", DeleteInput{Name: "osapi0", Part: PartConfig},
-			Result{Name: "osapi0", Part: PartConfig, Changed: true},
+		Example("The config part of a dummy", DeleteInput{Name: exampleDummy, Part: PartConfig},
+			Result{Name: exampleDummy, Part: PartConfig, Changed: true},
 			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 			behavior.After(osapi0In),
 			behavior.Removed(osapi0Config),
 			behavior.Ran("netplan", "apply"),
-			behavior.Ran("ip", "link", "delete", "osapi0"),
+			behavior.Ran("ip", "link", "delete", exampleDummy),
 		).
-		Example("A part that osapi does not keep", DeleteInput{Name: "eth0", Part: PartRoutes},
-			Result{Name: "eth0", Part: PartRoutes},
+		Example("A part that osapi does not keep", DeleteInput{Name: exampleEth0, Part: PartRoutes},
+			Result{Name: exampleEth0, Part: PartRoutes},
 		).
-		Fails("A part that is not config, dns or routes", DeleteInput{Name: "eth0", Part: "mtu"}, "part").
+		Fails("A part that is not config, dns or routes", DeleteInput{Name: exampleEth0, Part: "mtu"}, "part").
 		Fails("A name that is not an interface name",
-			DeleteInput{Name: "eth0;reboot", Part: PartDNS}, "name"),
+			DeleteInput{Name: exampleBadName, Part: PartDNS}, "name"),
 	behavior.Read("get", Get).Key("name").
 		NotAFact("the parts are osapi's own config of the interface, not a fact of the host").
 		Describe("Get each part of the config that osapi keeps of an interface").
 		Explain("On the Debian family, reads the netplan file of each part. On the other "+
 			"families, reads each part from the user data of the keyfile of the interface. A "+
 			"part with no file is not kept.").
-		Example("An interface with a dns part in its keyfile", GetInput{Name: "eth0"},
-			Entry{Name: "eth0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
+		Example("An interface with a dns part in its keyfile", GetInput{Name: exampleEth0},
+			Entry{Name: exampleEth0, DNS: &DNS{Servers: []string{exampleNameserver}}},
 			onLinux,
 			behavior.Exists(eth0Keyfile, eth0DNSKeyfile),
 		).
-		Example("An interface with a dns part and a routes part", GetInput{Name: "eth0"},
+		Example("An interface with a dns part and a routes part", GetInput{Name: exampleEth0},
 			Entry{
-				Name: "eth0",
-				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
+				Name: exampleEth0,
+				DNS:  &DNS{Servers: []string{exampleNameserver}},
 				Routes: []Route{{
-					Destination: "203.0.113.0/24", Via: "192.0.2.1", Metric: 100,
+					Destination: exampleNetwork, Via: exampleGateway, Metric: 100,
 				}},
 			},
 			onDebian,
@@ -606,13 +620,13 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Exists(eth0Routes, eth0RoutesYAML),
 		).
 		Example("A bridge with gateways, and a dns part that drops what DHCP gives",
-			GetInput{Name: "br0"},
+			GetInput{Name: exampleBridge},
 			Entry{
-				Name: "br0",
+				Name: exampleBridge,
 				Config: &Config{
 					DHCP4: true, Gateway4: "198.51.100.1", Gateway6: "2001:db8::1",
 				},
-				DNS: &DNS{Servers: []string{"192.0.2.53"}, OverrideDHCP: true},
+				DNS: &DNS{Servers: []string{exampleNameserver}, OverrideDHCP: true},
 			},
 			onDebian,
 			behavior.Exists(NetplanDir+"/osapi-br0.yaml", "network:\n  version: 2\n  bridges:\n"+
@@ -624,13 +638,13 @@ var Behavior = behavior.Register(behavior.Define(
 				"      dhcp4-overrides:\n        use-dns: false\n"+
 				"      dhcp6-overrides:\n        use-dns: false\n"),
 		).
-		Example("A dummy with a config part", GetInput{Name: "osapi0"},
-			Entry{Name: "osapi0", Config: &Config{
-				Type: types.InterfaceDummy, Addresses: []string{"198.51.100.5/24"},
+		Example("A dummy with a config part", GetInput{Name: exampleDummy},
+			Entry{Name: exampleDummy, Config: &Config{
+				Type: types.InterfaceDummy, Addresses: []string{exampleDummyAddress},
 			}},
 			onDebian,
 			behavior.Exists(osapi0Config, osapi0ConfigYAML),
 		).
-		Example("An interface with no part", GetInput{Name: "eth0"}, Entry{Name: "eth0"}).
-		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "name"),
+		Example("An interface with no part", GetInput{Name: exampleEth0}, Entry{Name: exampleEth0}).
+		Fails("A name that is not an interface name", GetInput{Name: exampleBadName}, "name"),
 ))

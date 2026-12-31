@@ -197,10 +197,8 @@ func removeLine(
 		Roles     []Role `yaml:"roles,flow"`
 		Remove    bool   `yaml:"remove"`
 	}{h.Address, h.MachineID, []Role{RoleAgent}, true}
-	//nolint:errcheck // strings and a bool always encode
 	_ = n.Encode(line)
 	n.Style = yaml.FlowStyle
-	//nolint:errcheck // a node that Encode made always marshals
 	data, _ := yaml.Marshal([]*yaml.Node{&n})
 
 	return strings.TrimSpace(string(data))

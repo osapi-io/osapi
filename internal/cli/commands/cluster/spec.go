@@ -78,8 +78,6 @@ func writeSpec(
 			})
 		}
 	}
-	// The plan is fixed here: a host that joins later waits for the next run.
-	spec.Rollout = plan(f.Rollout, spec.Hosts)
 	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
 		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
 		if err != nil {
@@ -93,6 +91,11 @@ func writeSpec(
 		spec.Binaries = append(spec.Binaries, b)
 	}
 	gone, err := dropped(ctx, c, m.old, spec)
+	if err == nil {
+		// The plan is fixed here: a host that joins later waits for the
+		// next run.
+		spec.Rollout, err = plan(f.Rollout, spec.Hosts)
+	}
 	if err != nil {
 		return 0, nil, err
 	}
@@ -398,12 +401,12 @@ func sameSpec(
 	// Each is the JSON of a spec, which decodes and encodes with no error.
 	norm := func(raw []byte) []byte {
 		var s clusterspec.Spec
-		_ = json.Unmarshal(raw, &s) //nolint:errcheck // the JSON of a spec
-		out, _ := json.Marshal(s)   //nolint:errcheck // a spec always encodes
+		_ = json.Unmarshal(raw, &s)
+		out, _ := json.Marshal(s)
 
 		return out
 	}
-	have, _ := json.Marshal(old) //nolint:errcheck // a spec always encodes
+	have, _ := json.Marshal(old)
 
 	return bytes.Equal(norm(have), norm(data))
 }
@@ -452,7 +455,7 @@ func putSpec(
 		}
 		// A spec holds only strings, booleans, lists and maps, so it always
 		// encodes.
-		data, _ := json.Marshal(change(old)) //nolint:errcheck // it always encodes
+		data, _ := json.Marshal(change(old))
 		// A new revision of the same spec would run the reconciler on each
 		// host again.
 		if read > 0 && sameSpec(old, data) {

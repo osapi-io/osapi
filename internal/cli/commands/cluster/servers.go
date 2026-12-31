@@ -81,8 +81,10 @@ func checkStored(
 	ctx, cancel := context.WithTimeout(ctx, storedWait)
 	defer cancel()
 	got, err := c.Cluster.Get(ctx)
+	// A controller that does not answer is no stored client: checkKeys
+	// looks on the hosts.
 	if err != nil {
-		return nil, nil //nolint:nilerr // checkKeys looks on the hosts
+		return nil, nil
 	}
 	for _, r := range []Role{RoleController, RoleNATS} {
 		want := f.Hosts.with(r)
@@ -396,7 +398,7 @@ func natsFiles(
 		files[filepath.Base(cert)] = string(data) + files[filepath.Base(cert)]
 	}
 	// A map of strings always encodes.
-	data, _ := json.Marshal(files) //nolint:errcheck // it always encodes
+	data, _ := json.Marshal(files)
 
 	return data, nil
 }

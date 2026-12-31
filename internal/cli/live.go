@@ -290,7 +290,6 @@ func (l *Live) send(
 	e.Time = l.now()
 	switch l.form {
 	case formJSON:
-		//nolint:errcheck // an event of strings, numbers and a time always marshals
 		b, _ := json.Marshal(e)
 		_, _ = fmt.Fprintln(l.w, string(b))
 	case formBoard:

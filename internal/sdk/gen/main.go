@@ -259,7 +259,11 @@ func declaredTypes(
 				case *ast.TypeSpec:
 					out[spec.Name.Name] = &goType{}
 					if st, ok := spec.Type.(*ast.StructType); ok {
-						out[spec.Name.Name] = &goType{Struct: true, Names: fieldNames(st)}
+						names, err := fieldNames(st)
+						if err != nil {
+							return nil, fmt.Errorf("%s: %w", spec.Name.Name, err)
+						}
+						out[spec.Name.Name] = &goType{Struct: true, Names: names}
 					}
 				case *ast.ValueSpec:
 					if gd.Tok == token.CONST {
@@ -278,8 +282,10 @@ func declaredTypes(
 		}
 		for _, v := range spec.Values {
 			if lit, ok := v.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				//nolint:errcheck // the parser gives a valid literal
-				text, _ := strconv.Unquote(lit.Value)
+				text, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					return nil, fmt.Errorf("unquote the value of %s: %w", id.Name, err)
+				}
 				out[id.Name].Names = append(out[id.Name].Names, text)
 			}
 		}
@@ -295,13 +301,15 @@ func declaredTypes(
 // reads the json tag of a field.
 func fieldNames(
 	st *ast.StructType,
-) []string {
+) ([]string, error) {
 	var out []string
 	for _, f := range st.Fields.List {
 		var tag reflect.StructTag
 		if f.Tag != nil {
-			//nolint:errcheck // the parser gives a valid literal
-			text, _ := strconv.Unquote(f.Tag.Value)
+			text, err := strconv.Unquote(f.Tag.Value)
+			if err != nil {
+				return nil, fmt.Errorf("unquote a tag: %w", err)
+			}
 			tag = reflect.StructTag(text)
 		}
 		for _, n := range f.Names {
@@ -311,7 +319,7 @@ func fieldNames(
 		}
 	}
 
-	return out
+	return out, nil
 }
 
 // checkShared fails when a schema of m binds by its name to a type of

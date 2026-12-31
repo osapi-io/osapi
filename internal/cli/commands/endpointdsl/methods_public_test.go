@@ -222,9 +222,11 @@ func (s *MethodsPublicTestSuite) TestMethodGet() {
 
 func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 	tests := []struct {
-		name         string
-		in           endpointdsl.GetInput
-		openapiErr   error
+		name       string
+		in         endpointdsl.GetInput
+		openapiErr error
+		// doc, when set, is the spec that OpenAPI builds.
+		doc          any
 		validateFunc func(endpointdsl.OpenAPIOutput, error)
 	}{
 		{
@@ -245,6 +247,14 @@ func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 			},
 		},
 		{
+			name: "when the spec does not encode, it is the error",
+			in:   endpointdsl.GetInput{Name: "agent"},
+			doc:  map[string]any{"bad": func() {}},
+			validateFunc: func(_ endpointdsl.OpenAPIOutput, err error) {
+				s.ErrorContains(err, "the spec of agent does not encode")
+			},
+		},
+		{
 			name: "when no group has the name, it is the error",
 			in:   endpointdsl.GetInput{Name: "nosuch"},
 			validateFunc: func(_ endpointdsl.OpenAPIOutput, err error) {
@@ -256,8 +266,8 @@ func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			d := s.deps()
-			if tc.openapiErr != nil {
-				d.OpenAPI = func(*endpoint.Group) (any, error) { return nil, tc.openapiErr }
+			if tc.openapiErr != nil || tc.doc != nil {
+				d.OpenAPI = func(*endpoint.Group) (any, error) { return tc.doc, tc.openapiErr }
 			}
 			tc.validateFunc(endpointdsl.OpenAPIGet(context.Background(), d, tc.in))
 		})

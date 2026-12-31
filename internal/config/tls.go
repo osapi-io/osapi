@@ -56,7 +56,7 @@ var errPin = errors.New("the certificate of the server is not the one that tls.f
 // neither the roots nor ca_file.
 func (c ClientTLS) Config() (*tls.Config, error) {
 	out := tlspolicy.Client()
-	out.InsecureSkipVerify = c.InsecureSkipVerify //nolint:gosec // the setting says so, and Warn logs it
+	out.InsecureSkipVerify = c.InsecureSkipVerify
 	if c.Fingerprint != "" {
 		out = tlspolicy.Pinned(c.Fingerprint, errPin)
 	}

@@ -89,8 +89,10 @@ func withUI(
 	query := o.Version
 	if at >= 0 {
 		if dir := o.With[at].Dir; dir != "" {
-			//nolint:errcheck // the builder takes the Abs of the directory too
-			dir, _ = d.FS.Abs(dir)
+			dir, err := d.FS.Abs(dir)
+			if err != nil {
+				return program{}, fmt.Errorf("the directory of %s: %w", o.Module, err)
+			}
 			if _, err := d.FS.Stat(d.FS.Join(dir, uiDir, "index.html")); err != nil {
 				return program{next: "run just react-build in " + dir +
 					", then this xbuild again, for a binary with the UI"}, nil
@@ -208,7 +210,6 @@ func copyTree(
 		if err != nil {
 			return err
 		}
-		//nolint:errcheck // WalkDir gives each path under src
 		rel, _ := filepath.Rel(src, path)
 		to := vfs.Join(dst, rel)
 		if e.IsDir() {

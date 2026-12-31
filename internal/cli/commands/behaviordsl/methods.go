@@ -23,6 +23,7 @@ package behaviordsl
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -238,9 +239,13 @@ func MethodGet(
 		out.Command = b.Command(m)
 	}
 	for _, ex := range m.Examples {
+		in, errIn := pairs(ex.Input)
+		got, errOut := pairs(ex.Output)
+		if err := errors.Join(errIn, errOut); err != nil {
+			return MethodOutput{}, fmt.Errorf("%s %s example %q: %w", b.Name, m.Name, ex.Doc, err)
+		}
 		out.Examples = append(out.Examples, ExampleRow{
-			Example: ex.Doc, Input: pairs(ex.Input), Output: pairs(ex.Output),
-			NotLive: ex.NotLive,
+			Example: ex.Doc, Input: in, Output: got, NotLive: ex.NotLive,
 		})
 	}
 
@@ -396,9 +401,12 @@ func constraints(
 // key=vm.swappiness, value=10. A list is each element in brackets.
 func pairs(
 	v any,
-) string {
-	//nolint:errcheck // v is an output of a method, which always marshals
-	raw, _ := json.Marshal(v)
+) (string, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	var errs []error
 	var list []json.RawMessage
 	if json.Unmarshal(raw, &list) == nil {
 		parts := make([]string, 0, len(list))
@@ -406,34 +414,33 @@ func pairs(
 			var x any
 			d := json.NewDecoder(strings.NewReader(string(item)))
 			d.UseNumber()
-			//nolint:errcheck // item is an element of JSON that Marshal wrote
-			_ = d.Decode(&x)
-			parts = append(parts, "["+pairs(x)+"]")
+			errs = append(errs, d.Decode(&x))
+			p, err := pairs(x)
+			errs = append(errs, err)
+			parts = append(parts, "["+p+"]")
 		}
 
-		return strings.Join(parts, " ")
+		return strings.Join(parts, " "), errors.Join(errs...)
 	}
 	// A number is decoded as json.Number, so it prints as JSON writes it,
 	// 4294967295, and not as a float64, 4.294967295e+09.
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.UseNumber()
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return string(raw)
+		return string(raw), nil
 	}
 	var parts []string
 	for dec.More() {
-		//nolint:errcheck // More said that the object has a next key
-		key, _ := dec.Token()
+		key, err := dec.Token()
 		var val any
-		//nolint:errcheck // the value after a key of JSON that Marshal wrote decodes
-		_ = dec.Decode(&val)
+		errs = append(errs, err, dec.Decode(&val))
 		parts = append(parts, fmt.Sprintf("%v=%v", key, val))
 	}
 	if len(parts) == 0 {
-		return "(none)"
+		return "(none)", nil
 	}
 
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, ", "), errors.Join(errs...)
 }
 
 // recordedInputs is each input field that the methods record on their
@@ -507,16 +514,20 @@ func OpenAPIGet(
 		return OpenAPIOutput{}, fmt.Errorf("the spec of %s does not build: %w", b.Name, err)
 	}
 	// The spec goes through JSON, so its keys are its json names.
-	//nolint:errcheck // a spec always marshals
-	raw, _ := json.Marshal(doc)
+	raw, err := json.Marshal(doc)
 	var tree any
-	//nolint:errcheck // raw is JSON that Marshal wrote
-	_ = json.Unmarshal(raw, &tree)
+	if err == nil {
+		err = json.Unmarshal(raw, &tree)
+	}
 	var out strings.Builder
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
-	//nolint:errcheck // a tree of JSON values encodes to a strings.Builder
-	_ = enc.Encode(tree)
+	if err == nil {
+		err = enc.Encode(tree)
+	}
+	if err != nil {
+		return OpenAPIOutput{}, fmt.Errorf("the spec of %s does not encode: %w", b.Name, err)
+	}
 
 	return OpenAPIOutput{Name: b.Name, YAML: out.String()}, nil
 }

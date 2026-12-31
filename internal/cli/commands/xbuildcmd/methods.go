@@ -84,11 +84,15 @@ func Build(
 	if err != nil {
 		return Output{}, err
 	}
-	//nolint:errcheck // the build is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "xbuild.build",
 		attribute.StringSlice("osapi.with", in.With))
 	defer func() { err = opspan.End(span, err) }()
+	// The builder, the build of the powers and the output all use the
+	// absolute path of the binary.
+	if in.Output, err = d.FS.Abs(in.Output); err != nil {
+		return Output{}, fmt.Errorf("xbuild: the path of the output: %w", err)
+	}
 
 	o := xbuild.Options{
 		Module:  checkout.Module,
@@ -125,7 +129,6 @@ func Build(
 	}
 	defer func() {
 		if tmp != "" {
-			//nolint:errcheck // a copy left in the temporary directory changes nothing
 			_ = d.FS.RemoveAll(tmp)
 		}
 	}()
@@ -162,9 +165,7 @@ func Build(
 		return Output{}, fmt.Errorf("xbuild: %w", err)
 	}
 	r.ldflags += " " + extensions.PartsFlag(parts)
-	//nolint:errcheck // the builder wrote the binary at the Abs of the output
-	bin, _ := d.FS.Abs(o.Output)
-	if _, err := r.Execute(ctx, "go", "-C", o.Dir, "build", "-o", bin, "."); err != nil {
+	if _, err := r.Execute(ctx, "go", "-C", o.Dir, "build", "-o", o.Output, "."); err != nil {
 		return Output{}, fmt.Errorf("xbuild: go build with the declared powers: %w", err)
 	}
 
@@ -188,12 +189,10 @@ func declared(
 ) (_ []types.ExtensionPart, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "xbuild.parts")
 	defer func() { err = opspan.End(span, err) }()
-	//nolint:errcheck // the builder wrote the binary at the Abs of the output
-	bin, _ := d.FS.Abs(o.Output)
+	bin := o.Output
 	if cmp.Or(d.Getenv("GOOS"), runtime.GOOS) != runtime.GOOS ||
 		cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH) != runtime.GOARCH {
 		bin = d.FS.Join(o.Dir, "osapi-declared")
-		//nolint:errcheck // the binary of this computer is in the work directory
 		defer func() { _ = d.FS.Remove(bin) }()
 		here := r
 		here.env = append(slices.Clone(r.env), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
@@ -207,7 +206,6 @@ func declared(
 	// variable of this process, such as a token of controller.client.
 	// GOSUMDB=off: the binary needs no status of a hash to give its powers.
 	home := d.FS.Join(o.Dir, ".home")
-	//nolint:errcheck // a HOME left in the work directory changes no build
 	defer func() { _ = d.FS.RemoveAll(home) }()
 	env := []string{"PATH=" + d.Getenv("PATH"), "HOME=" + home, "GOSUMDB=off"}
 	run := func(out any, args ...string) error {
@@ -267,8 +265,7 @@ func result(
 	in Input,
 	p program,
 ) (Output, error) {
-	//nolint:errcheck // the builder wrote the binary at the Abs of the output
-	path, _ := d.FS.Abs(in.Output)
+	path := in.Output
 	data, err := d.FS.ReadFile(path)
 	if err != nil {
 		return Output{}, fmt.Errorf("read the binary: %w", err)
@@ -335,7 +332,6 @@ func signed(
 	if err != nil {
 		return out, fmt.Errorf("sign the build: %w", err)
 	}
-	//nolint:errcheck // a signature has no type that does not marshal
 	b, _ := json.MarshalIndent(sig, "", "  ")
 	file := out.Path + ".sig"
 	if err := d.FS.WriteFile(file, append(b, '\n'), 0o644); err != nil {

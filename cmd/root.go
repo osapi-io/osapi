@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
@@ -116,10 +117,8 @@ func init() {
 	rootCmd.PersistentFlags().
 		StringP("osapi-file", "f", config.DefaultFile, "Path to config file; without one at the default path, osapi runs on the defaults")
 
-	//nolint:errcheck // the lines above make the flag
-	_ = viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
-	//nolint:errcheck // the lines above make the flag
-	_ = viper.BindPFlag("osapiFile", rootCmd.PersistentFlags().Lookup("osapi-file"))
+	wiring.Report(viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug")))
+	wiring.Report(viper.BindPFlag("osapiFile", rootCmd.PersistentFlags().Lookup("osapi-file")))
 
 	// The environment is read before any command resolves its config file, so
 	// OSAPI_OSAPIFILE picks the file as -f does. config.Read sets the same up
@@ -172,8 +171,11 @@ func initConfig() error {
 	if skipConfig() {
 		c, err := config.Decode(nil)
 		appConfig = c
+		if err != nil {
+			return err
+		}
 
-		return err
+		return parseTimeouts()
 	}
 
 	load := config.Load
@@ -195,7 +197,7 @@ func initConfig() error {
 		appConfig.Telemetry.Tracing.Enabled = true
 	}
 
-	return nil
+	return parseTimeouts()
 }
 
 // logLevel is the level that the process logs at: debug with --debug, else

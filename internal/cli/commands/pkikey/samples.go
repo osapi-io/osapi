@@ -20,7 +20,10 @@
 
 package pkikey
 
-import "github.com/osapi-io/osapi/internal/pki"
+import (
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/wiring"
+)
 
 // sampleEncryptionKey is the public encryption key of the samples: of the
 // hybrid suite, from the seed 0, 1, ..., 31.
@@ -30,8 +33,8 @@ var sampleEncryptionKey = func() string {
 	for i := range 32 {
 		seed[i+1] = byte(i)
 	}
-	//nolint:errcheck // a seed of the size of its suite opens
-	pub, _ := seed.Public()
+	pub, err := seed.Public()
+	wiring.Report(err)
 
 	return pub
 }()

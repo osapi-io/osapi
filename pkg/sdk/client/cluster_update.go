@@ -47,11 +47,8 @@ func (s *ClusterService) Update(
 
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	_ = writer.WriteField("revision", strconv.Itoa(revision))
-	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	part, _ := writer.CreateFormFile("file", "cluster.yaml")
-	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	_, _ = part.Write(data)
 	_ = writer.Close()
 

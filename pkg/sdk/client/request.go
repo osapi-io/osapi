@@ -87,9 +87,12 @@ func (c *Client) Send(
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		// A body that is not an ErrorResponse, such as the page of a proxy,
+		// gives an error of the status and the body.
 		var e ErrorResponse
-		//nolint:errcheck // a body that is not JSON gives no message, and checkError still has the status
-		_ = json.Unmarshal(raw, &e)
+		if err := json.Unmarshal(raw, &e); err != nil {
+			e = ErrorResponse{}
+		}
 		err := checkError(resp.StatusCode, &e)
 		var withBody interface{ setBody([]byte) }
 		if errors.As(err, &withBody) {

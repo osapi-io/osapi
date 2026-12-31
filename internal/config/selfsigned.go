@@ -139,8 +139,10 @@ func (s ServerTLS) NeedsSelfSigned(
 		return false
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
-	//nolint:errcheck // a host with no name has no name to check
-	if host, _ := SelfSignedHostname(); current && host != "" && !certNames(certFile, host) {
+	// A host whose name does not read has no name to check: the write of
+	// the certificate reports it.
+	if host, err := SelfSignedHostname(); current && err == nil && host != "" &&
+		!certNames(certFile, host) {
 		return true
 	}
 	_, err := tls.LoadX509KeyPair(certFile, keyFile)
@@ -162,11 +164,12 @@ func (s ServerTLS) WithCurrentSelfSigned(
 		return s, nil
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
-	//nolint:errcheck // a host with no name has no name to check
-	if host, _ := SelfSignedHostname(); host != "" && !certNames(certFile, host) {
-		//nolint:errcheck // a file that is not there is gone already; the write makes it again
+	host, err := SelfSignedHostname()
+	if err != nil {
+		return s, fmt.Errorf("read the hostname: %w", err)
+	}
+	if host != "" && !certNames(certFile, host) {
 		_ = hostFS.Remove(certFile)
-		//nolint:errcheck // a file that is not there is gone already; the write makes it again
 		_ = hostFS.Remove(keyFile)
 	}
 
@@ -204,8 +207,10 @@ func newSelfSigned(
 		return nil, nil, fmt.Errorf("make the key of %s: %w", name, err)
 	}
 	// A host with no name has the loopback names only.
-	//nolint:errcheck // a host with no name has the loopback names only
-	host, _ := SelfSignedHostname()
+	host, err := SelfSignedHostname()
+	if err != nil {
+		return nil, nil, fmt.Errorf("read the hostname: %w", err)
+	}
 	tmpl := x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
 		Subject:               pkix.Name{CommonName: host, Organization: []string{"osapi"}},

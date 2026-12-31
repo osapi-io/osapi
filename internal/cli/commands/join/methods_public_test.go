@@ -164,6 +164,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		validateFunc func()
 	}{
 		{
+			name: "when the expiry is not a duration, it is the error, on each transport",
+			validateFunc: func() {
+				for _, transport := range []string{"https", "nats"} {
+					_, err := join.Create(context.Background(), s.deps(),
+						join.CreateInput{Expires: "soon", Uses: 1, Transport: transport})
+					s.ErrorContains(err, "parse the expiry", transport)
+				}
+			},
+		},
+		{
 			name: "a token is made with its expiry, uses, labels and transport",
 			validateFunc: func() {
 				ctx := context.Background()
@@ -1076,16 +1086,13 @@ func signingKey(
 
 // leaf is a self-signed certificate, as the embedded NATS server's.
 var leaf = func() *x509.Certificate {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		NotAfter:     time.Now().Add(time.Hour),
 		DNSNames:     []string{"localhost"},
 	}
-	//nolint:errcheck // a template of a serial, a time and a name signs
 	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	//nolint:errcheck // the DER that CreateCertificate made parses
 	cert, _ := x509.ParseCertificate(der)
 
 	return cert

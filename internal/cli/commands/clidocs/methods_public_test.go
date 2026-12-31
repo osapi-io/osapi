@@ -257,6 +257,24 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 			},
 		},
 		{
+			name: "when the directory does not read, it is an error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				vfs := failfs.New(osfs.NewWithNoIdm())
+				_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+					if fn == avfs.FnReadDir && p.Path == dir {
+						return errors.New("injected read error")
+					}
+
+					return nil
+				})
+				clidocs.SetHostFS(vfs)
+				defer clidocs.ResetHostFS()
+				_, err := clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{Dir: dir})
+				s.ErrorContains(err, "read the DSL pages in "+dir+": injected read error")
+			},
+		},
+		{
 			name: "when the directory cannot be written, it is an error",
 			validateFunc: func() {
 				ro := filepath.Join(s.T().TempDir(), "ro")
@@ -479,7 +497,6 @@ func renameFails(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(osfs.NewWithNoIdm())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

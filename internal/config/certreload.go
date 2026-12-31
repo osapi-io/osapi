@@ -54,7 +54,10 @@ func newCertReloader(
 	keyFile string,
 ) (*certReloader, error) {
 	r := &certReloader{certFile: certFile, keyFile: keyFile}
-	certPEM, keyPEM := r.read()
+	certPEM, keyPEM, err := r.read()
+	if err != nil {
+		return nil, fmt.Errorf("read the server certificate: %w", err)
+	}
 	cert, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
 		return nil, fmt.Errorf("load the server certificate: %w", err)
@@ -64,15 +67,15 @@ func newCertReloader(
 	return r, nil
 }
 
-// read is the content of the two files, or nil for a file that does not
-// read.
-func (r *certReloader) read() ([]byte, []byte) {
-	//nolint:errcheck // a file that does not read is nil
-	certPEM, _ := avfs.ReadFile(hostFS, r.certFile)
-	//nolint:errcheck // a file that does not read is nil
-	keyPEM, _ := avfs.ReadFile(hostFS, r.keyFile)
+// read is the content of the two files.
+func (r *certReloader) read() ([]byte, []byte, error) {
+	certPEM, err := avfs.ReadFile(hostFS, r.certFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	keyPEM, err := avfs.ReadFile(hostFS, r.keyFile)
 
-	return certPEM, keyPEM
+	return certPEM, keyPEM, err
 }
 
 // certificate is the certificate to serve: the pair as it is now, when it
@@ -82,8 +85,9 @@ func (r *certReloader) certificate(
 ) (*tls.Certificate, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	certPEM, keyPEM := r.read()
-	if bytes.Equal(certPEM, r.certPEM) && bytes.Equal(keyPEM, r.keyPEM) {
+	// A pair that does not read or load now keeps the last one.
+	certPEM, keyPEM, err := r.read()
+	if err != nil || bytes.Equal(certPEM, r.certPEM) && bytes.Equal(keyPEM, r.keyPEM) {
 		return r.cert, nil
 	}
 	cert, err := tls.X509KeyPair(certPEM, keyPEM)

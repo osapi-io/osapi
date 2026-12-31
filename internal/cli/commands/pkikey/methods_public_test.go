@@ -126,7 +126,6 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")
@@ -145,7 +144,6 @@ func denied(
 	paths ...string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, fp *failfs.FailParam) error {
 		if (got == avfs.FnReadFile || got == avfs.FnOpenFile) && slices.Contains(paths, fp.Path) {
 			return &iofs.PathError{Op: "open", Path: fp.Path, Err: iofs.ErrPermission}
