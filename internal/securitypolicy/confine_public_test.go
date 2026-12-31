@@ -1022,10 +1022,10 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 		s.Empty(refused)
 	}
 	tests := []struct {
-		name      string
-		platforms []behavior.PlatformName
-		render    func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
-		check     func(securitypolicy.Unit, []string)
+		name         string
+		platforms    []behavior.PlatformName
+		render       func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
+		validateFunc func(securitypolicy.Unit, []string)
 	}{
 		{
 			name:      "the SELinux domains",
@@ -1040,9 +1040,9 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 		{
 			name: "each AppArmor profile of a step opens each directory from / to each " +
 				"directory that the step makes, and writes its files there",
-			platforms: securitypolicy.AppArmorFamilies,
-			render:    securitypolicy.AppArmorUnit,
-			check:     walks,
+			platforms:    securitypolicy.AppArmorFamilies,
+			render:       securitypolicy.AppArmorUnit,
+			validateFunc: walks,
 		},
 	}
 
@@ -1056,8 +1056,8 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 				lines, wrote, err := tc.render(u, model, streams)
 				s.Require().NoError(err)
 				s.Equal(model, wrote)
-				if tc.check != nil {
-					tc.check(u, lines)
+				if tc.validateFunc != nil {
+					tc.validateFunc(u, lines)
 				}
 			}
 		})

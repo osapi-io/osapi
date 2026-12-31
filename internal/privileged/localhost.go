@@ -55,7 +55,6 @@ func LocalHost(
 	execTimeout time.Duration,
 ) (host.Host, error) {
 	fs := osfs.NewWithNoIdm()
-	//nolint:errcheck // a host with no name gives ""
 	hostname := func() string { name, _ := os.Hostname(); return name }
 	// The name of the kernel, so the read of the identity runs no
 	// hostname: the step compare of install runs no program (ADR 0069).
