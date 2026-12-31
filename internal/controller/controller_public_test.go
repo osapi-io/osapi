@@ -85,6 +85,7 @@ type ControllerPublicTestSuite struct {
 
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
+	controller.ResetMeterProviderFn()
 	validation.RegisterHostnameValidator(nil)
 	validation.RegisterOneHostValidator(nil)
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
@@ -777,7 +778,6 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				controller.SetMeterProviderFn(func(*sdkmetric.MeterProvider) metric.MeterProvider {
 					return failingProvider{fail: tc.noMeter}
 				})
-				defer controller.ResetMeterProviderFn()
 			}
 			cfg := tc.cfg()
 			c, err := controller.New(ctx, slog.Default(), cfg, tc.opts...)
