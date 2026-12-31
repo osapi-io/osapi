@@ -93,11 +93,12 @@ func (s *JoinPublicTestSuite) controller(
 }
 
 // joinString is the join string of srv, with fp as its fingerprint.
-func joinString(
+func (s *JoinPublicTestSuite) joinString(
 	srv *httptest.Server,
 	fp string,
 ) string {
-	u, _ := url.Parse(srv.URL)
+	u, err := url.Parse(srv.URL)
+	s.Require().NoError(err)
 	q := url.Values{"token": {"osapi_jt_t1.secret"}, "fp": {fp}}
 
 	return "osapi://" + u.Host + "?" + q.Encode()
@@ -136,7 +137,7 @@ func (s *JoinPublicTestSuite) TestJoin() {
 	s.Run("when the controller admits, the agent keeps its key and is enrolled", func() {
 		srv := s.controller(good, http.StatusOK)
 
-		a, fs := enrollWithJoin(joinString(srv, fingerprint(srv)))
+		a, fs := enrollWithJoin(s.joinString(srv, fingerprint(srv)))
 
 		s.Equal(ctrlKey, agent.GetAgentPKIManager(a).ControllerPublicKey())
 		_, err := fs.Stat("/keys/" + agent.EnrolledControllerKey)
@@ -154,7 +155,7 @@ func (s *JoinPublicTestSuite) TestJoin() {
 			s.T().Cleanup(func() { close(done) })
 			start := time.Now()
 
-			a, _ := enrollWithJoin(joinString(srv, fingerprint(srv)), "100ms")
+			a, _ := enrollWithJoin(s.joinString(srv, fingerprint(srv)), "100ms")
 
 			s.Less(time.Since(start), 10*time.Second)
 			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey())
@@ -165,7 +166,7 @@ func (s *JoinPublicTestSuite) TestJoin() {
 	s.Run("when the join timeout does not parse, it asks over NATS", func() {
 		srv := s.controller(good, http.StatusOK)
 
-		a, _ := enrollWithJoin(joinString(srv, fingerprint(srv)), "soon")
+		a, _ := enrollWithJoin(s.joinString(srv, fingerprint(srv)), "soon")
 
 		s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey(), "not enrolled")
 		s.Equal(types.AgentPending, a.State())
@@ -179,17 +180,17 @@ func (s *JoinPublicTestSuite) TestJoin() {
 	}{
 		{
 			name: "when the certificate is not the one that the string pins, it does not send the token",
-			join: func(srv *httptest.Server) string { return joinString(srv, "SHA256:00") },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, "SHA256:00") },
 			key:  good, code: http.StatusOK,
 		},
 		{
 			name: "when the controller refuses the token, it asks over NATS",
-			join: func(srv *httptest.Server) string { return joinString(srv, fingerprint(srv)) },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
 			key:  good, code: http.StatusForbidden,
 		},
 		{
 			name: "when the controller's key is not base64, it asks over NATS",
-			join: func(srv *httptest.Server) string { return joinString(srv, fingerprint(srv)) },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
 			key:  "not base64!", code: http.StatusOK,
 		},
 		{

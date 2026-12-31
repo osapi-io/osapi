@@ -34,8 +34,8 @@ import (
 )
 
 // rawResults runs one command straight to the controller, not through
-// the spec proxy, and returns its exit code, its standard error, and its
-// result rows, which may have failed. A refusal can break the spec on
+// the spec proxy, and returns its exit code, its standard error, and,
+// when the code is 0, its result rows, which may have failed. A refusal can break the spec on
 // purpose, such as a name that the path's pattern refuses: the proxy would
 // count it against the run.
 func (s *BehaviorSmokeSuite) rawResults(
@@ -45,7 +45,9 @@ func (s *BehaviorSmokeSuite) rawResults(
 	var body struct {
 		Results []map[string]any `json:"results"`
 	}
-	_ = parseJSON(stdout, &body)
+	if code == 0 {
+		s.Require().NoError(parseJSON(stdout, &body))
+	}
 
 	return code, stderr, body.Results
 }
