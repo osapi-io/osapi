@@ -316,6 +316,8 @@ func (a *Agent) cut(
 	for _, id := range slices.Sorted(maps.Keys(jobs)) {
 		a.logger.Warn("the agent stops before the job ends",
 			slog.String("job_id", id), slog.String("operation", jobs[id].operation))
+		// The ctx of the stop can be over when the cut runs: the marker still
+		// writes.
 		if err := a.jobClient.WriteCut(
 			context.WithoutCancel(ctx), id, a.machineID, jobs[id].operation,
 		); err != nil {
