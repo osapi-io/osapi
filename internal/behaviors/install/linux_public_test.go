@@ -177,8 +177,8 @@ type host struct {
 	// buildInfo, when set, replaces the build info of the staged binary, which
 	// is osapi for this host.
 	buildInfo func(io.ReaderAt) (*debug.BuildInfo, error)
-	// guard runs the install through the guard of a step, as the step
-	// install does.
+	// guard runs the install through the guard of the step install, with the
+	// paths that it declares.
 	guard bool
 	// fs, when set, is the filesystem of the host, which a row reads after
 	// the install.
@@ -186,6 +186,20 @@ type host struct {
 	// acted, when set, runs at each action on a service, such as
 	// "restart:nats": what the service does then.
 	acted func(action string)
+}
+
+// undeclared is p when no pattern of writes declares it, or empty.
+func undeclared(
+	writes []string,
+	p string,
+) string {
+	if slices.ContainsFunc(writes, func(w string) bool {
+		return internalbehavior.MatchWrite(w, p)
+	}) {
+		return ""
+	}
+
+	return p
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -254,8 +268,17 @@ func (s *LinuxPublicTestSuite) provider(
 	ctrl := gomock.NewController(s.T())
 	got := &calls{}
 	seen := map[string]bool{}
+	writes := internalbehavior.Lookup("install").PrivilegedStep("install").WritePaths
 	call := func(name string, item string) error {
 		*got = append(*got, name+":"+item)
+		// The chain writes each path through the guard of the step, so the
+		// step declares each path that a row writes or removes.
+		if slices.Contains(
+			[]string{"dir.set", "dir.remove", "file.deploy", "file.undeploy"},
+			name,
+		) {
+			s.Empty(undeclared(writes, item))
+		}
 		if err, ok := h.failAgain[name+":"+item]; ok && seen[name+":"+item] {
 			return err
 		}
@@ -533,7 +556,7 @@ func (s *LinuxPublicTestSuite) provider(
 	}
 
 	if h.guard {
-		fs = privileged.Guard(fs, []string{"*"})
+		fs = privileged.Guard(fs, writes)
 	}
 
 	if h.buildInfo == nil {

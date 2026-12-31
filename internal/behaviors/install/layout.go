@@ -31,6 +31,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -102,6 +103,21 @@ var AgentFiles = securitypolicy.Agent{
 	Secrets: []string{ControllerKeyDir, controllerAuth, NATSStoreDir, SignerDir},
 	Configs: []string{filepath.Dir(privileged.EnabledPath), PolicyFile, ProfileFile},
 }
+
+// trustWrites are the paths that the steps install and uninstall write and
+// remove: the files of the trust, the state and the configs of each
+// component, the binary, the units and the slices, and the conf files of
+// sysctl. A path of a file or a directory is the tree below it too.
+var trustWrites = func() []string {
+	var out []string
+	for _, p := range slices.Concat([]string{AgentFiles.Keys}, AgentFiles.Secrets,
+		AgentFiles.Configs, []string{StateDir, filepath.Dir(AgentConfig)}) {
+		out = append(out, p+"/**")
+	}
+
+	return append(out, Binary, initsys.SystemdDir+"/osapi*",
+		sysctl.ConfDir+"/"+rescue.SysctlFiles)
+}()
 
 // Admin is the group of the admin, which reads the keys of each component.
 const Admin = "osapi-admin"

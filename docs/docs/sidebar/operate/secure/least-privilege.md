@@ -493,11 +493,15 @@ runs in the domain of its program. Thus the deny list is not a limit of
 
 The trust domain is in `unconfined_domain_type`, and the trust profile has the
 flag `unconfined`. The limits of the two steps are the enabled list of the
-broker and `AdminOnly` on `update` and `delete` of install. The transient unit
-`osapi-uninstall`, which runs the step `uninstall` after the agent removes
-itself, also runs in the trust domain. The uninstall removes the module last,
-because the kernel refuses each access of a process whose domain the policy no
-longer has.
+broker and `AdminOnly` on `update` and `delete` of install. The two steps write
+and remove only the paths that they declare. These are the files of the trust,
+the state and the configs of each component, and the binary
+`/usr/local/bin/osapi`. They are also the units of osapi and the conf files of
+osapi in `/etc/sysctl.d`. The guard of the step refuses each other path. The
+transient unit `osapi-uninstall`, which runs the step `uninstall` after the
+agent removes itself, also runs in the trust domain. The uninstall removes the
+module last, because the kernel refuses each access of a process whose domain
+the policy no longer has.
 
 `osapi dsl behavior validate` reports each rule of a call or a step that a
 policy cannot have, such as a write of a path with no SELinux label. It also

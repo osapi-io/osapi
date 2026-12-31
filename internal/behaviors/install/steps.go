@@ -69,8 +69,9 @@ var defaultLocalHost = privileged.LocalHost
 // steps are the privileged steps of install. Each runs the chain of the
 // install as root: each step of the chain writes a unit, a config or a
 // binary of a service that root starts, so no check makes a step safe.
-// Each step runs each program, and writes each path, that the chain does,
-// with the capabilities that the behaviors of the chain need.
+// Each step runs each program that the chain does, writes the paths of the
+// install, trustWrites, and has the capabilities that the behaviors of the
+// chain need.
 func steps() []behavior.Option {
 	defs := make([]*internalbehavior.Behavior, 0, len(requires))
 	for _, r := range requires {
@@ -99,7 +100,7 @@ func steps() []behavior.Option {
 			Data("nats_keys", 32768).
 			Data("controller_keys", 32768).
 			Data("agent_keys", 32768).
-			Writes("*").
+			Writes(trustWrites...).
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
 			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
@@ -120,7 +121,7 @@ func steps() []behavior.Option {
 			Arg("components", "nats|controller|agent").
 			Arg("purge", "true|false").
 			Arg("later", "true|false").
-			Writes("*").
+			Writes(trustWrites...).
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
 			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
