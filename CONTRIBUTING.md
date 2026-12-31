@@ -651,8 +651,8 @@ sets the minimum time of the slowest shard. Today that package is
 `pkg/sdk/client`.
 
 Integration tests run in their own workflow, `.github/workflows/go-int.yml`. It
-runs on each push to `main`, and on a pull request only with the `integration`
-label. It tests the systems that the lab has:
+runs each night on `main`, and by hand with `gh workflow run go-int.yml`. No
+pull request runs it. It tests the systems that the lab has:
 
 - The `integration` jobs run the suite on the runner, which is Ubuntu: the runs
   `server`, `cluster`, `privileged`, `services` and `extensions` of

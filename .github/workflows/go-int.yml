@@ -1,56 +1,25 @@
 ---
 name: Go Integration
 
-# The suite runs on each push to main, and on a pull request only with the
-# label integration (or by hand): it grows with each behavior, and the lab
-# runs it against real hosts. A break shows on main one merge later.
+# The suite runs each night, and by hand (gh workflow run go-int.yml): it
+# grows with each behavior, and it takes about 45 minutes and ten runners. No
+# pull request runs it, so that it holds no runner of a pull request. A break
+# shows in the run of the next night.
 on:
-  push:
-    branches: [ "main" ]
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
-  pull_request:
-    branches: [ "main" ]
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      # Only run when something that can change the result changes. Docs-only
-      # pull requests do not need the Go matrix, and the lint, markdown and
-      # justfile workflows still run on them. No status check here is required
-      # by branch protection, so a skipped run does not block a merge.
-      - '**.go'
-      - '**/go.mod'
-      - '**/go.sum'
-      - '.golangci.yml'
-      - '.coverignore'
-      - 'justfile'
-      - '.mise.toml'
-      - 'ui/**'
-      - '**/gen/api.yaml'
-      - 'internal/controller/api/**/*.yaml'
-      - 'cfg.yaml'
-      - '.github/workflows/go-int.yml'
-      - '.github/scripts/int-*.sh'
-      - '.github/scripts/install-test.sh'
-      - 'install.sh'
-      - 'test/integration/runs.txt'
 
 permissions:
   contents: read
 
-
-# A new push to a pull request cancels its run in progress, so a stale run
-# holds no runner. A push to main is never cancelled. A label other than
-# integration runs nothing, so its run has a group of its own and cancels
-# nothing (osapi-io/osapi#2054).
+# A run by hand of the same branch waits for the run before it.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'integration') && github.run_id || github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   integration:
-    if: &when >-
-      github.event_name != 'pull_request' ||
-      (contains(github.event.pull_request.labels.*.name, 'integration') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'integration'))
     runs-on: ubuntu-latest
     # Each step runs a run of test/integration/runs.txt, which has the
     # switches of each run and why the run is alone, through just int-run.
@@ -154,7 +123,6 @@ jobs:
   # Debian (.github/scripts/int-vm.sh tells why). Only the CLI client runs,
   # because the SDK sends the same requests to the host (osapi-io/osapi#2252).
   vm:
-    if: *when
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -263,7 +231,6 @@ jobs:
   # TestEachScenarioPassesInALog reads the logs of the jobs that run the
   # suite, and scenarioWaits has the scenarios that pass nowhere yet.
   scenarios:
-    if: *when
     needs: [integration, vm]
     runs-on: ubuntu-latest
     permissions:
@@ -297,7 +264,6 @@ jobs:
   # a build of this checkout. A container has no systemd, so the job checks
   # what the script gives to osapi install, and not the install.
   install-script:
-    if: *when
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -314,7 +280,6 @@ jobs:
   # systemd and sshd. The script has each step, and its checks
   # (osapi-io/osapi#1991).
   cluster:
-    if: *when
     runs-on: ubuntu-latest
     timeout-minutes: 10
     name: cluster (two hosts)
