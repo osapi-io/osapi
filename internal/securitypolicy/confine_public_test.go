@@ -277,23 +277,6 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 				),
 			},
 		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, securitypolicy.UnitModel(tc.unit, tc.agent))
-		})
-	}
-}
-
-// TestStepModel: the unit of a step runs osapi, the programs of the step,
-// and calls the services of D-Bus of the step.
-func (s *ConfinePublicTestSuite) TestStepModel() {
-	tests := []struct {
-		name string
-		unit securitypolicy.Unit
-		want []securitypolicy.Rule
-	}{
 		{
 			name: "when the step runs a program and calls a service, it has each",
 			unit: securitypolicy.Unit{
@@ -335,7 +318,7 @@ func (s *ConfinePublicTestSuite) TestStepModel() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, securitypolicy.UnitModel(tc.unit, securitypolicy.Agent{}))
+			s.Equal(tc.want, securitypolicy.UnitModel(tc.unit, tc.agent))
 		})
 	}
 }
