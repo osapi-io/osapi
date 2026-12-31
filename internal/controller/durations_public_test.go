@@ -40,41 +40,58 @@ func TestDurationsPublicTestSuite(t *testing.T) {
 
 func (s *DurationsPublicTestSuite) TestParseDurations() {
 	tests := []struct {
-		name       string
-		cfg        func(*config.Config)
-		wantTTL    time.Duration
-		wantResync time.Duration
-		wantErr    string
+		name         string
+		cfg          func(*config.Config)
+		validateFunc func(ttl, resync time.Duration, err error)
 	}{
 		{
-			name:       "when each duration parses gives each, and an empty one is zero",
-			cfg:        func(c *config.Config) { c.Controller.Reconcilers.Resync = "10m" },
-			wantResync: 10 * time.Minute,
+			name: "when each duration parses gives each, and an empty one is zero",
+			cfg:  func(c *config.Config) { c.Controller.Reconcilers.Resync = "10m" },
+			validateFunc: func(ttl, resync time.Duration, err error) {
+				s.Require().NoError(err)
+				s.Zero(ttl)
+				s.Equal(10*time.Minute, resync)
+			},
 		},
 		{
-			name:    "when the agent TTL parses gives it",
-			cfg:     func(c *config.Config) { c.Controller.Join.AgentTTL = "24h" },
-			wantTTL: 24 * time.Hour,
+			name: "when the agent TTL parses gives it",
+			cfg:  func(c *config.Config) { c.Controller.Join.AgentTTL = "24h" },
+			validateFunc: func(ttl, resync time.Duration, err error) {
+				s.Require().NoError(err)
+				s.Equal(24*time.Hour, ttl)
+				s.Zero(resync)
+			},
 		},
 		{
-			name:    "when the job timeout does not parse is the error with its key",
-			cfg:     func(c *config.Config) { c.Controller.API.JobTimeout = "soon" },
-			wantErr: `controller.api.job_timeout: time: invalid duration "soon"`,
+			name: "when the job timeout does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Controller.API.JobTimeout = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(err, `controller.api.job_timeout: time: invalid duration "soon"`)
+			},
 		},
 		{
-			name:    "when the signer timeout does not parse is the error with its key",
-			cfg:     func(c *config.Config) { c.Signer.Timeout = "soon" },
-			wantErr: `signer.timeout: time: invalid duration "soon"`,
+			name: "when the signer timeout does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Signer.Timeout = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(err, `signer.timeout: time: invalid duration "soon"`)
+			},
 		},
 		{
-			name:    "when the retired key lifetime does not parse is the error with its key",
-			cfg:     func(c *config.Config) { c.Controller.PKI.RetiredKeyLifetime = "soon" },
-			wantErr: `controller.pki.retired_key_lifetime: time: invalid duration "soon"`,
+			name: "when the retired key lifetime does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Controller.PKI.RetiredKeyLifetime = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(
+					err,
+					`controller.pki.retired_key_lifetime: time: invalid duration "soon"`,
+				)
+			},
 		},
 		{
-			name:    "when the secrets timeout does not parse is the error with its key",
-			cfg:     func(c *config.Config) { c.Controller.Secrets.Timeout = "soon" },
-			wantErr: `controller.secrets.timeout: time: invalid duration "soon"`,
+			name: "when the secrets timeout does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Controller.Secrets.Timeout = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(err, `controller.secrets.timeout: time: invalid duration "soon"`)
+			},
 		},
 	}
 
@@ -85,14 +102,7 @@ func (s *DurationsPublicTestSuite) TestParseDurations() {
 
 			ttl, resync, err := controller.ExportParseDurations(cfg)
 
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tc.wantTTL, ttl)
-			s.Equal(tc.wantResync, resync)
+			tc.validateFunc(ttl, resync, err)
 		})
 	}
 }

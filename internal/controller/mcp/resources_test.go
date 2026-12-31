@@ -40,14 +40,19 @@ func TestResourcesTestSuite(t *testing.T) {
 
 func (s *ResourcesTestSuite) TestRead() {
 	tests := []struct {
-		name    string
-		uri     string
-		wantErr string
+		name         string
+		uri          string
+		validateFunc func(err error)
 	}{
 		{
-			name:    "when the URI does not parse, it is an error of the params",
-			uri:     "osapi://agent/%zz",
-			wantErr: `parse "osapi://agent/%zz": invalid URL escape "%zz"`,
+			name: "when the URI does not parse, it is an error of the params",
+			uri:  "osapi://agent/%zz",
+			validateFunc: func(err error) {
+				var rpcErr *jsonrpc.Error
+				s.Require().True(errors.As(err, &rpcErr))
+				s.EqualValues(jsonrpc.CodeInvalidParams, rpcErr.Code)
+				s.Equal(`parse "osapi://agent/%zz": invalid URL escape "%zz"`, rpcErr.Message)
+			},
 		},
 	}
 
@@ -57,10 +62,7 @@ func (s *ResourcesTestSuite) TestRead() {
 				Params: &mcp.ReadResourceParams{URI: tc.uri},
 			})
 
-			var rpcErr *jsonrpc.Error
-			s.Require().True(errors.As(err, &rpcErr))
-			s.EqualValues(jsonrpc.CodeInvalidParams, rpcErr.Code)
-			s.Equal(tc.wantErr, rpcErr.Message)
+			tc.validateFunc(err)
 		})
 	}
 }
