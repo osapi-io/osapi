@@ -39,10 +39,6 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/codes"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -480,105 +476,68 @@ func (s *SetupPublicTestSuite) TestFileStores() {
 func (s *SetupPublicTestSuite) TestOpen() {
 	tests := []struct {
 		name         string
-		jsErr        error
-		storeErr     error
 		getErr       error
 		info         *jetstream.ObjectInfo
 		infoErr      error
 		readErr      error
-		validateFunc func(r io.ReadCloser, size int64, ct types.ContentType, err error, rec *tracetest.SpanRecorder)
+		validateFunc func(r io.ReadCloser, size int64, ct types.ContentType, err error)
 	}{
 		{
 			name: "when the object is there streams it with its size and type",
 			info: &jetstream.ObjectInfo{ObjectMeta: jetstream.ObjectMeta{
 				Headers: nats.Header{"Osapi-Content-Type": []string{"template"}},
 			}, Size: 3},
-			validateFunc: func(r io.ReadCloser, size int64, ct types.ContentType, err error, rec *tracetest.SpanRecorder) {
+			validateFunc: func(r io.ReadCloser, size int64, ct types.ContentType, err error) {
 				s.Require().NoError(err)
 				s.Equal(int64(3), size)
 				s.Equal(types.ContentTemplate, ct)
-				s.Empty(rec.Ended())
 				data, err := io.ReadAll(r)
 				s.Require().NoError(err)
 				s.Equal("abc", string(data))
 				s.Require().NoError(r.Close())
-				s.Require().Len(rec.Ended(), 1)
-				s.Equal(codes.Unset, rec.Ended()[0].Status().Code)
 			},
 		},
 		{
-			name:    "when a read fails the span has the error at the close",
+			name:    "when the digest does not agree the read returns its error",
 			info:    &jetstream.ObjectInfo{Size: 3},
 			readErr: jetstream.ErrDigestMismatch,
-			validateFunc: func(r io.ReadCloser, _ int64, _ types.ContentType, err error, rec *tracetest.SpanRecorder) {
+			validateFunc: func(r io.ReadCloser, _ int64, _ types.ContentType, err error) {
 				s.Require().NoError(err)
 				_, err = io.ReadAll(r)
 				s.ErrorIs(err, jetstream.ErrDigestMismatch)
 				s.Require().NoError(r.Close())
-				s.Require().Len(rec.Ended(), 1)
-				s.Equal(codes.Error, rec.Ended()[0].Status().Code)
-			},
-		},
-		{
-			name:  "when the connection has no JetStream returns its error",
-			jsErr: errors.New("not connected"),
-			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error, rec *tracetest.SpanRecorder) {
-				s.EqualError(err, `object "a": not connected`)
-				s.Require().Len(rec.Ended(), 1)
-				s.Equal("objectstore.read", rec.Ended()[0].Name())
-				s.Equal(codes.Error, rec.Ended()[0].Status().Code)
-			},
-		},
-		{
-			name:     "when the bucket does not open returns its error",
-			storeErr: errors.New("no bucket"),
-			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error, _ *tracetest.SpanRecorder) {
-				s.EqualError(err, `object "a": no bucket`)
 			},
 		},
 		{
 			name:   "when the store does not have the object is not found",
 			getErr: jetstream.ErrObjectNotFound,
-			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error, _ *tracetest.SpanRecorder) {
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
 				s.ErrorIs(err, behavior.ErrNotFound)
 			},
 		},
 		{
 			name:   "when the get fails returns its error",
 			getErr: errors.New("store down"),
-			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error, _ *tracetest.SpanRecorder) {
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
 				s.EqualError(err, `object "a": store down`)
 			},
 		},
 		{
 			name:    "when the info does not read closes the reader",
 			infoErr: errors.New("boom"),
-			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error, rec *tracetest.SpanRecorder) {
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
 				s.EqualError(err, `info of object "a": boom`)
-				s.Require().Len(rec.Ended(), 1)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			rec := tracetest.NewSpanRecorder()
-			previous := otel.GetTracerProvider()
-			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)))
-			defer otel.SetTracerProvider(previous)
 			ctrl := gomock.NewController(s.T())
 			reader := agentMocks.NewMockObjectReader(ctrl)
-			js := agentMocks.NewMockJetStream(ctrl)
-			store := agentMocks.NewMockObjectStore(ctrl)
 			result := agentMocks.NewMockObjectResult(ctrl)
-			reader.EXPECT().JetStream().Return(js, tc.jsErr)
-			if tc.jsErr == nil {
-				js.EXPECT().ObjectStore(gomock.Any(), "b").Return(store, tc.storeErr)
-			}
-			if tc.jsErr == nil && tc.storeErr == nil {
-				store.EXPECT().Get(gomock.Any(), "a").Return(result, tc.getErr)
-			}
-			if tc.info != nil || tc.infoErr != nil {
+			reader.EXPECT().ObjectGet(gomock.Any(), "b", "a").Return(result, tc.getErr)
+			if tc.getErr == nil {
 				result.EXPECT().Info().Return(tc.info, tc.infoErr)
 				result.EXPECT().Close().Return(nil)
 			}
@@ -593,7 +552,7 @@ func (s *SetupPublicTestSuite) TestOpen() {
 			r, size, ct, err := agent.ExportStoreObjects(reader, "b").
 				Open(context.Background(), "a")
 
-			tc.validateFunc(r, size, ct, err, rec)
+			tc.validateFunc(r, size, ct, err)
 		})
 	}
 }

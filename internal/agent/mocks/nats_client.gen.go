@@ -168,19 +168,19 @@ func (m *MockObjectReader) EXPECT() *MockObjectReaderMockRecorder {
 	return m.recorder
 }
 
-// JetStream mocks base method.
-func (m *MockObjectReader) JetStream() (jetstream.JetStream, error) {
+// ObjectGet mocks base method.
+func (m *MockObjectReader) ObjectGet(ctx context.Context, bucket, name string) (jetstream.ObjectResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "JetStream")
-	ret0, _ := ret[0].(jetstream.JetStream)
+	ret := m.ctrl.Call(m, "ObjectGet", ctx, bucket, name)
+	ret0, _ := ret[0].(jetstream.ObjectResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// JetStream indicates an expected call of JetStream.
-func (mr *MockObjectReaderMockRecorder) JetStream() *gomock.Call {
+// ObjectGet indicates an expected call of ObjectGet.
+func (mr *MockObjectReaderMockRecorder) ObjectGet(ctx, bucket, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "JetStream", reflect.TypeOf((*MockObjectReader)(nil).JetStream))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ObjectGet", reflect.TypeOf((*MockObjectReader)(nil).ObjectGet), ctx, bucket, name)
 }
 
 // ObjectGetBytes mocks base method.

@@ -292,8 +292,9 @@ func CopyStep(
 	if err := keepsFree(h.FS, filepath.Dir(in.Path), in.Size, in.FreeDisk); err != nil {
 		return StepResult{}, err
 	}
-	if err := atomicfile.Stream(ctx, h.FS, in.Path, in.Size, fs.FileMode(in.Mode).Perm(),
-		func(dst io.Writer) error { return copyExact(dst, src, in.Size, in.SHA256) }); err != nil {
+	mode := fs.FileMode(in.Mode).Perm()
+	fill := func(dst io.Writer) error { return copyExact(ctx, dst, src, in.Size, in.SHA256) }
+	if err := atomicfile.Stream(ctx, h.FS, in.Path, in.Size, mode, fill); err != nil {
 		return StepResult{}, fmt.Errorf("copy file: %w", err)
 	}
 
@@ -366,15 +367,24 @@ func stagedFile(
 }
 
 // copyExact copies exactly size bytes of src to dst, requires the end of
-// src after them, and refuses bytes whose SHA-256 is not want.
+// src after them, and refuses bytes whose SHA-256 is not want. It stops
+// with the error of ctx when ctx ends: systemd stops the unit of the step
+// with SIGTERM, which cancels the context of the command, and the error
+// makes atomicfile remove the temporary file.
 func copyExact(
+	ctx context.Context,
 	dst io.Writer,
 	src io.Reader,
 	size int64,
 	want string,
 ) error {
 	sum := sha256.New()
+	src = stopReader{ctx: ctx, r: src}
 	if _, err := io.CopyN(io.MultiWriter(dst, sum), src, size); err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("the copy stopped: %w", err)
+		}
+
 		return fmt.Errorf("it is shorter than %d bytes: %w: %w", size, ErrStaged, err)
 	}
 	var one [1]byte
@@ -386,6 +396,24 @@ func copyExact(
 	}
 
 	return nil
+}
+
+// stopReader is r, with the error of ctx in place of each read after ctx
+// ends.
+type stopReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+// Read reads r, or gives the error of ctx when ctx ended.
+func (s stopReader) Read(
+	p []byte,
+) (int, error) {
+	if err := s.ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	return s.r.Read(p)
 }
 
 // streamer is the filesystem of a root step, which opens a file to read

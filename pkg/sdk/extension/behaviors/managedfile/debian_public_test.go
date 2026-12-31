@@ -85,6 +85,20 @@ func (s *DebianPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
 }
 
+// ended is the span name that the row ended.
+func (s *DebianPublicTestSuite) ended(
+	name string,
+) sdktrace.ReadOnlySpan {
+	for _, span := range s.spans.Ended() {
+		if span.Name() == name {
+			return span
+		}
+	}
+	s.FailNow("no span " + name)
+
+	return nil
+}
+
 func failMarshal(any) ([]byte, error) { return nil, errors.New("cannot encode") }
 
 // machine is the machine ID of the host.
@@ -281,12 +295,15 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				s.Require().NoError(readErr)
 				s.Equal("big\n", string(data))
 				s.Equal(managedfile.Checksum([]byte("big\n")), saved(st).SHA256)
-				// The write of the copy step is its child span, which ends first.
-				spans := s.spans.Ended()
-				s.Require().Len(spans, 2)
-				span := spans[1]
-				s.Equal("file.copy", span.Name())
-				s.Equal(span.SpanContext().SpanID(), spans[0].Parent().SpanID())
+				// The write of the copy step is its child span.
+				span := s.ended("file.copy")
+				children := []string{}
+				for _, c := range s.spans.Ended() {
+					if c.Parent().SpanID() == span.SpanContext().SpanID() {
+						children = append(children, c.Name())
+					}
+				}
+				s.Equal([]string{"file.write"}, children)
 				attrs := map[string]string{}
 				for _, kv := range span.Attributes() {
 					attrs[string(kv.Key)] = kv.Value.String()
@@ -312,7 +329,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			},
 			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
 				s.ErrorContains(err, "open the staged file")
-				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
+				s.Equal(codes.Error, s.ended("file.copy").Status().Code)
 			},
 		},
 		{
@@ -714,11 +731,18 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				p = built.(managedfile.Provider)
 			}
 
+			// The write runs inside a trace, as a job does, so its spans open.
+			parent := trace.NewSpanContext(trace.SpanContextConfig{
+				TraceID:    trace.TraceID{1},
+				SpanID:     trace.SpanID{1},
+				TraceFlags: trace.FlagsSampled,
+			})
+			ctx := trace.ContextWithSpanContext(context.Background(), parent)
 			changed := make([]bool, 0, 2)
 			var err error
 			for range max(tc.times, 1) {
 				var c bool
-				c, err = p.Write(context.Background(), tc.file)
+				c, err = p.Write(ctx, tc.file)
 				if err != nil && !tc.retry {
 					break
 				}

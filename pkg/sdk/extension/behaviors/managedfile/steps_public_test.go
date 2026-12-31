@@ -374,9 +374,32 @@ func (s *StepsPublicTestSuite) TestCopyStep() {
 		// nil is the memfs.
 		vfs func(base avfs.VFS) avfs.VFS
 		// fail is the filesystem call that fails.
-		fail         avfs.FnVFS
+		fail avfs.FnVFS
+		// stopped is true when systemd stops the unit of the step: its
+		// SIGTERM cancels the context of the command.
+		stopped      bool
 		validateFunc func(vfs avfs.VFS, got managedfile.StepResult, err error)
 	}{
+		{
+			name: "when systemd stops the copy, the file stays and no temporary file stays",
+			in:   in,
+			setup: func(vfs avfs.VFS) {
+				staged(vfs, content)
+				s.Require().NoError(vfs.MkdirAll("/opt/app", 0o755))
+				s.Require().NoError(vfs.WriteFile(dest, []byte("old\n"), 0o640))
+			},
+			stopped: true,
+			validateFunc: func(vfs avfs.VFS, _ managedfile.StepResult, err error) {
+				s.ErrorIs(err, context.Canceled)
+				s.ErrorContains(err, "the copy stopped")
+				data, readErr := vfs.ReadFile(dest)
+				s.Require().NoError(readErr)
+				s.Equal("old\n", string(data))
+				entries, readErr := vfs.ReadDir("/opt/app")
+				s.Require().NoError(readErr)
+				s.Len(entries, 1)
+			},
+		},
 		{
 			name:  "when the file system of the step streams, the copy reads through it",
 			in:    in,
@@ -657,7 +680,13 @@ func (s *StepsPublicTestSuite) TestCopyStep() {
 			}
 			managedfile.SetFreeSpace(func(avfs.VFS, string) (uint64, error) { return free, nil })
 
-			got, err := managedfile.CopyStep(context.Background(),
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			if tc.stopped {
+				stop()
+			}
+
+			got, err := managedfile.CopyStep(ctx,
 				behavior.Host{Platform: behavior.PlatformDebian, FS: vfs}, tc.in)
 
 			tc.validateFunc(vfs, got, err)

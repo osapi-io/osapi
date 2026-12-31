@@ -34,11 +34,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -247,10 +243,8 @@ func fileStores(
 // *natsclient.Client is one.
 type ObjectReader interface {
 	ObjectGetBytes(ctx context.Context, bucket string, name string) ([]byte, error)
+	ObjectGet(ctx context.Context, bucket string, name string) (jetstream.ObjectResult, error)
 	ObjectInfo(ctx context.Context, bucket string, name string) (*jetstream.ObjectInfo, error)
-	// JetStream is the API of the connection, whose Object Store streams
-	// an object, which the client does not wrap.
-	JetStream() (jetstream.JetStream, error)
 }
 
 // storeObjects is the object store of the fleet as behaviors read it.
@@ -292,86 +286,30 @@ func contentTypeOf(
 	return types.ContentRaw
 }
 
-// Open streams the object name, through the object reader of nats.go,
-// which fails at the end when the content does not have the digest of the
-// object. The read is the span objectstore.read, which ends when the
-// caller closes the reader.
+// Open streams the object name through ObjectGet of nats-client, which
+// pulls its chunks and fails at the end when the content does not have the
+// digest of the object. Its span and its metric end when the caller closes
+// the reader.
 func (o storeObjects) Open(
 	ctx context.Context,
 	name string,
 ) (io.ReadCloser, int64, types.ContentType, error) {
-	ctx, span := otel.Tracer("osapi-agent").Start(ctx, "objectstore.read",
-		trace.WithAttributes(attribute.String("osapi.object.bucket", o.bucket),
-			attribute.String("osapi.object.name", name)))
-	r, err := o.open(ctx, name)
+	r, err := o.store.ObjectGet(ctx, o.bucket, name)
+	if errors.Is(err, jetstream.ErrObjectNotFound) {
+		return nil, 0, "", fmt.Errorf("object %q: %w", name, behavior.ErrNotFound)
+	}
 	if err != nil {
-		span.SetStatus(codes.Error, err.Error())
-		span.End()
-
-		return nil, 0, "", err
+		return nil, 0, "", fmt.Errorf("object %q: %w", name, err)
 	}
 	info, err := r.Info()
 	if err != nil {
 		// The reader read nothing, and Open gives the error of the info.
 		_ = r.Close()
-		span.SetStatus(codes.Error, err.Error())
-		span.End()
 
 		return nil, 0, "", fmt.Errorf("info of object %q: %w", name, err)
 	}
-	span.SetAttributes(attribute.Int64("osapi.object.size", int64(info.Size)))
 
-	return spanReader{ReadCloser: r, span: span}, int64(info.Size), contentTypeOf(info), nil
-}
-
-// open is the reader of the object name of the bucket.
-func (o storeObjects) open(
-	ctx context.Context,
-	name string,
-) (jetstream.ObjectResult, error) {
-	js, err := o.store.JetStream()
-	if err != nil {
-		return nil, fmt.Errorf("object %q: %w", name, err)
-	}
-	store, err := js.ObjectStore(ctx, o.bucket)
-	if err != nil {
-		return nil, fmt.Errorf("object %q: %w", name, err)
-	}
-	r, err := store.Get(ctx, name)
-	if errors.Is(err, jetstream.ErrObjectNotFound) {
-		return nil, fmt.Errorf("object %q: %w", name, behavior.ErrNotFound)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("object %q: %w", name, err)
-	}
-
-	return r, nil
-}
-
-// spanReader is a reader whose span records an error of a read, and ends
-// at the close.
-type spanReader struct {
-	io.ReadCloser
-	span trace.Span
-}
-
-// Read reads the object, and records an error but io.EOF on the span.
-func (s spanReader) Read(
-	p []byte,
-) (int, error) {
-	n, err := s.ReadCloser.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) {
-		s.span.SetStatus(codes.Error, err.Error())
-	}
-
-	return n, err
-}
-
-// Close closes the reader and ends the span.
-func (s spanReader) Close() error {
-	defer s.span.End()
-
-	return s.ReadCloser.Close()
+	return r, int64(info.Size), contentTypeOf(info), nil
 }
 
 // subComponents returns the parts of the agent that its heartbeat reports.
