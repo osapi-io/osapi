@@ -185,18 +185,18 @@ const (
 	// clusterTests run cluster apply and reset against fake hosts, and the
 	// connection of sshexec against an SSH server in the process.
 	clusterTests = "the unit tests of internal/cli/commands/cluster and internal/sshexec"
-	// denyListTests run the disable and the enable through the routes, and
-	// the deny list on a mock of NATS.
-	denyListTests = "TestRoutes of internal/controller/endpoints/extension, and the tests of " +
-		"the approval list in internal/job/client, whose denied side is the deny list"
-	skipApproval = "reads or decides on an entry of the approval list, which only a signature " +
-		"of a build with an extension writes: the build of the suite has no extension"
-	// approvalTests run the get and the decisions through the routes, and the
-	// approval list on a mock of NATS, and the sign route writes a request.
-	approvalTests = "TestRoutes, TestGetApproval, TestApprove and TestDeny of " +
-		"internal/controller/endpoints/extension, TestSign of " +
-		"internal/controller/endpoints/build, and the tests of the approval list in " +
-		"internal/job/client"
+	skipApproval = "reads or decides on an entry of the approval list, which only a sign of a " +
+		"build with the module of an extension writes: the example names a request that the " +
+		"suite does not have"
+	// extensionDecisions makes the requests of the approval list over raw
+	// HTTP, decides on them, and changes the deny list, on a fixture of its
+	// own, whose lists no other test reads.
+	extensionDecisions = "TestExtensionDecisions in build_signature_test.go, which signs " +
+		"builds with modules over raw HTTP against a fixture of its own"
+	// buildSignature signs a build over raw HTTP, reads its signature, and
+	// makes a key after a revocation, on a fixture of its own.
+	buildSignature = "TestBuildSignature in build_signature_test.go, which signs a build over " +
+		"raw HTTP against a fixture of its own"
 	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
 		"a host that has only an agent has: the spec of the suite's own server has one host, " +
 		"with each role"
@@ -258,13 +258,13 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
 	},
-	"client extension disable":      {skip: skipDenyList, elsewhere: denyListTests},
-	"client extension enable":       {skip: skipDenyList, elsewhere: denyListTests},
-	"client extension approval get": {skip: skipApproval, elsewhere: approvalTests},
+	"client extension disable":      {skip: skipDenyList, elsewhere: extensionDecisions},
+	"client extension enable":       {skip: skipDenyList, elsewhere: extensionDecisions},
+	"client extension approval get": {skip: skipApproval, elsewhere: extensionDecisions},
 	"client extension approval approve": {
-		skip: skipApproval, elsewhere: approvalTests,
+		skip: skipApproval, elsewhere: extensionDecisions,
 	},
-	"client extension approval deny": {skip: skipApproval, elsewhere: approvalTests},
+	"client extension approval deny": {skip: skipApproval, elsewhere: extensionDecisions},
 	"extension generate": {
 		skip: "runs the generators in an extension module, with the go command, and the " +
 			"suite runs in a temporary directory that is no module",
@@ -284,14 +284,13 @@ var cliPolicies = map[string]cliPolicy{
 	"client build key create": {
 		skip: "makes a key only when the controller has no key that signs, and the " +
 			"controller of the suite makes key 1 at its start, so create is a 409",
-		elsewhere: "TestCreateKey of internal/controller/endpoints/build",
+		elsewhere: buildSignature,
 	},
 	"client build signature get": {
 		skip: "reads the signature of the SHA-256 of the example, and only the sign route, " +
 			"which has no command, writes one: osapi xbuild --sign and cluster apply call it " +
 			"with the SHA-256 of a build",
-		elsewhere: "TestRoutes and TestGetSignature of internal/controller/endpoints/build, and " +
-			"TestBuild of internal/cli/commands/xbuildcmd, which signs a build",
+		elsewhere: buildSignature,
 	},
 	"xbuild": {
 		skip: "builds a binary with the go command and fetches the modules of its --with, " +

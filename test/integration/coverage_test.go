@@ -165,10 +165,8 @@ var routeCases = map[string]routeCase{
 		test: "TestAuditLocal in audit_local_test.go, which sends it over raw HTTP",
 	},
 	"POST /api/build/signature": {
-		skip: "signs the SHA-256 of a build with the controller's key, which only osapi xbuild " +
-			"--sign and cluster apply send, and the suite runs neither",
-		test: "TestRoutes and TestSign of internal/controller/endpoints/build, and TestBuild " +
-			"of internal/cli/commands/xbuildcmd, which signs a build",
+		test: "TestBuildSignature and TestExtensionDecisions in build_signature_test.go, which " +
+			"send it over raw HTTP",
 	},
 }
 
@@ -223,20 +221,23 @@ var methodCases = map[string]methodCase{
 	"object get": internalCase("pkg/sdk/extension/behaviors/object",
 		"file, certificate, service and schedule"),
 	"install update": {
-		skip: "a disruptive write: it installs osapi again on the host of the test and restarts it",
+		skip: "a disruptive write: it installs osapi again on the host of the test and restarts " +
+			"it, and its live test on a host that runs only the agent waits for the upgrade " +
+			"scenario to pass (osapi-io/osapi#2444)",
 		test: "osapi install, which runs its provider: in TestMain of the run server, and in the " +
 			"scenarios \"" + scenarioKinds["install"] + "\" and \"" + scenarioKinds["upgrade"] +
 			"\" of the run services",
 	},
 	"install delete": {
-		skip: "a disruptive write: it removes osapi from the host of the test",
+		skip: "a disruptive write: it removes osapi from the host of the test, and its live test " +
+			"on a host that runs only the agent waits for the upgrade scenario to pass " +
+			"(osapi-io/osapi#2444)",
 		test: "osapi uninstall, which runs its provider, in the scenario \"" +
 			scenarioKinds["install"] + "\" of the run services",
 	},
 	"power reboot": {
-		skip: "a disruptive write: the host goes down, and the test with it",
 		test: "the scenario \"a reboot of a lab VM brings its agent back on a new boot\" of " +
-			"the run deployment, and " + fakeHost("internal/behaviors/power"),
+			"the run deployment",
 	},
 	"power shutdown": {
 		skip: "a disruptive write: the host goes down, and nothing starts it again",
@@ -247,17 +248,16 @@ var methodCases = map[string]methodCase{
 			"gets the container that the example made",
 	},
 	"pending get": {
-		skip: "no write leaves a change pending on a live host: the controller confirms it",
-		test: fakeHost("internal/behaviors/pending"),
+		test: "the scenario \"a good netplan change is pending, then confirmed\" of the run " +
+			"deployment, which pauses the reconciler pending-confirm while it reads the change",
 	},
 	"process signal": {
 		test: "the scenario \"a signal stops a process that a command started\" of the runs " +
 			"server and deployment",
 	},
 	"updates update": {
-		skip: "a mirror can publish new metadata between two refreshes, so a second refresh " +
-			"can report changed: true",
-		test: fakeHost("internal/behaviors/updatepackages"),
+		test: "the scenario \"a refresh of the package index ends ok\" of the runs server and " +
+			"deployment",
 	},
 }
 

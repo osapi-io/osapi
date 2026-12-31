@@ -126,17 +126,29 @@ func (s *AuthorizationSuite) sendBody(
 	token string,
 	body string,
 ) (int, []byte) {
+	return s.sendAt(s.base, s.dir, r, token, body)
+}
+
+// sendAt is sendBody to the API at base, whose certificate is in the key
+// directory of the controller of dir, such as a fixture's.
+func (s *AuthorizationSuite) sendAt(
+	base string,
+	dir string,
+	r route,
+	token string,
+	body string,
+) (int, []byte) {
 	var reader io.Reader
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
-	req, err := http.NewRequest(r.method, s.base+r.path, reader)
+	req, err := http.NewRequest(r.method, base+r.path, reader)
 	s.Require().NoError(err)
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := apiClientFor(filepath.Join(keyDirOf(s.dir, "controller"), "api.crt")).Do(req)
+	resp, err := apiClientFor(filepath.Join(keyDirOf(dir, "controller"), "api.crt")).Do(req)
 	s.Require().NoError(err)
 	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer resp.Body.Close()
