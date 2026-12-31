@@ -98,7 +98,8 @@ type Migration struct {
 	// stops each one that is active before the migration runs, and a unit
 	// does not start while the migration is pending.
 	Stops []string `json:"stops,omitempty"`
-	// Reads are the files that the migration reads.
+	// Reads are the files that the migration reads. A move removes the old
+	// file, so the unit of a migration of an extension can write them too.
 	Reads []string `json:"reads,omitempty"`
 	// Writes are the paths that the migration writes, as path.Match
 	// patterns.

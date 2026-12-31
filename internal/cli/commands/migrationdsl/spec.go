@@ -93,7 +93,8 @@ var DSL = guide.Spec{
 			Name: "Reads(paths...), Writes(patterns...)",
 			Does: "Name the files that the migration reads and the paths that it writes. The " +
 				"approval of an extension names them, and its migration runs in a domain that " +
-				"lets it write only these paths.",
+				"lets it write only these paths. A move removes the old file that it reads, and " +
+				"the install makes each new directory that it writes.",
 			When: "For each file of the move.",
 		},
 		{

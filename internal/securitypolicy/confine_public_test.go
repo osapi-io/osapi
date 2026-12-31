@@ -109,12 +109,13 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 	}{
 		{
 			name: "when the build has a migration of an extension, it has a unit of its own " +
-				"domain that writes what it declares, and one of osapi has none",
+				"domain that writes what it reads and writes, and one of osapi has none",
 			migrations: true,
 			want: []securitypolicy.Unit{{
 				Confinement: securitypolicy.MigrationConfinement("acme.move-store"),
 				Owner:       "acme.move-store", Program: securitypolicy.MigrationProgram,
-				Writes: []string{"/var/lib/acme/*"}, Caps: securitypolicy.MigrationCaps(),
+				Writes: []string{"/var/lib/acme/old.db", "/var/lib/acme/store/*"},
+				Caps:   securitypolicy.MigrationCaps(),
 			}},
 		},
 		{
@@ -244,7 +245,8 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 		s.Run(tc.name, func() {
 			if tc.migrations {
 				ext := migration.Register(migration.Define(1, "acme.move-store", "v1.2.0",
-					"Move", nil, nil, migration.Writes("/var/lib/acme/*")))
+					"Move", nil, nil, migration.Reads("/var/lib/acme/old.db"),
+					migration.Writes("/var/lib/acme/store/*")))
 				// The package of a migration of an extension is of its own module.
 				ext.By = "github.com/acme/osapi-store/migrations"
 				migration.Register(migration.Define(1, "move-store", "v0.4.0", "Move", nil, nil))

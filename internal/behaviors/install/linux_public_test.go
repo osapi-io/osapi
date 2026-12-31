@@ -3019,7 +3019,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	migrated, skipped, failed := memfs.New(), memfs.New(), memfs.New()
 	// acmeStore is a migration of an extension, which runs in its own unit.
 	acmeStore := migration.Define(1, "acme.move-store", "v1.2.0", "Move the store", nil, nil,
-		migration.Writes("/var/lib/acme/*", "/var/lib/acme/old.db"))
+		migration.Reads("/var/lib/acme/old.db"), migration.Writes("/var/lib/acme/store/*"))
+	acmeFS := memfs.New()
 	acmeStore.By = "github.com/acme/osapi-store/migrations"
 	tests = append(tests,
 		updateRow{
@@ -3194,6 +3195,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				selinux:  "on",
 				apparmor: "on",
 				unitOut:  `[{"path":"/var/lib/acme/old.db","does":"move to /var/lib/acme/store/db"}]`,
+				fs:       acmeFS,
 			},
 			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
 			validateFunc: func(r install.Result, got *calls, err error) {
@@ -3206,13 +3208,34 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(unit, "--property=SELinuxContext=system_u:system_r:"+
 					"osapi_call_acme_move_store_migrate_t:s0")
 				s.Contains(unit, "--property=AppArmorProfile=osapi-call-acme.move-store-migrate")
-				s.Contains(unit, "--property=ReadWritePaths=-/var/lib/acme")
+				// The old file of Reads is removed, and the new directory of
+				// Writes is made before the unit runs.
+				s.Contains(unit, "--property=ReadWritePaths=-/var/lib/acme ")
+				s.Contains(unit, "--property=ReadWritePaths=-/var/lib/acme/store ")
+				info, err := acmeFS.Stat("/var/lib/acme/store")
+				s.Require().NoError(err)
+				s.True(info.IsDir())
 				s.Contains(unit, "--property=ProtectSystem=strict")
 				s.Contains(unit, bin+" agent privileged migrate acme.move-store")
 				s.Less(slices.Index([]string(*got), "semodule-i:"+install.StageDir+"/osapi.cil"),
 					run)
 				s.Equal([]string{"/var/lib/acme/old.db: move to /var/lib/acme/store/db"},
 					r.Migrations[0].Changes)
+			},
+		},
+		updateRow{
+			name: "when the directory that a migration of an extension writes cannot be made, " +
+				"the migration fails",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				fs: failingOn(avfs.FnMkdirAll, "/var/lib/acme/store"),
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "make the directory /var/lib/acme/store of the migration")
+				s.Equal("failed", r.Migrations[0].State)
 			},
 		},
 		updateRow{

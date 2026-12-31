@@ -280,7 +280,15 @@ func (r *run) confined(
 		"--property=PrivateNetwork=yes", "--property=NoNewPrivileges=yes",
 		"--property=CapabilityBoundingSet=" + strings.Join(securitypolicy.MigrationCaps(), " "),
 	}
+	// systemd skips a ReadWritePaths= with - that does not exist, and the
+	// policy does not let the domain make a directory, so the install makes
+	// each new directory that the migration writes.
 	for _, d := range writeDirs(m.Writes) {
+		if err := r.l.fs.MkdirAll(d, 0o750); err != nil {
+			return nil, fmt.Errorf("make the directory %s of the migration: %w", d, err)
+		}
+	}
+	for _, d := range writeDirs(slices.Concat(m.Reads, m.Writes)) {
 		args = append(args, "--property=ReadWritePaths=-"+d)
 	}
 	if securitypolicy.Mode(ctx, r.l.fs) != securitypolicy.Absent {
@@ -304,8 +312,8 @@ func (r *run) confined(
 
 // writeDirs are the directories that the unit of a migration writes, for
 // patterns, the paths that it declares: the directory of each path, before
-// its first pattern character. A move removes the old file, so its
-// directory is one too.
+// its first pattern character. A move removes the old file that it reads,
+// so the directory of each path of Reads is one too.
 func writeDirs(
 	patterns []string,
 ) []string {

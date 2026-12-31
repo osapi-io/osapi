@@ -271,9 +271,13 @@ func migrationUnits() []Unit {
 			continue
 		}
 		out = append(out, Unit{
-			Confinement: MigrationConfinement(m.Name), Owner: m.Name,
-			Program: MigrationProgram, Kind: kindOf(false, m.Writes, nil, nil),
-			Writes: m.Writes, Caps: MigrationCaps(),
+			Confinement: MigrationConfinement(m.Name),
+			Owner:       m.Name,
+			Program:     MigrationProgram,
+			Kind:        kindOf(false, slices.Concat(m.Reads, m.Writes), nil, nil),
+			// A move removes the old file that the migration reads.
+			Writes: slices.Concat(m.Reads, m.Writes),
+			Caps:   MigrationCaps(),
 		})
 	}
 
