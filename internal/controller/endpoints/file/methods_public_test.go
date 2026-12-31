@@ -29,6 +29,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -455,6 +456,18 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 					DoAndReturn(put(nil))
 			},
 			validateFunc: refused("the file is larger than 4 bytes"),
+		},
+		{
+			name:      "when the limit is the largest int64, a body is stored",
+			in:        file.UploadInput{Name: "nginx.conf", File: bytes.NewReader(content)},
+			maxUpload: math.MaxInt64,
+			setup: func() {
+				notFound("nginx.conf")
+				s.objects.EXPECT().
+					Put(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(put(nil))
+			},
+			validateFunc: stored(0, true),
 		},
 		{
 			name: "when a body is empty, Put stops at its end",

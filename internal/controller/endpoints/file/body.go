@@ -60,8 +60,10 @@ func (b *body) Read(
 	if b.err != nil {
 		return 0, b.err
 	}
-	if room := b.limit - b.n + 1; int64(len(p)) > room {
-		p = p[:room]
+	// room+1 is the one byte past the limit; it is added after the
+	// compare, so a limit of the largest int64 does not overflow.
+	if room := b.limit - b.n; int64(len(p)) > room {
+		p = p[:room+1]
 	}
 	n, err := b.r.Read(p)
 	b.n += int64(n)
