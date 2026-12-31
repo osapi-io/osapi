@@ -197,6 +197,7 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 				s.Empty(log.String())
 			} else {
 				s.Contains(log.String(), "level=WARN")
+				s.Contains(log.String(), "subsystem=provider.log.entry")
 				s.Contains(log.String(), tc.wantLog)
 			}
 			if tc.wantErr != "" {

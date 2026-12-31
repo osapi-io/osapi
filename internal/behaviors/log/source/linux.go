@@ -52,7 +52,13 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec, src: h.Sources(), logger: h.Logger}, nil
+	return &linux{
+		exec: h.Exec,
+		src:  h.Sources(),
+		logger: h.Logger.With(
+			slog.String("subsystem", "provider.log.source"),
+		),
+	}, nil
 }
 
 // Sources runs journalctl --field=SYSLOG_IDENTIFIER: each value once, one a

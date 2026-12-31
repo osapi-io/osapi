@@ -73,6 +73,7 @@ func (s *LinuxPublicTestSuite) TestSources() {
 				s.Require().NoError(err)
 				s.Equal([]string{"sshd"}, got)
 				s.Contains(log, "level=WARN")
+				s.Contains(log, "subsystem=provider.log.source")
 				s.Contains(log, "read the systemd version: systemctl --version: exit 1")
 			},
 		},

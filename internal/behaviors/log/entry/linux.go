@@ -54,7 +54,13 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec, src: h.Sources(), logger: h.Logger}, nil
+	return &linux{
+		exec: h.Exec,
+		src:  h.Sources(),
+		logger: h.Logger.With(
+			slog.String("subsystem", "provider.log.entry"),
+		),
+	}, nil
 }
 
 // Entries runs journalctl --output=json with the filters of opts. A
