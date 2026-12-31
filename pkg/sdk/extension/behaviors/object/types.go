@@ -45,26 +45,3 @@ type Object struct {
 	// r is the content of a stream.
 	r io.ReadCloser
 }
-
-// Stream is the object name with its size, its content type and r, the
-// stream of its content, as Open gives it.
-func Stream(
-	name string,
-	size int64,
-	contentType types.ContentType,
-	r io.ReadCloser,
-) Object {
-	return Object{Name: name, Size: size, ContentType: contentType, r: r}
-}
-
-// Read reads the content of a stream.
-func (o Object) Read(
-	p []byte,
-) (int, error) {
-	return o.r.Read(p)
-}
-
-// Close closes the content of a stream.
-func (o Object) Close() error {
-	return o.r.Close()
-}
