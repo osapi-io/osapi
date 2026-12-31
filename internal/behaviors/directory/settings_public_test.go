@@ -78,7 +78,7 @@ func (s *SettingsPublicTestSuite) TestAllowlist() {
 			}
 			msg, ok := validation.Struct(tc.ctx, directory.UpdateInput{Path: tc.path, Mode: "0755"})
 			if !tc.wantErr {
-				s.True(ok, msg)
+				s.True(ok)
 
 				return
 			}

@@ -80,8 +80,10 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		}
 		lines := strings.Split(string(loaded), "\n")
 		for _, c := range profiles {
-			s.True(slices.Contains(lines, c.Profile+" (enforce)") ||
-				slices.Contains(lines, c.Profile+" (unconfined)"), c.Profile)
+			s.Run(c.Profile, func() {
+				s.True(slices.Contains(lines, c.Profile+" (enforce)") ||
+					slices.Contains(lines, c.Profile+" (unconfined)"))
+			})
 		}
 	})
 	s.Run("the module that semodule loaded has the domain of each call and step", func() {
@@ -113,10 +115,10 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		}
 		args = append(args, "/bin/sh", "-c", "echo x > "+target)
 		out, err := exec.Command("systemd-run", args...).CombinedOutput()
-		s.Error(err, string(out))
+		s.Error(err)
 		s.Contains(string(out), "Permission denied")
 		_, serr := os.Stat(target)
-		s.True(os.IsNotExist(serr), "the broad domain wrote %s", target)
+		s.True(os.IsNotExist(serr))
 	})
 }
 

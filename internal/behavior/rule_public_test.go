@@ -112,7 +112,7 @@ func (s *RulePublicTestSuite) TestRequestValidator() {
 		s.Run(tc.name, func() {
 			msg, ok := validation.Struct(tc.ctx, requested{Path: tc.path})
 			if tc.wantMsg == "" {
-				s.True(ok, msg)
+				s.True(ok)
 
 				return
 			}

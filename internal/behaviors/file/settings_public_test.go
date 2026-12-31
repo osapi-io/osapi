@@ -81,7 +81,7 @@ func (s *SettingsPublicTestSuite) TestAllowlist() {
 				file.UpdateInput{ObjectName: "example.conf", Path: tc.path},
 			)
 			if !tc.wantErr {
-				s.True(ok, msg)
+				s.True(ok)
 
 				return
 			}
