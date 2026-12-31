@@ -21,6 +21,7 @@
 package install_test
 
 import (
+	"runtime/debug"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -69,16 +70,35 @@ func (s *MigratePublicTestSuite) TestStops() {
 
 func (s *MigratePublicTestSuite) TestBuildVersion() {
 	tests := []struct {
-		name string
+		name         string
+		info         *debug.BuildInfo
+		validateFunc func(got string)
 	}{
-		{name: "when the build has build information, the version is its main module's"},
+		{
+			name: "when the build has build information, the version is its main module's",
+			info: &debug.BuildInfo{Main: debug.Module{Version: "v0.7.0"}},
+			validateFunc: func(got string) {
+				s.Equal("v0.7.0", got)
+			},
+		},
+		{
+			name: "when the build has no build information, the version is empty",
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			// A test binary has build information, with a version such as
-			// (devel), or none on a toolchain that does not stamp one.
-			s.NotPanics(func() { _ = install.BuildVersion() })
+			install.SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
+				return tt.info, tt.info != nil
+			})
+			tt.validateFunc(install.BuildVersion())
 		})
 	}
+}
+
+func (s *MigratePublicTestSuite) TearDownSubTest() {
+	install.ResetReadBuildInfo()
 }
