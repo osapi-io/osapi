@@ -30,6 +30,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // downSink is an address where nothing listens: a sink there cannot take an
@@ -77,6 +79,34 @@ var otlpReceiver = sync.OnceValues(func() (string, string) {
 	}
 
 	return srv.URL + "/v1/logs", ca
+})
+
+// webhookKey is the key of the signature of the webhook sink of the suite,
+// which the scenario of the sinks stores in the vault of its fixture.
+const webhookKey = "the key of the webhook of the suite"
+
+// webhookReceiver is the URL of a webhook of the suite over TLS, and the file
+// of its certificate, which the sink trusts. It answers 200 to a batch with
+// the signature of webhookKey, and 401 to each other, so the status of the
+// sink tells that it signed each batch with the key of its vault.
+var webhookReceiver = sync.OnceValues(func() (string, string) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil ||
+			r.Header.Get(sinks.SignatureHeader) != sinks.Sign([]byte(webhookKey), body) {
+			w.WriteHeader(http.StatusUnauthorized)
+
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	ca := filepath.Join(os.TempDir(), "osapi-int-webhook-ca.pem")
+	data := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(ca, data, 0o600); err != nil {
+		return "https://" + downSink + "/batch", ""
+	}
+
+	return srv.URL + "/batch", ca
 })
 
 // auditWriteScenarios hold a write to its entry: the answer of a write comes
@@ -136,7 +166,9 @@ func auditWriteScenarios() []scenario {
 }
 
 // auditSinkScenarios push the audit log of a fixture to its sinks: a syslog
-// sink and an OTLP sink that take each entry, and one that is down.
+// sink, an OTLP sink and a webhook that take each entry, and one that is
+// down. The webhook reads its key from the vault, where the first step puts
+// it: until then each delivery to it fails, and the sink tries again.
 func auditSinkScenarios() []scenario {
 	return []scenario{
 		{
@@ -146,6 +178,8 @@ func auditSinkScenarios() []scenario {
 			// Each entry that the start writes is one to send.
 			fixtureController: map[string]any{"audit": map[string]any{
 				"behind": 1,
+				// The webhook tries again soon after its key is in the vault.
+				"retry_max": "5s",
 				"sinks": []any{
 					map[string]any{
 						"name":   "int-syslog",
@@ -176,9 +210,30 @@ func auditSinkScenarios() []scenario {
 							},
 						}
 					}(),
+					func() map[string]any {
+						url, ca := webhookReceiver()
+						return map[string]any{
+							"name":  "int-webhook",
+							"type":  "webhook",
+							"start": "all",
+							"config": map[string]any{
+								"url": url, "secret": "secret://default/int-webhook",
+								"tls": map[string]any{"ca_file": ca},
+							},
+						}
+					}(),
 				},
 			}},
 			steps: []step{
+				{
+					name:  "put the key of the webhook in the vault",
+					on:    onFixture,
+					stdin: webhookKey,
+					cli: []string{
+						"client", "secret", "create", "--vault", "default", "--key", "int-webhook",
+						"--value", "-",
+					},
+				},
 				{
 					name: "the sink that takes the log has a position, and the one that is down an error",
 					on:   onFixture,
@@ -197,6 +252,9 @@ func auditSinkScenarios() []scenario {
 						{path: "items[name=int-otlp].type", op: "==", want: "otlp"},
 						{path: "items[name=int-otlp].delivered_at", op: "nonempty"},
 						{path: "items[name=int-otlp].position", op: "!=", want: "0"},
+						{path: "items[name=int-webhook].type", op: "==", want: "webhook"},
+						{path: "items[name=int-webhook].delivered_at", op: "nonempty"},
+						{path: "items[name=int-webhook].position", op: "!=", want: "0"},
 						{
 							path: "items[name=int-down].reconciler",
 							op:   "==",
@@ -204,7 +262,7 @@ func auditSinkScenarios() []scenario {
 						},
 						{path: "items[name=int-filter].delivered_at", op: "nonempty"},
 						{path: "items[name=int-filter].backlog", op: "==", want: "0"},
-						{path: "total_items", op: "==", want: "4"},
+						{path: "total_items", op: "==", want: "5"},
 					},
 					wait:  time.Minute,
 					pause: 2 * time.Second,
@@ -239,6 +297,11 @@ func auditSinkScenarios() []scenario {
 							want: "AuditSink",
 						},
 						{path: "items[name=audit-sink-int-otlp].kind", op: "==", want: "AuditSink"},
+						{
+							path: "items[name=audit-sink-int-webhook].kind",
+							op:   "==",
+							want: "AuditSink",
+						},
 					},
 				},
 				{

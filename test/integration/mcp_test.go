@@ -38,7 +38,8 @@ import (
 )
 
 // MCPSuite connects an MCP client to /mcp of the controller: it lists the
-// tools of a read token, and calls a tool as the API request of a call.
+// tools of a read token, and calls a read, the writes of a directory and a
+// refusal as the API requests of the calls.
 type MCPSuite struct {
 	suite.Suite
 }
@@ -139,14 +140,29 @@ func (s *MCPSuite) TestTools() {
 	}
 }
 
+// mcpDir is the directory that the write tools of TestCall make and
+// remove on the target.
+const mcpDir = "/var/lib/osapi-int-mcp"
+
 // TestCall: a call of a tool is the API request of its operation, with the
 // token of the client, and its result links to the job that it made. The
-// test deletes that job.
+// test deletes that job. The write tools make a directory on the target,
+// which a read shows and a delete removes, and a write with a relative path
+// is refused with the rule of its input, as the API refuses it. The rows
+// run in order.
 func (s *MCPSuite) TestCall() {
+	text := func(res *mcp.CallToolResult) string {
+		s.Require().NotEmpty(res.Content)
+		t, ok := res.Content[0].(*mcp.TextContent)
+		s.Require().True(ok)
+
+		return t.Text
+	}
 	tests := []struct {
 		name         string
 		tool         string
 		args         map[string]any
+		write        bool
 		validateFunc func(res *mcp.CallToolResult)
 	}{
 		{
@@ -155,10 +171,47 @@ func (s *MCPSuite) TestCall() {
 			args: map[string]any{"hostname": target},
 			validateFunc: func(res *mcp.CallToolResult) {
 				s.False(res.IsError)
-				s.Require().NotEmpty(res.Content)
-				text, ok := res.Content[0].(*mcp.TextContent)
-				s.Require().True(ok)
-				s.Contains(text.Text, `"results"`)
+				s.Contains(text(res), `"results"`)
+			},
+		},
+		{
+			name:  "when a write tool makes a directory on the target",
+			tool:  "PutNodeDirectory",
+			args:  map[string]any{"hostname": target, "path": mcpDir, "mode": "0750"},
+			write: true,
+			validateFunc: func(res *mcp.CallToolResult) {
+				s.False(res.IsError)
+				s.Contains(text(res), `"changed":true`)
+			},
+		},
+		{
+			name:  "when a read tool shows the directory and its mode",
+			tool:  "GetNodeDirectory",
+			args:  map[string]any{"hostname": target, "path": mcpDir},
+			write: true,
+			validateFunc: func(res *mcp.CallToolResult) {
+				s.False(res.IsError)
+				s.Contains(text(res), `"exists":true`)
+				s.Contains(text(res), `"mode":"0750"`)
+			},
+		},
+		{
+			name:  "when the delete tool removes the directory",
+			tool:  "DeleteNodeDirectory",
+			args:  map[string]any{"hostname": target, "path": mcpDir},
+			write: true,
+			validateFunc: func(res *mcp.CallToolResult) {
+				s.False(res.IsError)
+				s.Contains(text(res), `"changed":true`)
+			},
+		},
+		{
+			name: "when a write tool with a relative path is refused with the rule of its input",
+			tool: "PutNodeDirectory",
+			args: map[string]any{"hostname": target, "path": "var/lib/x", "mode": "0755"},
+			validateFunc: func(res *mcp.CallToolResult) {
+				s.True(res.IsError)
+				s.Contains(text(res), "clean_path")
 			},
 		},
 	}
@@ -169,6 +222,9 @@ func (s *MCPSuite) TestCall() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.write {
+				skipWrite(s.T())
+			}
 			session, err := s.connect(controllerURL, token, apiClient())
 			s.Require().NoError(err)
 			//nolint:errcheck // the test is done with the session

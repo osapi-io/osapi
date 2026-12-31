@@ -27,7 +27,7 @@ import "time"
 // agent that refuses commands, a timer of a schedule that runs its command,
 // the limits of a schedule in its unit and of a container, a start of a
 // service that does not stay up, the packages that an install and a removal
-// changed, and a reboot of a lab VM.
+// changed, a refresh of the package index, and a reboot of a lab VM.
 func liveWriteScenarios() []scenario {
 	return []scenario{
 		scheduleScenario(),
@@ -102,6 +102,19 @@ func liveWriteScenarios() []scenario {
 					"client", "node", "process", "signal", "--target", "{target}",
 					"--pid", "{pid}", "--signal", "KILL", "--json",
 				},
+			}},
+		},
+		// The examples of updates update are NotLive: a mirror can publish
+		// between two refreshes, so changed can be true. The status is not.
+		{
+			name: "a refresh of the package index ends ok", writeOp: "UPDATES",
+			steps: []step{{
+				name: "refresh the index of the target",
+				cli: []string{
+					"client", "node", "package", "updates", "update", "--target", "{target}",
+					"--json",
+				},
+				checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
 			}},
 		},
 		{

@@ -45,8 +45,9 @@ func hasNetplan() step {
 }
 
 // pendingScenarios run the netplan changes that wait for the controller's
-// confirm on a lab VM: a good change is confirmed, and a change that cuts
-// the agent off from NATS is rolled back by the rescue on the host.
+// confirm on a lab VM: a good change waits while the confirm is paused, so
+// pending get reads it, and is then confirmed, and a change that cuts the
+// agent off from NATS is rolled back by the rescue on the host.
 func pendingScenarios() []scenario {
 	// cut is the interface that cuts the agent off. Its name has the run's
 	// stamp, so each run makes its own.
@@ -58,6 +59,14 @@ func pendingScenarios() []scenario {
 			labOnly: true,
 			steps: []step{
 				hasNetplan(),
+				// While pending-confirm is paused, the change waits for its
+				// confirm, so pending get can read it: the rescue is at 45s.
+				{
+					name: "pause the confirm of the controller",
+					cli: []string{
+						"client", "reconciler", "pause", "--name", "pending-confirm", "--json",
+					},
+				},
 				{
 					name: "create a dummy interface: its first result is pending",
 					cli: []string{
@@ -74,6 +83,25 @@ func pendingScenarios() []scenario {
 						},
 					},
 					capture: map[string]string{"created": "job_id"},
+				},
+				{
+					name: "pending get reads the change and its rescue",
+					cli: []string{
+						"client", "node", "pending", "get", "--target", "{target}", "--json",
+						"--job", "{created}",
+					},
+					checks: []check{
+						{path: "results[0].job", op: "==", want: "{created}"},
+						{path: "results[0].behavior", op: "==", want: "netconfig"},
+						{path: "results[0].rescue_at", op: "nonempty"},
+						{path: "results[0].rescue", op: "nonempty"},
+					},
+				},
+				{
+					name: "resume the confirm",
+					cli: []string{
+						"client", "reconciler", "resume", "--name", "pending-confirm", "--json",
+					},
 				},
 				{
 					name:  "the controller confirms it",
@@ -133,13 +161,21 @@ func pendingScenarios() []scenario {
 					checks: []check{{path: "results[0].job", op: "empty"}},
 				},
 			},
-			cleanup: []step{{
-				name: "delete the interface",
-				cli: []string{
-					"client", "node", "interface", "delete", "--target", "{target}", "--json",
-					"--name", "osapi9",
+			cleanup: []step{
+				{
+					name: "resume the confirm, when a step failed before it",
+					cli: []string{
+						"client", "reconciler", "resume", "--name", "pending-confirm", "--json",
+					},
 				},
-			}},
+				{
+					name: "delete the interface",
+					cli: []string{
+						"client", "node", "interface", "delete", "--target", "{target}", "--json",
+						"--name", "osapi9",
+					},
+				},
+			},
 		},
 		{
 			name:    "a netplan change that cuts NATS is rolled back by the rescue",

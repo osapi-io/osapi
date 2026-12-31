@@ -320,6 +320,13 @@ func writeServerConfig(
 	server["url"] = fmt.Sprintf("tls://localhost:%d", natsPort)
 	controller["pki"] = mergeMap(controller["pki"],
 		map[string]any{"key_dir": install.ControllerKeyDir})
+	// The unit of the controller gets a MemoryHigh that its RSS is more than
+	// 1 percent of, so the host has the condition LimitsNear, which the
+	// scenario of the limit conditions reads. The processes of a fixture read
+	// the config of the suite, which sets none of it.
+	controller["resources"] = map[string]any{
+		"near_percent": 1, "systemd": map[string]any{"MemoryHigh": "1G"},
+	}
 	out, err := yaml.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
@@ -415,22 +422,41 @@ func stopProcess(
 }
 
 // stopServers stops what startServer started: the processes, or, as root,
-// each component with osapi uninstall --purge, the two configs that the
-// suite wrote, and the binary.
-func stopServers() {
+// each component with osapi uninstall --purge, and the binary. It is the
+// test of the uninstall of the server: an uninstall that fails, or that
+// leaves a unit of osapi, a config or the state of a component, is its
+// error, which fails the run.
+func stopServers() error {
 	for _, cmd := range slices.Backward(serverProcesses) {
 		stopProcess(cmd)
 	}
 	if !installed {
-		return
+		return nil
 	}
-	if _, stderr, code := runService("uninstall", "--purge", "--json"); code != 0 {
-		fmt.Fprintf(os.Stderr, "osapi uninstall: %s\n", stderr)
+	_, stderr, code := runService("uninstall", "--purge", "--json")
+	//nolint:errcheck // the suite copied the binary, which no uninstall removes
+	_ = os.Remove(serviceBinary)
+	if code != 0 {
+		return fmt.Errorf("osapi uninstall --purge: %s", redact(stderr))
 	}
-	for _, f := range []string{install.NATSConfig, install.ControllerConfig, serviceBinary} {
-		//nolint:errcheck // a cleanup at the end of the run has nothing to tell
-		_ = os.Remove(f)
+	var left []string
+	for _, p := range []string{
+		install.NATSConfig, install.ControllerConfig, install.AgentConfig, install.StateDir,
+	} {
+		if _, err := os.Stat(p); err == nil {
+			left = append(left, p)
+		}
 	}
+	units, err := exec.Command("systemctl", "list-unit-files", "--no-legend").Output()
+	if err != nil {
+		return fmt.Errorf("list the unit files: %w", err)
+	}
+	left = append(left, osapiUnits(string(units))...)
+	if len(left) > 0 {
+		return fmt.Errorf("osapi uninstall --purge left %s", strings.Join(left, " "))
+	}
+
+	return nil
 }
 
 // startServiceAgent gives the installed agent the agent settings of the

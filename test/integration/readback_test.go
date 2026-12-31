@@ -62,6 +62,18 @@ func usesOut(
 	return false
 }
 
+// jsonFirst reports whether an example of c runs with --json the first
+// time: a check names its output, or c is a local read with an output.
+// TestExamples runs a table read again with --json, and the second run of
+// a local command finds what the first wrote in its --dir: nats auth
+// password create then refuses the setup that is there.
+func jsonFirst(
+	c cliCase,
+	e command.Example,
+) bool {
+	return usesOut(e) || !c.api && !c.writes() && c.output != nil
+}
+
 // fillOut puts the fields of out, the example's decoded --json output, in
 // place of each {out.<path>} of s.
 func fillOut(
@@ -383,6 +395,60 @@ func (s *ReadBackTestSuite) TestUsesOut() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, usesOut(tc.example))
+		})
+	}
+}
+
+func (s *ReadBackTestSuite) TestJSONFirst() {
+	cases := map[string]cliCase{}
+	for _, c := range cliCases() {
+		cases[c.path] = c
+	}
+	output := reflect.TypeFor[struct{}]()
+	tests := []struct {
+		name    string
+		c       cliCase
+		example command.Example
+		want    bool
+	}{
+		{
+			name:    "when a check names the output, it is true",
+			c:       cliCase{api: true, verb: "GET"},
+			example: command.Example{Checks: []command.ReadBack{{Flags: "--id {out.id}"}}},
+			want:    true,
+		},
+		{
+			name: "when an API read has an output, it is false: it runs again with --json",
+			c:    cliCase{api: true, verb: "GET", output: output},
+		},
+		{
+			name: "when an API write has an output, it is false",
+			c:    cliCase{api: true, verb: "POST", output: output},
+		},
+		{
+			name: "when a local command has no output, it is false",
+			c:    cliCase{path: "a local command"},
+		},
+		{
+			name: "when nats auth password create writes its --dir, it is true",
+			c:    cases["nats auth password create"],
+			want: true,
+		},
+		{
+			name: "when nats auth nkey create writes its --dir, it is true",
+			c:    cases["nats auth nkey create"],
+			want: true,
+		},
+		{
+			name: "when nats auth operator create writes its --dir, it is true",
+			c:    cases["nats auth operator create"],
+			want: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, jsonFirst(tc.c, tc.example))
 		})
 	}
 }

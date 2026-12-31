@@ -23,31 +23,38 @@ package integration_test
 // limitsScenarios read the limits of a host in agent get (ADR 0050): the
 // directives of each component, the use of osapi.slice and the pressure of
 // the host, from its cgroup facts. A host with no cgroups, such as macOS,
-// has a reason and no table. Each host has the limit conditions that hold
-// on it. A step with a skipIf has no checks, because the run reads the skip
-// only when the checks of its step hold.
+// has a reason and no table: an agent of a fixture that runs no cgroup and
+// no init collector is such a host on each runner. Each host has the limit
+// conditions that hold on it: the controller of the run server nears its
+// MemoryHigh, as writeServerConfig sets it. A step with a skipIf has no
+// checks, because the run reads the skip only when the checks of its step
+// hold.
 func limitsScenarios() []scenario {
 	return []scenario{
 		{
-			name: "agent get shows the limits of the host",
+			name:             "agent get gives the reason of a host with no cgroups, not a table",
+			fixture:          true,
+			fixtureAutoAdmit: true,
+			fixtureAgent: map[string]any{
+				"facts": map[string]any{"disabled": []any{"cgroup", "init"}},
+			},
 			steps: []step{
 				{
-					name:    "read a Ready agent",
-					cli:     []string{"client", "agent", "list", "--json"},
-					checks:  []check{{path: "items[state=Ready].hostname", op: "nonempty"}},
-					capture: map[string]string{"agent": "items[state=Ready].hostname"},
+					name:   "start an agent that reports no cgroup and no service manager",
+					start:  "agent",
+					keyDir: "{dir:agent}",
 				},
+				ready("the agent is admitted"),
 				{
-					name:   "the limits do not apply on the host",
-					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
-					skipIf: &check{path: "limits.applies", op: "==", want: "true"},
-				},
-				{
-					name: "a host with no cgroups has the reason, not a table",
-					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					name: "the limits do not apply, with the reason, and no cgroup table",
+					on:   onFixture,
+					cli:  []string{"client", "agent", "get", "--hostname", "{host}", "--json"},
 					checks: []check{
-						{path: "limits.reason", op: "nonempty"},
-						{path: "limits.directives", op: "absent"},
+						{path: "limits.applies", op: "==", want: "false"},
+						{path: "limits.reason", op: "==", want: "the host has no cgroups"},
+						{path: "limits.cgroup_version", op: "absent"},
+						{path: "limits.slice", op: "absent"},
+						{path: "limits.pressure", op: "absent"},
 					},
 				},
 			},

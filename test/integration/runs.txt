@@ -10,8 +10,10 @@
 # names a run that this file does not have.
 #
 # host is root, as root on a Linux host with systemd against the suite's own
-# server, or deployment, against the deployment that
-# OSAPI_INTEGRATION_OSAPIFILE names. where is ci, the Go Integration workflow,
+# server, deployment, against the deployment that
+# OSAPI_INTEGRATION_OSAPIFILE names, or script, a run of a script and not of
+# the suite: a job of the workflow runs the script that the line names, and
+# just int-run refuses it. where is ci, the Go Integration workflow,
 # and lab, `just int` of osapi-lab. The lab runs only deployment: its suite
 # runs on the hub, a Mac, which is not a Linux host with systemd.
 #
@@ -27,10 +29,18 @@
 # so the units are the scenario's. Thus it runs alone.
 # deployment: each VM of CI and each VM of the lab. It upgrades the agent of
 # a target that runs only the agent, over OSAPI_INTEGRATION_HOST_SHELL.
+# cluster-hosts: osapi cluster apply from the runner, with NATS on one host
+# and the controller on another, each a container with systemd and sshd: an
+# apply, a second apply, an upgrade apply and a reset. The job cluster (two
+# hosts) runs it.
+# install-script: install.sh in a container of each supported OS, against a
+# file server with a build of this checkout. The job install-script runs it.
 #
-# run       host        where   switches and flags
-server      root        ci      OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
-cluster     root        ci      OSAPI_INTEGRATION_NATS=cluster
-privileged  root        ci      OSAPI_INTEGRATION_PRIVILEGED=1 -run=TestBehaviorSmokeSuite/TestPrivileged
-services    root        ci      OSAPI_INTEGRATION_SERVICES=1 -run=TestScenarioSuite/TestScenarios
-deployment  deployment  ci,lab  OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
+# run           host        where   switches and flags, or the script
+server          root        ci      OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
+cluster         root        ci      OSAPI_INTEGRATION_NATS=cluster
+privileged      root        ci      OSAPI_INTEGRATION_PRIVILEGED=1 -run=TestBehaviorSmokeSuite/TestPrivileged
+services        root        ci      OSAPI_INTEGRATION_SERVICES=1 -run=TestScenarioSuite/TestScenarios
+deployment      deployment  ci,lab  OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
+cluster-hosts   script      ci      .github/scripts/int-cluster.sh
+install-script  script      ci      .github/scripts/install-test.sh

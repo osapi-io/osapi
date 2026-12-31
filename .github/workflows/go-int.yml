@@ -246,6 +246,39 @@ jobs:
         if: failure() && steps.boot.outcome == 'success'
         run: .github/scripts/int-vm.sh journal
 
+  # Each scenario passes in the log of at least one job of the run, as the
+  # step Netplan checks for the netplan scenarios: a scenario that skips in
+  # each job, as by a skipIf that each host matches, tests nothing.
+  # TestEachScenarioPassesInALog reads the logs of the jobs that run the
+  # suite, and scenarioWaits has the scenarios that pass nowhere yet.
+  scenarios:
+    if: *when
+    needs: [integration, vm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          js: "false"
+      - name: Each scenario passes in a job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SCENARIO_LOGS: /tmp/scenario-logs
+        run: |
+          mkdir -p "$SCENARIO_LOGS"
+          gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name | startswith("integration") or startswith("vm (")) | .id' |
+            while read -r id; do
+              gh api "repos/$REPO/actions/jobs/$id/logs" > "$SCENARIO_LOGS/$id.log"
+            done
+          go test -count=1 -run 'TestCoverageTestSuite/TestEachScenarioPassesInALog' ./test/integration/
+
   # install.sh in a container of each supported OS, against a file server with
   # a build of this checkout. A container has no systemd, so the job checks
   # what the script gives to osapi install, and not the install.
