@@ -30,20 +30,21 @@ import "time"
 // TestHandleDrainDetection of internal/agent: a fixture runs one agent, and no
 // rollout.
 func stopScenarios() []scenario {
-	// job sends a job that runs for seconds, and keeps its ID as job.
-	job := func(seconds string) step {
-		return step{
-			name: "send a job that runs " + seconds + " seconds",
-			on:   onFixture,
-			cli: []string{
-				"client", "node", "command", "exec", "--command", "sleep", "--args", seconds,
-				"--timeout", "120", "--target", "{host}", "--no-wait", "--json",
-			},
-			checks:  []check{{path: "job_id", op: "nonempty"}},
-			capture: map[string]string{"job": "job_id"},
-			// The agent takes the job before the stop.
-			pause: 2 * time.Second,
-		}
+	// job sends a ping of an address that does not answer, and keeps its ID
+	// as job: the agent runs it for 6s, three requests of 2s, with no root.
+	// A command does not fit: the broker runs it only for the agent of the
+	// host's unit, as osapi, and not for the agent of a fixture.
+	job := step{
+		name: "send a job that runs 6 seconds",
+		on:   onFixture,
+		cli: []string{
+			"client", "node", "connectivity", "ping", "--target", "{host}",
+			"--address", "192.0.2.1", "--no-wait", "--json",
+		},
+		checks:  []check{{path: "job_id", op: "nonempty"}},
+		capture: map[string]string{"job": "job_id"},
+		// The agent takes the job before the stop.
+		pause: 2 * time.Second,
 	}
 
 	return []scenario{
@@ -55,7 +56,7 @@ func stopScenarios() []scenario {
 			steps: []step{
 				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
 				ready("the agent is Ready"),
-				job("6"),
+				job,
 				{name: "stop the agent while the job runs", stop: "agent"},
 				{
 					name:   "the job completed before the agent stopped",
@@ -77,13 +78,15 @@ func stopScenarios() []scenario {
 			writeOp:          "AGENT_STOP",
 			fixture:          true,
 			fixtureAutoAdmit: true,
-			fixtureAgent:     map[string]any{"shutdown_timeout": "2s"},
-			// The message of the cut job comes back 1s after its ack wait.
+			// The stop cuts the job 3s into its 6s.
+			fixtureAgent: map[string]any{"shutdown_timeout": "1s"},
+			// The message of the cut job comes back 1s, back_off[0], after
+			// the last keepalive of the agent that the stop cut it in.
 			fixtureConsumer: map[string]any{"ack_wait": "5s", "back_off": []string{"1s"}},
 			steps: []step{
 				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
 				ready("the agent is Ready"),
-				job("8"),
+				job,
 				{name: "stop the agent while the job runs", stop: "agent"},
 				{
 					name:  "the controller audits the cut of the job as the agent",

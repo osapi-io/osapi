@@ -1098,7 +1098,10 @@ func (s *AgentPublicTestSuite) TestStop() {
 		// shutdown is agent.shutdown_timeout.
 		shutdown string
 		// ends is when the job that runs at the stop ends.
-		ends         time.Duration
+		ends time.Duration
+		// untracked is a consumer that runs past the stop with no job, such
+		// as one that did not start yet.
+		untracked    bool
 		setup        func(m registryMocks)
 		validateFunc func(events []string)
 	}{
@@ -1112,27 +1115,37 @@ func (s *AgentPublicTestSuite) TestStop() {
 		},
 		{
 			name: "when a job still runs at agent.shutdown_timeout, the agent cuts it and leaves, " +
-				"and the stop waits for its consumer",
+				"and the stop does not wait for it, so NATS gives it to the next start",
 			shutdown: "50ms",
-			ends:     150 * time.Millisecond,
+			ends:     time.Second,
 			setup: func(m registryMocks) {
 				m.jobClient.EXPECT().
 					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
 					Return(nil)
 			},
 			validateFunc: func(events []string) {
-				s.Equal([]string{"deregistered", "job ended"}, events)
+				s.Equal([]string{"deregistered"}, events)
 			},
 		},
 		{
 			name:     "when the marker of a cut does not write, the agent still leaves",
 			shutdown: "50ms",
-			ends:     150 * time.Millisecond,
+			ends:     time.Second,
 			setup: func(m registryMocks) {
 				m.jobClient.EXPECT().
 					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
 					Return(errors.New("nats down"))
 			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
+			name: "when a consumer runs past agent.shutdown_timeout with no job, " +
+				"the stop cuts nothing and waits for it",
+			shutdown:  "50ms",
+			ends:      150 * time.Millisecond,
+			untracked: true,
 			validateFunc: func(events []string) {
 				s.Equal([]string{"deregistered", "job ended"}, events)
 			},
@@ -1150,13 +1163,9 @@ func (s *AgentPublicTestSuite) TestStop() {
 				events = append(events, e)
 			}
 			release := make(chan struct{})
-			s.T().Cleanup(func() {
-				select {
-				case <-release:
-				default:
-					close(release)
-				}
-			})
+			// The job of a cut row ends after the stop, or at the cleanup.
+			end := sync.OnceFunc(func() { close(release) })
+			s.T().Cleanup(end)
 			var started atomic.Int32
 			m.jobClient.EXPECT().
 				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
@@ -1198,8 +1207,10 @@ func (s *AgentPublicTestSuite) TestStop() {
 			agent.ExportStartConsumers(a)
 			s.Require().Eventually(func() bool { return started.Load() == 4 },
 				time.Second, time.Millisecond)
-			agent.ExportTrack(a, "job-1", "behavior.package.update", false)
-			time.AfterFunc(tc.ends, func() { close(release) })
+			if !tc.untracked {
+				agent.ExportTrack(a, "job-1", "behavior.package.update", false)
+			}
+			time.AfterFunc(tc.ends, end)
 
 			stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
 			defer stop()

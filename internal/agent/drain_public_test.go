@@ -451,6 +451,88 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			},
 		},
 		{
+			name:         "when the agent stops in a drain, the wait for its consumers ends",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.noLifecycle()
+				release := make(chan struct{})
+				s.release = func() { close(release) }
+				var started atomic.Int32
+				// A consumer that runs a job past the stop.
+				s.consumers(&started, func(context.Context) error {
+					<-release
+					return nil
+				})
+				agent.ExportStartConsumers(s.testAgent)
+				s.wholeSet(&started)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("1", nil)
+			},
+			validateFunc: func(got types.AgentState) {
+				s.Equal(types.AgentDraining, got)
+				agent.StopAgentContext(s.testAgent)
+				ended := make(chan struct{})
+				go func() {
+					agent.WaitAgentWG(s.testAgent)
+					close(ended)
+				}()
+				s.Eventually(func() bool {
+					select {
+					case <-ended:
+						return true
+					default:
+						return false
+					}
+				}, time.Second, 10*time.Millisecond)
+				s.Equal(types.AgentDraining, s.testAgent.State())
+				s.release()
+			},
+		},
+		{
+			name:         "when the agent stops in a stuck drain, the wait for its consumers ends",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				agent.SetDrainStuckAfter(50 * time.Millisecond)
+				s.noLifecycle()
+				release := make(chan struct{})
+				s.release = func() { close(release) }
+				var started atomic.Int32
+				// A consumer that runs a job past the stop.
+				s.consumers(&started, func(context.Context) error {
+					<-release
+					return nil
+				})
+				agent.ExportStartConsumers(s.testAgent)
+				s.wholeSet(&started)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("1", nil)
+			},
+			validateFunc: func(got types.AgentState) {
+				s.Equal(types.AgentDraining, got)
+				s.Require().
+					Eventually(func() bool { return agent.ExportDrainCondition(s.testAgent).Status },
+						time.Second, 10*time.Millisecond)
+				agent.StopAgentContext(s.testAgent)
+				ended := make(chan struct{})
+				go func() {
+					agent.WaitAgentWG(s.testAgent)
+					close(ended)
+				}()
+				s.Eventually(func() bool {
+					select {
+					case <-ended:
+						return true
+					default:
+						return false
+					}
+				}, time.Second, 10*time.Millisecond)
+				s.Equal(types.AgentDraining, s.testAgent.State())
+				s.release()
+			},
+		},
+		{
 			// A consumer that does not stop never holds agent-config: the
 			// drain returns at once in Draining, the agent reports
 			// DrainStuck once the limit passes, and it reaches Cordoned and

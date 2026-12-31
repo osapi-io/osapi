@@ -179,7 +179,8 @@ func (a *Agent) Start() error {
 // cut: the agent writes its marker, which the controller audits as job.cut,
 // and its message comes back to the next start. Then Stop stops the loops,
 // deletes the registration, and waits for the rest of its work until ctx
-// ends. The caller closes the connection to NATS after it.
+// ends: the consumers too when it cut no job. The caller closes the
+// connection to NATS after it.
 func (a *Agent) Stop(
 	ctx context.Context,
 ) {
@@ -188,7 +189,7 @@ func (a *Agent) Stop(
 		a.lifecycle(ctx, "stopped", "stopped")
 	}
 	a.stopIntake()
-	a.waitJobs(ctx)
+	cut := a.waitJobs(ctx)
 	a.cancel()
 	if a.loops != nil {
 		a.loops.Stop(ctx)
@@ -199,8 +200,11 @@ func (a *Agent) Stop(
 
 	done := make(chan struct{})
 	go func() {
-		// After a cut, a consumer still runs its job until ctx ends.
-		a.consumerWg.Wait()
+		// NATS gives a cut job to the next start, so the stop does not
+		// wait for its consumer.
+		if !cut {
+			a.consumerWg.Wait()
+		}
 		a.wg.Wait()
 		close(done)
 	}()
@@ -223,10 +227,10 @@ func (a *Agent) stopIntake() {
 
 // waitJobs waits until each consumer stopped, which it does after its jobs
 // end, up to agent.shutdown_timeout or the end of ctx. It cuts each job that
-// still runs then.
+// still runs then, and tells whether it cut one.
 func (a *Agent) waitJobs(
 	ctx context.Context,
-) {
+) bool {
 	done := make(chan struct{})
 	go func() {
 		a.consumerWg.Wait()
@@ -238,8 +242,9 @@ func (a *Agent) waitJobs(
 	defer cancel()
 	select {
 	case <-done:
+		return false
 	case <-wait.Done():
-		a.cut(ctx)
+		return a.cut(ctx)
 	}
 }
 
@@ -306,10 +311,10 @@ func (a *Agent) userJobs() (int, chan struct{}) {
 // cut writes the marker of each job that still runs, in the cut.<job>.<host>
 // key of the jobs bucket: the agent stops before the job ends. The
 // controller writes its audit entry and counts it. A marker that does not
-// write is logged.
+// write is logged. It tells whether a job still ran.
 func (a *Agent) cut(
 	ctx context.Context,
-) {
+) bool {
 	a.runningMu.Lock()
 	jobs := maps.Clone(a.running)
 	a.runningMu.Unlock()
@@ -325,6 +330,8 @@ func (a *Agent) cut(
 				slog.String("job_id", id), slog.String("error", err.Error()))
 		}
 	}
+
+	return len(jobs) > 0
 }
 
 // lifecycle writes an event of the agent's own lifecycle to its timeline. A

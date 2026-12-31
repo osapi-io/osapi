@@ -173,7 +173,8 @@ func (a *Agent) isCordoned() bool {
 // finishDrain waits for the consumers of a drained set to stop, then moves
 // the agent from Draining to Cordoned. When they take longer than
 // drainStuckAfter it logs a warning and sets drainStuck, which the
-// heartbeat reports as the DrainStuck condition, and goes on waiting.
+// heartbeat reports as the DrainStuck condition, and goes on waiting. A
+// stop ends the wait: the stop does not wait for a job that it cut.
 func (a *Agent) finishDrain(
 	set *sync.WaitGroup,
 	hostname string,
@@ -193,6 +194,8 @@ func (a *Agent) finishDrain(
 
 		select {
 		case <-done:
+		case <-ctx.Done():
+			return
 		case <-time.After(drainStuckAfter):
 			a.logger.Warn(
 				"drain stuck: job consumers have not stopped",
@@ -201,7 +204,11 @@ func (a *Agent) finishDrain(
 			a.lifecycleMu.Lock()
 			a.drainStuck = true
 			a.lifecycleMu.Unlock()
-			<-done
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
 		}
 	}
 
