@@ -99,6 +99,10 @@ const (
 	// natsCopy is the copy of the credentials of NATS that the controller
 	// reads.
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
+	// controllerAuthDir is the directory of the copies of the credentials of
+	// NATS, and natsTLSDir the directory of the certificate of NATS.
+	controllerAuthDir = "/var/lib/osapi/controller/nats-auth"
+	natsTLSDir        = "/var/lib/osapi/nats/pki/tls"
 	// natsSeedCopy is the copy of a key of NATS, which a new signature keeps.
 	natsSeedCopy = "/var/lib/osapi/controller/nats-auth/agent-signing.nk"
 	// natsCA is the certificate of a NATS on another host, which the
@@ -236,8 +240,11 @@ type (
 		// executable, when set, replaces the path of the binary that runs.
 		executable func() (string, error)
 		// readFile, when set, replaces the read of the NATS files.
-		readFile     func(context.Context, string, string) ([]byte, error)
-		policy       func() (string, error)
+		readFile func(context.Context, string, string) ([]byte, error)
+		policy   func() (string, error)
+		// compared, when set, is the state of each file of the trust that
+		// the step compare gives the step plan.
+		compared     map[string]install.State
 		in           install.GetInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -3494,8 +3501,126 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.ErrorContains(err, "find the binary that runs")
 			},
 		},
+		{
+			name: "as the step plan, the plan takes the state of each file of the trust from " +
+				"compare, and reads none",
+			host: host{
+				ping: "0 10", state: "running", enabled: true,
+				dir: directory.Entry{Exists: true, Mode: "0755", Owner: "root", Group: "root"},
+			},
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Differs,
+				install.SignerDir: install.Same, natsTLSDir: install.Absent,
+				natsCopy: install.Same, controllerAuthDir + "/system.creds": install.Differs,
+				natsSeedCopy: install.Same, controllerAuthDir + "/join-signing.nk": install.Same,
+				controllerAuthDir + "/controller-key-signing.nk": install.Same,
+				controllerAuthDir + "/account.pub":               install.Same,
+				controllerAuthDir + "/operator-signing.nk":       install.Same,
+				controllerAuthDir + "/account.jwt":               install.Same,
+				install.NATSKeyDir + "/controller.pub":           install.Differs,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Subset(r.Steps, []install.Step{
+					{Behavior: "directory", Method: "update", Item: install.ControllerKeyDir},
+					{
+						Behavior: "directory", Method: "update", Item: controllerAuthDir,
+						Changed: true,
+					},
+					{Behavior: "file", Method: "update", Item: natsCopy},
+					{
+						Behavior: "file", Method: "update",
+						Item: controllerAuthDir + "/system.creds", Changed: true,
+					},
+					{
+						Behavior: "file", Method: "update",
+						Item: install.NATSKeyDir + "/controller.pub", Changed: true,
+					},
+				})
+				for _, c := range *got {
+					s.NotContains(c, "dir.get:"+install.ControllerKeyDir)
+				}
+			},
+		},
 	}
-	fails := make([]getRow, 0, 17)
+	fails := make([]getRow, 0, 24)
+	for _, tc := range []struct {
+		what     string
+		compared map[string]install.State
+		in       install.GetInput
+	}{
+		{
+			what: "a directory of the trust of NATS", compared: map[string]install.State{},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
+		},
+		{
+			what: "the account of NATS",
+			compared: map[string]install.State{
+				install.NATSStoreDir: install.Same, install.NATSKeyDir: install.Same,
+				natsTLSDir: install.Same, install.NATSKeyDir + "/jetstream": install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
+		},
+		{
+			what: "a directory of the trust of the controller", compared: map[string]install.State{},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "the directory of TLS of NATS",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "a copy of the credentials of NATS",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same, natsCopy: install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "a copy of the files of a NATS on another host",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same,
+			},
+			in: install.GetInput{
+				Components: []install.Part{install.Controller},
+				NATSAuth:   `{"controller.creds":"c"}`,
+			},
+		},
+	} {
+		fails = append(fails, getRow{
+			name: "as the step plan, when compare gave no state of " + tc.what +
+				", it is the error",
+			host:     host{ping: "0 10"},
+			compared: tc.compared,
+			in:       tc.in,
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "the step compare gave no state of")
+			},
+		})
+	}
+	fails = append(fails, getRow{
+		name: "as the step plan, when the files of a NATS on another host are not a JSON " +
+			"object, the plan fails",
+		host: host{ping: "0 10"},
+		compared: map[string]install.State{
+			install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+			install.SignerDir: install.Same,
+		},
+		in: install.GetInput{
+			Components: []install.Part{install.Controller}, NATSAuth: "[]",
+		},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.Error(err)
+			s.NotContains(err.Error(), "the step compare gave no state of")
+		},
+	})
 	for _, name := range []string{
 		"group.list", "user.list", "dir.get", "unit.list", "sysctl.get",
 	} {
@@ -3676,6 +3801,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				install.SetExecutable(tc.executable)
 			}
 			p, got := s.provider(tc.host)
+			if tc.compared != nil {
+				install.SetCompared(p, tc.compared)
+			}
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
 			tc.validateFunc(r, got, err)
 		})

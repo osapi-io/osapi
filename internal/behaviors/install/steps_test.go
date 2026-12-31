@@ -93,6 +93,33 @@ func (s *StepsTestSuite) TestSteps() {
 			},
 		},
 		{
+			name: "when the plan gets the state of a file of the trust from compare, its " +
+				"check passes",
+			step: stepPlan,
+			in: PlanStepInput{
+				Components: agent, Trust: []string{AgentKeyDir + "=same", SignerDir + "=absent"},
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the plan gets a state that compare does not give, the check refuses it",
+			step: stepPlan,
+			in:   PlanStepInput{Components: agent, Trust: []string{AgentKeyDir + "=c2VjcmV0"}},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "trust: the value does not match")
+			},
+		},
+		{
+			name: "when compare names the components, its check passes",
+			step: stepCompare,
+			in:   CompareStepInput{Components: []string{"nats", "controller", "agent"}},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			name: "when a name has two dots, the check refuses it",
 			step: stepInstall,
 			in: UpdateStepInput{
@@ -1010,21 +1037,43 @@ func (s *StepsTestSuite) TestServedInstall() {
 }
 
 func (s *StepsTestSuite) TestServedPlan() {
+	errBoom := errors.New("boom")
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
 		in       GetInput
-		// steps is how many steps the escalator gets.
+		// compares and steps are how many steps compare and plan the
+		// escalator gets, and compareErr the error of compare.
+		compares     int
 		steps        int
+		compareErr   error
 		fs           func() avfs.VFS
-		validateFunc func(err error)
+		validateFunc func(plan any, err error)
 	}{
 		{
-			name:         "when the request has no files of NATS, the step plans",
-			platform:     behavior.PlatformLinux,
-			in:           GetInput{Components: []Part{Agent}},
-			steps:        1,
-			validateFunc: func(err error) { s.NoError(err) },
+			name: "when the request has no files of NATS, the step compare reads the trust, " +
+				"and the step plan gets only its states",
+			platform: behavior.PlatformLinux,
+			in:       GetInput{Components: []Part{Agent}},
+			compares: 1,
+			steps:    1,
+			validateFunc: func(plan any, err error) {
+				s.NoError(err)
+				s.Equal(PlanStepInput{
+					Components: []string{"agent"}, Trust: []string{AgentKeyDir + "=same"},
+				}, plan)
+			},
+		},
+		{
+			name:       "when the step compare fails, it is the error, and no plan runs",
+			platform:   behavior.PlatformLinux,
+			in:         GetInput{Components: []Part{Agent}},
+			compares:   1,
+			compareErr: errBoom,
+			validateFunc: func(plan any, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Nil(plan)
+			},
 		},
 		{
 			name:     "when osapi install has the files of NATS, it plans in this process",
@@ -1032,14 +1081,16 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+			validateFunc: func(_ any, err error) { s.ErrorContains(err, "read the binary") },
 		},
 		{
 			name: "when osapi install names the credentials of the units, it plans in this " +
 				"process, and no step gets them",
-			platform:     behavior.PlatformLinux,
-			in:           GetInput{Components: []Part{NATS}, Credentials: []string{ServerNATS}},
-			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+			platform: behavior.PlatformLinux,
+			in:       GetInput{Components: []Part{NATS}, Credentials: []string{ServerNATS}},
+			validateFunc: func(_ any, err error) {
+				s.ErrorContains(err, "read the binary")
+			},
 		},
 		{
 			name:     "when the binary is a link, the plan in this process refuses it",
@@ -1048,7 +1099,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorIs(err, privileged.ErrLink) },
+			validateFunc: func(_ any, err error) { s.ErrorIs(err, privileged.ErrLink) },
 		},
 		{
 			name:     "when the chain does not build, it is the error",
@@ -1056,7 +1107,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorIs(err, behavior.ErrUnsupported) },
+			validateFunc: func(_ any, err error) { s.ErrorIs(err, behavior.ErrUnsupported) },
 		},
 	}
 
@@ -1064,8 +1115,17 @@ func (s *StepsTestSuite) TestServedPlan() {
 		s.Run(tc.name, func() {
 			executable = func() (string, error) { return "/usr/local/bin/osapi", nil }
 			esc := mocks.NewMockEscalator(gomock.NewController(s.T()))
+			esc.EXPECT().Escalate(gomock.Any(), name, stepCompare,
+				CompareStepInput{Components: names(tc.in.Components)}).Times(tc.compares).
+				Return([]byte(`{"files":[{"path":"`+AgentKeyDir+`","state":"same"}]}`),
+					tc.compareErr)
+			var plan any
 			esc.EXPECT().Escalate(gomock.Any(), name, stepPlan, gomock.Any()).Times(tc.steps).
-				Return([]byte(`{"changed":true,"steps":[]}`), nil)
+				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
+					plan = in
+
+					return []byte(`{"changed":true,"steps":[]}`), nil
+				})
 			fs := avfs.VFS(memfs.New())
 			if tc.fs != nil {
 				fs = tc.fs()
@@ -1074,7 +1134,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 				FS: fs, Escalator: esc, Platform: tc.platform, Logger: slog.Default(),
 				FileState: localstate.New(fs, localstate.Dir),
 			}}.Plan(context.Background(), tc.in)
-			tc.validateFunc(err)
+			tc.validateFunc(plan, err)
 		})
 	}
 }

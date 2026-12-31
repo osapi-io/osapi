@@ -42,10 +42,6 @@ const (
 	// Relaxes(ProtectSystem), or runs each program. It does each thing but
 	// a read of the secrets of the trust and a write of a file of the trust.
 	Broad
-	// TrustReader is the unit of the step plan of install: a Broad unit that
-	// also reads the files of the trust, which the plan compares with the
-	// files that the install would write. It writes none of them.
-	TrustReader
 	// Trust is the unit of the steps install and uninstall of install: the
 	// only unit that writes the files of the trust and loads the policy.
 	Trust
@@ -53,14 +49,20 @@ const (
 
 // String is the name of k, as a comment of the policy has it.
 func (k Kind) String() string {
-	return [...]string{"narrow", "broad", "trust reader", "trust"}[k]
+	return [...]string{"narrow", "broad", "trust"}[k]
 }
 
-// trustSteps are the steps of install that touch the files of the trust,
-// with their kind: the install puts the files on the host, the uninstall
-// removes them, and the plan reads them.
+// trustSteps are the steps of install that write the files of the trust:
+// the install puts them on the host, and the uninstall removes them.
 var trustSteps = map[string]map[string]Kind{
-	"install": {"install": Trust, "plan": TrustReader, "uninstall": Trust},
+	"install": {"install": Trust, "uninstall": Trust},
+}
+
+// trustReaders are the only other steps that read the files of the trust:
+// compare of install, a Narrow step that gives the plan the state of each
+// one, so the plan, which runs each program, reads none (ADR 0069).
+var trustReaders = map[string][]string{
+	"install": {"compare"},
 }
 
 // Unit is the transient unit of the declared calls of one behavior that run
@@ -78,6 +80,9 @@ type Unit struct {
 	Step string
 	// Kind is what the unit may do.
 	Kind Kind
+	// ReadsTrust is a unit of trustReaders, which also reads the secrets of
+	// the trust, and writes none of them.
+	ReadsTrust bool
 	// Writes are the path.Match patterns of each file that the unit writes.
 	Writes []string
 	// Runs are the programs that a step runs.
@@ -99,6 +104,15 @@ func (u Unit) from() string {
 	}
 
 	return "call " + u.Owner + " " + u.Program
+}
+
+// kind is the kind of u, as a comment of its policy names it.
+func (u Unit) kind() string {
+	if u.ReadsTrust {
+		return u.Kind.String() + ", reads the trust"
+	}
+
+	return u.Kind.String()
 }
 
 // entry is the program that systemd starts in u: the program of the calls,
@@ -179,6 +193,7 @@ func Units(
 				u, err := add(Unit{
 					Confinement: behavior.StepConfinementOf(b.Name, s.Name),
 					Owner:       b.Name, Step: s.Name, Kind: kind,
+					ReadsTrust: slices.Contains(trustReaders[b.Name], s.Name),
 				})
 				if err != nil {
 					return nil, err
@@ -375,8 +390,8 @@ func ownDomainsOf(
 // its SELinuxContext= names it, so the type of the program is the entry of
 // the domain. A Narrow domain has the rules of selinuxRules, with its name
 // in place of osapi_agent. A Broad domain is in osapi_broad_domain, whose
-// rules selinuxBroad writes, a TrustReader domain is a Broad domain that
-// also reads the secrets, and a Trust domain is unconfined. A program
+// rules selinuxTrust writes, and a Trust domain is unconfined. The domain
+// of a unit that ReadsTrust also reads the secrets. A program
 // that has its own domain changes to it when the unit runs it. A unit of a
 // call of such a program gets no domain: systemd runs the program, and the
 // policy of the host changes its domain.
@@ -404,7 +419,7 @@ func selinuxUnit(
 	// it. systemd opens the streams of the unit, so the unit uses its
 	// descriptors.
 	lines := []string{
-		";; " + u.from() + ": " + u.Kind.String(),
+		";; " + u.from() + ": " + u.kind(),
 		"(type " + d + ")",
 		"(roletype system_r " + d + ")",
 		fmt.Sprintf("(optional %s_daemon (typeattributeset domain (%s))"+
@@ -420,15 +435,17 @@ func selinuxUnit(
 	switch u.Kind {
 	case Broad:
 		lines = append(lines, "(typeattributeset osapi_broad_domain ("+d+"))")
-	case TrustReader:
-		lines = append(lines, "(typeattributeset osapi_broad_domain ("+d+"))")
-		for _, c := range fileClasses {
-			lines = append(lines,
-				fmt.Sprintf("(allow %s osapi_secret_file (%s (%s)))", d, c, readPerms[c]))
-		}
 	case Trust:
 		lines = append(lines, fmt.Sprintf(
 			"(optional %s_unconfined (typeattributeset unconfined_domain_type (%s)))", prefix, d))
+	}
+	if u.ReadsTrust {
+		for _, c := range fileClasses {
+			// A read of a secret runs none of them.
+			perms := strings.TrimSuffix(readPerms[c], " execute execute_no_trans")
+			lines = append(lines,
+				fmt.Sprintf("(allow %s osapi_secret_file (%s (%s)))", d, c, perms))
+		}
 	}
 	if u.Kind != Trust {
 		for _, p := range ownDomainsOf(u) {
@@ -459,8 +476,8 @@ func selinuxUnit(
 // of apparmorRules, and a Broad profile lets each thing but what trust
 // denies: it writes the trees that the sandbox of its unit opens, or each
 // path. Each profile but the profile of a Trust unit denies the files of
-// the trust, a TrustReader profile denies only their write, and a Trust
-// profile is unconfined.
+// the trust, the profile of a unit that ReadsTrust denies only their write,
+// and a Trust profile is unconfined.
 func apparmorUnit(
 	u Unit,
 	rules []Rule,
@@ -482,18 +499,18 @@ func apparmorUnit(
 		if err != nil {
 			return nil, nil, err
 		}
-	case Broad, TrustReader:
+	case Broad:
 		lines = apparmorBroad(u, rules)
 	}
 	out := make([]string, 0, 8+len(lines))
 	out = append(out,
-		"# "+u.from()+": "+u.Kind.String(),
+		"# "+u.from()+": "+u.kind(),
 		"profile "+u.Profile+" flags=(attach_disconnected) {",
 		"  include <abstractions/base>",
 		"  signal (send) peer="+u.Profile+"//&unconfined,",
 		"",
 	)
-	for _, l := range append(lines, apparmorDeny(trust, u.Kind == TrustReader)...) {
+	for _, l := range append(lines, apparmorDeny(trust, u.ReadsTrust)...) {
 		out = append(out, "  "+l)
 	}
 

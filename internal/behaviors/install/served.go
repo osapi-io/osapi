@@ -248,8 +248,8 @@ func (p served) write(
 	return atomicfile.Write(ctx, p.h.FS, path, content, 0o600)
 }
 
-// Plan runs the plan of in in the read step plan, or in this process as
-// Install does.
+// Plan runs the plan of in in the read step plan, after the read step
+// compare, or in this process as Install does.
 func (p served) Plan(
 	ctx context.Context,
 	in GetInput,
@@ -265,9 +265,17 @@ func (p served) Plan(
 		return l.Plan(ctx, in)
 	}
 
+	// The step plan runs each program, so the step compare reads the files
+	// of the trust for it, and gives only their states (ADR 0069).
+	compared, err := behavior.Escalate[Compared](ctx, p.h, name, stepCompare,
+		CompareStepInput{Components: names(in.Components)})
+	if err != nil {
+		return Result{}, err
+	}
+
 	return behavior.Escalate[Result](ctx, p.h, name, stepPlan, PlanStepInput{
 		Components: names(in.Components), Privileged: in.Privileged,
-		Restart: in.Restart, URL: in.URL,
+		Restart: in.Restart, URL: in.URL, Trust: compared.pairs(),
 	})
 }
 

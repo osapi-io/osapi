@@ -102,11 +102,30 @@ profile osapi-call-svc-systemctl flags=(attach_disconnected) {
   deny /sys/kernel/security/{,**} w,
 }
 
+# step install compare: narrow, reads the trust
+profile osapi-step-install-compare flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-compare//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} wl,
+  deny /var/lib/osapi/signer{,/**} wl,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
 # step install install: trust
 profile osapi-step-install-install flags=(unconfined) {
 }
 
-# step install plan: trust reader
+# step install plan: broad
 profile osapi-step-install-plan flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-install-plan//&unconfined,
@@ -120,8 +139,8 @@ profile osapi-step-install-plan flags=(attach_disconnected) {
   /{,**} mrlkix,
   /run/osapi/privileged{,/**} w,
   /tmp{,/**} w,
-  deny /var/lib/osapi/agent/pki{,/**} wl,
-  deny /var/lib/osapi/signer{,/**} wl,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
   deny /etc/osapi/privileged{,/**} wl,
   deny /sys/kernel/security/{,**} w,
 }

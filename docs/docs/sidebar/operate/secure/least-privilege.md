@@ -423,14 +423,13 @@ call of a program that has its own SELinux domain, such as `dnf` or `docker`,
 keeps that domain: the unit has no SELinux context, and the program changes to
 its domain when systemd starts it. Its unit still has the profile of osapi.
 
-The domain and the profile of a unit are of one of four kinds:
+The domain and the profile of a unit are of one of three kinds:
 
-| Kind         | Unit                                                                                                        | What it can do                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| narrow       | a call or a step that is not equal to root                                                                  | only what it declares                                                                                      |
-| broad        | a call or a step that is `RootEquivalent()`, that writes `*`, that relaxes `ProtectSystem` or that runs `*` | each thing but a read of a secret of the trust, a write of a file of the trust, and a change of the policy |
-| trust reader | the step `plan` of install                                                                                  | each thing that a broad unit can do, and a read of the files of the trust                                  |
-| trust        | the steps `install` and `uninstall` of install                                                              | each thing: it puts the files of the trust on the host, loads the policy, and removes them                 |
+| Kind   | Unit                                                                                                        | What it can do                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| narrow | a call or a step that is not equal to root                                                                  | only what it declares                                                                                      |
+| broad  | a call or a step that is `RootEquivalent()`, that writes `*`, that relaxes `ProtectSystem` or that runs `*` | each thing but a read of a secret of the trust, a write of a file of the trust, and a change of the policy |
+| trust  | the steps `install` and `uninstall` of install                                                              | each thing: it puts the files of the trust on the host, loads the policy, and removes them                 |
 
 osapi writes a narrow domain and a narrow profile from what the call or the step
 declares:
@@ -467,11 +466,14 @@ denies the files of the trust and `/sys/kernel/security`, where a program loads
 a profile of AppArmor. The sandbox of the unit and the checks of the broker
 still limit a broad unit.
 
-The step `plan` of install runs each program, so its unit is broad. The plan
-compares the keys of the signer, the store of NATS and `nats-auth` with the
-files that the install would write, so it must read them. Its domain is a broad
-domain that also reads `osapi_secret_file`. Its profile denies only a write of
-the files of the trust.
+The step `plan` of install runs each program, so its unit is broad, and it reads
+no file of the trust. Before the plan, `install get` runs the step `compare`. It
+is a narrow unit that reads the files of the trust that the plan needs. It runs
+no program, writes nothing and has no network access. It gives only the state of
+each file: `same`, `differs` or `absent`, with no content and no digest. Its
+domain also reads `osapi_secret_file`, and its profile denies only a write of
+the files of the trust. The plan uses these states, so `install get` shows each
+step that the install takes.
 
 `file` and `directory` write only the paths of their write allowlist,
 `behaviors.file.writes` and `behaviors.directory.writes`. The default of each is

@@ -136,6 +136,9 @@ type linux struct {
 	// uninstall: the agent restarts, or goes away, after agentDelay, not at
 	// once.
 	later bool
+	// compared is the state of each file of the trust, by its path, that the
+	// step compare gave the step plan, or nil: the plan then compares them.
+	compared map[string]State
 	// src are the sources of the host, which gohai reads the facts of a
 	// limit from.
 	src source.Sources
@@ -176,6 +179,9 @@ type run struct {
 	limits map[Part]limitSet
 	// hostFacts are the facts of a limit, which facts reads one time.
 	hostFacts *factsRead
+	// compared is the state of each file of the trust of a plan, by its
+	// path; nil in compare, which reads them.
+	compared map[string]State
 }
 
 // The methods of the behaviors that a step of the install names, as each

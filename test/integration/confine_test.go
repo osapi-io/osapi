@@ -41,8 +41,9 @@ import (
 // of a program with an SELinux domain of its own, such as dnf, keeps it. The
 // module holds the units of the SELinux families and the AppArmor file those
 // of Debian, on each host. The write examples of the behaviors run each call
-// and step in enforcing mode, and a read of install runs its step plan, which
-// reads the files of the trust. The job of each VM fails on a denial of a
+// and step in enforcing mode, and a read of install runs its step compare,
+// which reads the files of the trust, and its step plan, which reads none of
+// them. The job of each VM fails on a denial of a
 // domain or a profile of osapi (.github/scripts/int-vm.sh), and the report of
 // verify names the example that ran when the policy recorded one.
 func (s *BehaviorSmokeSuite) TestConfinedCalls() {
@@ -129,12 +130,13 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		_, serr := os.Stat(target)
 		s.True(os.IsNotExist(serr))
 	})
-	s.Run("the plan of install reads the files of the trust", func() {
+	s.Run("install get compares the files of the trust in the step compare", func() {
 		if !serviceServer() {
 			s.T().Skip("needs NATS and the controller of the suite's own server on this host")
 		}
-		// The step plan reads the keys of the signer, the store of NATS and
-		// nats-auth, which each other broad domain denies.
+		// The step compare reads the keys of the signer, the store of NATS and
+		// nats-auth for the plan. The domain of the step plan, which runs each
+		// program, denies them, so a denial fails the job of the VM.
 		b := behavior.Lookup("install")
 		s.Require().NotNil(b)
 		m := b.Method("get")
@@ -142,6 +144,13 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		in := install.GetInput{Components: []install.Part{install.NATS, install.Controller}}
 		for _, r := range s.results(commandLine(b, m, in)) {
 			s.Equal("ok", r["status"])
+			// The install of the suite made the directory of the signer, so
+			// compare gives it as the install writes it, and the plan has no
+			// change of it.
+			s.Contains(r["steps"], map[string]any{
+				"behavior": "directory", "method": "update", "item": install.SignerDir,
+				"changed": false,
+			})
 		}
 	})
 }
