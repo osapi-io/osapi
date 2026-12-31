@@ -39,6 +39,10 @@ func TestSettingsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SettingsPublicTestSuite))
 }
 
+func (s *SettingsPublicTestSuite) TearDownSubTest() {
+	behavior.Lookup("file").SetSettings(nil)
+}
+
 // TestAllowlist: a request writes only a path of the write allowlist of the
 // config, and the install, in the same process, writes each path.
 func (s *SettingsPublicTestSuite) TestAllowlist() {
@@ -74,7 +78,6 @@ func (s *SettingsPublicTestSuite) TestAllowlist() {
 			s.Require().NotNil(b)
 			if tc.settings != nil {
 				b.SetSettings(*tc.settings)
-				defer b.SetSettings(nil)
 			}
 			msg, ok := validation.Struct(
 				tc.ctx,
