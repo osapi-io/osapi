@@ -469,11 +469,11 @@ still limit a broad unit.
 The step `plan` of install runs each program, so its unit is broad, and it reads
 no file of the trust. Before the plan, `install get` runs the step `compare`. It
 is a narrow unit that reads the files of the trust that the plan needs. It runs
-no program, writes nothing and has no network access. It gives only the state of
-each file: `same`, `differs` or `absent`, with no content and no digest. Its
-domain also reads `osapi_secret_file`, and its profile denies only a write of
-the files of the trust. The plan uses these states, so `install get` shows each
-step that the install takes.
+no program, writes nothing and connects to no other host. It gives only the
+state of each file: `same`, `differs` or `absent`, with no content and no
+digest. Its domain also reads `osapi_secret_file`, and its profile denies only a
+write of the files of the trust. The plan uses these states, so `install get`
+shows each step that the install takes.
 
 `file` and `directory` write only the paths of their write allowlist,
 `behaviors.file.writes` and `behaviors.directory.writes`. The default of each is
