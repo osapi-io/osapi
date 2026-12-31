@@ -442,20 +442,7 @@ func (p *fixtureProc) exited(
 func (f *fixtureServer) cli(
 	args ...string,
 ) (string, string, int) {
-	cmd := exec.Command(binaryPath, append([]string{"-f", f.cfg}, args...)...)
-	cmd.Env = f.env
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := runTimed(cmd)
-	var exitErr *exec.ExitError
-	switch {
-	case err == nil:
-		return stdout.String(), stderr.String(), 0
-	case errors.As(err, &exitErr):
-		return stdout.String(), stderr.String(), exitErr.ExitCode()
-	default:
-		return stdout.String(), err.Error(), -1
-	}
+	return f.cliWith("", nil, args...)
 }
 
 // waitReady waits until the fixture's API answers its readiness. It
@@ -511,17 +498,28 @@ func tail(
 	return strings.Join(lines, "\n")
 }
 
-// cliWith is cli with extra in the environment, such as the key directory
-// of one agent.
+// cliWith is cli with in on the standard input, and with extra in the
+// environment, such as the key directory of one agent.
 func (f *fixtureServer) cliWith(
+	in string,
 	extra []string,
 	args ...string,
 ) (string, string, int) {
-	saved := f.env
-	f.env = append(append([]string{}, saved...), extra...)
-	defer func() { f.env = saved }()
-
-	return f.cli(args...)
+	cmd := exec.Command(binaryPath, append([]string{"-f", f.cfg}, args...)...)
+	cmd.Env = append(append([]string{}, f.env...), extra...)
+	cmd.Stdin = strings.NewReader(in)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := runTimed(cmd)
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return stdout.String(), stderr.String(), 0
+	case errors.As(err, &exitErr):
+		return stdout.String(), stderr.String(), exitErr.ExitCode()
+	default:
+		return stdout.String(), err.Error(), -1
+	}
 }
 
 // writeConfig writes the suite's config into dir, and returns its path. The

@@ -35,28 +35,32 @@ const agentType = "osapi_agent_t"
 // its longest entry, the path itself or a directory above it. self is the
 // domain of the process that reads its own /proc/self.
 var pathLabels = map[string][]string{
-	"/.dockerenv":         {"root_t"},
-	"/.dockerinit":        {"root_t"},
-	"/boot":               {"boot_t"},
-	"/dev":                {"device_t"},
-	"/etc":                {"etc_t"},
-	"/etc/default/grub":   {"bootloader_etc_t", "etc_t"},
-	"/etc/group":          {"passwd_file_t"},
-	"/etc/hostname":       {"hostname_etc_t", "etc_t"},
-	"/etc/hosts":          {"net_conf_t"},
-	"/etc/localtime":      {"locale_t"},
-	"/etc/machine-id":     {"machineid_t", "etc_t"},
-	"/etc/passwd":         {"passwd_file_t"},
-	"/etc/pki":            {"cert_t"},
-	"/etc/resolv.conf":    {"net_conf_t"},
-	"/etc/selinux":        {"selinux_config_t"},
-	"/etc/systemd/system": {"systemd_unit_file_t"},
-	"/etc/ssh":            {"sshd_key_t", "etc_t"},
-	"/etc/ssl":            {"cert_t"},
-	"/etc/timezone":       {"locale_t", "etc_t"},
-	"/home":               {"home_root_t", "user_home_dir_t", "user_home_t"},
-	"/lib":                {"lib_t"},
-	"/opt":                {"usr_t"},
+	"/.dockerenv":       {"root_t"},
+	"/.dockerinit":      {"root_t"},
+	"/boot":             {"boot_t"},
+	"/dev":              {"device_t"},
+	"/etc":              {"etc_t"},
+	"/etc/default/grub": {"bootloader_etc_t", "etc_t"},
+	"/etc/group":        {"passwd_file_t"},
+	"/etc/hostname":     {"hostname_etc_t", "etc_t"},
+	"/etc/hosts":        {"net_conf_t"},
+	"/etc/localtime":    {"locale_t"},
+	"/etc/machine-id":   {"machineid_t", "etc_t"},
+	// NetworkManager writes its profiles, and osapi its keyfiles, in
+	// system-connections.
+	"/etc/NetworkManager":                    {"NetworkManager_etc_t"},
+	"/etc/NetworkManager/system-connections": {"NetworkManager_etc_rw_t"},
+	"/etc/passwd":                            {"passwd_file_t"},
+	"/etc/pki":                               {"cert_t"},
+	"/etc/resolv.conf":                       {"net_conf_t"},
+	"/etc/selinux":                           {"selinux_config_t"},
+	"/etc/systemd/system":                    {"systemd_unit_file_t"},
+	"/etc/ssh":                               {"sshd_key_t", "etc_t"},
+	"/etc/ssl":                               {"cert_t"},
+	"/etc/timezone":                          {"locale_t", "etc_t"},
+	"/home":                                  {"home_root_t", "user_home_dir_t", "user_home_t"},
+	"/lib":                                   {"lib_t"},
+	"/opt":                                   {"usr_t"},
 	// The /proc/<pid> of each process has the domain of the process.
 	"/proc":        {"proc_t", "domain"},
 	"/proc/1":      {"init_t"},
@@ -231,8 +235,9 @@ func fromExtension(
 var socketPeers = map[string][]string{
 	// The root broker. systemd makes its socket with the domain of the
 	// broker, or with its own when it cannot find that domain.
-	"/run/osapi": {"init_t", "unconfined_service_t"},
-	"/run/dbus":  {"system_dbusd_t"},
+	"/run/osapi":       {"init_t", "unconfined_service_t"},
+	"/run/dbus":        {"system_dbusd_t"},
+	"/run/docker.sock": {"container_runtime_t"},
 	// systemd serves the users that it makes from PID 1, which was kernel_t
 	// when it made the socket, and systemd-userdbd and systemd-homed serve
 	// the others.
@@ -527,10 +532,14 @@ func selinuxRules(
 			blocks = appendNew(blocks, fmt.Sprintf("(allow osapi_agent_t self (%s (%s)))",
 				class, strings.ToLower(strings.TrimPrefix(r.Target, "CAP_"))))
 			// CAP_KILL is a signal of each process, which SELinux checks on
-			// the domain of the process.
+			// the domain of the process, and a read of its /proc/<pid>, which
+			// has that domain: a step reads the process that it signals.
 			if r.Target == "CAP_KILL" {
 				blocks = appendNew(blocks,
-					"(allow osapi_agent_t domain (process (signal signull sigkill sigstop)))")
+					"(allow osapi_agent_t domain (process (signal signull sigkill sigstop)))",
+					"(allow osapi_agent_t domain (dir (getattr open read search)))",
+					"(allow osapi_agent_t domain (file (getattr open read)))",
+					"(allow osapi_agent_t domain (lnk_file (getattr read)))")
 			}
 			wrote = append(wrote, r)
 

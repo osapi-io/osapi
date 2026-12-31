@@ -24,7 +24,9 @@ import (
 	"context"
 	"flag"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -341,6 +343,10 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 				},
 				{Access: securitypolicy.Process, Target: "setcap", From: "program ip"},
 				{
+					Access: securitypolicy.Process, Target: "setpgid",
+					From: "the process group of each program of step net destroy",
+				},
+				{
 					Access: securitypolicy.Read, Target: "*",
 					From: "step net destroy, which reads each file that its unit shows it",
 				},
@@ -350,6 +356,30 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 					Access: securitypolicy.Write, Target: "/tmp",
 					From: "the private /tmp of the unit of step net destroy",
 				},
+			},
+		},
+		{
+			name: "when the step writes a path, it writes the temporary file beside it, " +
+				"and a tree has its own",
+			unit: securitypolicy.Unit{
+				Owner: "net", Step: "write", Writes: []string{"/etc/net/*.conf", "/etc/net/d/**"},
+			},
+			want: []securitypolicy.Rule{
+				rule(securitypolicy.Network, "netlink",
+					"the sockets of the unit of step net write"),
+				rule(securitypolicy.Network, "unix", "the sockets of the unit of step net write"),
+				rule(securitypolicy.Read, "*",
+					"step net write, which reads each file that its unit shows it"),
+				rule(securitypolicy.Run, "osapi", "step net write"),
+				rule(securitypolicy.Write, "/etc/net/*.conf", "step net write"),
+				rule(securitypolicy.Write, "/etc/net/*.conf.osapi-*",
+					"the temporary file beside /etc/net/*.conf of step net write"),
+				rule(securitypolicy.Write, "/etc/net/d/**", "step net write"),
+				rule(
+					securitypolicy.Write,
+					"/tmp",
+					"the private /tmp of the unit of step net write",
+				),
 			},
 		},
 	}
@@ -462,9 +492,13 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
 		Kind: securitypolicy.Broad,
 	}
+	hostnameSet := securitypolicy.Unit{
+		Confinement: behavior.StepConfinementOf("hostname", "set"), Owner: "hostname",
+		Step: "set", Runs: []string{"hostnamectl"},
+	}
 	builtIn, err := securitypolicy.Units(behavior.All(), securitypolicy.AppArmorFamilies)
 	s.Require().NoError(err)
-	var fileWrite, plan, compare securitypolicy.Unit
+	var fileWrite, plan, compare, containers, locked securitypolicy.Unit
 	for _, u := range builtIn {
 		switch u.Profile {
 		case "osapi-step-file-write":
@@ -473,6 +507,10 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			plan = u
 		case "osapi-step-install-compare":
 			compare = u
+		case "osapi-step-docker-containers":
+			containers = u
+		case "osapi-step-user-locked":
+			locked = u
 		}
 	}
 	rule := func(a securitypolicy.Access, target string) securitypolicy.Rule {
@@ -545,6 +583,43 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				"(optional osapi_call_svc_systemctl_write_var_t_file (allow " +
 					"osapi_call_svc_systemctl_t var_t (file (getattr open read write append create " +
 					"unlink rename link setattr lock map))))",
+			},
+		},
+		{
+			name: "SELinux: a write of a keyfile of NetworkManager is a write of the type of " +
+				"system-connections",
+			render: securitypolicy.SELinuxUnit, unit: svc,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Write,
+				"/etc/NetworkManager/system-connections/osapi-*.nmconnection.osapi-*")},
+			want: []string{
+				"(optional osapi_call_svc_systemctl_write_NetworkManager_etc_rw_t_dir (allow " +
+					"osapi_call_svc_systemctl_t NetworkManager_etc_rw_t (dir (getattr open read " +
+					"search write add_name remove_name create rmdir setattr rename))))",
+			},
+			wantNot: []string{
+				"(optional osapi_call_svc_systemctl_write_etc_t_dir (allow " +
+					"osapi_call_svc_systemctl_t etc_t (dir (getattr open read " +
+					"search write add_name remove_name create rmdir setattr rename))))",
+			},
+		},
+		{
+			name: "SELinux: a step that runs a program sets the process group of the " +
+				"program, as the exec of osapi does",
+			render: securitypolicy.SELinuxUnit, unit: hostnameSet,
+			rules: securitypolicy.UnitModel(hostnameSet, streams),
+			want: []string{
+				"(allow osapi_step_hostname_set_t self (process (setpgid)))",
+			},
+		},
+		{
+			name: "SELinux: CAP_KILL also reads the /proc/<pid> of each process, as the " +
+				"signal step reads the process that it signals",
+			render: securitypolicy.SELinuxUnit, unit: svc,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Capability, "CAP_KILL")},
+			want: []string{
+				"(allow osapi_call_svc_systemctl_t domain (dir (getattr open read search)))",
+				"(allow osapi_call_svc_systemctl_t domain (file (getattr open read)))",
+				"(allow osapi_call_svc_systemctl_t domain (lnk_file (getattr read)))",
 			},
 		},
 		{
@@ -751,6 +826,33 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			},
 		},
 		{
+			name: "AppArmor: a broad profile connects to each socket in /run, as the plan of " +
+				"install connects to the private socket of systemd",
+			render: securitypolicy.AppArmorUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want:  []string{"  /run/** w,"},
+		},
+		{
+			name: "AppArmor: docker as root connects to the socket of dockerd, as the step " +
+				"containers of docker does",
+			render: securitypolicy.AppArmorUnit, unit: containers,
+			rules: securitypolicy.UnitModel(containers, streams),
+			want: []string{
+				"  /{,usr/,usr/local/}{,s}bin/docker ix,",
+				"  /run/docker.sock{,/**} rw,",
+			},
+		},
+		{
+			name: "AppArmor: the step locked of user runs id, with which the users collector " +
+				"of gohai names the current user",
+			render: securitypolicy.AppArmorUnit, unit: locked,
+			rules: securitypolicy.UnitModel(locked, streams),
+			want: []string{
+				"  /{,usr/,usr/local/}{,s}bin/id ix,",
+				"  /usr/lib/cargo/bin/coreutils/id ix,",
+			},
+		},
+		{
 			name: "AppArmor: the profile of compare of install is narrow, runs no program, and " +
 				"denies only a write of the files of the trust",
 			render: securitypolicy.AppArmorUnit, unit: compare,
@@ -758,7 +860,7 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			want: []string{
 				"# step install compare: narrow, reads the trust",
 				"profile osapi-step-install-compare flags=(attach_disconnected) {",
-				"  /** r,",
+				"  /{,**} r,",
 				"  capability dac_read_search,",
 				"  deny /var/lib/osapi/agent/pki{,/**} wl,",
 				"  deny /var/lib/osapi/signer{,/**} wl,",
@@ -798,7 +900,7 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				rule(securitypolicy.Capability, "CAP_NET_ADMIN"),
 				rule(securitypolicy.Manage, "systemd"),
 			},
-			want: []string{"  /** r,", "  /run/chrony/*{,/**} rwk,", "  capability net_admin,"},
+			want: []string{"  /{,**} r,", "  /run/chrony/*{,/**} rwk,", "  capability net_admin,"},
 		},
 		{
 			name:   "AppArmor: a write with a character of the syntax of a profile",
@@ -826,17 +928,122 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 	}
 }
 
+// apparmorAllows reports whether the rules of a profile let perm on p, as
+// AppArmor matches a path: a directory ends with /, a * or a ** that follows
+// a / matches one character or more, and a deny rule wins.
+func apparmorAllows(
+	lines []string,
+	p string,
+	perm string,
+) bool {
+	allowed := false
+	for _, l := range lines {
+		l, deny := strings.CutPrefix(strings.TrimSpace(l), "deny ")
+		glob, perms, ok := strings.Cut(strings.TrimSuffix(l, ","), " ")
+		if !ok || !strings.Contains(perms, perm) ||
+			!strings.HasPrefix(glob, "/") && !strings.HasPrefix(glob, "@{") {
+			continue
+		}
+		var re strings.Builder
+		for i := 0; i < len(glob); i++ {
+			switch c := glob[i]; {
+			case strings.HasPrefix(glob[i:], "@{PROC}"):
+				re.WriteString("/proc/")
+				i += len("@{PROC}") - 1
+			case strings.HasPrefix(glob[i:], "@{pid}"):
+				re.WriteString("[0-9]+")
+				i += len("@{pid}") - 1
+			case c == '*':
+				if strings.HasSuffix(re.String(), "/") {
+					re.WriteString("[^/]")
+				}
+				if strings.HasPrefix(glob[i:], "**") {
+					re.WriteString(".*")
+					i++
+				} else {
+					re.WriteString("[^/]*")
+				}
+			case c == '?':
+				re.WriteString("[^/]")
+			case c == '{':
+				re.WriteString("(?:")
+			case c == '}':
+				re.WriteString(")")
+			case c == ',':
+				re.WriteString("|")
+			default:
+				re.WriteString(regexp.QuoteMeta(string(c)))
+			}
+		}
+		if regexp.MustCompile("^" + re.String() + "$").MatchString(p) {
+			if deny {
+				return false
+			}
+			allowed = true
+		}
+	}
+
+	return allowed
+}
+
 // TestBuiltInUnits: each renderer writes each rule of the model of each unit
 // of a built-in call, so the two policies cannot let a unit do different
-// things.
+// things, and each profile of a step lets it do what its filesystem does.
 func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
+	// walks checks that the profile of each step that is not of the trust
+	// lets the walk of its filesystem open each directory from / to the
+	// directory of each path that the step writes, as the walk of MkdirAll
+	// does before it makes one, and write the path and the temporary file
+	// of atomicfile beside it.
+	walks := func(u securitypolicy.Unit, lines []string) {
+		if u.Step == "" || u.Kind == securitypolicy.Trust {
+			return
+		}
+		var refused []string
+		for _, w := range u.Writes {
+			if w == securitypolicy.AnyPath {
+				continue
+			}
+			p := strings.NewReplacer("*", "x", "?", "x").Replace(w)
+			for d := path.Dir(p); ; d = path.Dir(d) {
+				if dir := strings.TrimSuffix(d, "/") + "/"; !apparmorAllows(lines, dir, "r") {
+					refused = append(refused, u.Profile+" opens "+dir)
+				}
+				if d == "/" {
+					break
+				}
+			}
+			for _, f := range []string{p, p + ".osapi-1-1-0123456789abcdef"} {
+				if !apparmorAllows(lines, f, "w") {
+					refused = append(refused, u.Profile+" writes "+f)
+				}
+			}
+		}
+		s.Empty(refused)
+	}
 	tests := []struct {
-		name      string
-		platforms []behavior.PlatformName
-		render    func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
+		name         string
+		platforms    []behavior.PlatformName
+		render       func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
+		validateFunc func(securitypolicy.Unit, []string)
 	}{
-		{"the SELinux domains", securitypolicy.SELinuxPlatforms, securitypolicy.SELinuxUnit},
-		{"the AppArmor profiles", securitypolicy.AppArmorFamilies, securitypolicy.AppArmorUnit},
+		{
+			name:      "the SELinux domains",
+			platforms: securitypolicy.SELinuxPlatforms,
+			render:    securitypolicy.SELinuxUnit,
+		},
+		{
+			name:      "the AppArmor profiles",
+			platforms: securitypolicy.AppArmorFamilies,
+			render:    securitypolicy.AppArmorUnit,
+		},
+		{
+			name: "each AppArmor profile of a step opens each directory from / to each " +
+				"directory that the step makes, and writes its files there",
+			platforms:    securitypolicy.AppArmorFamilies,
+			render:       securitypolicy.AppArmorUnit,
+			validateFunc: walks,
+		},
 	}
 
 	for _, tc := range tests {
@@ -846,9 +1053,12 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 			s.NotEmpty(units)
 			for _, u := range units {
 				model := securitypolicy.UnitModel(u, streams)
-				_, wrote, err := tc.render(u, model, streams)
+				lines, wrote, err := tc.render(u, model, streams)
 				s.Require().NoError(err)
 				s.Equal(model, wrote)
+				if tc.validateFunc != nil {
+					tc.validateFunc(u, lines)
+				}
 			}
 		})
 	}

@@ -261,7 +261,10 @@ func auditSinkScenarios() []scenario {
 							want: "audit-sink-int-down",
 						},
 						{path: "items[name=int-filter].delivered_at", op: "nonempty"},
-						{path: "items[name=int-filter].backlog", op: "==", want: "0"},
+						// The filter acks each entry that it leaves out. The
+						// signer writes the entry of the token of this check just
+						// before the read, so that one can be on its way.
+						{path: "items[name=int-filter].backlog", op: "<=", want: "1"},
 						{path: "total_items", op: "==", want: "5"},
 					},
 					wait:  time.Minute,

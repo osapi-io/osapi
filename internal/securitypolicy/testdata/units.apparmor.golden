@@ -11,6 +11,7 @@ profile osapi-call-svc-docker flags=(attach_disconnected) {
   signal,
   unix,
   /{,**} mrlkix,
+  /run/** w,
   /run/osapi/privileged{,/**} w,
   /tmp{,/**} w,
   deny /var/lib/osapi/agent/pki{,/**} rwlk,
@@ -24,10 +25,10 @@ profile osapi-call-acme.sync-rsync flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-acme.sync-rsync//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /srv/backup/*{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/rsync ix,
   capability chown,
   capability mac_admin,
@@ -45,10 +46,10 @@ profile osapi-call-clock-hwclock flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-clock-hwclock//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/hwclock ix,
   @{PROC}/sys{,/**} rwk,
   capability sys_time,
@@ -66,9 +67,9 @@ profile osapi-call-link-ip flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-link-ip//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/ip ix,
   capability net_admin,
   network netlink raw,
@@ -85,11 +86,11 @@ profile osapi-call-svc-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-svc-systemctl//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /run/systemd/private{,/**} rw,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/systemctl ix,
   dbus send bus=system peer=(name=org.freedesktop.systemd1),
   include <abstractions/dbus-strict>
@@ -107,9 +108,9 @@ profile osapi-step-install-compare flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-install-compare//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,
@@ -137,6 +138,7 @@ profile osapi-step-install-plan flags=(attach_disconnected) {
   signal,
   unix,
   /{,**} mrlkix,
+  /run/** w,
   /run/osapi/privileged{,/**} w,
   /tmp{,/**} w,
   deny /var/lib/osapi/agent/pki{,/**} rwlk,
@@ -150,10 +152,10 @@ profile osapi-step-net-destroy flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-net-destroy//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   dbus send bus=system peer=(name=org.freedesktop.NetworkManager),
   include <abstractions/dbus-strict>
@@ -171,9 +173,9 @@ profile osapi-step-net-signal flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-net-signal//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability kill,
   network netlink raw,
@@ -199,6 +201,7 @@ profile osapi-step-net-write flags=(attach_disconnected) {
   unix,
   /{,**} mrlkix,
   /etc/net{,/**} w,
+  /run/** w,
   /run/osapi/privileged{,/**} w,
   /tmp{,/**} w,
   deny /var/lib/osapi/agent/pki{,/**} rwlk,
