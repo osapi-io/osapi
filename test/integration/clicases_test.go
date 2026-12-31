@@ -256,9 +256,9 @@ const (
 	skipApproval = "reads or decides on an entry of the approval list, which only a sign of a " +
 		"build with the module of an extension writes: the example names a request that the " +
 		"suite does not have"
-	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
-		"a host that has only an agent has: the spec of the suite's own server has one host, " +
-		"with each role"
+	skipRollout = "names the gate 7-2 or the revision 7 of a rollout of the Cluster spec: the spec " +
+		"of the suite's own server has no rollout, and a decision on the rollout of a deployment " +
+		"changes its hosts"
 	skipDeadLetter = "reads a dead letter by its sequence, which only a job that NATS gives up " +
 		"on makes: the examples of the suite make none"
 	skipClusterStatus = "its --watch waits for each host of the Cluster spec, and the Cluster " +
@@ -266,8 +266,13 @@ const (
 )
 
 // rolloutScenario is the scenario of a spec with no rollout, whose steps
-// refuse each decision and read the status.
-const rolloutScenario = "a spec with no rollout has no gate to decide and nothing to resume"
+// refuse each decision and read the status, and gatedScenario the scenario
+// that denies, resumes and approves the gate of a spec with a host that has
+// only an agent.
+const (
+	rolloutScenario = "a spec with no rollout has no gate to decide and nothing to resume"
+	gatedScenario   = "a gate of a rollout with a host that has only an agent is decided"
+)
 
 // The checks that run a skipped command in place of the suite.
 var (
@@ -321,12 +326,14 @@ var (
 	statusTests = []by{
 		inScenario(rolloutScenario), goTests("internal/cli/commands/cluster", "TestStatus"),
 	}
-	// rolloutTests run the decisions through the routes and the handlers, and
-	// the gates, the batches and the budget in the Cluster reconciler, and the
-	// rollout scenario refuses each decision.
+	// rolloutTests deny, resume and approve the gate of a fixture's rollout,
+	// refuse each decision with no rollout, run the decisions through the
+	// routes and the handlers, and the gates, the batches and the budget in
+	// the Cluster reconciler.
 	rolloutTests = []by{
+		inScenario(gatedScenario), inScenario(rolloutScenario),
 		goTests("internal/controller/endpoints/cluster", "TestRoutes", "TestDecide", "TestResume"),
-		goTests("internal/reconcilers/cluster", "TestReconcile"), inScenario(rolloutScenario),
+		goTests("internal/reconcilers/cluster", "TestReconcile"),
 	}
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = []by{recipes("behavior-scaffold-check", "endpoint-scaffold-check",
