@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 )
@@ -224,3 +225,44 @@ var sampleReset = ResetOutput{
 		},
 	},
 }
+
+// The migration of the samples, and its module.
+const (
+	sampleMigration = "move-audit-log"
+	sampleModule    = "github.com/osapi-io/osapi"
+)
+
+// sampleMoved is a migration that ran on a host.
+var sampleMoved = install.Migration{
+	Number: 5, Name: sampleMigration, Module: sampleModule,
+	Doc: "Move the audit log of the controller to its own directory", State: "ran",
+	Stops: []string{"osapi-controller"}, Time: "2026-12-30T10:00:00Z", Build: "v0.7.0",
+}
+
+// samplePending is the migration of sampleMoved on a host that did not run
+// it yet.
+var samplePending = install.Migration{
+	Number: 5, Name: sampleMigration, Module: sampleModule,
+	Doc: "Move the audit log of the controller to its own directory", State: "pending",
+	Stops: []string{"osapi-controller"}, Why: "the install did not run it yet",
+	Changes: []string{"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"},
+}
+
+// sampleMigrationStatus is the state of the migration on two hosts.
+var sampleMigrationStatus = MigrationStatusOutput{Hosts: []MigrationHost{
+	{Address: sampleController, Migrations: []install.Migration{sampleMoved}},
+	{Address: sampleAgent, Migrations: []install.Migration{
+		{
+			Number: 5, Name: sampleMigration, Module: sampleModule,
+			Doc: samplePending.Doc, State: "pending", Stops: samplePending.Stops,
+			Why: "the install did not run it yet",
+		},
+	}},
+}}
+
+// sampleMigrationGet is what the migration changes on the host where it is
+// pending.
+var sampleMigrationGet = MigrationGetOutput{Name: sampleMigration, Hosts: []MigrationHost{
+	{Address: sampleController, Migrations: []install.Migration{}},
+	{Address: sampleAgent, Migrations: []install.Migration{samplePending}},
+}}

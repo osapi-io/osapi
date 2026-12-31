@@ -111,8 +111,19 @@ func (p served) Install(
 		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
 	}
 	si.Later = p.h.Root != nil
+	r, err := behavior.Escalate[Result](ctx, p.h, name, stepInstall, si)
+	if err != nil || !r.Replaced {
+		return r, err
+	}
+	// The broker of the old build put the binary in place: the broker of the
+	// new build, which the next connection starts, runs the install with the
+	// migrations of its build.
+	si.SHA256 = ""
+	next, err := behavior.Escalate[Result](ctx, p.h, name, stepInstall, si)
+	next.Steps = append(r.Steps, next.Steps...)
+	next.Changed = true
 
-	return behavior.Escalate[Result](ctx, p.h, name, stepInstall, si)
+	return next, err
 }
 
 // direct is the chain in this process, on the filesystem that the step s of

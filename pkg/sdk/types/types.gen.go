@@ -99,7 +99,7 @@ func (LabelOwner) Doc() string {
 
 // Doc is what LocalAction is, from its doc comment.
 func (LocalAction) Doc() string {
-	return "LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local."
+	return "LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran."
 }
 
 // Doc is what Lock is, from its doc comment.

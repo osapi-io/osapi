@@ -69,6 +69,7 @@ func installDeps() installcmd.Deps {
 		Hostname:  os.Hostname,
 		Audit:     installAudit,
 		ReadFile:  appFs.ReadFile,
+		FS:        appFs,
 		BuildInfo: buildinfo.Read,
 		Release:   verifyThisRelease,
 	}

@@ -137,8 +137,26 @@ type Limit struct {
 
 // Result is what the install did, or would do.
 type Result struct {
-	Changed   bool     `json:"changed"             doc:"Whether a step changed the host, or would change it in a read"`
-	Steps     []Step   `json:"steps"               doc:"Each step, in order"`
-	Restarted []string `json:"restarted,omitempty" doc:"The services that the install started again"`
-	Limits    []Limit  `json:"limits,omitempty"    doc:"Each resource directive of the units that the install wrote, as systemctl show read it back after the restart"`
+	Changed    bool        `json:"changed"              doc:"Whether a step changed the host, or would change it in a read"`
+	Steps      []Step      `json:"steps"                doc:"Each step, in order"`
+	Restarted  []string    `json:"restarted,omitempty"  doc:"The services that the install started again"`
+	Limits     []Limit     `json:"limits,omitempty"     doc:"Each resource directive of the units that the install wrote, as systemctl show read it back after the restart"`
+	Replaced   bool        `json:"replaced,omitempty"   doc:"Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install"`
+	Migrations []Migration `json:"migrations,omitempty" doc:"Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed"`
+}
+
+// Migration is one migration of the build on the host, with its state, as
+// the install ran it or would run it (ADR 0068).
+type Migration struct {
+	_       struct{} `schema:"InstallMigration"`
+	Number  int      `                          json:"number"            doc:"The order of the migration in its module"`
+	Name    string   `                          json:"name"              doc:"The name of the migration, such as move-audit-log, or acme.move-store of an extension"`
+	Module  string   `                          json:"module"            doc:"The Go module of the migration: osapi, or the module of an extension"`
+	Doc     string   `                          json:"doc"               doc:"What the migration does"`
+	Stops   []string `                          json:"stops,omitempty"   doc:"The units whose state the migration moves: a unit does not start while the migration is pending"`
+	State   string   `                          json:"state"             doc:"ran, pending or failed"`
+	Time    string   `                          json:"time,omitempty"    doc:"When the run of the ledger ran it, or failed, in RFC 3339"`
+	Build   string   `                          json:"build,omitempty"   doc:"The version of the build that ran it, or failed"`
+	Why     string   `                          json:"why,omitempty"     doc:"Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it"`
+	Changes []string `                          json:"changes,omitempty" doc:"What a pending migration would change on the host, from its plan, or what the run changed, each as path: what"`
 }

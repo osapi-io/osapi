@@ -79,12 +79,6 @@ func (s *CommandsTestSuite) TestAttach() {
 			},
 		},
 		{
-			name: "when the signer unit adopts the keys, controller signer adopt is in the tree",
-			validateFunc: func() {
-				s.inTree("controller signer adopt")
-			},
-		},
-		{
 			name: "when the agent runs privileged, agent privileged serve and run are in the tree",
 			validateFunc: func() {
 				s.inTree("agent privileged serve")

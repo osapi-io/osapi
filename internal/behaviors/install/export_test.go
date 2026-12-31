@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // Providers are the providers that the install calls, for a test.
@@ -222,3 +223,19 @@ func NATSUnit(
 
 // ValidRemoteFiles is the rule nats_files, for a test.
 var ValidRemoteFiles = validRemoteFiles
+
+// SetMigrations replaces the migrations of the build with ms, and the
+// version of the build with v0.4.0, and gives the restore.
+func SetMigrations(
+	ms []*migration.Migration,
+) func() {
+	oldMigrations, oldBuild := migrations, buildVersion
+	migrations = func() []*migration.Migration { return ms }
+	buildVersion = func() string { return "v0.4.0" }
+
+	return func() { migrations, buildVersion = oldMigrations, oldBuild }
+}
+
+// BuildVersion is the version of the build that runs, as a row of the
+// ledger names it.
+var BuildVersion = buildVersion

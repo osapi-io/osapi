@@ -419,7 +419,6 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 		args         []string
 		needs        []string
 		partOf       string
-		prepare      []string
 		sandbox      []string
 		limits       []string
 		validateFunc func(string)
@@ -452,15 +451,6 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			validateFunc: func(got string) {
 				s.Contains(got, "Wants=network-online.target\nWants=osapi-privileged.socket\n"+
 					"After=osapi-privileged.socket\n\n[Service]")
-			},
-		},
-		{
-			name:    "when the service prepares, root runs the program before each start",
-			args:    []string{"/usr/local/bin/osapi", "start"},
-			prepare: []string{"/usr/local/bin/osapi", "-f", "/etc/my osapi.yaml", "adopt"},
-			validateFunc: func(got string) {
-				s.Contains(got, "[Service]\nExecStartPre=+/usr/local/bin/osapi -f "+
-					`"/etc/my osapi.yaml" adopt`+"\nExecStart=/usr/local/bin/osapi start\n")
 			},
 		},
 		{
@@ -507,7 +497,6 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			service.Args = tt.args
 			service.Needs = tt.needs
 			service.PartOf = tt.partOf
-			service.Prepare = tt.prepare
 			service.Sandbox = tt.sandbox
 			service.Limits = tt.limits
 

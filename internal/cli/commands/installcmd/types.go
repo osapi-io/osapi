@@ -55,8 +55,11 @@ type InstallOutput struct {
 	// Limits are the resource limits of the units, as the install read them
 	// back after the restart.
 	Limits []install.Limit `json:"limits"`
-	UI     string          `json:"ui,omitempty"   label:"UI"`
-	Next   string          `json:"next,omitempty"`
+	// Migrations are the migrations of the build on this host: what each
+	// pending one would change with --dry-run, and what each run did.
+	Migrations []install.Migration `json:"migrations"     none:"none"`
+	UI         string              `json:"ui,omitempty"               label:"UI"`
+	Next       string              `json:"next,omitempty"`
 }
 
 // UninstallInput is whether to remove the configs and the state too.

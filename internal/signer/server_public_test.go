@@ -743,27 +743,3 @@ func (stuckConn) SetDeadline(
 }
 
 func (stuckConn) Close() error { return nil }
-
-// failingAt is fs, where the call fn fails from its nth call on.
-func failingAt(
-	fs avfs.VFS,
-	fn avfs.FnVFS,
-	nth int,
-) avfs.VFS {
-	vfs := failfs.New(fs)
-	calls := 0
-	//nolint:errcheck // SetFailFunc always returns nil
-	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
-		if got != fn {
-			return nil
-		}
-		calls++
-		if calls >= nth {
-			return errors.New("injected")
-		}
-
-		return nil
-	})
-
-	return vfs
-}

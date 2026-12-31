@@ -53,6 +53,12 @@ import (
 // with -n so that it never asks for a password.
 const sudoProgram = "sudo"
 
+// sha256sum is the program that sums a binary on a host.
+const sha256sum = "sha256sum"
+
+// flagNATSURL is the flag of osapi install that names the URL of NATS.
+const flagNATSURL = "--nats-url"
+
 // tracerName names the spans of the cluster commands.
 const tracerName = "osapi-cluster"
 
@@ -129,11 +135,19 @@ func Apply(
 	if err != nil {
 		return ApplyOutput{}, err
 	}
+	if in.DryRun {
+		return dryRun(ctx, d, f, in, stored)
+	}
 	// The entry of the run, with its result, goes to the controller that
-	// answered, or waits for the next run.
+	// answered, or waits for the next run, with the entry of each migration
+	// that the install of a host ran.
 	var c *client.Client
+	var st *store
 	defer func() {
 		record(ctx, d, types.LocalActionClusterApply, filepath.Dir(path), f, err)
+		if st != nil {
+			recordMigrations(ctx, d, filepath.Dir(path), st.migrated)
+		}
 		send(ctx, d, cmp.Or(c, stored), filepath.Dir(path), f.URL)
 	}()
 	key, via, err := keys(d, f.SSH)
@@ -164,7 +178,7 @@ func Apply(
 		return out, err
 	}
 	live.Start(phaseInstall, len(order))
-	st := newStore(d, f)
+	st = newStore(d, f)
 	st.unsigned = in.AllowUnsigned
 	if !in.AllowUnsigned {
 		st.pre = stored
@@ -546,7 +560,7 @@ func apply(
 		if args, again, dropped, err = credentials(ctx, f, h, sh, RoleController); err != nil {
 			return "", err
 		}
-		args = append(args, "--controller", "--url", f.URL, "--nats-url", f.natsURL(),
+		args = append(args, "--controller", "--url", f.URL, flagNATSURL, f.natsURL(),
 			"--nats-auth", "-")
 		stdin = auth
 	case controller == nil:
@@ -572,7 +586,8 @@ func apply(
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
 	args = append(args, st.unsignedArgs()...)
-	installed, err := runInstall(ctx, sh, h.Address, args, stdin, again)
+	installed, ran, err := runInstall(ctx, sh, h.Address, args, stdin, again)
+	st.ran(h.Address, ran)
 	switch {
 	case err != nil:
 		return "", err
@@ -610,7 +625,7 @@ func tracingArgs(
 // starts each unit of again again, so that its process loads the TLS files of
 // the host.
 // It gives whether the install changed the host: its configs, its units or the
-// binary that a component runs.
+// binary that a component runs, and the migrations that the install ran.
 func runInstall(
 	ctx context.Context,
 	sh Shell,
@@ -618,26 +633,27 @@ func runInstall(
 	args []string,
 	stdin []byte,
 	again []string,
-) (bool, error) {
+) (bool, []install.Migration, error) {
 	res, err := run(ctx, sh, host,
 		append([]string{sudoProgram, "-n", binary, "install", "--json"}, args...), stdin)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	var out struct {
-		Changed *bool `json:"changed"`
+		Changed    *bool               `json:"changed"`
+		Migrations []install.Migration `json:"migrations"`
 	}
 	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Changed == nil {
-		return false, fmt.Errorf("on %s, the result of the install: %w", host, errOutput)
+		return false, nil, fmt.Errorf("on %s, the result of the install: %w", host, errOutput)
 	}
 	for _, unit := range again {
 		if _, err := run(ctx, sh, host,
 			[]string{sudoProgram, "-n", "systemctl", "try-restart", unit}, nil); err != nil {
-			return false, err
+			return false, out.Migrations, err
 		}
 	}
 
-	return *out.Changed, nil
+	return *out.Changed, out.Migrations, nil
 }
 
 // put copies osapi of this build to h, through sh, when the binary of the
@@ -662,7 +678,7 @@ func put(
 	if err != nil {
 		return false, err
 	}
-	res, err := try(ctx, sh, host, []string{"sha256sum", binary}, nil)
+	res, err := try(ctx, sh, host, []string{sha256sum, binary}, nil)
 	if err != nil {
 		return false, err
 	}
@@ -778,8 +794,10 @@ type store struct {
 	// pre is the controller that answered at the start of the run, which
 	// signs a binary before its copy, and signatures are the signatures of
 	// the run, by platform.
-	unsigned   bool
-	pre        *client.Client
+	unsigned bool
+	pre      *client.Client
+	// migrated are the migrations that the install of each host ran.
+	migrated   []hostMigrations
 	signatures map[string]types.BuildSignature
 }
 

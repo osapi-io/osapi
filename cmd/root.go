@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/telemetry/tracing"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 var (
@@ -98,14 +99,14 @@ func init() {
 	// Each command runs the PersistentPreRunE of its parents, the root's
 	// first, so a config file that does not load fails each command.
 	cobra.EnableTraverseRunHooks = true
-	rootCmd.PersistentPreRunE = func(*cobra.Command, []string) error {
+	rootCmd.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
 		if err := initConfig(); err != nil {
 			return err
 		}
 		// After the config: its debug sets the level.
 		initLogger()
 
-		return nil
+		return gate(appFs, cmd.CommandPath())
 	}
 	cli.ApplyTheme(rootCmd, displayVersion())
 
@@ -130,6 +131,31 @@ func init() {
 	// The groups attach in the inits of commands.go and the hand-written
 	// parents, which run before this one.
 	command.DescribeRoot(rootCmd)
+}
+
+// gated are the commands that the units of osapi run, by their path, with
+// the unit of each.
+var gated = map[string]string{
+	"osapi nats start":              "osapi-nats",
+	"osapi controller start":        "osapi-controller",
+	"osapi controller signer start": "osapi-signer",
+	"osapi agent start":             "osapi-agent",
+	"osapi agent privileged serve":  "osapi-privileged",
+}
+
+// gate is migration.ErrPending when path is the command of a unit, and a
+// migration of this build that names the unit is pending in the ledger of
+// vfs: no unit runs on a state that its build did not move yet (ADR 0068).
+func gate(
+	vfs avfs.VFS,
+	path string,
+) error {
+	unit, ok := gated[path]
+	if !ok {
+		return nil
+	}
+
+	return migration.Gate(vfs, unit)
 }
 
 // skipConfig reports whether the command being run needs no config file.

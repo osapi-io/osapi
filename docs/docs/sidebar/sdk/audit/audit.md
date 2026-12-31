@@ -283,7 +283,7 @@ The fields of each type are the properties of its schema in the API's spec.
 LocalAction is the action of an entry of a run of osapi cluster, which the run
 keeps on the computer that ran it and gives to POST /api/audit/local.
 
-A `string`, one of `cluster.apply`, `cluster.reset`.
+A `string`, one of `cluster.apply`, `cluster.reset`, `install.migrate`.
 
 ### SinksResponse
 

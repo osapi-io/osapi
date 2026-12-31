@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // sshTimeout bounds the connection to a host and its handshake.
@@ -115,11 +116,12 @@ func clusterDeps() cluster.Deps {
 	file := func() string { return viper.GetString("osapiFile") }
 
 	return cluster.Deps{
-		FS:       appFs,
-		File:     file,
-		Audit:    cluster.Keep(appFs),
-		Hostname: os.Hostname,
-		Home:     home,
+		FS:         appFs,
+		File:       file,
+		Audit:      cluster.Keep(appFs),
+		Hostname:   os.Hostname,
+		Migrations: migration.All,
+		Home:       home,
 		Dial: func(
 			ctx context.Context,
 			address string,

@@ -29,7 +29,7 @@ What the install of the agent would change on a new host, on one host:
 ```ansi
 $ osapi client node install get --target web-01 --components agent
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED  [0m[38;2;10;143;176mLIMITS[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED  [0m[38;2;10;143;176mLIMITS  [0m[38;2;10;143;176mREPLACED  [0m[38;2;10;143;176mMIGRATIONS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      group, user, group, directory, directory, directory, directory, directory, fil…
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -40,7 +40,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node install get --target _all --components agent
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED  [0m[38;2;10;143;176mLIMITS[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED  [0m[38;2;10;143;176mLIMITS  [0m[38;2;10;143;176mREPLACED  [0m[38;2;10;143;176mMIGRATIONS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      group, user, group, directory, directory, directory, directory, directory, fil…
   [1mweb-02[0m    [38;2;103;234;147mok[0m      group, user, group, directory, directory, directory, directory, directory, fil…
 

@@ -14,4 +14,5 @@ export type LocalAction = typeof LocalAction[keyof typeof LocalAction];
 export const LocalAction = {
   clusterapply: 'cluster.apply',
   clusterreset: 'cluster.reset',
+  installmigrate: 'install.migrate',
 } as const;

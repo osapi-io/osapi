@@ -1052,7 +1052,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		wait string
 		// unsigned is a run with --allow-unsigned.
 		unsigned bool
-		edit     func(d *cluster.Deps)
+		// dryRun is a run with --dry-run.
+		dryRun bool
+		edit   func(d *cluster.Deps)
 		// api, when set, sets the configs and the answers of the API.
 		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
@@ -4399,27 +4401,6 @@ telemetry:
 			},
 		},
 		{
-			name: "when the controller has its key where an older install kept it, the key " +
-				"counts: its signer takes it at its next start",
-			file: splitFile,
-			hosts: map[string]*fakeHost{
-				"192.0.2.10": {files: map[string]string{
-					natsAuth + "/operator.nk": "k", natsTrusts: "k",
-				}},
-				"192.0.2.11": {files: map[string]string{
-					"/var/lib/osapi/controller/pki/controller.skey": "k",
-				}},
-				"192.0.2.12": {},
-			},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				// The run goes on past the check of the keys, to a host of
-				// the test that answers no install.
-				s.Require().Error(err)
-				s.NotContains(err.Error(), "its controller is not on")
-				s.NotContains(err.Error(), "has the role controller")
-			},
-		},
-		{
 			name: "when NATS trusts a controller and the host of the controller has no key, it is " +
 				"refused before a change",
 			file: splitFile,
@@ -4493,6 +4474,103 @@ telemetry:
 			},
 		},
 		{
+			name: "when the install of a host runs a migration, the run keeps its entry " +
+				"install.migrate for the controller",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"/usr/local/bin/osapi install --json --url": {Stdout: []byte(`{"changed":true,` +
+					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
+					`"build":"v1.0.0","changes":["/a: move to /b"]}]}`)},
+			}}},
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"action":"install.migrate"`)
+				s.Contains(string(data), `"target":"move-audit-log"`)
+				s.Contains(string(data), "host=192.0.2.10 number=5 module=m build=v1.0.0 changes=1")
+			},
+		},
+		{
+			name: "when the run is a dry run, it plans each host from a copy of this build that " +
+				"only root can write, removes the copy, and changes no host",
+			dryRun: true,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: planned(true)},
+				"192.0.2.11": {answers: planned(false)},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 2)
+				s.Equal(cluster.HostChanges, out.Hosts[0].State)
+				s.Equal([]string{"service create nats"}, out.Hosts[0].Changes)
+				s.Equal("move-audit-log", out.Hosts[0].Migrations[0].Name)
+				s.Equal(cluster.HostUnchanged, out.Hosts[1].State)
+				for addr, h := range hosts {
+					got := strings.Join(h.got, "\n")
+					s.Contains(got, "sudo -n rm -rf /run/osapi-plan", addr)
+					s.Contains(got, "mkdir -m 0700 /run/osapi-plan", addr)
+					s.NotContains(got, "/usr/local/bin/osapi install --json", addr)
+					s.NotContains(got, "/usr/local/bin/osapi.new", addr)
+				}
+				s.Contains(
+					hosts["192.0.2.10"].got,
+					"sudo -n /run/osapi-plan/osapi install --json --dry-run --url https://ops.example.com",
+				)
+				s.Contains(hosts["192.0.2.11"].got,
+					"sudo -n /run/osapi-plan/osapi install --json --dry-run --agent")
+				s.NotContains(s.api.got, "POST audit")
+			},
+		},
+		{
+			name:   "when the copy of a dry run has another SHA-256, it is the error",
+			dryRun: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"sha256sum /run/osapi-plan/osapi": {
+					Stdout: []byte(strings.Repeat("0", 64) + "  x"),
+				},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the copy of this build has the SHA-256 "+
+					strings.Repeat("0", 64))
+			},
+		},
+		{
+			name:   "when a host has another osapi and no key of the fleet signs the build, the dry run refuses it",
+			dryRun: true,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {sum: strings.Repeat("1", 64) + "  /usr/local/bin/osapi"},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the controller of the config of the CLI did not answer")
+				s.NotContains(
+					strings.Join(hosts["192.0.2.10"].got, "\n"),
+					"/run/osapi-plan/osapi install",
+				)
+			},
+		},
+		{
+			name:     "when the dry run of a host fails, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: map[string]sshexec.Result{
+					"sha256sum /run/osapi-plan/osapi": {
+						Stdout: []byte(sha256Hex("osapi binary") + "  x"),
+					},
+					"/run/osapi-plan/osapi install": {Stdout: []byte("not json")},
+				},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the plan of the install")
+			},
+		},
+		{
 			name: "when the tracer does not start, it is the error",
 			edit: func(d *cluster.Deps) {
 				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
@@ -4525,7 +4603,7 @@ telemetry:
 				in.File = ""
 			}
 			in.Wait, in.WaitTimeout = tc.wait != "", tc.wait
-			in.AllowUnsigned = tc.unsigned
+			in.AllowUnsigned, in.DryRun = tc.unsigned, tc.dryRun
 			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
 		})
@@ -5032,5 +5110,25 @@ func (s *MethodsPublicTestSuite) TestQuote() {
 			}
 			s.FileExists(keep)
 		})
+	}
+}
+
+// planned are the answers of a host to the dry run of a copy of this build:
+// its SHA-256, and a plan that changes the host when changed, with a
+// pending migration.
+func planned(
+	changed bool,
+) map[string]sshexec.Result {
+	plan := `{"changed":false,"steps":[],"migrations":[]}`
+	if changed {
+		plan = `{"changed":true,"steps":[{"behavior":"service","method":"create","item":"nats",` +
+			`"changed":true}],"migrations":[{"number":5,"name":"move-audit-log","state":"pending"}]}`
+	}
+
+	return map[string]sshexec.Result{
+		"sha256sum /run/osapi-plan/osapi": {
+			Stdout: []byte(sha256Hex("osapi binary") + "  x"),
+		},
+		"/run/osapi-plan/osapi install --json --": {Stdout: []byte(plan)},
 	}
 }

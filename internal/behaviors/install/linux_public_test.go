@@ -21,6 +21,7 @@
 package install_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"debug/buildinfo"
@@ -41,6 +42,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -71,6 +73,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 const (
@@ -190,6 +193,9 @@ type host struct {
 	// acted, when set, runs at each action on a service, such as
 	// "restart:nats": what the service does then.
 	acted func(action string)
+	// plan is what the install --dry-run of the copy of the binary of an
+	// upgrade prints.
+	plan string
 }
 
 // undeclared is p when no pattern of writes declares it, or empty.
@@ -214,7 +220,9 @@ type calls []string
 type (
 	updateRow struct {
 		name string
-		host host
+		// migrations, when set, are the migrations of the build.
+		migrations []*migration.Migration
+		host       host
 		// readFile, when set, replaces the read of the NATS files.
 		readFile func(context.Context, string, string) ([]byte, error)
 		// retry runs the install a second time, after a first run that
@@ -236,7 +244,9 @@ type (
 	}
 	getRow struct {
 		name string
-		host host
+		// migrations, when set, are the migrations of the build.
+		migrations []*migration.Migration
+		host       host
 		// executable, when set, replaces the path of the binary that runs.
 		executable func() (string, error)
 		// readFile, when set, replaces the read of the NATS files.
@@ -523,6 +533,12 @@ func (s *LinuxPublicTestSuite) provider(
 
 			return "refused", call("systemd-analyze", args[0])
 		})
+	exec.EXPECT().RunReadCmd(gomock.Any(), install.PlanCopy, gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
+			plan := cmp.Or(h.plan, `{"migrations":[]}`)
+
+			return []byte(plan), call("plan", strings.Join(args, " "))
+		})
 	exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
 			return []byte(h.show[args[1]]), call("systemctl.show", args[1])
@@ -616,6 +632,12 @@ func (s *LinuxPublicTestSuite) has(
 }
 
 // natsAuthDirFile makes nats-auth a file, so a read of a file in it fails.
+// oldKey and newKey are the file that the migration of the tests moves.
+const (
+	oldKey = "/var/lib/osapi/old/key"
+	newKey = "/var/lib/osapi/new/key"
+)
+
 const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 
 // natsCopyDirFile does the same for the copy of the controller.
@@ -2893,10 +2915,284 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		},
 	})
 
+	upgradedLater, refusedLater := memfs.New(), memfs.New()
+	tests = append(tests,
+		updateRow{
+			name: "when the agent runs the upgrade, the broker plans a copy of the staged bytes " +
+				"that only root can write, puts the same bytes in place and stops for the new broker",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", fs: upgradedLater, later: true,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Replaced)
+				s.Equal([]install.Step{
+					{Behavior: "file", Method: "update", Item: bin, Changed: true},
+				}, r.Steps)
+				s.has(got, "plan:install --dry-run --json --agent")
+				s.NotContains([]string(*got), "unit.start:agent")
+				data, err := upgradedLater.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi 1.1.0", string(data))
+				_, err = upgradedLater.Stat(install.PlanDir)
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		updateRow{
+			name: "when a pending migration of the staged binary stops the agent, the broker " +
+				"refuses the upgrade before it puts the binary in place",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", fs: refusedLater, later: true,
+				plan: `{"migrations":[{"number":1,"name":"move-agent","state":"pending",` +
+					`"stops":["osapi-agent"]}]}`,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUpgradeStops)
+				s.ErrorContains(err, "move-agent")
+				s.False(r.Replaced)
+				data, err := refusedLater.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi", string(data))
+			},
+		},
+		updateRow{
+			name: "when the plan of the staged binary fails, the broker refuses the upgrade",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", later: true, fail: map[string]error{"plan": errBoom},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "the plan of the binary of the upgrade")
+			},
+		},
+		updateRow{
+			name: "when the plan of the staged binary is not JSON, the broker refuses the upgrade",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", later: true, plan: "not json",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "the plan of the binary of the upgrade")
+			},
+		},
+	)
+
+	// moveKey moves the key of the tests, and stops the controller.
+	moveKey := func(apply migration.Func) *migration.Migration {
+		plan, move := migration.Move(migration.File{From: oldKey, To: newKey, Mode: 0o600})
+		if apply == nil {
+			apply = move
+		}
+
+		return migration.Define(1, "move-key", "v0.4.0", "Move the key", plan, apply,
+			migration.Stops("osapi-controller"))
+	}
+	failing := func(context.Context, migration.Host) ([]migration.Change, error) {
+		return nil, errBoom
+	}
+	migrated, skipped, failed := memfs.New(), memfs.New(), memfs.New()
+	tests = append(tests,
+		updateRow{
+			name: "when a migration is pending, it stops its unit, moves the file, writes the " +
+				"ledger and its span before the services start",
+			migrations: []*migration.Migration{moveKey(nil)},
+			host: host{
+				files: withMap(natsReady, oldKey, "secret-key-bytes"), ping: "0 2147483647",
+				fs:      migrated,
+				changed: map[string]bool{"unit.stop": true, "unit.start": true},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				s.Contains(byName(spans)["install.migrate"],
+					attribute.String(install.AttrMigration, "move-key"))
+				s.Contains(byName(spans)["install.migrate"], attribute.Int(install.AttrNumber, 1))
+				// No span has the content of the file that the migration moved.
+				for _, sp := range spans {
+					for _, a := range sp.Attributes() {
+						s.NotContains(a.Value.String(), "secret-key-bytes", sp.Name())
+					}
+				}
+			},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Less(slices.Index([]string(*got), "unit.stop:controller"),
+					slices.Index([]string(*got), "unit.create:nats"))
+				s.Require().Len(r.Migrations, 1)
+				s.Equal("ran", r.Migrations[0].State)
+				s.Equal("v0.4.0", r.Migrations[0].Build)
+				s.Equal([]string{oldKey + ": move to " + newKey}, r.Migrations[0].Changes)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "install", Method: "migrate", Item: "move-key", Changed: true,
+				})
+				b, err := avfs.ReadFile(migrated, newKey)
+				s.Require().NoError(err)
+				s.Equal("secret-key-bytes", string(b))
+				s.NotContains(fmt.Sprint(r), "secret-key-bytes")
+				l, err := migration.ReadLedger(migrated, migration.LedgerFile)
+				s.Require().NoError(err)
+				s.True(l.Done("move-key"))
+				info, err := migrated.Stat(migration.LedgerFile)
+				s.Require().NoError(err)
+				s.Equal(fs.FileMode(0o644), info.Mode().Perm())
+			},
+		},
+		updateRow{
+			name:       "when the ledger has a migration with the result ok, it does not run it again",
+			migrations: []*migration.Migration{moveKey(failing)},
+			host: host{
+				files: withMap(withMap(natsReady, oldKey, "key"), migration.LedgerFile,
+					`{"rows":[{"name":"move-key","number":1,"result":"ok"}]}`),
+				ping: "0 2147483647", fs: skipped,
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Empty(r.Migrations)
+				s.NotContains([]string(*got), "unit.stop:controller")
+			},
+		},
+		updateRow{
+			name: "when a migration fails, the install stops, the ledger has the error, its unit " +
+				"stays stopped and a unit of a migration that ran starts again",
+			migrations: []*migration.Migration{
+				migration.Define(
+					1,
+					"stop-signer",
+					"v0.4.0",
+					"Stop the signer",
+					func(context.Context, migration.Host) ([]migration.Change, error) { return nil, nil },
+					func(context.Context, migration.Host) ([]migration.Change, error) { return nil, nil },
+					migration.Stops("osapi-signer"),
+				),
+				migration.Define(2, "move-key", "v0.4.0", "Move the key", failing, failing,
+					migration.Stops("osapi-controller")),
+			},
+			host: host{
+				files: natsReady, ping: "0 2147483647", fs: failed,
+				changed: map[string]bool{"unit.stop": true, "unit.start": true},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.ErrorContains(err, "the migration 0002 move-key: boom")
+				s.Equal(
+					[]string{"ran", "failed"},
+					[]string{r.Migrations[0].State, r.Migrations[1].State},
+				)
+				s.Equal("boom", r.Migrations[1].Why)
+				s.has(got, "unit.stop:signer", "unit.stop:controller", "unit.start:signer")
+				s.NotContains([]string(*got), "unit.start:controller")
+				s.NotContains([]string(*got), "unit.create:nats")
+				l, err := migration.ReadLedger(failed, migration.LedgerFile)
+				s.Require().NoError(err)
+				last, _ := l.Last("move-key")
+				s.Equal("boom", last.Result)
+			},
+		},
+		updateRow{
+			name:       "when the ledger does not read, the install stops before it changes a unit",
+			migrations: []*migration.Migration{moveKey(nil)},
+			host: host{
+				files: withMap(natsReady, migration.LedgerFile, "{"), ping: "0 2147483647",
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "read the ledger of the migrations")
+				s.NotContains([]string(*got), "unit.create:nats")
+			},
+		},
+		updateRow{
+			name:       "when a unit of a migration does not stop, the migration fails",
+			migrations: []*migration.Migration{moveKey(nil)},
+			host: host{
+				files: withMap(natsReady, oldKey, "key"), ping: "0 2147483647",
+				fail: map[string]error{"unit.stop": errBoom},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "the migration 0001 move-key: stop osapi-controller")
+				s.Equal("failed", r.Migrations[0].State)
+			},
+		},
+		updateRow{
+			name:       "when the directory of the ledger cannot be made, the migration fails",
+			migrations: []*migration.Migration{moveKey(nil)},
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				fs: failingOn(avfs.FnMkdirAll, filepath.Dir(migration.LedgerFile)),
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "make the directory of the ledger")
+			},
+		},
+		updateRow{
+			name: "when the directory of the plan of the upgrade cannot be made, the broker " +
+				"refuses the upgrade",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", later: true, fs: failingOn(avfs.FnMkdirAll, install.PlanDir),
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "make the directory of the plan of the upgrade")
+			},
+		},
+		updateRow{
+			name: "when the copy of the plan of the upgrade cannot be written, the broker " +
+				"refuses the upgrade",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", later: true, fs: failingOn(avfs.FnOpenFile, install.PlanDir+"/"),
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "copy the binary of the upgrade to plan it")
+			},
+		},
+		updateRow{
+			name: "when the agent runs the install, a pending migration that stops the agent is " +
+				"refused before it changes a file",
+			migrations: []*migration.Migration{
+				migration.Define(1, "move-agent", "v0.4.0", "Move", failing, failing,
+					migration.Stops("osapi-agent")),
+			},
+			host: host{files: natsReady, ping: "0 2147483647", later: true},
+			in:   install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrMigrationThroughAgent)
+				s.Empty(r.Migrations)
+				s.NotContains([]string(*got), "unit.stop:agent")
+			},
+		},
+	)
+
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
 			// Each row sees only what its own install deployed.
 			clear(deployed)
+			if tc.migrations != nil {
+				defer install.SetMigrations(tc.migrations)()
+			}
 			install.SetWaitFor(0)
 			if tc.policy != nil {
 				install.SetPolicyText(tc.policy)
@@ -3795,8 +4091,68 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		})
 	}
-	for _, tc := range append(tests, fails...) {
+	planned := memfs.New()
+	movePlan, moveApply := migration.Move(migration.File{From: oldKey, To: newKey, Mode: 0o600})
+	migrated := []getRow{
+		{
+			name: "when a migration is pending, the plan has what it would change, and changes " +
+				"nothing",
+			migrations: []*migration.Migration{
+				migration.Define(1, "move-key", "v0.4.0", "Move the key", movePlan, moveApply,
+					migration.Stops("osapi-controller")),
+			},
+			host: host{files: withMap(natsReady, oldKey, "key"), ping: "0 2147483647", fs: planned},
+			in:   install.GetInput{Components: all},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Changed)
+				s.Require().Len(r.Migrations, 1)
+				s.Equal(install.Migration{
+					Number: 1, Name: "move-key", Doc: "Move the key",
+					Stops: []string{"osapi-controller"}, State: "pending",
+					Why:     "the install did not run it yet",
+					Changes: []string{oldKey + ": move to " + newKey},
+				}, r.Migrations[0])
+				s.NotContains([]string(*got), "unit.stop:controller")
+				_, err = planned.Stat(newKey)
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the plan of a migration fails, its why is the error",
+			migrations: []*migration.Migration{
+				migration.Define(1, "move-key", "v0.4.0", "Move the key", movePlan, moveApply),
+			},
+			host: host{
+				files: withMap(withMap(natsReady, oldKey, "key"), newKey, "other"),
+				ping:  "0 2147483647",
+			},
+			in: install.GetInput{Components: all},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(r.Migrations, 1)
+				s.Contains(r.Migrations[0].Why, "both files are there with a different content")
+			},
+		},
+		{
+			name: "when the ledger does not read, the plan is an error",
+			migrations: []*migration.Migration{
+				migration.Define(1, "move-key", "v0.4.0", "Move the key", movePlan, moveApply),
+			},
+			host: host{
+				files: withMap(natsReady, migration.LedgerFile, "{"), ping: "0 2147483647",
+			},
+			in: install.GetInput{Components: all},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the ledger of the migrations")
+			},
+		},
+	}
+	for _, tc := range slices.Concat(tests, fails, migrated) {
 		s.Run(tc.name, func() {
+			if tc.migrations != nil {
+				defer install.SetMigrations(tc.migrations)()
+			}
 			if tc.policy != nil {
 				install.SetPolicyText(tc.policy)
 			}
@@ -4297,4 +4653,24 @@ func (s *LinuxPublicTestSuite) TestSums() {
 			tc.validateFunc(install.Sums([]byte(tc.data)))
 		})
 	}
+}
+
+// failingOn is a file system where each call fn of dir, or of a path under
+// dir when dir ends in /, fails.
+func failingOn(
+	fn avfs.FnVFS,
+	dir string,
+) avfs.VFS {
+	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // SetFailFunc always returns nil
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, fp *failfs.FailParam) error {
+		if got == fn && (fp.Path == dir || strings.HasSuffix(dir, "/") &&
+			strings.HasPrefix(fp.Path, dir)) {
+			return errBoom
+		}
+
+		return nil
+	})
+
+	return vfs
 }

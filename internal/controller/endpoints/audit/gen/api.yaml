@@ -311,6 +311,7 @@ components:
       enum:
         - cluster.apply
         - cluster.reset
+        - install.migrate
       type: string
     SinksResponse:
       properties:

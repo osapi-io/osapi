@@ -603,6 +603,8 @@ func (s *StepsTestSuite) TestServedDirect() {
 }
 
 func (s *StepsTestSuite) TestServedInstall() {
+	// escalations is how many steps the agent asked the broker for.
+	var escalations int
 	errBoom := errors.New("boom")
 	in := UpdateInput{
 		Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
@@ -675,10 +677,27 @@ func (s *StepsTestSuite) TestServedInstall() {
 		in     UpdateInput
 		// stepErr is what the broker gives back for a step that failed.
 		stepErr error
+		// replaced is a broker of the old build that puts the binary in place
+		// and stops there, at the first step.
+		replaced bool
 		// platform is the platform of the host, for a chain in this process.
 		platform     behavior.PlatformName
 		validateFunc func(got *UpdateStepInput, fs avfs.VFS, err error)
 	}{
+		{
+			name: "when the broker of the old build puts the binary in place, the agent asks the " +
+				"broker of the new build for the step again, with no binary",
+			objects:  object,
+			builds:   fleet(sig, nil, keys, nil),
+			in:       in,
+			replaced: true,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, escalations)
+				s.Empty(got.SHA256)
+				s.True(got.Later)
+			},
+		},
 		{
 			name: "when osapi install has the files of NATS, the chain runs in this process, and " +
 				"no step gets them",
@@ -1006,13 +1025,18 @@ func (s *StepsTestSuite) TestServedInstall() {
 				fs = tc.fs()
 			}
 			var got *UpdateStepInput
+			escalations = 0
 			esc := mocks.NewMockEscalator(ctrl)
 			esc.EXPECT().Escalate(gomock.Any(), name, stepInstall, gomock.Any()).AnyTimes().
 				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
 					si := in.(UpdateStepInput)
 					got = &si
+					escalations++
 					if tc.stepErr != nil {
 						return nil, tc.stepErr
+					}
+					if tc.replaced && escalations == 1 {
+						return []byte(`{"changed":true,"replaced":true,"steps":[]}`), nil
 					}
 
 					return []byte(`{"changed":true,"steps":[]}`), nil

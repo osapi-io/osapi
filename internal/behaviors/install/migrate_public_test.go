@@ -1,0 +1,84 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+)
+
+type MigratePublicTestSuite struct {
+	suite.Suite
+}
+
+func TestMigratePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(MigratePublicTestSuite))
+}
+
+func (s *MigratePublicTestSuite) TestStops() {
+	tests := []struct {
+		name string
+		in   []install.Migration
+		want []string
+	}{
+		{
+			name: "when a pending migration stops a unit that carries the install, it names it",
+			in: []install.Migration{
+				{Name: "move-agent", State: "pending", Stops: []string{"osapi-agent.service"}},
+				{Name: "move-nats", State: "failed", Stops: []string{"osapi-nats"}},
+				{Name: "move-broker", State: "pending", Stops: []string{"osapi-privileged.socket"}},
+			},
+			want: []string{"move-agent", "move-nats", "move-broker"},
+		},
+		{
+			name: "when the migration ran or stops another unit, it names none",
+			in: []install.Migration{
+				{Name: "move-agent", State: "ran", Stops: []string{"osapi-agent"}},
+				{Name: "move-key", State: "pending", Stops: []string{"osapi-controller"}},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, install.Stops(tt.in))
+		})
+	}
+}
+
+func (s *MigratePublicTestSuite) TestBuildVersion() {
+	tests := []struct {
+		name string
+	}{
+		{name: "when the build has build information, the version is its main module's"},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			// A test binary has build information, with a version such as
+			// (devel), or none on a toolchain that does not stamp one.
+			s.NotPanics(func() { _ = install.BuildVersion() })
+		})
+	}
+}

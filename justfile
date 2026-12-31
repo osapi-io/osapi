@@ -152,11 +152,134 @@ int-run run:
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
 go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check hidden-default-check example-address-check md-link-check prose-check"
-go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
+go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check migration-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
 # and the shared 20000 gave 7 shards of over 3 minutes each.
 go_shard_weight := "13000"
+
+# Write the file of the next migration of osapi, and its test
+#
+# A migration moves a state of a host from where one build keeps it to where
+# the next build keeps it (ADR 0068). The next number is higher than each
+# number of a migration and of a retired migration of
+# internal/behaviors/install/migrations. The release is the minor after the
+# last tag. Write the move, its units and its files in the new file, then run
+# go test ./internal/behaviors/install/migrations/.
+migration-new name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=internal/behaviors/install/migrations
+    if ! [[ "{{ name }}" =~ ^[a-z][a-z0-9-]*$ ]]; then
+        echo "the name is lower case letters, digits and hyphens, with no dot" >&2
+        exit 1
+    fi
+    last=$( { ls "$dir" | sed -nE 's/^([0-9]{4})_.*\.go$/\1/p'
+        grep -hoE 'migration\.Retire\([0-9]+' "$dir"/*.go | grep -oE '[0-9]+$' || true; } |
+        sed -E 's/^0+//' | sort -n | tail -1)
+    n=$(( ${last:-0} + 1 ))
+    snake=$(echo "{{ name }}" | tr - _)
+    file=$(printf '%s/%04d_%s' "$dir" "$n" "$snake")
+    tag=$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)
+    since=$(echo "$tag" | awk -F. '{printf "%s.%d.0", $1, $2 + 1}')
+    head -n 19 "$dir/migrations.go" > "$file.go"
+    cat >> "$file.go" <<GO
+
+    package migrations
+
+    import "github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+
+    // plan$n and apply$n move the file of the state of {{ name }}.
+    var plan$n, apply$n = migration.Move(migration.File{
+    	From: "/var/lib/osapi/{{ name }}.old", To: "/var/lib/osapi/{{ name }}/state",
+    	Owner: "osapi-controller", Group: "osapi-controller", Mode: 0o600,
+    })
+
+    // Migration$n moves the state of {{ name }}.
+    var Migration$n = migration.Register(migration.Define(
+    	$n, "{{ name }}", "$since",
+    	"Move the state of {{ name }} to its own directory",
+    	plan$n, apply$n,
+    	migration.Stops("osapi-controller"),
+    	migration.Reads("/var/lib/osapi/{{ name }}.old"),
+    	migration.Writes("/var/lib/osapi/{{ name }}/*"),
+    ))
+    GO
+    head -n 19 "$dir/migrations.go" > "${file}_test.go"
+    cat >> "${file}_test.go" <<GO
+
+    package migrations_test
+
+    import (
+    	"testing"
+
+    	"github.com/avfs/avfs"
+    	"github.com/avfs/avfs/vfs/memfs"
+    	"github.com/stretchr/testify/suite"
+
+    	"github.com/osapi-io/osapi/internal/behaviors/install/migrations"
+    	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+    	"github.com/osapi-io/osapi/pkg/sdk/extension/migration/migrationtest"
+    )
+
+    type Migration${n}PublicTestSuite struct {
+    	suite.Suite
+    }
+
+    func TestMigration${n}PublicTestSuite(t *testing.T) {
+    	suite.Run(t, new(Migration${n}PublicTestSuite))
+    }
+
+    func (s *Migration${n}PublicTestSuite) TestMigration() {
+    	tests := []struct {
+    		name  string
+    		files map[string]string
+    		want  int
+    	}{
+    		{name: "when the host has no state, it changes nothing"},
+    		{
+    			name:  "when the host has the old state, it moves it, and a second run changes nothing",
+    			files: map[string]string{"/var/lib/osapi/{{ name }}.old": "state"},
+    			want:  1,
+    		},
+    	}
+
+    	for _, tt := range tests {
+    		s.Run(tt.name, func() {
+    			vfs := memfs.New()
+    			_, err := vfs.Idm().GroupAdd("osapi-controller")
+    			s.Require().NoError(err)
+    			_, err = vfs.Idm().UserAdd("osapi-controller", "osapi-controller")
+    			s.Require().NoError(err)
+    			s.Require().NoError(vfs.MkdirAll("/var/lib/osapi", 0o755))
+    			for path, body := range tt.files {
+    				s.Require().NoError(avfs.WriteFile(vfs, path, []byte(body), 0o600))
+    			}
+    			plan, _ := migrationtest.Run(s.T(), migrations.Migration$n, migration.Host{FS: vfs})
+    			s.Len(plan, tt.want)
+    		})
+    	}
+    }
+    GO
+    sed -i.bak 's/^    //' "$file.go" "${file}_test.go" && rm -f "$file.go.bak" "${file}_test.go.bak"
+    echo "$file.go"
+
+# Fail when a migration that just migration-new writes does not pass its tests
+#
+# As behavior-scaffold-check does for behaviors: the recipe writes a migration
+# in a copy of the checkout, and runs the tests of the migrations and the
+# check of osapi dsl migration validate. The checkout itself does not change.
+migration-scaffold-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    rsync -a --exclude .worktrees --exclude node_modules \
+        --exclude /dist --exclude /examples --exclude /docs/build ./ "$tmp/"
+    cd "$tmp"
+    just migration-new scaffold-check >/dev/null
+    go test -count=1 ./internal/behaviors/install/migrations/
+    go run . dsl migration validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
 
 # Fail when a behavior that osapi dsl behavior create writes does not pass its tests
 #
@@ -352,7 +475,10 @@ behavior-cover-check:
     #!/usr/bin/env bash
     set -euo pipefail
     pkgs=$(go list ./internal/behaviors/... ./pkg/sdk/extension/behaviors/... | grep -vE '/(gen|mocks|all)(/|$)')
-    short=$(go test -cover $pkgs | grep -v 'coverage: 100.0% of statements' || true)
+    # A package with no statements, such as the migrations of osapi before the
+    # first one, has nothing to cover.
+    short=$(go test -cover $pkgs | grep -v -e 'coverage: 100.0% of statements' \
+        -e 'coverage: \[no statements\]' || true)
     if [ -n "$short" ]; then
         echo "$short" >&2
         echo "a behavior is below 100% coverage: add an example, or a case to the test named for the file" >&2

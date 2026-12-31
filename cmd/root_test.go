@@ -31,6 +31,8 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -48,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/skills/eval"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -891,6 +894,56 @@ func (s *RootTestSuite) TestSpecsEndWithNotYet() {
 			last := sections[len(sections)-1]
 			s.Equal(guide.KindNotYet, last.Kind)
 			s.NotEmpty(last.Terms)
+		})
+	}
+}
+
+func (s *RootTestSuite) TestGate() {
+	tests := []struct {
+		name    string
+		path    string
+		ledger  string
+		wantErr string
+	}{
+		{
+			name: "when a unit starts and its migration is pending, the start is the error",
+			path: "osapi controller start",
+			wantErr: "osapi-controller: a migration of this build that moves the state of the " +
+				"unit is pending: run osapi install, which runs it: gate-test",
+		},
+		{
+			name:   "when a unit starts and its migration ran, it starts",
+			path:   "osapi controller start",
+			ledger: `{"rows":[{"name":"gate-test","result":"ok"}]}`,
+		},
+		{
+			name: "when a unit starts that no pending migration names, it starts",
+			path: "osapi agent start",
+		},
+		{
+			name: "when the command is not of a unit, it runs",
+			path: "osapi install",
+		},
+	}
+
+	migration.Register(migration.Define(1, "gate-test", "v0.4.0", "Gate", nil, nil,
+		migration.Stops("osapi-controller")))
+	defer migration.Unregister("gate-test")
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			vfs := memfs.New()
+			s.Require().NoError(vfs.MkdirAll("/var/lib/osapi", 0o755))
+			if tt.ledger != "" {
+				s.Require().
+					NoError(avfs.WriteFile(vfs, migration.LedgerFile, []byte(tt.ledger), 0o644))
+			}
+			err := gate(vfs, tt.path)
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+
+				return
+			}
+			s.NoError(err)
 		})
 	}
 }

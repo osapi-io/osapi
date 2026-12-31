@@ -1,0 +1,15 @@
+# Migration
+
+List, describe and validate the migrations of this build, and print their DSL.
+
+A migration is a numbered step of a release that moves a state of a host, such
+as a file of a component, from where one build keeps it to where the next build
+keeps it. osapi install runs each pending one before it starts the services.
+These commands read the migrations in the binary: those of osapi and those of
+each extension. Thus they need no config file and no host. osapi install
+--dry-run shows the state of each one on this host, and osapi cluster migration
+status on each host of a cluster.
+
+import DocCardList from '@theme/DocCardList';
+
+<DocCardList />

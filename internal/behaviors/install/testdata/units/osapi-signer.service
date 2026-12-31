@@ -6,7 +6,6 @@ Wants=network-online.target
 PartOf=osapi-controller.service
 
 [Service]
-ExecStartPre=+/usr/local/bin/osapi -f /etc/osapi/controller.yaml controller signer adopt
 ExecStart=/usr/local/bin/osapi -f /etc/osapi/signer.yaml controller signer start
 Restart=always
 RestartSec=5

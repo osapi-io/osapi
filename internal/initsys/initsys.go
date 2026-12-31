@@ -65,10 +65,6 @@ type Service struct {
 	// PartOf is the unit whose stop and restart systemd gives to this one too,
 	// such as the controller for its signer.
 	PartOf string
-	// Prepare is the program and its arguments that systemd runs as root
-	// before each start, outside the sandbox, such as the move of the keys
-	// of the controller to its signer. Empty runs nothing.
-	Prepare []string
 	// Limits are the lines of the [Service] section that put the unit in
 	// its slice and limit its resources, such as Slice=osapi.slice and
 	// MemoryHigh=512M.
@@ -406,11 +402,6 @@ func SystemdUnit(
 		fmt.Fprintf(&b, "PartOf=%s\n", s.PartOf)
 	}
 	b.WriteString("\n[Service]\n")
-	if len(s.Prepare) > 0 {
-		// The + runs it with full privileges, outside the User= and the
-		// sandbox of the unit.
-		fmt.Fprintf(&b, "ExecStartPre=+%s\n", execStart(s.Prepare))
-	}
 	fmt.Fprintf(
 		&b,
 		"ExecStart=%s\nRestart=always\nRestartSec=5\n%s\n"+

@@ -7008,6 +7008,80 @@
               "kind": "value"
             }
           ]
+        },
+        {
+          "name": "replaced",
+          "label": "Replaced",
+          "doc": "Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install",
+          "kind": "value"
+        },
+        {
+          "name": "migrations",
+          "label": "Migrations",
+          "doc": "Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "number",
+              "label": "Number",
+              "doc": "The order of the migration in its module",
+              "kind": "value"
+            },
+            {
+              "name": "name",
+              "label": "Name",
+              "doc": "The name of the migration, such as move-audit-log, or acme.move-store of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "module",
+              "label": "Module",
+              "doc": "The Go module of the migration: osapi, or the module of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "doc",
+              "label": "Doc",
+              "doc": "What the migration does",
+              "kind": "value"
+            },
+            {
+              "name": "stops",
+              "label": "Stops",
+              "doc": "The units whose state the migration moves: a unit does not start while the migration is pending",
+              "kind": "values"
+            },
+            {
+              "name": "state",
+              "label": "State",
+              "doc": "ran, pending or failed",
+              "kind": "value"
+            },
+            {
+              "name": "time",
+              "label": "Time",
+              "doc": "When the run of the ledger ran it, or failed, in RFC 3339",
+              "kind": "value"
+            },
+            {
+              "name": "build",
+              "label": "Build",
+              "doc": "The version of the build that ran it, or failed",
+              "kind": "value"
+            },
+            {
+              "name": "why",
+              "label": "Why",
+              "doc": "Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it",
+              "kind": "value"
+            },
+            {
+              "name": "changes",
+              "label": "Changes",
+              "doc": "What a pending migration would change on the host, from its plan, or what the run changed, each as path: what",
+              "kind": "values"
+            }
+          ]
         }
       ],
       "examples": [
@@ -7342,7 +7416,9 @@
             "STATUS",
             "STEPS",
             "RESTARTED",
-            "LIMITS"
+            "LIMITS",
+            "REPLACED",
+            "MIGRATIONS"
           ],
           "rows": [
             [
@@ -7350,12 +7426,16 @@
               "ok",
               "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, file, file, service, service, service, service, service, service, service, service, service, service, service, file",
               "",
+              "",
+              "",
               ""
             ],
             [
               "web-02",
               "ok",
               "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, file, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              "",
+              "",
               "",
               ""
             ]
@@ -7461,6 +7541,80 @@
               "label": "Differs",
               "doc": "Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it",
               "kind": "value"
+            }
+          ]
+        },
+        {
+          "name": "replaced",
+          "label": "Replaced",
+          "doc": "Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install",
+          "kind": "value"
+        },
+        {
+          "name": "migrations",
+          "label": "Migrations",
+          "doc": "Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "number",
+              "label": "Number",
+              "doc": "The order of the migration in its module",
+              "kind": "value"
+            },
+            {
+              "name": "name",
+              "label": "Name",
+              "doc": "The name of the migration, such as move-audit-log, or acme.move-store of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "module",
+              "label": "Module",
+              "doc": "The Go module of the migration: osapi, or the module of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "doc",
+              "label": "Doc",
+              "doc": "What the migration does",
+              "kind": "value"
+            },
+            {
+              "name": "stops",
+              "label": "Stops",
+              "doc": "The units whose state the migration moves: a unit does not start while the migration is pending",
+              "kind": "values"
+            },
+            {
+              "name": "state",
+              "label": "State",
+              "doc": "ran, pending or failed",
+              "kind": "value"
+            },
+            {
+              "name": "time",
+              "label": "Time",
+              "doc": "When the run of the ledger ran it, or failed, in RFC 3339",
+              "kind": "value"
+            },
+            {
+              "name": "build",
+              "label": "Build",
+              "doc": "The version of the build that ran it, or failed",
+              "kind": "value"
+            },
+            {
+              "name": "why",
+              "label": "Why",
+              "doc": "Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it",
+              "kind": "value"
+            },
+            {
+              "name": "changes",
+              "label": "Changes",
+              "doc": "What a pending migration would change on the host, from its plan, or what the run changed, each as path: what",
+              "kind": "values"
             }
           ]
         }
@@ -7815,7 +7969,9 @@
             "STATUS",
             "STEPS",
             "RESTARTED",
-            "LIMITS"
+            "LIMITS",
+            "REPLACED",
+            "MIGRATIONS"
           ],
           "rows": [
             [
@@ -7823,6 +7979,8 @@
               "changed",
               "file, group, user, group, directory, directory, directory, directory, directory, file, file, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
               "osapi-agent",
+              "",
+              "",
               ""
             ],
             [
@@ -7830,6 +7988,8 @@
               "changed",
               "file, group, user, group, directory, directory, directory, directory, directory, file, file, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
               "osapi-agent",
+              "",
+              "",
               ""
             ]
           ],
@@ -7936,6 +8096,80 @@
               "kind": "value"
             }
           ]
+        },
+        {
+          "name": "replaced",
+          "label": "Replaced",
+          "doc": "Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install",
+          "kind": "value"
+        },
+        {
+          "name": "migrations",
+          "label": "Migrations",
+          "doc": "Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "number",
+              "label": "Number",
+              "doc": "The order of the migration in its module",
+              "kind": "value"
+            },
+            {
+              "name": "name",
+              "label": "Name",
+              "doc": "The name of the migration, such as move-audit-log, or acme.move-store of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "module",
+              "label": "Module",
+              "doc": "The Go module of the migration: osapi, or the module of an extension",
+              "kind": "value"
+            },
+            {
+              "name": "doc",
+              "label": "Doc",
+              "doc": "What the migration does",
+              "kind": "value"
+            },
+            {
+              "name": "stops",
+              "label": "Stops",
+              "doc": "The units whose state the migration moves: a unit does not start while the migration is pending",
+              "kind": "values"
+            },
+            {
+              "name": "state",
+              "label": "State",
+              "doc": "ran, pending or failed",
+              "kind": "value"
+            },
+            {
+              "name": "time",
+              "label": "Time",
+              "doc": "When the run of the ledger ran it, or failed, in RFC 3339",
+              "kind": "value"
+            },
+            {
+              "name": "build",
+              "label": "Build",
+              "doc": "The version of the build that ran it, or failed",
+              "kind": "value"
+            },
+            {
+              "name": "why",
+              "label": "Why",
+              "doc": "Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it",
+              "kind": "value"
+            },
+            {
+              "name": "changes",
+              "label": "Changes",
+              "doc": "What a pending migration would change on the host, from its plan, or what the run changed, each as path: what",
+              "kind": "values"
+            }
+          ]
         }
       ],
       "examples": [
@@ -8018,7 +8252,9 @@
             "STATUS",
             "STEPS",
             "RESTARTED",
-            "LIMITS"
+            "LIMITS",
+            "REPLACED",
+            "MIGRATIONS"
           ],
           "rows": [
             [
@@ -8026,12 +8262,16 @@
               "ok",
               "service, file, directory, file",
               "",
+              "",
+              "",
               ""
             ],
             [
               "web-02",
               "ok",
               "service, file, directory, file",
+              "",
+              "",
               "",
               ""
             ]

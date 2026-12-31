@@ -911,6 +911,18 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusNoContent,
 		},
 		{
+			name:   "when the entry is of a migration that an install ran, a local entry is a 204",
+			method: http.MethodPost,
+			path:   "/api/audit/local",
+			body:   strings.Replace(local, "cluster.apply", "install.migrate", 1),
+			token:  token("audit:write"),
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
+			},
+			wantCode: http.StatusNoContent,
+		},
+		{
 			name:     "when the token has only audit:read, a local entry is a 403",
 			method:   http.MethodPost,
 			path:     "/api/audit/local",

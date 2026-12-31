@@ -149,9 +149,6 @@ var treeCases = map[string][]by{
 	// the run server does.
 	"agent privileged serve": {goTests("test/integration", "TestWrites"), inRun("server")},
 	"agent privileged run":   {goTests("test/integration", "TestWrites"), inRun("server")},
-	// The unit of the signer runs it as root before each start, and the
-	// install of the run server starts the signer.
-	"controller signer adopt": {inRun("server")},
 }
 
 // writes reports whether the command changes what a later read shows: an
@@ -335,20 +332,29 @@ var (
 
 // cliPolicies are the commands whose examples do not run as their kind.
 var cliPolicies = map[string]cliPolicy{
-	"agent start":                    {skip: skipProcess, elsewhere: joinSuite},
-	"controller start":               {skip: skipProcess, elsewhere: joinSuite},
-	"controller signer start":        {skip: skipProcess, elsewhere: joinSuite},
-	"nats start":                     {skip: skipProcess, elsewhere: joinSuite},
-	"client admission admit":         {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission reject":        {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission revoke":        {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission delete":        {skip: skipAdmission, elsewhere: joinSuite},
-	"agent rescue":                   {skip: skipRescue, elsewhere: pendingSuite},
-	"install":                        {skip: skipService, elsewhere: serverSuite},
-	"uninstall":                      {skip: skipService, elsewhere: serverSuite},
-	"agent privileged enable":        {skip: skipPrivileged, elsewhere: privilegedTests},
-	"agent privileged disable":       {skip: skipPrivileged, elsewhere: privilegedTests},
-	"cluster apply":                  {skip: skipCluster, elsewhere: clusterTests},
+	"agent start":              {skip: skipProcess, elsewhere: joinSuite},
+	"controller start":         {skip: skipProcess, elsewhere: joinSuite},
+	"controller signer start":  {skip: skipProcess, elsewhere: joinSuite},
+	"nats start":               {skip: skipProcess, elsewhere: joinSuite},
+	"client admission admit":   {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission reject":  {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission revoke":  {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission delete":  {skip: skipAdmission, elsewhere: joinSuite},
+	"agent rescue":             {skip: skipRescue, elsewhere: pendingSuite},
+	"install":                  {skip: skipService, elsewhere: serverSuite},
+	"uninstall":                {skip: skipService, elsewhere: serverSuite},
+	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
+	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
+	"cluster apply":            {skip: skipCluster, elsewhere: clusterTests},
+	"cluster migration status": {skip: skipCluster, elsewhere: clusterTests},
+	"cluster migration get":    {skip: skipCluster, elsewhere: clusterTests},
+	"dsl migration get": {
+		skip: "osapi has no migration yet, so the example names the one of ADR 0068, which this " +
+			"build does not have",
+		elsewhere: []by{
+			goTests("internal/cli/commands/migrationdsl", "TestMethodsPublicTestSuite"),
+		},
+	},
 	"cluster reset":                  {skip: skipCluster, elsewhere: clusterTests},
 	"cluster status":                 {skip: skipClusterStatus, elsewhere: statusTests},
 	"client job deadletter get":      {skip: skipDeadLetter, elsewhere: deadLetterScenario},
