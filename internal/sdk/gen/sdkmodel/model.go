@@ -167,10 +167,10 @@ type Example struct {
 }
 
 // FormArgs is the arguments after the context of the method that a person
-// writes for a multipart form, in order: each key of the path, then each
-// required field of the form, then each optional one, then the file, which
-// the method takes as an io.Reader. The fields of each part are in the
-// order of their names. It is an error when the form has no file, or more
+// writes for a multipart form or a stream, in order: each key of the path,
+// then each required field of Form, then each optional one, then the file,
+// which the method takes as an io.Reader. The fields of each part are in
+// the order of their names. It is an error when Form has no file, or more
 // than one.
 func (m *Method) FormArgs() ([]*Field, error) {
 	var out []*Field
