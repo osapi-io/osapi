@@ -1390,6 +1390,33 @@ func (s *SinksPublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name: "when the status of a sink does not decode it is empty and logged, and a delivery writes it again",
+			run: func() {
+				_, err := s.nc.KVPut(
+					context.Background(),
+					state,
+					sinks.StateKey("logs"),
+					[]byte("not json"),
+				)
+				s.Require().NoError(err)
+				var log lockedBuffer
+				r := s.runner(settings(config.AuditSink{
+					Name:   "logs",
+					Type:   "syslog",
+					Config: map[string]any{"address": closedAddress(s.T())},
+				}), nil, &log, nil)
+				s.publish(1)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+
+				s.Eventually(func() bool {
+					status, err := r.Status(context.Background())
+					return err == nil && status[0].Error != ""
+				}, 10*time.Second, 20*time.Millisecond)
+				s.Contains(log.String(), "the status of an audit sink does not decode")
+			},
+		},
+		{
 			name: "when the state bucket refuses a status the delivery logs it and the status is empty",
 			run: func() {
 				s.Require().

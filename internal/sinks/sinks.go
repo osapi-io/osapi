@@ -977,7 +977,9 @@ func (r *Runner) note(
 }
 
 // read is the status of the sink name in the state bucket. A sink with no
-// status yet has an empty one. Each other error of the read is the error.
+// status yet has an empty one. A status that does not decode is a warning,
+// and empty: the next note writes it again. Each other error of the read
+// is the error.
 func (r *Runner) read(
 	ctx context.Context,
 	name string,
@@ -993,7 +995,12 @@ func (r *Runner) read(
 	if err != nil {
 		return rec, fmt.Errorf("read the status of the audit sink %s: %w", name, err)
 	}
-	_ = json.Unmarshal(entry.Value(), &rec)
+	if err := json.Unmarshal(entry.Value(), &rec); err != nil {
+		r.log.Warn("the status of an audit sink does not decode",
+			slog.String("sink", name), slog.String("error", err.Error()))
+
+		return record{}, nil
+	}
 
 	return rec, nil
 }

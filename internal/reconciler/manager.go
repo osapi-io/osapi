@@ -498,7 +498,7 @@ func (r *runner) run(
 		return
 	}
 	l := &lease{
-		kv: r.m.cfg.KV, bucket: r.m.cfg.Bucket, key: keyLease + r.def.key(),
+		log: r.m.cfg.Log, kv: r.m.cfg.KV, bucket: r.m.cfg.Bucket, key: keyLease + r.def.key(),
 		holder: r.m.holder, host: r.m.cfg.Host, expire: r.m.expire, now: r.m.now,
 	}
 	var stop context.CancelFunc

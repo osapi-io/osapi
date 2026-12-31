@@ -242,6 +242,23 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the status and the pause do not decode, the status is its definition",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web").
+					Return(s.entry(`{"keys":3,"queue":"two"}`), nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "control.web.pause").
+					Return(s.entry("not json"), nil)
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "lease.web").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(got []reconciler.Status) {
+				s.Equal([]reconciler.Status{{
+					Name: "web", Does: "Does a thing.", Process: reconciler.ProcessController,
+					Mode: reconciler.ModeLeader,
+				}}, got)
+			},
+		},
+		{
 			name: "when no controller ran it yet, the status is its definition",
 			setup: func() {
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, gomock.Any()).
@@ -941,6 +958,29 @@ func (s *ControlPublicTestSuite) TestPause() {
 			},
 		},
 		{
+			name: "when the pause does not decode, the reconciler runs",
+			validateFunc: func() {
+				nc := startNATS(s.T())
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					reconcileBucket,
+					"control.web.pause",
+					[]byte("not json"),
+				)
+				s.Require().NoError(err)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c, reconciler.Each(), reconciler.Every(time.Hour)))
+
+				s.Eventually(
+					func() bool { return c.count(reconciler.Tick) == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+				s.False(statusOf(m, "web").Paused)
+			},
+		},
+		{
 			name: "when no reconciler has the name, it is ErrNoReconciler",
 			validateFunc: func() {
 				s.ErrorIs(
@@ -1131,6 +1171,51 @@ func (s *ControlPublicTestSuite) TestRun() {
 				)
 
 				s.Require().NoError(m.Run(context.Background(), "web", ""))
+
+				s.Eventually(
+					func() bool { return c.count("agents.web-01") == 2 },
+					wait,
+					10*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when the run does not decode, it reconciles each key that it saw",
+			validateFunc: func() {
+				nc := startNATS(s.T())
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				startManager(
+					&s.Suite,
+					nc,
+					reconcileBucket,
+					"controller-01",
+					define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+					),
+				)
+				s.Eventually(
+					func() bool { return c.count("agents.web-01") == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+
+				_, err = nc.KVPut(
+					context.Background(),
+					reconcileBucket,
+					"control.web.run",
+					[]byte("not json"),
+				)
+				s.Require().NoError(err)
 
 				s.Eventually(
 					func() bool { return c.count("agents.web-01") == 2 },

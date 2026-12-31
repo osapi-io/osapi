@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -78,7 +79,7 @@ func (r *runner) watchControl(
 
 // readPause applies the pause of the reconciler from the bucket. A read
 // that fails leaves it running: the watch of the control applies the
-// pause when it can read it.
+// pause when it can read it. A pause that does not decode is not paused.
 func (r *runner) readPause(
 	ctx context.Context,
 ) {
@@ -87,7 +88,7 @@ func (r *runner) readPause(
 		return
 	}
 	var c control
-	_ = json.Unmarshal(entry.Value(), &c)
+	decode(r.m.cfg.Log, keyControl+r.def.key()+controlPause, entry.Value(), &c)
 	r.setPaused(c.Paused)
 }
 
@@ -123,14 +124,17 @@ func (r *runner) follow(
 			}
 			switch entry.Key() {
 			case keyControl + r.def.key() + controlPause:
-				var c control
-				_ = json.Unmarshal(entry.Value(), &c)
 				// A delete or a purge has no value: it resumes.
+				var c control
+				if entry.Operation() == jetstream.KeyValuePut {
+					decode(r.m.cfg.Log, entry.Key(), entry.Value(), &c)
+				}
 				r.setPaused(c.Paused)
 			case keyControl + r.def.key() + controlRun:
 				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
+					// A run that does not decode runs each key.
 					var req runRequest
-					_ = json.Unmarshal(entry.Value(), &req)
+					decode(r.m.cfg.Log, entry.Key(), entry.Value(), &req)
 					r.runNow(req.Key)
 				}
 			}
@@ -509,8 +513,10 @@ func (m *Manager) status(
 		if err != nil {
 			return Status{}, err
 		}
-		if entry != nil {
-			_ = json.Unmarshal(entry.Value(), &st)
+		// A status that does not decode is no status.
+		got := st
+		if entry != nil && decode(m.cfg.Log, keyStatus+d.key(), entry.Value(), &got) {
+			st = got
 		}
 	}
 	entry, err := m.read(ctx, keyControl+d.key()+controlPause)
@@ -520,7 +526,7 @@ func (m *Manager) status(
 	st.Paused, st.NoPause = false, d.NoPause
 	if entry != nil && !d.NoPause {
 		var c control
-		_ = json.Unmarshal(entry.Value(), &c)
+		decode(m.cfg.Log, keyControl+d.key()+controlPause, entry.Value(), &c)
 		st.Paused = c.Paused
 	}
 	if d.Mode == ModeLeader {
@@ -621,4 +627,24 @@ func (m *Manager) read(
 	}
 
 	return entry, nil
+}
+
+// decode is data, the value of key in the reconcile bucket, in v, and
+// true. A value that does not decode is a warning on log, and false: v is
+// then its zero value, the value of no entry.
+func decode(
+	log *slog.Logger,
+	key string,
+	data []byte,
+	v any,
+) bool {
+	if err := json.Unmarshal(data, v); err != nil {
+		log.Warn("a value of the reconcile bucket does not decode",
+			slog.String("key", key), slog.String("error", err.Error()))
+		reflect.ValueOf(v).Elem().SetZero()
+
+		return false
+	}
+
+	return true
 }
