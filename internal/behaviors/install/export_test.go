@@ -102,6 +102,11 @@ func ResetExecutable() {
 	executable = origExecutable
 }
 
+// RunningBinary is the path of the binary that runs the examples.
+func RunningBinary() string {
+	return runningBinary()
+}
+
 // SetReadFile sets the reader of the credentials of NATS.
 func SetReadFile(
 	fn func(ctx context.Context, dir string, name string) ([]byte, error),
