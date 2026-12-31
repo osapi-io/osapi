@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.52d1e85a.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.785f2e7f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.de0ec986.js" defer="defer"></script>
 </head>
 <body>
@@ -311,17 +311,26 @@ the module when that file differs from the module of the binary, or when the
 store of the policy does not have it. It writes the file only after <code>semodule</code>
 loaded the module, so the next install tries a failed load again.
 <code>osapi uninstall</code> removes it with <code>semodule -r osapi</code>. The default policy of the
-host stays on. The module has three sets of rules: the two below, and
-<a href="#the-policy-of-the-agent" class="">the domain of the agent</a>.</p>
+host stays on. The module has these sets of rules: the three below,
+<a href="#the-policy-of-the-agent" class="">the domain of the agent</a>, and
+<a href="#the-policy-of-a-call-and-of-a-step" class="">the domain of each call and step</a>.</p>
 <ul>
 <li class=""><strong>The mount points.</strong> systemd, in <code>init_t</code>, can make and mount on the files
 and the directories of <code>/etc</code> that a unit binds, for each type of each path.</li>
-<li class=""><strong>The domain transitions.</strong> A program such as <code>dnf</code> or <code>chpasswd</code> changes its
-domain when it starts. <code>NoNewPrivileges=yes</code> stops that change unless the
-policy allows it with <code>nnp_transition</code>. The module allows it for each program
-that a behavior runs as root: from <code>init_t</code> for a unit of a root call, and
-from <code>unconfined_service_t</code> for a step of the broker. A program that the agent
-runs stays in the domain of the agent, so it needs no transition.</li>
+<li class=""><strong>The domain transitions.</strong> A program that has its own domain, such as <code>dnf</code>
+or <code>docker</code>, changes to it when it starts. <code>NoNewPrivileges=yes</code> stops that
+change unless the policy allows it with <code>nnp_transition</code>. The module allows it
+from <code>init_t</code> for a call of such a program, and from the domain of each step
+that runs one. A program that the agent runs stays in the domain of the agent,
+so it needs no transition.</li>
+<li class=""><strong>The files of the trust.</strong> The keys of the agent are <code>osapi_agent_key_t</code>. The
+keys of the signer, of the controller and of NATS, the credentials of NATS of
+the controller, and the store of NATS, which holds the audit log, are
+<code>osapi_secret_t</code>. The config of the broker in <code>/etc/osapi/privileged</code> and the
+files of the policy of osapi are <code>osapi_config_t</code>. Each install on a host with
+the module labels each one with <code>restorecon</code>, also an install with no agent.
+Only the agent writes its own keys, and only the trust domain writes the other
+files.</li>
 </ul>
 <p>osapi writes the module from the behaviors. A behavior that reads a new path of
 <code>/etc</code> changes the module in the same release. A path that has no type in osapi
@@ -440,7 +449,8 @@ and clean the cache, as root:</p>
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
 the agent, so the list does not have them.
-<a href="#the-policy-of-a-call" class="">The policy of a call</a> has their rules.</p>
+<a href="#the-policy-of-a-call-and-of-a-step" class="">The policy of a call and of a step</a> has
+their rules.</p>
 <p>The two policies are in enforce mode: the kernel refuses each access that the
 policy does not allow. It records most refusals. SELinux does not record some
 refusals, such as a refusal of the lock of the database of rpm. The module gives
@@ -464,17 +474,74 @@ the kernel has the profile. To read a record of the profile, run
 <code>ausearch -m AVC -c osapi</code> as root. Each record is an access that the kernel
 refused, because a declaration does not have it. Add it to the declaration, not
 to the policy, so that the two policies get it.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-policy-of-a-call">The policy of a call<a href="#the-policy-of-a-call" class="hash-link" aria-label="Direct link to The policy of a call" title="Direct link to The policy of a call" translate="no">​</a></h3>
-<p>The policy also has a domain and a profile for the unit of each declared call.
-The broker starts the unit in them, with <code>SELinuxContext=</code> and
-<code>AppArmorProfile=-</code>. For a transient unit, systemd takes the SELinux context
-with no <code>-</code>: a host with no SELinux does not use it, and the install loads the
-domain on a host with SELinux. Thus the kernel limits a call a second time,
-under the <a href="#the-sandbox-of-a-call" class="">sandbox of its unit</a>. Each name has the
-behavior that declares the call and the program, such as
-<code>osapi_call_ntp_systemctl_t</code> and <code>osapi-call-ntp-systemctl</code>. The calls of one
-behavior that run one program share them.</p>
-<p>osapi writes the domain and the profile from what the calls declare:</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-policy-of-a-call-and-of-a-step">The policy of a call and of a step<a href="#the-policy-of-a-call-and-of-a-step" class="hash-link" aria-label="Direct link to The policy of a call and of a step" title="Direct link to The policy of a call and of a step" translate="no">​</a></h3>
+<p>The policy also has a domain and a profile for the unit of each declared call
+and of each privileged step. The broker starts the unit in them, with
+<code>SELinuxContext=</code> and <code>AppArmorProfile=-</code>. For a transient unit, systemd takes
+the SELinux context with no <code>-</code>: a host with no SELinux does not use it, and the
+install loads the domain on a host with SELinux. Thus the kernel limits each
+call and each step a second time, under the
+<a href="#the-sandbox-of-a-call" class="">sandbox of its unit</a>. Each name has the behavior, so a
+refusal names it:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Unit</th><th>SELinux domain</th><th>AppArmor profile</th></tr></thead><tbody><tr><td><code>systemctl</code> of ntp</td><td><code>osapi_call_ntp_systemctl_t</code></td><td><code>osapi-call-ntp-systemctl</code></td></tr><tr><td>the step <code>write</code> of sysctl</td><td><code>osapi_step_sysctl_write_t</code></td><td><code>osapi-step-sysctl-write</code></td></tr><tr><td>the step <code>install</code> of install</td><td><code>osapi_step_install_install_t</code></td><td><code>osapi-step-install-install</code></td></tr></tbody></table>
+<p>The calls of one behavior that run one program share a domain and a profile. A
+call of a program that has its own SELinux domain, such as <code>dnf</code> or <code>docker</code>,
+keeps that domain: the unit has no SELinux context, and the program changes to
+its domain when systemd starts it. Its unit still has the profile of osapi.</p>
+<p>The domain and the profile of a unit are of one of three kinds:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Kind</th><th>Unit</th><th>What it can do</th></tr></thead><tbody><tr><td>narrow</td><td>a call or a step that is not equal to root</td><td>only what it declares</td></tr><tr><td>broad</td><td>a call or a step that is <code>RootEquivalent()</code>, that writes <code>*</code>, that relaxes <code>ProtectSystem</code> or that runs <code>*</code></td><td>each thing but a read of a secret of the trust, a write of a file of the trust, and a change of the policy</td></tr><tr><td>trust</td><td>the steps <code>install</code> and <code>uninstall</code> of install</td><td>each thing: it puts the files of the trust on the host, loads the policy, and removes them</td></tr></tbody></table>
+<p>osapi writes a narrow domain and a narrow profile from what the call or the step
+declares:</p>
 
 
 
@@ -504,27 +571,76 @@ behavior that run one program share them.</p>
 
 
 
-<table><thead><tr><th>Declaration</th><th>Rules of the policy</th></tr></thead><tbody><tr><td><code>.Writes(...)</code> of the call</td><td>a write of each path, and of each path below it</td></tr><tr><td><code>.WritesNothing()</code></td><td>no write</td></tr><tr><td><code>.Needs(...)</code> of the call</td><td>each capability, as the bounding set of the unit has it</td></tr><tr><td>The program of the call</td><td>a run of the program, and what it needs as root, such as the private socket of systemd for <code>systemctl</code> and the bus for <code>nmcli</code></td></tr><tr><td><code>Relaxes(...)</code> of the behavior</td><td>a write of the trees that the setting opens, such as <code>/proc/sys</code> and <code>/sys</code> for <code>ProtectKernelTunables</code></td></tr></tbody></table>
-<p>Each unit also reads each file that its sandbox shows it, writes its private
-<code>/tmp</code> and the files of its standard input, output and error, and has Unix and
-netlink sockets. The domain does not limit a read: a call declares only the
-files that it reads as input, and its program reads more, such as its libraries.
-The allowlist of <code>/etc</code> keeps the secrets of <code>/etc</code> out of the unit.</p>
+
+
+
+
+<table><thead><tr><th>Declaration</th><th>Rules of the policy</th></tr></thead><tbody><tr><td><code>.Writes(...)</code></td><td>a write of each path, and of each path below it</td></tr><tr><td><code>.WritesNothing()</code></td><td>no write</td></tr><tr><td><code>.Needs(...)</code></td><td>each capability, as the bounding set of the unit has it. <code>CAP_KILL</code> is also a signal of each process</td></tr><tr><td>The program of a call, <code>.Runs(...)</code> of step</td><td>a run of the program, and what it needs as root, such as the private socket of systemd for <code>systemctl</code> and the bus for <code>nmcli</code></td></tr><tr><td><code>.Bus(...)</code> of a step</td><td>a call of each service of D-Bus, such as <code>org.freedesktop.NetworkManager</code> for the step <code>checkpoint-destroy</code> of netconfig</td></tr><tr><td><code>Relaxes(...)</code></td><td>a write of the trees that the setting opens, such as <code>/proc/sys</code> and <code>/sys</code> for <code>ProtectKernelTunables</code></td></tr></tbody></table>
+<p>A step runs the <code>osapi</code> binary, so its domain also runs <code>osapi</code>. Each unit also
+reads each file that its sandbox shows it, but a secret of the trust. It writes
+its private <code>/tmp</code> and the files of its standard input, output and error, and
+has Unix and netlink sockets. The domain does not limit a read of another file:
+a call declares only the files that it reads as input, and its program reads
+more, such as its libraries. The allowlist of <code>/etc</code> keeps the secrets of <code>/etc</code>
+out of the unit of a call.</p>
 <p>On SELinux, a write is a write of a type, such as <code>etc_t</code> for <code>/etc/netplan/*</code>.
 Thus the domain can write each file of that type that the unit shows it. The
 unit keeps each other path read-only.</p>
-<p>A call that is <code>RootEquivalent()</code> gets no domain and no profile. Only such a
-call can write each file, with <code>Writes(&quot;*&quot;)</code> or <code>Relaxes(ProtectSystem)</code>, and
-<code>osapi dsl behavior validate</code> refuses each other case. It can do what root can
-do by design, so a domain gives it no new limit. The calls of <code>install</code> and
-<code>package</code> are such, and so are those of <code>docker</code>, <code>service</code> and <code>updates</code>. Their
-units run in <code>init_t</code> on SELinux and with no profile on AppArmor. A privileged
-step gets no domain either: it runs the code of osapi, which can use a socket
-and a service of D-Bus that no declaration names.</p>
-<p><code>osapi dsl behavior validate</code> reports each rule of a call that a policy cannot
-have, such as a write of a path with no SELinux label. To read a record of the
-policy of a call, run <code>journalctl -k | grep osapi-call-</code> or
-<code>ausearch -m AVC | grep osapi_call_</code> as root.</p>
+<p>A broad domain is in the attribute <code>osapi_broad_domain</code>. It can read, write and
+run each file of each type but the types of the trust, and it reads each file of
+the trust that is not a secret. It has each capability, each socket, a signal of
+each process and each service of systemd and of D-Bus. It has no permission of
+the class <code>security</code>, so it cannot load a policy or change the mode of SELinux.
+A broad profile reads and runs each file. It writes the directories that the
+sandbox of its unit opens, or each path for a unit that writes each file. It
+denies the files of the trust and <code>/sys/kernel/security</code>, where a program loads
+a profile of AppArmor. The sandbox of the unit and the checks of the broker
+still limit a broad unit.</p>
+<p>The step <code>plan</code> of install runs each program, so its unit is broad, and it reads
+no file of the trust. Before the plan, <code>install get</code> runs the step <code>compare</code>. It
+is a narrow unit that reads the files of the trust that the plan needs. It runs
+no program, writes nothing and connects to no other host. It gives only the
+state of each file: <code>same</code>, <code>differs</code> or <code>absent</code>, with no content and no
+digest. Its domain also reads <code>osapi_secret_file</code>, and its profile denies only a
+write of the files of the trust. The plan uses these states, so <code>install get</code>
+shows each step that the install takes.</p>
+<p><code>file</code> and <code>directory</code> write only the paths of their write allowlist,
+<code>behaviors.file.writes</code> and <code>behaviors.directory.writes</code>. The default of each is
+the flag <code>--file-writes</code> or <code>--directory-writes</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">/etc/** /opt/** /srv/** /usr/local/etc/** /usr/local/share/** /var/lib/** /var/www/**</span><br></div></code></pre></div></div>
+<p>A pattern that ends in <code>/**</code> is a directory and each path below it. The steps of
+the two behaviors declare the default as their writes. Thus the guard of each
+step, the <code>ReadWritePaths=</code> of its unit and its AppArmor profile hold it. On
+SELinux, a type is the unit of a write, so the broad domain of a step writes
+each type but the types of the trust. The agent and the controller refuse a
+request with a path outside the list of the config, with the rule <code>file_writes</code>
+or <code>directory_writes</code>. A config can make the list shorter, not longer. The
+install writes the paths of osapi through the same behaviors in its own process,
+so the rule does not hold it.</p>
+<p>A program with its own SELinux domain is not under the deny list. <code>rpm_t</code>, a
+scriptlet in <code>rpm_script_t</code>, or a container with a bind mount of <code>/</code> can write
+the files of the trust. A broad unit can also start a unit of systemd, which
+runs in the domain of its program. Thus the deny list is not a limit of
+<code>package</code>, <code>container/docker</code> or <code>service</code>. On AppArmor, <code>apt</code>, <code>dpkg</code> and
+<code>docker</code> have no profile of their own, so they stay in the profile of the unit.</p>
+<p>The trust domain is in <code>unconfined_domain_type</code>, and the trust profile has the
+flag <code>unconfined</code>. The limits of the two steps are the enabled list of the
+broker and <code>AdminOnly</code> on <code>update</code> and <code>delete</code> of install. The two steps write
+and remove only the paths that they declare. These are the files of the trust,
+the state and the configs of each component, and the binary
+<code>/usr/local/bin/osapi</code>. They are also the units of osapi and the conf files of
+osapi in <code>/etc/sysctl.d</code>. The guard of the step refuses each other path. The
+transient unit <code>osapi-uninstall</code>, which runs the step <code>uninstall</code> after the
+agent removes itself, also runs in the trust domain. The uninstall removes the
+module last, because the kernel refuses each access of a process whose domain
+the policy no longer has.</p>
+<p><code>osapi dsl behavior validate</code> reports each rule of a call or a step that a
+policy cannot have, such as a write of a path with no SELinux label. It also
+reports each call or step that the module has no domain for, or the file of the
+profiles no profile for. A test runs the check over each behavior of the binary.
+To read a record of the policy of a call or a step, run
+<code>journalctl -k | grep -E &#x27;osapi-(call|step)-&#x27;</code> or
+<code>ausearch -m AVC | grep -E &#x27;osapi_(call|step)_&#x27;</code> as root.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="enable-a-behavior">Enable a behavior<a href="#enable-a-behavior" class="hash-link" aria-label="Direct link to Enable a behavior" title="Direct link to Enable a behavior" translate="no">​</a></h2>
 <p>The broker runs the work of a behavior only when the behavior is in the enabled
 list, <code>/etc/osapi/privileged/enabled</code>. Root owns the list. The broker refuses
@@ -883,6 +999,6 @@ equivalent: <code>run</code> of <code>command</code> and <code>exec</code> of <c
 the admin role has their permissions.</li>
 <li class=""><strong>The rule for a new behavior.</strong> <code>osapi dsl behavior spec get</code> gives the rule
 that a behavior obeys to declare its calls and steps.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#follow-a-change-to-the-host" class="table-of-contents__link toc-highlight">Follow a change to the host</a></li><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li><li><a href="#the-selinux-module-of-osapi" class="table-of-contents__link toc-highlight">The SELinux module of osapi</a></li><li><a href="#the-policy-of-the-agent" class="table-of-contents__link toc-highlight">The policy of the agent</a></li><li><a href="#the-policy-of-a-call" class="table-of-contents__link toc-highlight">The policy of a call</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#the-units-of-nats-and-the-controller" class="table-of-contents__link toc-highlight">The units of NATS and the controller</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#follow-a-change-to-the-host" class="table-of-contents__link toc-highlight">Follow a change to the host</a></li><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li><li><a href="#the-selinux-module-of-osapi" class="table-of-contents__link toc-highlight">The SELinux module of osapi</a></li><li><a href="#the-policy-of-the-agent" class="table-of-contents__link toc-highlight">The policy of the agent</a></li><li><a href="#the-policy-of-a-call-and-of-a-step" class="table-of-contents__link toc-highlight">The policy of a call and of a step</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#the-units-of-nats-and-the-controller" class="table-of-contents__link toc-highlight">The units of NATS and the controller</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

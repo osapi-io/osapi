@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Add a behavior extension | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Add a behavior extension | OSAPI"><meta data-rh="true" name="description" content="A behavior extension is a behavior of a module outside osapi, such as"><meta data-rh="true" property="og:description" content="A behavior extension is a behavior of a module outside osapi, such as"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Add a behavior extension","item":"https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.52d1e85a.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.785f2e7f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.de0ec986.js" defer="defer"></script>
 </head>
 <body>
@@ -100,16 +100,16 @@ extension.</p>
 <p>An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code itself: the policy of the agent and the
 root broker hold the code to its declarations on each host. The policy makes the
-domain and the profile of each call that is not root-equivalent from the files
-that the call writes, its program and its capabilities, as for a built-in call
-(<a class="" href="/osapi/sidebar/operate/secure/least-privilege#the-policy-of-a-call">The policy of a call</a>). Thus
-<code>confined</code> names what holds each such call. A relaxed setting or a
-root-equivalent call or step lets the code do more than its files and programs,
-so read those rows first. A new version, or a new hash of the same version, is a
-new request. A module of a directory has no hash, and no approval covers it:
-install such a build with <code>--allow-unsigned</code>. <code>deny</code> takes a reason, and the
-fleet disables the extensions of a denied module at the version, as the kill
-switch does.</p>
+domain and the profile of each call and each step from the files that it writes,
+the programs that it runs and its capabilities, as for a built-in call
+(<a class="" href="/osapi/sidebar/operate/secure/least-privilege#the-policy-of-a-call-and-of-a-step">The policy of a call and of a step</a>).
+Thus <code>confined</code> names what holds each one. A relaxed setting or a
+root-equivalent call or step gets a broad domain, which lets the code do more
+than its files and programs, so read those rows first. A new version, or a new
+hash of the same version, is a new request. A module of a directory has no hash,
+and no approval covers it: install such a build with <code>--allow-unsigned</code>. <code>deny</code>
+takes a reason, and the fleet disables the extensions of a denied module at the
+version, as the kill switch does.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="check-the-build">Check the build<a href="#check-the-build" class="hash-link" aria-label="Direct link to Check the build" title="Direct link to Check the build" translate="no">​</a></h2>
 <p>Build the binary for this computer too, with no <code>GOOS</code> and <code>GOARCH</code>. Then run
 the commands of the extension with it:</p>
