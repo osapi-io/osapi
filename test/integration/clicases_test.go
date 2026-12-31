@@ -37,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/cmd"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
@@ -777,6 +778,90 @@ func (s *CLICasesTestSuite) TestRefusalProblem() {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, refusalProblem(tc.code, tc.stderr))
 		})
+	}
+}
+
+// refusalArgs are the flags of r, a refusal's input. A field that r leaves
+// zero and whose flag has a default, such as join token create's
+// --expires, is given as its zero value: left out, the flag's default
+// fills it, and the refusal is a valid call. A field of the body is given
+// by the flag of its command, as bodyArgs tells. command.Args names it
+// body-<name>, which no command has.
+func refusalArgs(
+	r any,
+) []string {
+	v := reflect.ValueOf(r)
+	own := reflect.New(v.Type()).Elem()
+	own.Set(v)
+	var body []string
+	for i := range v.NumField() {
+		if isBody(v.Type().Field(i)) {
+			own.Field(i).SetZero()
+			body = append(body, bodyArgs(v.Field(i))...)
+		}
+	}
+	args := append(command.Args(own.Interface()), body...)
+	for _, f := range command.Flags(v.Type()) {
+		if isBody(v.Type().Field(f.Index[0])) ||
+			v.Type().FieldByIndex(f.Index).Tag.Get("default") == "" ||
+			!v.FieldByIndex(f.Index).IsZero() {
+			continue
+		}
+		switch f.Kind {
+		case reflect.String:
+			args = append(args, "--"+f.Name+"=")
+		case reflect.Int, reflect.Int64:
+			args = append(args, "--"+f.Name, "0")
+		}
+	}
+
+	return args
+}
+
+// isBody is whether f is the whole body of an input: a struct tagged
+// in:"body".
+func isBody(
+	f reflect.StructField,
+) bool {
+	return f.Tag.Get("in") == "body" && f.Type.Kind() == reflect.Struct
+}
+
+// bodyArgs are the flags that set the non-zero fields of body, as the
+// command of an endpoint takes them: by its flag tag, such as reconciler
+// run's --key, else by its name, as clicommand.InputFlags names them.
+func bodyArgs(
+	body reflect.Value,
+) []string {
+	names := map[string]string{}
+	for _, f := range jsontag.Fields(body.Type()) {
+		if tag := f.Tag.Get("flag"); tag != "" {
+			names["--"+clicommand.FlagName(f)] = "--" + tag
+		}
+	}
+	args := command.Args(body.Interface())
+	for i, a := range args {
+		if name, ok := names[a]; ok {
+			args[i] = name
+		}
+	}
+
+	return args
+}
+
+// TestEachRefusalHasTheFlagsOfItsCommand: each flag that refusalArgs
+// gives is a flag of the command, so that a refusal fails for its input,
+// not for a flag that cobra does not know.
+func (s *CLICasesTestSuite) TestEachRefusalHasTheFlagsOfItsCommand() {
+	root := cmd.Root()
+	for _, c := range cliCases() {
+		for _, r := range c.refusals {
+			found, flags, err := commandOf(root, append(strings.Fields(c.path), refusalArgs(r)...))
+			s.Require().NoError(err)
+			for _, f := range flags {
+				s.T().Logf("%s: refusalArgs gives --%s, which the command does not have", c.path, f)
+				s.NotNil(found.Flag(f))
+			}
+		}
 	}
 }
 
