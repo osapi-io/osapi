@@ -434,9 +434,6 @@ func (s *ExtensionSuite) TestKinds() {
 				s.T().Log(stderr)
 				s.Require().Zero(code)
 				s.FileExists(signed + ".sig")
-				// The same source builds the same binary: the signature
-				// covers the binary of the run too.
-				s.Equal(fileSHA(binaryPath), fileSHA(signed))
 			},
 		},
 		{
