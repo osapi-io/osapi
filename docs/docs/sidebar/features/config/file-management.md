@@ -54,16 +54,18 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.
    rejects the upload with **409 Conflict**.
 1. The server streams the body to the Object Store. No hop holds the whole file
    in memory. The server refuses the body with **400** at the first byte over
-   `controller.api.max_upload` (1 GiB), when the body is empty, or when its
-   SHA-256 is not the SHA-256 of the query. Then the Object Store keeps no part
-   of it, and the file before stays. A template is at most 1 MiB, because its
-   check reads the whole template.
+   `controller.api.max_upload`, when the body is empty, or when its SHA-256 is
+   not the SHA-256 of the query. Then the Object Store keeps no part of it, and
+   the file before stays. A template is at most 1 MiB, because its check reads
+   the whole template. `osapi config default get` prints the default of
+   `controller.api.max_upload`.
 1. To replace a file, use `osapi client file update`, which sends
    `PUT /api/file/{name}` in the same way. The server writes the new content and
    answers 200. The same SHA-256 changes nothing. A name that is not there is
    **404**: `osapi client file upload` creates it.
 1. A client that cannot go back to the start of the file, such as the UI, sends
-   no SHA-256. The server then reads the whole body.
+   no SHA-256. The server then reads the whole body. Thus an upload of a name
+   that is there is **409**, also when the content is the same.
 1. When the Object Store is full, the server rejects the upload or the update
    with **507 Insufficient Storage**. To get space, list the files with
    `osapi client file list`, and delete each file that no deploy needs with
