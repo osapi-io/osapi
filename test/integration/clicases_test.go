@@ -244,8 +244,8 @@ const (
 	skipRescue = "rolls back a pending change of a host, and checks a request that an agent " +
 		"wrote for a netplan change: with none pending it has nothing to check, and the " +
 		"netplan scenario runs it"
-	skipCluster = "connects over SSH to the hosts of a cluster file, which the integration run " +
-		"does not have"
+	skipCluster = "connects over SSH to the hosts of a cluster file, which the suite does not " +
+		"have: the run cluster-hosts has two"
 	skipDenyList = "changes the deny list of the extensions of the fleet, which the controller " +
 		"and each agent of each other test read, and an enable of an entry that no disable " +
 		"wrote is a 404"
@@ -281,8 +281,10 @@ var (
 	// pendingSuite changes the netplan config of the host, and the rescue
 	// rolls back the change that cuts the agent off.
 	pendingSuite = []by{inScenario("a netplan change that cuts NATS is rolled back by the rescue")}
-	// serverSuite installs and removes the services of the suite's server,
-	// and the agent service scenario installs an agent.
+	// serverSuite installs the services of the suite's server, and at its
+	// end fails the run when osapi uninstall --purge fails or leaves a unit,
+	// a config or the state of a component (stopServers). The agent
+	// service scenario installs an agent.
 	serverSuite = []by{
 		inRun("server"), goTests("test/integration", "TestServiceUsersSuite"),
 		inScenario(scenarioKinds["install"]),
@@ -293,9 +295,12 @@ var (
 		goTests("internal/cli/commands/agentprivileged", "TestMethodsPublicTestSuite"),
 		goTests("test/integration", "TestPrivileged"), inRun("privileged"),
 	}
-	// clusterTests run cluster apply and reset against fake hosts, and the
-	// connection of sshexec against an SSH server in the process.
+	// clusterTests run cluster apply, a second apply, an upgrade apply and
+	// reset against two hosts of containers, in the run cluster-hosts, and
+	// against fake hosts in the unit tests, with the connection of sshexec
+	// against an SSH server in the process.
 	clusterTests = []by{
+		inRun("cluster-hosts"),
 		goTests("internal/cli/commands/cluster", "TestMethodsPublicTestSuite"),
 		goTests("internal/sshexec", "TestSSHExecPublicTestSuite"),
 	}

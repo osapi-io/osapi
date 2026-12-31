@@ -663,6 +663,10 @@ label. It tests the systems that the lab has:
   osapi-lab runs the same run against the VMs of the lab.
 - The job `scenarios` reads the logs of the jobs that run the suite, and fails a
   scenario that passed in none.
+- The runs of a script are not runs of the suite: the job `cluster (two hosts)`
+  runs `cluster-hosts`, `osapi cluster apply` to two hosts of containers, and
+  the job `install-script` runs `install-script`, `install.sh` in a container of
+  each supported OS. `just int-run` refuses them.
 
 After the suite, each `vm` job prints the denials of SELinux or AppArmor. The
 job fails on a denial that names a type of the SELinux module of osapi, such as

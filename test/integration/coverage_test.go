@@ -47,9 +47,12 @@ import (
 // suiteRun is one line of runs.txt: a run of the integration suite.
 type suiteRun struct {
 	name string
-	// host is root or deployment, as runs.txt tells.
+	// host is root, deployment or script, as runs.txt tells.
 	host  string
 	where []string
+	// script is the script of a run of a script, which a job of the
+	// workflow runs in place of the suite.
+	script string
 	// switches are the variables that the run exports, by name.
 	switches map[string]string
 	// flags are the flags of go test that the run adds, such as -run=X.
@@ -107,6 +110,12 @@ func readRuns() ([]suiteRun, error) {
 		r := suiteRun{
 			name: words[0], host: words[1], where: strings.Split(words[2], ","),
 			switches: map[string]string{},
+		}
+		if r.host == "script" && len(words) > 3 {
+			r.script = words[3]
+			out = append(out, r)
+
+			continue
 		}
 		for _, w := range words[3:] {
 			if k, v, ok := strings.Cut(w, "="); ok && strings.HasPrefix(k, "OSAPI_INTEGRATION_") {
@@ -413,8 +422,14 @@ func (s *CoverageTestSuite) TestEachSwitchIsRead() {
 			s.T().Logf("run %s sets %s, which the suite does not read", r.name, k)
 			s.True(read[k])
 		}
-		s.T().Logf("run %s: host is root or deployment", r.name)
-		s.Contains([]string{"root", "deployment"}, r.host)
+		s.T().Logf("run %s: host is root, deployment or script", r.name)
+		s.Contains([]string{"root", "deployment", "script"}, r.host)
+		if r.host == "script" {
+			s.T().Logf("run %s: a run of a script names a script of the checkout, and runs in ci",
+				r.name)
+			s.FileExists(filepath.Join(repoRootDir(), r.script))
+			s.Equal([]string{"ci"}, r.where)
+		}
 		for _, w := range r.where {
 			s.T().Logf("run %s: where is ci or lab", r.name)
 			s.Contains([]string{"ci", "lab"}, w)
@@ -430,7 +445,8 @@ func (s *CoverageTestSuite) TestEachSwitchIsRead() {
 
 // TestTheWorkflowRunsEachRun fails a step of go-int.yml that sets a switch,
 // runs the suite but through just int-run, or names a run that runs.txt
-// does not have for ci, and a run for ci that no step runs.
+// does not have for ci, and a run for ci that no step runs: with just
+// int-run, or, for a run of a script, with its script.
 func (s *CoverageTestSuite) TestTheWorkflowRunsEachRun() {
 	data, err := os.ReadFile(
 		filepath.Join(repoRootDir(), ".github", "workflows", "go-int.yml"),
@@ -455,8 +471,12 @@ func (s *CoverageTestSuite) TestTheWorkflowRunsEachRun() {
 	var wf workflow
 	s.Require().NoError(yaml.Unmarshal(data, &wf))
 	named := map[string]bool{}
+	scripts := map[string]bool{}
 	for _, job := range wf.Jobs {
 		for _, st := range job.Steps {
+			for _, f := range strings.Fields(st.Run) {
+				scripts[f] = true
+			}
 			for _, m := range intRun.FindAllStringSubmatch(st.Run, -1) {
 				if m[1] == "${{" {
 					for _, v := range matrixValues(job.Strategy.Matrix, "run") {
@@ -471,7 +491,11 @@ func (s *CoverageTestSuite) TestTheWorkflowRunsEachRun() {
 	s.Require().NotEmpty(named)
 	ci := map[string]bool{}
 	for _, r := range s.runs {
-		if slices.Contains(r.where, "ci") {
+		switch {
+		case r.script != "":
+			s.T().Logf("no step of go-int.yml runs %s, the script of the run %s", r.script, r.name)
+			s.True(scripts[r.script])
+		case slices.Contains(r.where, "ci"):
 			ci[r.name] = true
 			s.T().Logf("no step of go-int.yml runs the run %s", r.name)
 			s.True(named[r.name])
@@ -674,7 +698,7 @@ func (s *CoverageTestSuite) TestEachScenarioRuns() {
 		names[sc.name] = true
 		runs := false
 		for _, r := range s.runs {
-			if slices.Contains(r.where, "ci") &&
+			if slices.Contains(r.where, "ci") && r.script == "" &&
 				r.runsTest(
 					"TestScenarioSuite",
 					"TestScenarios",

@@ -133,6 +133,10 @@ int-run run:
         echo "$runs has no run {{ run }}" >&2
         exit 1
     fi
+    if awk -v run='{{ run }}' '$1 == run && $2 == "script" { found = 1 } END { exit !found }' "$runs"; then
+        echo "{{ run }} is a run of a script, which its job of go-int.yml runs, not of the suite" >&2
+        exit 1
+    fi
     for word in $(awk -v run='{{ run }}' '$1 == run { for (i = 4; i <= NF; i++) print $i }' "$runs"); do
         case "$word" in
             OSAPI_INTEGRATION_*=*) export "$word" ;;

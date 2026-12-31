@@ -85,11 +85,12 @@ func TestMain(m *testing.M) {
 
 // runSuite starts the suite's server, or reads the deployment that
 // OSAPI_INTEGRATION_OSAPIFILE names, runs the tests, and returns the exit
-// code. Its defers remove the temporary directory, stop the server and
+// code. Its defers remove the temporary directory, stop the server, whose
+// uninstall fails the run when it fails or leaves a file of osapi, and
 // close the spec proxy, also when a step before the tests fails.
 func runSuite(
 	m *testing.M,
-) int {
+) (code int) {
 	var err error
 
 	runWrites = os.Getenv("OSAPI_INTEGRATION_WRITES") == "1"
@@ -184,7 +185,12 @@ func runSuite(
 	)
 
 	err = startServer()
-	defer stopServer()
+	defer func() {
+		if err := stopServers(); err != nil {
+			fmt.Fprintf(os.Stderr, "stop the server: %v\n", err)
+			code = 1
+		}
+	}()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "start server: %v\n", err)
 		printAgentJournal()
@@ -228,7 +234,7 @@ func runSuite(
 		return 1
 	}
 
-	code := finish(runPrepared(m))
+	code = finish(runPrepared(m))
 	if code != 0 {
 		printAgentJournal()
 	}
@@ -479,10 +485,6 @@ func admittedAgent() string {
 	}
 
 	return fmt.Sprintf("agent list has %d agents, each Pending", len(resp.Items))
-}
-
-func stopServer() {
-	stopServers()
 }
 
 func runCLI(
