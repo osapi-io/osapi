@@ -743,6 +743,8 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 				s.nc.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).
 					Return(make(chan jetstream.KeyValueEntry), nil)
+				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs", gomock.Any()).
+					Return(nil, jetstream.ErrNoKeysFound)
 				jobs, err := newTrusted(s.nc, &client.Options{
 					Timeout: 50 * time.Millisecond, JobsBucket: "jobs", StreamName: "JOBS",
 				})

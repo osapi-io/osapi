@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -338,8 +339,9 @@ func (c *Client) Publish(
 }
 
 // publishAndWait stores a job in KV, publishes a notification, and waits for
-// the agent response. At the timeout, the response is a timeout of target with
-// the job ID: the job is sent, and the agent can still run it.
+// the agent response. At the timeout, the response is the answer that the
+// store has, or a timeout of target with the job ID: the job is sent, and the
+// agent can still run it.
 // Returns the job ID, response, and any error.
 func (c *Client) publishAndWait(
 	ctx context.Context,
@@ -367,6 +369,8 @@ func (c *Client) publishAndWait(
 	defer cancel()
 
 	for {
+		var response *job.Response
+		var verifyErr error
 		select {
 		case <-timeoutCtx.Done():
 			// The caller's ctx ended first: the caller stopped waiting,
@@ -374,11 +378,20 @@ func (c *Client) publishAndWait(
 			if err := ctx.Err(); err != nil {
 				return "", nil, endSpan(colSpan, fmt.Errorf("wait for job response: %w", err))
 			}
+			// The watch can miss or hold back an answer that the store has,
+			// as when NATS makes the consumer of the watch again under load.
+			// Thus a timeout is a job whose answer the store does not have.
+			var storeErr error
+			response, verifyErr, storeErr = c.storedAnswer(colCtx, jobID, subject)
+			if storeErr != nil {
+				return "", nil, endSpan(colSpan, storeErr)
+			}
+			if response == nil && verifyErr == nil {
+				resp := timedOut(jobID, target)
+				endCollectSpan(colSpan, 1, map[string]*job.Response{target: resp})
 
-			resp := timedOut(jobID, target)
-			endCollectSpan(colSpan, 1, map[string]*job.Response{target: resp})
-
-			return jobID, resp, nil
+				return jobID, resp, nil
+			}
 		case entry, ok := <-updates:
 			if !ok {
 				// The watch ended before the timeout. A nil channel
@@ -388,43 +401,74 @@ func (c *Client) publishAndWait(
 				continue
 			}
 
-			response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
-			// A response of a different job or machine is not the answer
-			// of this job, so it does not end the wait for that answer.
-			if errors.Is(verifyErr, ErrResponseNotForJob) {
-				c.logger.WarnContext(ctx, "skipped a response that is not of this job",
-					slog.String(keyJobID, jobID),
-					slog.String("error", verifyErr.Error()))
-
-				continue
-			}
-			// A response that does not verify cannot be trusted, so it is
-			// a job failure, not data.
-			if verifyErr != nil {
-				c.refused(ctx, jobID, verifyErr)
-
-				return "", nil, endSpan(colSpan, fmt.Errorf(
-					"response verification failed for job %s: %w",
-					jobID, verifyErr,
-				))
-			}
-
-			c.logger.InfoContext(
-				ctx, "received job response",
+			response, verifyErr = c.verifyResponse(ctx, jobID, subject, entry.Value())
+		}
+		// A response of a different job or machine is not the answer of
+		// this job, so it does not end the wait for that answer.
+		if errors.Is(verifyErr, ErrResponseNotForJob) {
+			c.logger.WarnContext(ctx, "skipped a response that is not of this job",
 				slog.String(keyJobID, jobID),
-				slog.String(keyStatus, string(response.Status)),
-			)
-			c.followRename(ctx, req, response)
+				slog.String("error", verifyErr.Error()))
 
-			endCollectSpan(colSpan, 1, map[string]*job.Response{response.Hostname: response})
+			continue
+		}
+		// A response that does not verify cannot be trusted, so it is a job
+		// failure, not data.
+		if verifyErr != nil {
+			c.refused(ctx, jobID, verifyErr)
 
-			// The audit entry of the request records the chain of the
-			// job, also when the job failed on the host.
-			audit.RecordSteps(ctx, jobID, response.Hostname, response.Steps)
+			return "", nil, endSpan(colSpan, fmt.Errorf(
+				"response verification failed for job %s: %w",
+				jobID, verifyErr,
+			))
+		}
 
-			return jobID, response, nil
+		c.logger.InfoContext(
+			ctx, "received job response",
+			slog.String(keyJobID, jobID),
+			slog.String(keyStatus, string(response.Status)),
+		)
+		c.followRename(ctx, req, response)
+
+		endCollectSpan(colSpan, 1, map[string]*job.Response{response.Hostname: response})
+
+		// The audit entry of the request records the chain of the job, also
+		// when the job failed on the host.
+		audit.RecordSteps(ctx, jobID, response.Hostname, response.Steps)
+
+		return jobID, response, nil
+	}
+}
+
+// storedAnswer is the answer to the job jobID on subject that the store has,
+// verified, and the error of its verification. Both are nil when the store
+// has no answer of the machine of the job: an answer of a different job or
+// machine is not one. The last error is an error of the read of the store.
+func (c *Client) storedAnswer(
+	ctx context.Context,
+	jobID string,
+	subject string,
+) (*job.Response, error, error) {
+	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket, "responses."+jobID+".>")
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, nil, fmt.Errorf("list the stored answers of job %s: %w", jobID, err)
+	}
+	for _, key := range keys {
+		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
+		// An answer that went away after the list is not one.
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, nil, fmt.Errorf("read the stored answer %s: %w", key, err)
+		}
+		response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
+		if !errors.Is(verifyErr, ErrResponseNotForJob) {
+			return response, verifyErr, nil
 		}
 	}
+
+	return nil, nil, nil
 }
 
 // publish stores a job in KV and publishes its notification, in the

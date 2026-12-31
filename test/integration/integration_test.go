@@ -444,8 +444,8 @@ func waitForReady(
 	return fmt.Errorf("server not ready after %s: %w", timeout, last)
 }
 
-// waitForAgent waits until agent list has at least one agent that the
-// controller admitted: an agent takes no job while it is Pending.
+// waitForAgent waits until agent list has a Ready agent of the suite's
+// target, as readyAgent tells.
 func waitForAgent(
 	timeout time.Duration,
 ) error {
@@ -453,38 +453,19 @@ func waitForAgent(
 	last := "no request"
 
 	for time.Now().Before(deadline) {
-		last = admittedAgent()
+		stdout, stderr, exitCode := runCLI("client", "agent", "list", "--json")
+		if exitCode != 0 {
+			last = fmt.Sprintf("agent list: exit %d: %s", exitCode, strings.TrimSpace(stderr))
+		} else {
+			last = readyAgent(stdout, target)
+		}
 		if last == "" {
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	return fmt.Errorf("no admitted agent after %s: %s", timeout, last)
-}
-
-// admittedAgent is empty when agent list has an agent that is not
-// Pending, or why it has none.
-func admittedAgent() string {
-	stdout, stderr, exitCode := runCLI("client", "agent", "list", "--json")
-	if exitCode != 0 {
-		return fmt.Sprintf("agent list: exit %d: %s", exitCode, strings.TrimSpace(stderr))
-	}
-	var resp struct {
-		Items []struct {
-			State string `json:"state"`
-		} `json:"items"`
-	}
-	if err := parseJSON(stdout, &resp); err != nil {
-		return fmt.Sprintf("agent list: %v", err)
-	}
-	for _, a := range resp.Items {
-		if a.State != "Pending" {
-			return ""
-		}
-	}
-
-	return fmt.Sprintf("agent list has %d agents, each Pending", len(resp.Items))
+	return fmt.Errorf("no ready agent after %s: %s", timeout, last)
 }
 
 func runCLI(

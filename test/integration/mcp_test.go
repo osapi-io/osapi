@@ -28,7 +28,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/suite"
@@ -215,10 +214,6 @@ func (s *MCPSuite) TestCall() {
 			},
 		},
 	}
-
-	// An agent can leave the registry while an earlier suite restarts NATS,
-	// as in the run with three NATS servers, and a call then finds no target.
-	s.Require().NoError(waitForAgent(60 * time.Second))
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -415,6 +416,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					subject,
 					&publishAndWaitMockOpts{
 						responseData: `{"status":"completed","hostname":"server2"}`,
+						readsStore:   true,
 					},
 				)
 			},
@@ -422,6 +424,120 @@ func (s *ClientPublicTestSuite) TestQuery() {
 				s.Equal(target, resp.Hostname)
 				s.Equal(types.AgentJobStatusTimeout, resp.Status)
 			},
+		},
+		{
+			name:    "when the watch does not give the answer that the store has it is the answer",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored:    []string{successResp},
+					},
+				)
+			},
+			validateFunc: func(jobID string, resp *job.Response) {
+				s.Equal(jobID, resp.JobID)
+				s.Equal("m-server1", resp.MachineID)
+				s.Equal(types.AgentJobStatusCompleted, resp.Status)
+			},
+		},
+		{
+			name:    "when the store cannot list the answers it is an error",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						storeErr:  errors.New("store unavailable"),
+					},
+				)
+			},
+			expectedErr: "list the stored answers of job",
+		},
+		{
+			name:    "when the store cannot read an answer it is an error",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored:    []string{""},
+						storeErr:  errors.New("read failed"),
+					},
+				)
+			},
+			expectedErr: "read the stored answer",
+		},
+		{
+			name:    "when an answer went away after the list it is a timeout",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored:    []string{""},
+						storeErr:  jetstream.ErrKeyNotFound,
+					},
+				)
+			},
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal(types.AgentJobStatusTimeout, resp.Status)
+			},
+		},
+		{
+			name:    "when the store has only the answer of a different host it is a timeout",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored:    []string{`{"status":"completed","hostname":"server2"}`},
+					},
+				)
+			},
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal(target, resp.Hostname)
+				s.Equal(types.AgentJobStatusTimeout, resp.Status)
+			},
+		},
+		{
+			name:    "when an answer that the store has does not verify it is refused",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored: []string{string(envelope(testControllerPriv, "m-server1",
+							[]byte(successResp)))},
+					},
+				)
+				// The refusal is the host's status event.
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+						return strings.Contains(key, ".refused.server1.")
+					}), gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			expectedErr: "response verification failed",
 		},
 	}
 
@@ -486,7 +602,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 			s.mockNATSClient,
 			s.mockNATSClient,
 			"jobs.query.host.server1",
-			&publishAndWaitMockOpts{closeWatch: true},
+			&publishAndWaitMockOpts{closeWatch: true, readsStore: true},
 		)
 
 		_, resp, err := c.Query(
@@ -2197,6 +2313,14 @@ type publishAndWaitMockOpts struct {
 	// closeWatch ends the watch with no response, so the client waits for
 	// its timeout.
 	closeWatch bool
+	// readsStore is a client that reads the store at its timeout, and
+	// stored are the answers that the store has then. A timeout of
+	// errorOnTimeout reads it too. storeErr, when set, is the error of the
+	// list of the answers when stored is empty, else of the read of each
+	// empty answer of stored.
+	readsStore bool
+	stored     []string
+	storeErr   error
 }
 
 // setupPublishAndWaitMocks configures mocks for the publishAndWait flow.
@@ -2381,6 +2505,7 @@ func setupPublishAndWaitMocksWithOpts(
 		mockKV.EXPECT().
 			KVWatch(gomock.Any(), "jobs", gomock.Any()).
 			Return(ch, nil)
+		expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
 		return
 	}
 
@@ -2391,6 +2516,9 @@ func setupPublishAndWaitMocksWithOpts(
 		mockKV.EXPECT().
 			KVWatch(gomock.Any(), "jobs", gomock.Any()).
 			Return(ch, nil)
+		if opts.readsStore {
+			expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
+		}
 		return
 	}
 
@@ -2406,6 +2534,56 @@ func setupPublishAndWaitMocksWithOpts(
 	mockKV.EXPECT().
 		KVWatch(gomock.Any(), "jobs", gomock.Any()).
 		Return(ch, nil)
+	if opts.readsStore {
+		expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
+	}
+}
+
+// expectStored expects the read of the store at the timeout of a client: the
+// keys of the answers of the job, and each answer of stored. storeErr is the
+// error of the list when stored is empty, else of each empty answer.
+func expectStored(
+	ctrl *gomock.Controller,
+	mockKV *jobmocks.MockNATSClient,
+	stored []string,
+	storeErr error,
+) {
+	if len(stored) == 0 {
+		if storeErr == nil {
+			storeErr = jetstream.ErrNoKeysFound
+		}
+		mockKV.EXPECT().
+			KVKeys(gomock.Any(), "jobs", gomock.Any()).
+			Return(nil, storeErr)
+
+		return
+	}
+	mockKV.EXPECT().
+		KVKeys(gomock.Any(), "jobs", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _ string, filters ...string) ([]string, error) {
+			prefix := strings.TrimSuffix(filters[0], ">")
+			keys := make([]string, 0, len(stored))
+			for i := range stored {
+				keys = append(keys, prefix+"server1."+strconv.Itoa(i))
+			}
+
+			return keys, nil
+		})
+	for i, data := range stored {
+		get := mockKV.EXPECT().
+			KVGet(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+				return strings.HasSuffix(key, ".server1."+strconv.Itoa(i))
+			}))
+		// An empty answer is one that the store cannot read.
+		if data == "" {
+			get.Return(nil, storeErr)
+
+			continue
+		}
+		entry := jobmocks.NewMockKeyValueEntry(ctrl)
+		entry.EXPECT().Value().Return([]byte(data))
+		get.Return(entry, nil)
+	}
 }
 
 // TestRefused holds that a refusal is the host's row also when its status

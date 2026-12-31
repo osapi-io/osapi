@@ -444,7 +444,12 @@ func (s *ClusterSuite) TestStopClusterServer() {
 				s.Require().GreaterOrEqual(i, 0)
 				s.T().Logf("the agent is on nats-%d", i+1)
 				cluster.stop(i)
-				defer func() { s.Require().NoError(cluster.start(i)) }()
+				// The agent can leave the registry while its server is down:
+				// each later suite needs it Ready again.
+				defer func() {
+					s.Require().NoError(cluster.start(i))
+					s.Require().NoError(waitForAgent(60 * time.Second))
+				}()
 
 				var stdout, stderr string
 				var code int

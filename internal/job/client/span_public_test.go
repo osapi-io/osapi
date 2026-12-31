@@ -152,6 +152,10 @@ func (s *SpanPublicTestSuite) TestQuery() {
 				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
 				entry.EXPECT().Value().Return([]byte(tc.response))
 				ch <- entry
+			} else {
+				// At its timeout the client reads the store, which has no answer.
+				s.nats.EXPECT().KVKeys(gomock.Any(), "jobs", gomock.Any()).
+					Return(nil, jetstream.ErrNoKeysFound)
 			}
 			var watched trace.SpanContext
 			s.nats.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).
