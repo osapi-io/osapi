@@ -275,7 +275,9 @@ jobs:
           gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
             --jq '.jobs[] | select(.name | startswith("integration") or startswith("vm (")) | .id' |
             while read -r id; do
-              gh api "repos/$REPO/actions/jobs/$id/logs" > "$SCENARIO_LOGS/$id.log"
+              # A job log has the escape sequences of the colored echo of each
+              # command, which gh writes only with the flag.
+              gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$id/logs" > "$SCENARIO_LOGS/$id.log"
             done
           go test -count=1 -run 'TestCoverageTestSuite/TestEachScenarioPassesInALog' ./test/integration/
 
