@@ -800,11 +800,11 @@ each other command, of an endpoint group or a local group:
   controller, not through the spec proxy.
 - Each `Example` must succeed, and its `--json` must print JSON. The `--json`
   output of a read has each field that the output of its method always has: an
-  example of a table runs again with `--json` for it. The suite puts its own
-  thing in place of the value that an example names: the target agent for
-  `web-01`, a job that it runs for a job ID, a file or a secret with a name of
-  its own. It removes each one at the end, and undoes a drain and a config
-  update of the agent.
+  example of a table of the API runs again with `--json` for it, and a local
+  read runs one time, with `--json`. The suite puts its own thing in place of
+  the value that an example names: the target agent for `web-01`, a job that it
+  runs for a job ID, a file or a secret with a name of its own. It removes each
+  one at the end, and undoes a drain and a config update of the agent.
 - Each `.Check` after an example is a read that shows what the example changed.
   After a read, it shows a field of the answer, such as the state of the agent.
   The suite runs it with `--json` after the example and compares each field that
