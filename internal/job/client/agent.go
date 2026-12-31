@@ -514,6 +514,7 @@ func agentInfoFromRegistration(
 		MissingPrograms:   reg.MissingPrograms,
 		PendingChanges:    reg.PendingChanges,
 		RunningJobs:       reg.RunningJobs,
+		Trace:             reg.Trace,
 		Conditions:        reg.Conditions,
 		Limits:            reg.Limits,
 		Migrations:        reg.Migrations,

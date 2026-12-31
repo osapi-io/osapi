@@ -80,6 +80,7 @@ func newTestMsg(
 	m := agentmocks.NewMockMsg(ctrl)
 	m.EXPECT().Subject().Return(subject).AnyTimes()
 	m.EXPECT().Data().Return(data).AnyTimes()
+	m.EXPECT().Metadata().Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).AnyTimes()
 	m.EXPECT().Headers().Return(nil).AnyTimes()
 	// InProgress fires only if a test's operation outlives the (very long,
 	// default-derived) keepalive interval; TermWithReason fires only for
@@ -111,6 +112,7 @@ func refusedMsg(
 	m := agentmocks.NewMockMsg(ctrl)
 	m.EXPECT().Subject().Return(subject).AnyTimes()
 	m.EXPECT().Data().Return([]byte(jobKey)).AnyTimes()
+	m.EXPECT().Metadata().Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).AnyTimes()
 	m.EXPECT().TermWithReason(reason).Return(nil)
 
 	return m
@@ -288,6 +290,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	}
 	notFound := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	failedWrite := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
+	redelivered := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	cut := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	// givenBack has the spans of the row of a job of _any that the agent
 	// gives back.
@@ -627,6 +630,10 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				m := agentmocks.NewMockMsg(ctrl)
 				m.EXPECT().Subject().Return("jobs.query.host.test-agent").AnyTimes()
 				m.EXPECT().Data().Return([]byte("nonexistent-job")).AnyTimes()
+				m.EXPECT().
+					Metadata().
+					Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).
+					AnyTimes()
 
 				return m
 			},
@@ -965,6 +972,54 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				// The response was persisted despite the failed-event write
 				// error (which is only logged), so the job is still terminal.
 				s.NoError(err)
+			},
+		},
+		{
+			name: "when NATS gives a job again, it counts the redelivery, and the job runs",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				m := agentmocks.NewMockMsg(ctrl)
+				m.EXPECT().Subject().Return("jobs.query.host.test-agent").AnyTimes()
+				m.EXPECT().Data().Return([]byte("again-job")).AnyTimes()
+				m.EXPECT().
+					Metadata().
+					Return(&jetstream.MsgMetadata{NumDelivered: 2}, nil).
+					AnyTimes()
+				m.EXPECT().Headers().Return(nil).AnyTimes()
+				m.EXPECT().InProgress().Return(nil).AnyTimes()
+
+				return m
+			},
+			setupMocks: func() {
+				s.traceAndCount(redelivered.spans, redelivered.metrics)
+				expectCompleted("again-job", `{
+					"id": "again-job",
+					"subject": "jobs.query.host.test-agent",
+					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
+				}`)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				process := endedSpan(redelivered.spans, "job.process")
+				s.Require().NotNil(process)
+				var deliveries []int64
+				for _, e := range process.Events() {
+					if e.Name == "job.redelivered" {
+						deliveries = append(deliveries, e.Attributes[0].Value.AsInt64())
+					}
+				}
+				s.Equal([]int64{2}, deliveries)
+				var rm metricdata.ResourceMetrics
+				s.Require().NoError(redelivered.metrics.Collect(context.Background(), &rm))
+				count := int64(0)
+				for _, sm := range rm.ScopeMetrics {
+					for _, m := range sm.Metrics {
+						if sum, ok := m.Data.(metricdata.Sum[int64]); ok &&
+							m.Name == instruments.JobsRedelivered.Name {
+							count += sum.DataPoints[0].Value
+						}
+					}
+				}
+				s.Equal(int64(1), count)
 			},
 		},
 		{
@@ -1387,6 +1442,10 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				m := agentmocks.NewMockMsg(ctrl)
 				m.EXPECT().Subject().Return("invalid").AnyTimes()
 				m.EXPECT().Data().Return([]byte("term-err-job")).AnyTimes()
+				m.EXPECT().
+					Metadata().
+					Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).
+					AnyTimes()
 				m.EXPECT().Headers().Return(nil).AnyTimes()
 				m.EXPECT().TermWithReason(gomock.Any()).Return(errors.New("term failed"))
 				return m

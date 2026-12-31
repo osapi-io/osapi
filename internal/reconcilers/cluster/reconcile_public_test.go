@@ -24,12 +24,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -45,6 +49,7 @@ import (
 	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -127,6 +132,60 @@ type ReconcilePublicTestSuite struct {
 	previous trace.TracerProvider
 	ctx      context.Context
 	cancel   context.CancelFunc
+	// reader has the metrics of metrics.
+	reader  *sdkmetric.ManualReader
+	metrics *cluster.Metrics
+}
+
+// upgrades is the count of cluster_upgrades_total of reader, by its labels
+// result, from, to and reason, joined with a space.
+func upgrades(
+	reader *sdkmetric.ManualReader,
+) map[string]int64 {
+	var rm metricdata.ResourceMetrics
+	//nolint:errcheck // a manual reader of the test collects with no error
+	_ = reader.Collect(context.Background(), &rm)
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok || m.Name != instruments.ClusterUpgrades.Name {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				labels := make([]string, 0, 4)
+				for _, k := range []attribute.Key{"result", "from", "to", "reason"} {
+					v, _ := dp.Attributes.Value(k)
+					labels = append(labels, v.AsString())
+				}
+				out[strings.Join(labels, " ")] += dp.Value
+			}
+		}
+	}
+
+	return out
+}
+
+// recorded is the count of the values of the histogram name of reader.
+func recorded(
+	reader *sdkmetric.ManualReader,
+	name string,
+) uint64 {
+	var rm metricdata.ResourceMetrics
+	//nolint:errcheck // a manual reader of the test collects with no error
+	_ = reader.Collect(context.Background(), &rm)
+	n := uint64(0)
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if h, ok := m.Data.(metricdata.Histogram[float64]); ok && m.Name == name {
+				for _, dp := range h.DataPoints {
+					n += dp.Count
+				}
+			}
+		}
+	}
+
+	return n
 }
 
 func (s *ReconcilePublicTestSuite) SetupSubTest() {
@@ -150,6 +209,9 @@ func (s *ReconcilePublicTestSuite) SetupSubTest() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.ctx, _ = otel.Tracer("test").Start(ctx, "reconcile")
 	s.cancel = cancel
+	s.reader = sdkmetric.NewManualReader()
+	s.metrics = cluster.NewMetrics(
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
 	cluster.SetRestartWait(50*time.Millisecond, time.Millisecond)
 }
 
@@ -176,6 +238,22 @@ func (s *ReconcilePublicTestSuite) span(
 	}
 
 	return nil
+}
+
+// links is the trace ID of each link of the ended span name.
+func (s *ReconcilePublicTestSuite) links(
+	name string,
+) []string {
+	var out []string
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() == name {
+			for _, l := range sp.Links() {
+				out = append(out, l.SpanContext.TraceID().String())
+			}
+		}
+	}
+
+	return out
 }
 
 // registry answers each read of the agent of the host of the tests with the
@@ -271,6 +349,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		a.State = state
 		if moved {
 			a.StartedAt, a.AgentVersion = written.Add(time.Minute), "0.3.0"
+			a.Trace = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 		}
 
 		return a
@@ -335,6 +414,12 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					"osapi.agent.machine_id=" + agentID, "osapi.cluster.cordon.own=true",
 					"osapi.cluster.quiet.done=true",
 				}, s.span("cluster.quiet"))
+				s.ElementsMatch([]string{
+					"osapi.agent.machine_id=" + agentID, "osapi.agent.version=0.3.0",
+				}, s.span("cluster.restart"))
+				s.Equal([]string{"0af7651916cd43dd8448eb211c80319c"}, s.links("cluster.restart"))
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
+				s.Equal(uint64(1), recorded(s.reader, instruments.ClusterUpgradeHost.Name))
 			},
 		},
 		{
@@ -388,6 +473,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
+				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 install": 1}, upgrades(s.reader))
 			},
 		},
 		{
@@ -461,6 +547,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "nats down")
 				s.Empty(s.actions)
+				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 quiet": 1}, upgrades(s.reader))
 			},
 		},
 		{
@@ -531,6 +618,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "nats down")
 				s.Equal([]string{"cluster.cordon " + agentID}, s.actions)
+				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 uncordon": 1}, upgrades(s.reader))
 			},
 		},
 		{
@@ -564,6 +652,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
+				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 ready": 1}, upgrades(s.reader))
 			},
 		},
 		{
@@ -946,6 +1035,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			}
 			if tc.quiet {
 				d.Cordon, d.QuietTimeout, d.Audit = s.cordon, 20*time.Millisecond, s.audit
+				d.Metrics = s.metrics
 			}
 
 			tc.validateFunc(cluster.Reconcile(s.ctx, d, reconciler.Request{Key: tc.key}))

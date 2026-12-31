@@ -216,6 +216,67 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 	}
 }
 
+func (s *RolloutPublicTestSuite) TestCurrent() {
+	now := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	gate := clusterspec.GateStatus{
+		ID:    "8-2",
+		State: clusterspec.GatePending,
+		At:    now.Add(-time.Minute),
+	}
+	tests := []struct {
+		name         string
+		status       clusterspec.Status
+		validateFunc func(batch int, waited time.Duration)
+	}{
+		{
+			name: "when a batch runs, it is the first that is not done, and no gate waits",
+			status: clusterspec.Status{Batches: []clusterspec.BatchStatus{
+				{Number: 1, State: clusterspec.BatchDone},
+				{Number: 2, State: clusterspec.BatchRunning},
+				{Number: 3, State: clusterspec.BatchWaiting},
+			}},
+			validateFunc: func(batch int, waited time.Duration) {
+				s.Equal(2, batch)
+				s.Zero(waited)
+			},
+		},
+		{
+			name: "when a gate is pending, it is how long the gate waited",
+			status: clusterspec.Status{Gate: "8-2", Batches: []clusterspec.BatchStatus{
+				{Number: 1, State: clusterspec.BatchDone},
+				{Number: 2, State: clusterspec.BatchPending, Gates: []clusterspec.GateStatus{gate}},
+			}},
+			validateFunc: func(batch int, waited time.Duration) {
+				s.Equal(2, batch)
+				s.Equal(time.Minute, waited)
+			},
+		},
+		{
+			name: "when each batch is done, it is the last",
+			status: clusterspec.Status{Batches: []clusterspec.BatchStatus{
+				{Number: 1, State: clusterspec.BatchDone},
+				{Number: 2, State: clusterspec.BatchDone},
+			}},
+			validateFunc: func(batch int, _ time.Duration) {
+				s.Equal(2, batch)
+			},
+		},
+		{
+			name: "when the rollout has no batch, it is 0",
+			validateFunc: func(batch int, waited time.Duration) {
+				s.Zero(batch)
+				s.Zero(waited)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(tc.status.Current(now))
+		})
+	}
+}
+
 func (s *RolloutPublicTestSuite) TestQueue() {
 	p := clusterspec.NewProgress(7, *planned().Rollout)
 	s.Equal([]string{hostA}, p.Queue())

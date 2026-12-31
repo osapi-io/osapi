@@ -110,6 +110,9 @@ func staged(
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.batch", batch+1),
 			attribute.String("osapi.cluster.rollout.state", string(state)))
+		if reason := reasonOf(err); reason != "" {
+			span.SetAttributes(attribute.String("osapi.cluster.reason", reason))
+		}
 		err = opspan.Status(span, err)
 	}()
 	p, err := progress(ctx, d, spec, revision)
@@ -331,9 +334,10 @@ func run(
 		if err := end(ctx, d, revision, r.Key, clusterspec.HostHeld, errHeld.Error()); err != nil {
 			return reconciler.Result{}, clusterspec.HostRunning, err
 		}
+		d.Metrics.held(ctx, spec.Version)
 
 		return reconciler.Result{Note: string(clusterspec.HostHeld)}, clusterspec.HostHeld,
-			reconciler.Ended(errHeld)
+			reconciler.Ended(at(reasonAgent, errHeld))
 	}
 	if err != nil {
 		return reconciler.Result{}, clusterspec.HostRunning, err
@@ -370,10 +374,10 @@ func end(
 	state clusterspec.HostState,
 	message string,
 ) error {
-	var ended, stopped, done bool
+	var ended, stopped, done, batchEnded bool
 	p, err := d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		// A write that lost to another one runs again: only the last run counts.
-		ended, stopped, done = false, false, false
+		ended, stopped, done, batchEnded = false, false, false, false
 		if _, ok := p.Hosts[machineID]; ok || p.Revision != revision || p.BatchOf(machineID) < 0 {
 			return false, nil
 		}
@@ -383,11 +387,16 @@ func end(
 		}
 		p.Hosts[machineID] = clusterspec.HostEnd{State: state, Error: message, At: now().UTC()}
 		ended, stopped, done = true, !was && p.Stopped(), p.Done()
+		// The end of the last host of a batch ends the batch.
+		batchEnded = p.Ended(p.BatchOf(machineID))
 
 		return true, nil
 	})
 	if err != nil {
 		return err
+	}
+	if batchEnded {
+		d.Metrics.batchEnded(ctx, now().Sub(p.Batches[p.BatchOf(machineID)].Started))
 	}
 	target := strconv.FormatUint(revision, 10)
 	var errs []error

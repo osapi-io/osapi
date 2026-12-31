@@ -286,7 +286,9 @@ type Agent struct {
 	// OTEL instruments for job metrics.
 	jobsProcessed metric.Int64Counter
 	jobsActive    metric.Int64UpDownCounter
-	jobDuration   metric.Float64Histogram
+	// jobsRedelivered counts the job messages that NATS gave again.
+	jobsRedelivered metric.Int64Counter
+	jobDuration     metric.Float64Histogram
 	// meterErr is the error of the instruments, which Start returns.
 	meterErr error
 

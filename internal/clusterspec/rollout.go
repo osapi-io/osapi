@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // NewProgress is the record of the rollout of r, the plan of the spec at
@@ -253,4 +254,29 @@ func batchState(
 	}
 
 	return BatchWaiting
+}
+
+// Current is the number of the batch of s that runs or waits, from 1: the
+// first that is not done, or the last when each is done, or 0 with no batch.
+// It is also how long the gate of s that is pending has waited at now, or 0
+// when no gate waits.
+func (s Status) Current(
+	now time.Time,
+) (int, time.Duration) {
+	number := 0
+	for _, b := range s.Batches {
+		number = b.Number
+		if b.State != BatchDone {
+			break
+		}
+	}
+	for _, b := range s.Batches {
+		for _, g := range b.Gates {
+			if g.ID == s.Gate {
+				return number, now.Sub(g.At)
+			}
+		}
+	}
+
+	return number, 0
 }

@@ -72,15 +72,18 @@ func stopScenarios() []scenario {
 			},
 		},
 		{
-			name:             "a stop of the agent cuts a job that runs past agent.shutdown_timeout",
+			name: "a stop of the agent cuts a job that runs past agent.shutdown_timeout, " +
+				"and the next start runs it again",
 			writeOp:          "AGENT_STOP",
 			fixture:          true,
 			fixtureAutoAdmit: true,
 			fixtureAgent:     map[string]any{"shutdown_timeout": "2s"},
+			// The message of the cut job comes back 1s after its ack wait.
+			fixtureConsumer: map[string]any{"ack_wait": "5s", "back_off": []string{"1s"}},
 			steps: []step{
 				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
 				ready("the agent is Ready"),
-				job("60"),
+				job("8"),
 				{name: "stop the agent while the job runs", stop: "agent"},
 				{
 					name:  "the controller audits the cut of the job as the agent",
@@ -98,6 +101,15 @@ func stopScenarios() []scenario {
 					on:     onFixture,
 					cli:    []string{"client", "job", "get", "--id", "{job}", "--json"},
 					checks: []check{{path: "status", op: "!=", want: "completed"}},
+				},
+				{name: "start the agent again", start: "again", keyDir: "{dir:agent}"},
+				{
+					name:   "NATS gives the cut job to the new start, which runs it to its end",
+					on:     onFixture,
+					cli:    []string{"client", "job", "get", "--id", "{job}", "--json"},
+					wait:   60 * time.Second,
+					pause:  time.Second,
+					checks: []check{{path: "status", op: "==", want: "completed"}},
 				},
 			},
 		},

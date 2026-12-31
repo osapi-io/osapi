@@ -386,6 +386,16 @@ func (a *Agent) handleJobMessage(
 		}
 	}()
 
+	// A message that NATS gives again is a job that an agent took and did
+	// not ack, such as one that a stop cut.
+	if meta, err := msg.Metadata(); err == nil && meta.NumDelivered > 1 {
+		span.AddEvent("job.redelivered", trace.WithAttributes(
+			attribute.Int64("job.deliveries", int64(meta.NumDelivered))))
+		if a.jobsRedelivered != nil {
+			a.jobsRedelivered.Add(ctx, 1)
+		}
+	}
+
 	// A redelivered message for a job this agent already answered must not
 	// run the operation again. The response and terminal status are
 	// already recorded. Checked before touching the job data itself, since

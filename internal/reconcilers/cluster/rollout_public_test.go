@@ -31,6 +31,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -43,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
@@ -110,6 +112,9 @@ type RolloutPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	ctx      context.Context
+	// reader has the metrics of metrics.
+	reader  *sdkmetric.ManualReader
+	metrics *cluster.Metrics
 }
 
 func TestRolloutPublicTestSuite(t *testing.T) {
@@ -129,6 +134,9 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.ctx, _ = otel.Tracer("test").Start(context.Background(), "reconcile")
+	s.reader = sdkmetric.NewManualReader()
+	s.metrics = cluster.NewMetrics(
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
 	s.spec.EXPECT().Get(gomock.Any()).Return(staged(), planned, nil).AnyTimes()
 	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, e audit.Entry) error {
@@ -240,7 +248,9 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 		key   string
 		setup func()
 		// audit is the writer of the entries, the recorder of the suite when nil.
-		audit        func() audit.Writer
+		audit func() audit.Writer
+		// noMetrics is a controller with no metrics.
+		noMetrics    bool
 		validateFunc func(reconciler.Result, error)
 	}{
 		{
@@ -478,6 +488,23 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name:      "when the controller records no metrics, a held host still ends its batch",
+			key:       canaryID,
+			noMetrics: true,
+			setup: func() {
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock.Add(-2*time.Minute))
+				}))
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).
+					Return(&job.AgentInfo{Verified: false}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorIs(err, reconciler.ErrEnded)
+				s.True(s.stored.Ended(0))
+				s.Empty(upgrades(s.reader))
+			},
+		},
+		{
 			name: "when its agent is still offline a minute after the start, the host is held, " +
 				"not failed",
 			key: canaryID,
@@ -496,6 +523,9 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Zero(s.stored.Failures())
 				s.False(s.stored.Stopped())
 				s.Equal([]string{"cluster.rollout.hold " + canaryID}, s.actions)
+				s.Equal(map[string]int64{"held unknown 0.3.0 agent": 1}, upgrades(s.reader))
+				s.Contains(s.span("cluster.rollout.step").Attributes(),
+					attribute.String("osapi.cluster.reason", "agent"))
 			},
 		},
 		{
@@ -529,6 +559,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.NoError(err)
 				s.True(s.stored.Done())
 				s.Equal([]string{"cluster.rollout.done 3"}, s.actions)
+				s.Equal(uint64(1), recorded(s.reader, instruments.ClusterRolloutBatchTime.Name))
 			},
 		},
 		{
@@ -828,6 +859,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				Install: s.install,
 				Rollout: s.rollout,
 				Audit:   w,
+				Metrics: s.metrics,
+			}
+			if tc.noMetrics {
+				d.Metrics = nil
 			}
 
 			tc.validateFunc(

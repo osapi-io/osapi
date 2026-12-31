@@ -29,6 +29,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -122,7 +124,8 @@ func provide(
 
 // newReconcilers makes the reconcile bucket, gives each reconciler its deps, or
 // its step of steps, and makes the manager, which Start runs. event writes the
-// lease that the controller takes or loses to its timeline.
+// lease that the controller takes or loses to its timeline. meter, or nil,
+// records the upgrades of the Cluster reconciler.
 // The controller does not start when the bucket does not open: the API's
 // reconciler group reads it. With no store of the Cluster spec, the Cluster
 // reconciler does not run.
@@ -139,6 +142,7 @@ func newReconcilers(
 	clusterStore *clusterspec.Store,
 	steps map[*reconciler.Definition]reconciler.Step,
 	event func(ctx context.Context, event string, message string),
+	meter metric.Meter,
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
@@ -180,6 +184,10 @@ func newReconcilers(
 	spec := cluster.Deps{
 		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher, Audit: auditLog,
 		Cordon: conn.Jobs, QuietTimeout: quiet,
+	}
+	// With no meter, such as with no metrics server, it records nothing.
+	if meter != nil {
+		spec.Metrics = cluster.NewMetrics(meter)
 	}
 	if clusterStore != nil {
 		spec.Spec, spec.Build, spec.Rollout = clusterStore, runningBuild(log), clusterStore

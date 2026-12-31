@@ -777,6 +777,10 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			mockMsg := agentmocks.NewMockMsg(s.mockCtrl)
 			mockMsg.EXPECT().Subject().Return(tt.msgSubject).AnyTimes()
 			mockMsg.EXPECT().Data().Return(tt.msgData).AnyTimes()
+			mockMsg.EXPECT().
+				Metadata().
+				Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).
+				AnyTimes()
 			mockMsg.EXPECT().Headers().Return(nil).AnyTimes()
 			mockMsg.EXPECT().InProgress().Return(nil).AnyTimes()
 			mockMsg.EXPECT().TermWithReason(gomock.Any()).Return(nil).AnyTimes()

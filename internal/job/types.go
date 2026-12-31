@@ -530,6 +530,9 @@ type AgentRegistration struct {
 	// Cluster reconciler drains for its upgrade only an agent that reports
 	// it, because the drain of such an agent lets a job of the system through.
 	RunningJobs *int `json:"running_jobs,omitempty"`
+	// Trace is the W3C traceparent of the heartbeat that wrote the
+	// registration, or empty outside a trace.
+	Trace string `json:"trace,omitempty"`
 	// Process holds process-level resource usage.
 	Process *ProcessMetrics `json:"process,omitempty"`
 	// Conditions contains the evaluated node conditions.
@@ -627,6 +630,10 @@ type AgentInfo struct {
 	// RunningJobs is the number of the jobs that the agent ran at its last
 	// heartbeat, or nil from an agent that does not report it.
 	RunningJobs *int `json:"running_jobs,omitempty"`
+	// Trace is the W3C traceparent of the heartbeat that wrote the
+	// registration: the Cluster reconciler links the wait for a new agent to
+	// its first heartbeat.
+	Trace string `json:"trace,omitempty"`
 	// Architecture is the CPU architecture (e.g., x86_64, aarch64).
 	Architecture string `json:"architecture,omitempty"`
 	// KernelVersion is the kernel version string.

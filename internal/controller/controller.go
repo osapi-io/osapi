@@ -299,6 +299,7 @@ func newController(
 	}
 	reconcilers, err = newReconcilers(
 		ctx, log, host, conn, namespace, cfg, d, auditLog, enrolled, clusterStore, steps, hb.Event,
+		meter,
 	)
 	if err != nil {
 		return nil, err

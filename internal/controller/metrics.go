@@ -23,6 +23,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -492,38 +493,63 @@ func registerJobStoreMetrics(
 	return nil
 }
 
-// registerRolloutMetrics reports the hosts of the rollout of the Cluster spec
-// in each state on each scrape, from the spec and the record of its rollout
-// that r reads. A scrape that cannot read them reports nothing, and a spec
-// with no plan reports no host.
+// registerRolloutMetrics reports the rollout of the Cluster spec on each
+// scrape, from the spec and the record of its rollout that r reads: the hosts
+// in each state, the revision, the batch that runs or waits, and how long its
+// pending gate has waited. A scrape that cannot read them reports nothing,
+// and a spec with no plan reports no rollout. It returns the error of an
+// instrument that meter does not make.
 func registerRolloutMetrics(
 	meter metric.Meter,
 	r health.Rollout,
 ) error {
-	_, err := meter.Int64ObservableGauge(
-		instruments.ClusterRolloutHosts.Name,
-		metric.WithDescription(instruments.ClusterRolloutHosts.Doc),
-		metric.WithInt64Callback(func(ctx context.Context, o metric.Int64Observer) error {
-			spec, revision, err := r.Get(ctx)
-			var p clusterspec.Progress
-			if err == nil {
-				p, _, err = r.Progress(ctx)
-			}
-			if err != nil || spec.Rollout == nil {
-				return nil
-			}
-			counts := clusterspec.StatusOf(spec, revision, p, nil).StateCounts
-			for _, state := range clusterspec.HostState("").Values() {
-				o.Observe(int64(counts[state]), metric.WithAttributes(
-					attribute.String("state", string(state))))
-			}
-
+	hosts, herr := meter.Int64ObservableGauge(instruments.ClusterRolloutHosts.Name,
+		metric.WithDescription(instruments.ClusterRolloutHosts.Doc))
+	revision, verr := meter.Int64ObservableGauge(instruments.ClusterRolloutRevision.Name,
+		metric.WithDescription(instruments.ClusterRolloutRevision.Doc))
+	batch, berr := meter.Int64ObservableGauge(instruments.ClusterRolloutBatch.Name,
+		metric.WithDescription(instruments.ClusterRolloutBatch.Doc))
+	gate, gerr := meter.Float64ObservableGauge(instruments.ClusterRolloutGateWait.Name,
+		metric.WithDescription(instruments.ClusterRolloutGateWait.Doc),
+		metric.WithUnit(instruments.ClusterRolloutGateWait.Unit))
+	if err := errors.Join(herr, verr, berr, gerr); err != nil {
+		return fmt.Errorf("the instruments of the rollout: %w", err)
+	}
+	_, err := meter.RegisterCallback(func(ctx context.Context, o metric.Observer) error {
+		status, ok := rolloutStatus(ctx, r)
+		if !ok {
 			return nil
-		}),
-	)
+		}
+		for _, state := range clusterspec.HostState("").Values() {
+			o.ObserveInt64(hosts, int64(status.StateCounts[state]), metric.WithAttributes(
+				attribute.String("state", string(state))))
+		}
+		o.ObserveInt64(revision, int64(status.Revision))
+		number, waited := status.Current(time.Now())
+		o.ObserveInt64(batch, int64(number))
+		o.ObserveFloat64(gate, waited.Seconds())
+
+		return nil
+	}, hosts, revision, batch, gate)
+
+	return err
+}
+
+// rolloutStatus is the status of the rollout of the spec that r reads. It is
+// false when r does not read the spec or its record, or the spec has no plan:
+// a scrape reports only what it can read.
+func rolloutStatus(
+	ctx context.Context,
+	r health.Rollout,
+) (clusterspec.Status, bool) {
+	spec, rev, err := r.Get(ctx)
 	if err != nil {
-		return fmt.Errorf("the instrument %s: %w", instruments.ClusterRolloutHosts.Name, err)
+		return clusterspec.Status{}, false
+	}
+	p, _, err := r.Progress(ctx)
+	if err != nil || spec.Rollout == nil {
+		return clusterspec.Status{}, false
 	}
 
-	return nil
+	return clusterspec.StatusOf(spec, rev, p, nil), true
 }

@@ -57,6 +57,9 @@ type Deps struct {
 	// QuietTimeout is controller.cluster.quiet_timeout: how long a host that
 	// the reconciler cordoned gets for the jobs that it runs.
 	QuietTimeout time.Duration
+	// Metrics record the upgrades of the hosts: NewMetrics. With none, it
+	// records none.
+	Metrics *Metrics
 }
 
 // Cordon cordons the agent of a machine ID for its upgrade, and is whether it

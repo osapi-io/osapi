@@ -231,6 +231,50 @@ var (
 		Doc: "The hosts of the rollout of the Cluster spec, by state: waiting, running, done, " +
 			"failed or held.",
 	}
+	ClusterRolloutRevision = Instrument{
+		Name:      "cluster_rollout_revision",
+		Kind:      KindGauge,
+		Component: componentController,
+		Doc:       "The revision of the Cluster spec whose rollout the record has. Absent with no rollout.",
+	}
+	ClusterRolloutBatch = Instrument{
+		Name: "cluster_rollout_batch", Kind: KindGauge, Component: componentController,
+		Doc: "The number of the batch of the rollout that runs or waits, from 1: the first that " +
+			"is not done, or the last when each is done. Absent with no rollout.",
+	}
+	ClusterRolloutGateWait = Instrument{
+		Name:      "cluster_rollout_gate_wait_seconds",
+		Kind:      KindGauge,
+		Unit:      "s",
+		Component: componentController,
+		Doc:       "How long the gate of the rollout that is pending has waited for an admin, in seconds. 0 when no gate waits.",
+	}
+	ClusterUpgrades = Instrument{
+		Name:      "cluster_upgrades_total",
+		Kind:      KindCounter,
+		Component: componentController,
+		Labels:    []string{"result", "from", "to", "reason"},
+		Doc: "Upgrades of the binary of a host by the Cluster reconciler, by result: done, failed or " +
+			"held. from and to are the versions of osapi; from is unknown for a held host. reason is " +
+			"where a failed upgrade stopped: quiet, install, restart, uncordon, ready or version, " +
+			"and agent for a held host.",
+	}
+	ClusterUpgradeHost = Instrument{
+		Name:      "cluster_upgrade_host_seconds",
+		Kind:      KindHistogram,
+		Unit:      "s",
+		Component: componentController,
+		Labels:    []string{"result"},
+		Doc: "The time of the upgrade of one host, in seconds: from the cordon, or the install update " +
+			"with no cordon, to the new agent Ready, by result: done or failed.",
+	}
+	ClusterRolloutBatchTime = Instrument{
+		Name:      "cluster_rollout_batch_seconds",
+		Kind:      KindHistogram,
+		Unit:      "s",
+		Component: componentController,
+		Doc:       "The time of a batch of the rollout, in seconds: from its start to the end of its last host.",
+	}
 	JobsCreated = Instrument{
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
 		Doc: "Total jobs submitted via API.",
@@ -246,6 +290,11 @@ var (
 		Labels: []string{"status"},
 		Doc: "Total jobs processed, by the status of the response: completed, failed, " +
 			"skipped, not_found or pending.",
+	}
+	JobsRedelivered = Instrument{
+		Name: "jobs_redelivered_total", Kind: KindCounter, Component: componentAgent,
+		Doc: "Job messages that NATS gave the agent again: a job that an earlier agent took and " +
+			"did not ack, such as one that a stop cut. A job that has its answer does not run again.",
 	}
 	JobsActive = Instrument{
 		Name: "jobs_active", Kind: KindGauge, Component: componentAgent,
@@ -288,8 +337,9 @@ func All() []Instrument {
 		AuditWrites, AuditWrite, AuditDropped, AuditRefused, AuditWaiting,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
 		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
-		ClusterRolloutHosts,
-		JobsCreated, JobsCut, JobsProcessed, JobsActive, JobDuration,
+		ClusterRolloutHosts, ClusterRolloutRevision, ClusterRolloutBatch, ClusterRolloutGateWait,
+		ClusterUpgrades, ClusterUpgradeHost, ClusterRolloutBatchTime,
+		JobsCreated, JobsCut, JobsProcessed, JobsRedelivered, JobsActive, JobDuration,
 		BehaviorCalls, BehaviorDuration, BehaviorChanges,
 	}
 }

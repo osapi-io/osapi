@@ -33,6 +33,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -140,7 +141,9 @@ func offline(
 // update that replaces the binary of the agent quiets the host first: it
 // cordons it, so the agent takes no job that a person sends, and waits for the
 // jobs that run to end. The agent takes the install update in its cordon, as
-// a job of the system, and the cordon ends when the new agent is Ready.
+// a job of the system, and the cordon ends when the new agent is Ready. An update that
+// replaces the binary counts in cluster_upgrades_total, and each of its
+// errors has the reason where it stopped.
 func update(
 	ctx context.Context,
 	d Deps,
@@ -153,54 +156,58 @@ func update(
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
 	in := Input(spec, spec.Hosts[i], agent)
+	if replaces(in, agent) {
+		began := now()
+		defer func() { d.Metrics.upgraded(ctx, agent.AgentVersion, spec.Version, now().Sub(began), err) }()
+	}
 	ours := false
-	if upgrades(in, agent) && d.Cordon != nil {
+	if replaces(in, agent) && agent.RunningJobs != nil && d.Cordon != nil {
 		ours, err = quiet(ctx, d, r.Key, spec.Version)
 		defer func() {
 			if ours {
-				err = errors.Join(err, uncordon(ctx, d, r.Key))
+				err = errors.Join(err, at(reasonUncordon, uncordon(ctx, d, r.Key)))
 			}
 		}()
 		if err != nil {
-			return res, err
+			return res, at(reasonQuiet, err)
 		}
 	}
 	fixed, err := d.Install.Update(ctx, r, r.Key, in)
 	if err != nil {
-		return res, err
+		return res, at(reasonInstall, err)
 	}
 	if restartsAgent(fixed) {
 		if err := started(ctx, d.Agents, r.Key, agent.StartedAt); err != nil {
-			return res, err
+			return res, at(reasonRestart, err)
 		}
 		if ours {
 			ours = false
 			if err := uncordon(ctx, d, r.Key); err != nil {
-				return res, err
+				return res, at(reasonUncordon, err)
 			}
 			if err := ready(ctx, d.Agents, r.Key); err != nil {
-				return res, err
+				return res, at(reasonReady, err)
 			}
 		}
 	}
 	if res.Note == "" && alone(spec.Hosts[i]) && agent.AgentVersion != spec.Version {
-		return res, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
+		return res, at(reasonVersion, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
 			"run osapi cluster apply, which also carries the NATS credentials of the new version",
-			agent.AgentVersion, spec.Version)
+			agent.AgentVersion, spec.Version))
 	}
 
 	return res, nil
 }
 
-// upgrades is whether the update in replaces the binary of agent, an agent
-// that reports the jobs that it runs: an agent of an earlier build reads the
-// cordon as a drain, which stops its consumers, and the install update would
-// not reach it.
-func upgrades(
+// replaces is whether the update in replaces the binary of agent: an
+// upgrade. Only an agent that reports the jobs that it runs is cordoned for
+// it: an agent of an earlier build reads the cordon as a drain, which stops
+// its consumers, and the install update would not reach it.
+func replaces(
 	in install.UpdateInput,
 	agent job.AgentInfo,
 ) bool {
-	return in.SHA256 != "" && in.SHA256 != agent.BinarySHA256 && agent.RunningJobs != nil
+	return in.SHA256 != "" && in.SHA256 != agent.BinarySHA256
 }
 
 // quiet cordons the host machineID for its upgrade to version, with the
@@ -297,14 +304,31 @@ func restartsAgent(
 // other than before. The update restarts the agent some seconds after the
 // answer of its job, and until then the registry has the old process, Ready.
 // Thus the result of the host is done only when the new process runs.
+//
+// The wait is the span cluster.restart, with a link to the trace of the
+// first heartbeat of the new process, which its registration names.
 func started(
 	ctx context.Context,
 	agents Agents,
 	machineID string,
 	before time.Time,
-) error {
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.restart",
+		attribute.String("osapi.agent.machine_id", machineID))
+	defer func() { err = opspan.End(span, err) }()
+
 	return poll(ctx, agents, machineID, "the agent did not start again",
-		func(a *job.AgentInfo) bool { return !a.StartedAt.Equal(before) })
+		func(a *job.AgentInfo) bool {
+			if a.StartedAt.Equal(before) {
+				return false
+			}
+			span.SetAttributes(attribute.String("osapi.agent.version", a.AgentVersion))
+			if sc := job.TraceOf(ctx, a.Trace); sc.IsValid() {
+				span.AddLink(trace.Link{SpanContext: sc})
+			}
+
+			return true
+		})
 }
 
 // ready waits until the registry has the agent of machineID Ready: the new

@@ -37,6 +37,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -151,7 +152,9 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 	var installed bool
 
 	tests := []struct {
-		name  string
+		name string
+		// ctx is the context of the heartbeat, Background when nil.
+		ctx   context.Context
 		setup func()
 		// writes is how many registrations the row writes, and putErr the
 		// error of each write.
@@ -482,6 +485,37 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			},
 		},
 		{
+			name: "when the heartbeat is in a trace, the registration names it",
+			ctx: trace.ContextWithSpanContext(context.Background(), trace.NewSpanContext(
+				trace.SpanContextConfig{
+					TraceID: trace.TraceID{
+						0x0a,
+						0xf7,
+						0x65,
+						0x19,
+						0x16,
+						0xcd,
+						0x43,
+						0xdd,
+						0x84,
+						0x48,
+						0xeb,
+						0x21,
+						0x1c,
+						0x80,
+						0x31,
+						0x9c,
+					},
+					SpanID:     trace.SpanID{0xb7, 0xad, 0x6b, 0x71, 0x69, 0x20, 0x33, 0x31},
+					TraceFlags: trace.FlagsSampled,
+				})),
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01", regs[0].Trace)
+			},
+		},
+		{
 			name: "when the agent runs a job the registration has the count of its jobs",
 			setup: func() {
 				agent.ExportTrack(s.testAgent, "job-1", "behavior.package.update", false)
@@ -724,8 +758,12 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				if i > 0 {
 					tt.between()
 				}
+				ctx := tt.ctx
+				if ctx == nil {
+					ctx = context.Background()
+				}
 				err := agent.ExportWriteRegistration(
-					context.Background(),
+					ctx,
 					s.testAgent,
 					"test-machine-id",
 					"test-agent",
