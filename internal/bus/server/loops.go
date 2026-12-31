@@ -100,8 +100,9 @@ func (s *Server) StartLoops(
 	s.loops = loops
 	s.loops.Start(ctx)
 	if s.followKey {
-		// The key of a controller is taken from the return of StartLoops. A ctx
-		// that ended takes none.
+		// The server subscribes to the keys of a controller before StartLoops
+		// returns, and NATS has the subscription when the client flushes it, a
+		// moment later. A ctx that ended subscribes to none.
 		//nolint:errcheck // see above
 		_ = s.loops.Wake(ctx, controllerkeyrequests.Reconciler.Name())
 	}

@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -267,13 +268,33 @@ func (s *ControllerKeyPublicTestSuite) send(
 	nc, err := nats.Connect(fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port), opts...)
 	s.Require().NoError(err)
 	defer nc.Close()
-	msg, err := nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace),
-		s.request(user, file, key), 5*time.Second)
+	msg, err := s.ask(nc, cfg, s.request(user, file, key), 5*time.Second)
 	s.Require().NoError(err)
 	var reply pki.ControllerKeyReply
 	s.Require().NoError(json.Unmarshal(msg.Data, &reply))
 
 	return reply
+}
+
+// ask sends data on nc to the subject of a controller key, and sends it
+// again while NATS has no responder. The server subscribes before StartLoops
+// returns, but NATS takes the subscription a moment later, when the client
+// of the server flushes it.
+func (s *ControllerKeyPublicTestSuite) ask(
+	nc *nats.Conn,
+	cfg config.NATS,
+	data []byte,
+	timeout time.Duration,
+) (*nats.Msg, error) {
+	var msg *nats.Msg
+	var err error
+	s.Require().Eventually(func() bool {
+		msg, err = nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace), data, timeout)
+
+		return !errors.Is(err, nats.ErrNoResponders)
+	}, timeout+5*time.Second, 10*time.Millisecond)
+
+	return msg, err
 }
 
 // request is the request of key by user, with the JWT of the creds file,
@@ -331,12 +352,16 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 					nats.CustomInboxPrefix(pki.ControllerKeyInbox(pub)), nats.UserCredentials(file))
 				s.Require().NoError(err)
 				defer nc.Close()
-				_, err = nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace),
-					s.request(user, file, key), 500*time.Millisecond)
+				_, err = s.ask(nc, cfg, s.request(user, file, key), 500*time.Millisecond)
 				s.ErrorIs(err, nats.ErrTimeout)
-				s.Contains(s.log.String(),
-					"failed to reply with the keys of a controller")
-				s.Contains(s.log.String(), "connection closed")
+				// The handler logs after the take of the key, which can
+				// take longer than the timeout of the request.
+				s.Eventually(func() bool {
+					log := s.log.String()
+
+					return strings.Contains(log, "failed to reply with the keys of a controller") &&
+						strings.Contains(log, "connection closed")
+				}, 10*time.Second, 10*time.Millisecond)
 			},
 		},
 		{
@@ -386,6 +411,9 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port))
 				s.Require().NoError(err)
 				defer nc.Close()
+				// A request that the server does not answer waits for its subscription.
+				_, err = s.ask(nc, cfg, []byte("{}"), 100*time.Millisecond)
+				s.Require().ErrorIs(err, nats.ErrTimeout)
 				s.Require().
 					NoError(nc.Publish(bus.ControllerKeySubject(cfg.Server.Namespace), []byte("{}")))
 				s.Require().NoError(nc.Flush())
@@ -420,6 +448,9 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				foreign := "$KV.test-agent-state.pki.controller"
 				sub, err := nc.SubscribeSync(foreign)
 				s.Require().NoError(err)
+				// A request that the server does not answer waits for its subscription.
+				_, err = s.ask(nc, cfg, []byte("{}"), 100*time.Millisecond)
+				s.Require().ErrorIs(err, nats.ErrTimeout)
 				s.Require().
 					NoError(nc.PublishRequest(bus.ControllerKeySubject(cfg.Server.Namespace),
 						foreign, s.request(user, "", key)))
