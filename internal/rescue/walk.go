@@ -30,6 +30,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// fstat is the stat of an open descriptor. A test replaces it.
+var fstat = unix.Fstat
+
 // readNoFollow reads the file name of the snapshot on the file system of the
 // host, which the agent owns, so that no link in it can send root elsewhere.
 // It opens the pending root, then the directory of the job, then each
@@ -50,9 +53,11 @@ func (s *Store) readNoFollow(
 		return nil, fmt.Errorf("open %s: %w", s.dir, err)
 	}
 	var st unix.Stat_t
-	// A stat that fails leaves the owner as root, so only root-owned entries
-	// pass the owner check below: it fails closed.
-	_ = unix.Fstat(fd, &st)
+	if err := fstat(fd, &st); err != nil {
+		_ = unix.Close(fd)
+
+		return nil, fmt.Errorf("stat %s: %w", s.dir, err)
+	}
 	rootUID := st.Uid
 
 	for i, part := range parts {

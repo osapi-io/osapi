@@ -276,8 +276,13 @@ func (s *AgentPublicTestSuite) TearDownTest() {
 // which a row that changes it puts back.
 const testFactsInterval = "60s"
 
+// jobsActiveName is the name of the jobs-active instrument, which a row that
+// breaks it puts back.
+var jobsActiveName = instruments.JobsActive.Name
+
 func (s *AgentPublicTestSuite) TearDownSubTest() {
 	s.appConfig.Agent.Facts.Interval = testFactsInterval
+	instruments.JobsActive.Name = jobsActiveName
 	agent.ResetLookPath()
 	agent.ResetJoinNATSFns()
 	agent.ResetRenewFns()
@@ -647,9 +652,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 		{
 			name: "when a job instrument has a bad name, returns its error",
 			setupFunc: func() *agent.Agent {
-				was := instruments.JobsActive.Name
 				instruments.JobsActive.Name = "a bad name"
-				defer func() { instruments.JobsActive.Name = was }()
 				a := s.buildAgent()
 				a.SetMeterProvider(sdkmetric.NewMeterProvider())
 

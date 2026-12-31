@@ -100,6 +100,7 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 func (s *StorePublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 	rescue.ResetAbortTiming()
+	rescue.ResetFstat()
 }
 
 func (s *StorePublicTestSuite) store() *rescue.Store {
@@ -3271,9 +3272,18 @@ func (s *StorePublicTestSuite) TestWalk() {
 		// the agent controls.
 		hook func(root, part string)
 		// strangers is whether the owner check refuses each owner.
-		strangers    bool
+		strangers bool
+		// fstatErr is the error of the stat of the pending root.
+		fstatErr     error
 		validateFunc func(rescue.Change, error)
 	}{
+		{
+			name:     "when the stat of the pending root fails, the read is refused",
+			fstatErr: errors.New("the stat fails"),
+			validateFunc: func(_ rescue.Change, err error) {
+				s.ErrorContains(err, "the stat fails")
+			},
+		},
 		{
 			name: "when nothing is swapped, the change is read",
 			validateFunc: func(c rescue.Change, err error) {
@@ -3410,6 +3420,9 @@ func (s *StorePublicTestSuite) TestWalk() {
 			s.Require().NoError(err)
 			s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 			s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
+			if tc.fstatErr != nil {
+				rescue.SetFstat(func(int, *unix.Stat_t) error { return tc.fstatErr })
+			}
 			if tc.strangers {
 				st.SetOwnerCheck(func(uint32, uint32) bool { return false })
 			}

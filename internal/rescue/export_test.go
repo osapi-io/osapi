@@ -20,7 +20,11 @@
 
 package rescue
 
-import "time"
+import (
+	"time"
+
+	"golang.org/x/sys/unix"
+)
 
 // SetAbortTiming sets how often the unit looks for an abort and how long
 // Abort waits.
@@ -97,3 +101,15 @@ var (
 	origAbortPoll = abortPoll
 	origAbortWait = abortWait
 )
+
+// SetFstat replaces the stat of an open descriptor.
+func SetFstat(
+	f func(fd int, st *unix.Stat_t) error,
+) {
+	fstat = f
+}
+
+// ResetFstat puts the stat of an open descriptor back.
+func ResetFstat() {
+	fstat = unix.Fstat
+}
