@@ -39,31 +39,47 @@ func TestSpecPublicTestSuite(t *testing.T) {
 
 func (s *SpecPublicTestSuite) TestSameSpec() {
 	tests := []struct {
-		name string
-		old  client.ClusterSpec
-		data []byte
-		want bool
+		name         string
+		old          client.ClusterSpec
+		data         []byte
+		validateFunc func(got bool)
 	}{
 		{
 			name: "when the JSON and the spec have no fields, it is the same",
 			data: []byte(`{}`),
-			want: true,
+			validateFunc: func(got bool) {
+				s.True(got)
+			},
+		},
+		{
+			name: "when the JSON and the spec have the same host, it is the same",
+			old: client.ClusterSpec{
+				Hosts: []client.ClusterHost{{MachineID: "agent1"}},
+			},
+			data: []byte(`{"hosts":[{"machine_id":"agent1"}]}`),
+			validateFunc: func(got bool) {
+				s.True(got)
+			},
 		},
 		{
 			name: "when the JSON has a host that the spec does not have, it is different",
 			data: []byte(`{"hosts":[{"machine_id":"agent1"}]}`),
-			want: false,
+			validateFunc: func(got bool) {
+				s.False(got)
+			},
 		},
 		{
 			name: "when the JSON does not decode, it is different",
 			data: []byte("x"),
-			want: false,
+			validateFunc: func(got bool) {
+				s.False(got)
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, cluster.SameSpec(tt.old, tt.data))
+			tt.validateFunc(cluster.SameSpec(tt.old, tt.data))
 		})
 	}
 }
