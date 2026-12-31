@@ -853,9 +853,11 @@ config, such as `metrics.enabled: false`. Do not write a flow as a test method
 of its own: add a scenario. The exception is a case that sends a request that
 the CLI cannot make, such as a token that is expired or that another key signed:
 it is a test method that sends raw HTTP, such as `TestBadTokens` in
-`authz_allow_test.go`. `TestEachStepIsACommand`, in `scenario_test.go`, has no
-build tag. It fails for a step whose command or flag does not exist, for an
-unknown check, and for a placeholder that no step before it keeps.
+`authz_allow_test.go`. `TestFlows` in `ui_test.go` is also a test method: it
+runs Playwright, which is not a CLI step. `TestEachStepIsACommand`, in
+`scenario_test.go`, has no build tag. It fails for a step whose command or flag
+does not exist, for an unknown check, and for a placeholder that no step before
+it keeps.
 
 The runs of the lab share one controller, and its key. A rotation of a different
 run can move the key before a run reads the switch to its own key. Thus a
@@ -1243,12 +1245,12 @@ just react-flows       # Run the flow tests against a controller (Linux)
 ```
 
 The flow tests in `ui/flows` operate the UI in Chromium against a real
-controller. [Playwright] runs them. `test/integration/ui_test.go` starts the
-controller and the agent of the integration suite. It gives Playwright their
-URL, a token of the role admin, a token of the role read and the host of the
-agent. Its build tag `ui` keeps it out of each run of `runs.txt`. The agent runs
-only on Linux. The check `react-flows` of the UI Flows workflow runs the flow
-tests on each pull request that changes `ui/`.
+controller. [Playwright] runs them. `TestMain` of the integration suite starts
+the controller and the agent. `test/integration/ui_test.go` gives Playwright
+their URL, a token of the role admin, a token of the role read and the host of
+the agent. Its build tag `ui` keeps it out of each run of `runs.txt`. The agent
+runs only on Linux. The check `react-flows` of the UI Flows workflow runs the
+flow tests on each pull request that changes `ui/`.
 
 ## Documentation
 
