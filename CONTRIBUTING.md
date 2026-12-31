@@ -942,7 +942,7 @@ tag. It fails for:
   with an example, and that `methodCases` does not have for that platform;
 - a scenario that no run of CI runs, and, in the job `scenarios` of the
   workflow, a scenario that passes in the log of no job, as by a `skipIf` that
-  each host matches, but the scenarios of `scenarioWaits`;
+  each host matches, except the scenarios of `scenarioWaits`;
 - a check that a case names and that is not there: each case names its checks as
   values, `goTests`, `inScenario`, `inRun` and `recipes`, and the gate finds
   each test, scenario, run and recipe.
