@@ -76,7 +76,7 @@ func (s *JoinPublicTestSuite) controller(
 			Token: body.Token, MachineID: body.MachineID, Hostname: body.Hostname,
 			PublicKey: pub, EncryptionKey: body.EncryptionKey, Signature: sig,
 		}
-		s.True(req.Verify(), "the agent signs its request with its own key")
+		s.True(req.Verify())
 		s.Equal("osapi_jt_t1.secret", body.Token)
 		w.Header().Set("Content-Type", "application/json")
 		if status != http.StatusOK {
@@ -141,7 +141,7 @@ func (s *JoinPublicTestSuite) TestJoin() {
 
 		s.Equal(ctrlKey, agent.GetAgentPKIManager(a).ControllerPublicKey())
 		_, err := fs.Stat("/keys/" + agent.EnrolledControllerKey)
-		s.NoError(err, "kept for the next start")
+		s.NoError(err)
 	})
 
 	s.Run(
