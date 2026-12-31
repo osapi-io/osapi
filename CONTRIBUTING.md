@@ -654,10 +654,13 @@ Integration tests run in their own workflow, `.github/workflows/go-int.yml`. It
 runs on each push to `main`, and on a pull request only with the `integration`
 label. It tests the systems that the lab has:
 
-- The `integration` jobs run the suite on the runner, which is Ubuntu.
-- The `vm` jobs run the suite against a VM of Ubuntu 24.04, Debian 13, Fedora 44
-  and openSUSE Leap 16.0, from pinned cloud images. AppArmor is on in the first
-  two, and SELinux enforces in the other two.
+- The `integration` jobs run the suite on the runner, which is Ubuntu: the runs
+  `server`, `cluster`, `privileged` and `services` of
+  `test/integration/runs.txt`.
+- The `vm` jobs run the run `deployment` against a VM of Ubuntu 24.04, Debian
+  13, Fedora 44 and openSUSE Leap 16.0, from pinned cloud images. AppArmor is on
+  in the first two, and SELinux enforces in the other two. `just int` of
+  osapi-lab runs the same run against the VMs of the lab.
 
 After the suite, each `vm` job prints the denials of SELinux or AppArmor. The
 job fails on a denial that names a type of the SELinux module of osapi, such as
@@ -826,17 +829,20 @@ step is data:
 under it. A step that fails stops its scenario. The scenarios are the join with
 a token and its refusals, the admission changes, the rotation of the agent's
 keys and of the controller's key, a sealed secret that a job opens, the agent's
-service, which runs as root on Linux only, a signal to a process that a command
-starts, and a reboot. A scenario with `labOnly` runs only against a deployment
-such as the lab, because it takes its target down: the reboot never runs on the
-CI runner. `fixtureAgent` sets keys of a fixture agent's config, such as
-`metrics.enabled: false`. Do not write a flow as a test method of its own: add a
-scenario. The exception is a case that sends a request that the CLI cannot make,
-such as a token that is expired or that another key signed: it is a test method
-that sends raw HTTP, such as `TestBadTokens` in `authz_allow_test.go`.
-`TestEachStepIsACommand`, in `scenario_test.go`, has no build tag. It fails for
-a step whose command or flag does not exist, for an unknown check, and for a
-placeholder that no step before it keeps.
+service and the upgrade from the newest release, which run as root on Linux
+only, the upgrade of the agent of a deployment's target, a signal to a process
+that a command starts, and a reboot. A scenario with `labOnly` runs only against
+a deployment such as the lab, because it takes its target down: the reboot never
+runs on the CI runner. A scenario with `target` also runs only against a
+deployment: each step with `onTarget` runs as root on the target, over
+`OSAPI_INTEGRATION_HOST_SHELL`. `fixtureAgent` sets keys of a fixture agent's
+config, such as `metrics.enabled: false`. Do not write a flow as a test method
+of its own: add a scenario. The exception is a case that sends a request that
+the CLI cannot make, such as a token that is expired or that another key signed:
+it is a test method that sends raw HTTP, such as `TestBadTokens` in
+`authz_allow_test.go`. `TestEachStepIsACommand`, in `scenario_test.go`, has no
+build tag. It fails for a step whose command or flag does not exist, for an
+unknown check, and for a placeholder that no step before it keeps.
 
 The runs of the lab share one controller, and its key. A rotation of a different
 run can move the key before a run reads the switch to its own key. Thus a
@@ -906,17 +912,33 @@ A test that a definition cannot describe, such as one that compares two calls,
 goes in a `{domain}_test.go` suite. Guard each test that makes a change with
 `skipWrite(s.T())`.
 
-`just go-unit-int` runs the suite. These variables change what it does:
+`just int-run <run>` runs one run of the suite. `test/integration/runs.txt` has
+each run, the switches that it sets, and why it runs alone. The Go Integration
+workflow and `just int` of osapi-lab run the suite only through it, and give
+only where it runs: `OSAPI_INTEGRATION_OSAPIFILE`, `OSAPI_INTEGRATION_TARGET`,
+`OSAPI_INTEGRATION_HOST_SHELL` and `OSAPI_INTEGRATION_CLIENT`.
+
+`TestCoverageTestSuite`, in `test/integration/coverage_test.go`, has no build
+tag. It fails for:
+
+- a switch that the workflow sets, a switch that no run sets, and a run that no
+  step of the workflow runs;
+- an operation of the spec that no command and no behavior sends, and that
+  `routeCases` does not have with the test that sends it;
+- a method of a behavior whose provider of a platform no VM of the `vm` job gets
+  with an example;
+- a scenario that no run of CI runs.
+
+These variables change what the suite does:
 
 | Variable                            | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OSAPI_INTEGRATION_AGENT_SERVICE`   | `1` runs the scenarios that install the agent's service (`rootLinux`). As root, the suite runs its own server as processes, not under its real units, so a scenario can install `osapi-agent`. CI runs them alone, in the step Agent service of `go-int.yml`, after the suite                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `OSAPI_INTEGRATION_BEHAVIOR`        | The name of one behavior, such as `sysctl`. The suite verifies it: `BehaviorSmokeSuite` runs only its reads, refusals and examples. At the end, the suite prints the report of verify, as `osapi dsl behavior verify --json` prints it: each example that failed or that the policy of the agent recorded, with the declaration that its evidence points to. A name of no behavior fails the suite                                                                                                                                                                                                                                                                                                                                                                      |
 | `OSAPI_INTEGRATION_CLIENT`          | `sdk` sends each request of the CLI through the typed method of the SDK for its operation. The default is `cli`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `OSAPI_INTEGRATION_HOST_SHELL`      | The command that reaches the target as a user with passwordless `sudo`, such as `ssh -F ../osapi-lab/.lab/ssh/config ubuntu-1`. Against a deployment, the report of verify reads the records of the policy of the agent through it. The suite's own server is on its host, so the suite reads them there                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `OSAPI_INTEGRATION_NATS`            | `cluster` runs the suite's own controller and agent against a cluster of three NATS servers, in place of osapi's NATS server. The suite starts them with `go tool nats-server`, with a CA of its own and the files of `osapi nats auth operator create`, and runs `osapi nats setup` with `nats.replicas: 3`. The controller runs as a process. As root, the agent joins the cluster with `osapi install --agent` and a join string of the cluster, else it runs as a process. A scenario in operator mode, such as the revocation, runs on a cluster of its own, with its controller and its agent on different servers. The tests of osapi's NATS server skip. CI runs it in a row of `go-int.yml`, with the CLI client, the join scenarios and no writes of the host |
 | `OSAPI_INTEGRATION_OSAPIFILE`       | An osapi client config. The suite starts nothing, and tests the controller that the file's `controller.client` URL and bearer token name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `OSAPI_INTEGRATION_PRIVILEGED`      | `1` runs `TestPrivileged`: as root on the host of the suite's own server, it disables and enables behaviors with `osapi agent privileged`, and checks the refusal of the root broker and the groups of the agent's unit. It changes what each other test can do, so CI runs it alone, in the step Privileged of `go-int.yml`, after the suite                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `OSAPI_INTEGRATION_SERVICES`        | `1` runs only the scenarios that install the services of osapi (`rootLinux`): the agent's service, and the upgrade from the newest release to this build. As root, the suite runs its own server as processes, not under its real units, so a scenario can install the units                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `OSAPI_INTEGRATION_TARGET`          | The host that a test sends one host's job to. The default is `_any`. Against several agents, name one host, so a read and its write match                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `OSAPI_INTEGRATION_WRITE_BEHAVIORS` | `1` runs the write examples of each behavior. Before the tests, the suite prepares the target through osapi: the ping parameter, chrony and the dummy interface `osapi0`. As root, `osapi install` wrote the three rescue units, which a netplan change starts. After the tests, it puts back the parameter and removes `osapi0`. CI sets it, and runs the suite as root on its runner, with no other host setup                                                                                                                                                                                                                                                                                                                                                        |
 | `OSAPI_INTEGRATION_WRITES`          | `1` runs the write tests: the API writes of `CommandSmokeSuite`, the scenarios that write, and `InFlightSuite`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -926,8 +948,11 @@ To test the lab from this checkout:
 ```bash
 OSAPI_INTEGRATION_OSAPIFILE=../osapi-lab/.lab/config/cli.yaml \
 OSAPI_INTEGRATION_TARGET=ubuntu-1 \
-just go-unit-int
+just int-run deployment
 ```
+
+Each subtest of `BehaviorSmokeSuite` has the name of its behavior. Thus
+`GOFLAGS=-run=TestBehaviorSmokeSuite/Test.*/sysctl_` verifies one behavior.
 
 Against the lab, the agents keep their own config. The lab installs each agent
 with each behavior enabled, `command` too, so the command tests run there as

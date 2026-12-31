@@ -48,11 +48,11 @@ import (
 // OSAPI_INTEGRATION_WRITE_BEHAVIORS=1. internal/behavior/verify runs each
 // read and each write example, as osapi dsl behavior verify does.
 //
-// OSAPI_INTEGRATION_BEHAVIOR=<name> verifies one behavior: the suite runs
-// its reads, refusals and examples only. At the end, the suite prints the
-// report of verify, each example that failed or that the agent's policy
-// recorded, with the declaration that the evidence points to
-// (verify_test.go).
+// Each subtest has the name of its behavior, so -run with the name, such as
+// TestBehaviorSmokeSuite/Test.*/sysctl_, verifies one behavior. At the end,
+// the suite prints the report of verify, each example that failed or that
+// the agent's policy recorded, with the declaration that the evidence points
+// to (verify_test.go).
 type BehaviorSmokeSuite struct {
 	suite.Suite
 	// family is the platform of the target, which platform reads once.
@@ -159,9 +159,6 @@ func (s *BehaviorSmokeSuite) reset(
 
 func (s *BehaviorSmokeSuite) TestReads() {
 	for _, b := range behavior.All() {
-		if !verifies(b) {
-			continue
-		}
 		for _, m := range verify.Reads(b) {
 			s.Run(b.Name+" "+m.Name, func() {
 				s.check(s.runner().Read(s.T().Context(), b, m))
@@ -185,9 +182,6 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 	defer func() { s.NoError(dropDummy()) }()
 
 	for _, b := range behavior.All() {
-		if !verifies(b) {
-			continue
-		}
 		for _, m := range verify.Writes(b) {
 			if !s.served(b, m) {
 				continue

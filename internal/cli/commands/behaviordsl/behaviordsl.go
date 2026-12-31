@@ -194,8 +194,8 @@ var Group = command.Register(command.Define(
 			"shows what the behavior declares.\n\n"+
 			"`go test` runs the same examples on a fake host. Only a real host shows the\n"+
 			"sandbox of the agent's unit, the units of the broker and the security\n"+
-			"module. The integration suite of osapi gives the same report with\n"+
-			"`OSAPI_INTEGRATION_BEHAVIOR`.").
+			"module. The integration suite of osapi gives the same report for each\n"+
+			"behavior.").
 		Example("--name sysctl").
 		Prints(sampleVerify).
 		Example("--name sysctl --json").

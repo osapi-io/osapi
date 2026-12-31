@@ -251,8 +251,8 @@ var cliPolicies = map[string]cliPolicy{
 	"dsl behavior verify": {
 		skip: "runs each write example of a behavior on the agent of the host that runs it, " +
 			"which the hub of the lab does not have",
-		elsewhere: "BehaviorSmokeSuite with OSAPI_INTEGRATION_BEHAVIOR, which runs the same " +
-			"runner of internal/behavior/verify",
+		elsewhere: "BehaviorSmokeSuite, which runs the same runner of internal/behavior/verify " +
+			"on each behavior, and prints the same report",
 	},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",

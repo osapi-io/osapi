@@ -17,8 +17,7 @@ behavior declares.
 
 `go test` runs the same examples on a fake host. Only a real host shows the
 sandbox of the agent's unit, the units of the broker and the security module.
-The integration suite of osapi gives the same report with
-`OSAPI_INTEGRATION_BEHAVIOR`.
+The integration suite of osapi gives the same report for each behavior.
 
 ```bash
 osapi dsl behavior verify [flags]

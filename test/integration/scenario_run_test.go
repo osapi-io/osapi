@@ -39,6 +39,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 )
 
 // ScenarioSuite runs each scenario of scenarios_test.go against a live
@@ -76,26 +78,23 @@ func (s *ScenarioSuite) runScenario(
 	sc scenario,
 ) {
 	t := s.T()
-	switch {
-	case sc.ownServer && deployment():
-		t.Skip("changes the host that runs the suite: runs against the suite's own server")
-	case sc.labOnly && !deployment():
-		t.Skip("runs only against a deployment such as the lab: it takes the target down")
-	case sc.rootLinux && (runtime.GOOS != "linux" || os.Geteuid() != 0):
-		t.Skip("needs root on Linux, as on the CI runner")
-	case sc.ownNATS && natsCluster:
-		t.Skip("reads osapi's NATS server: the cluster mode has none")
-	case sc.rootLinux && serviceAgent():
-		t.Skip("the suite's own agent is the service of this host: " +
-			"set OSAPI_INTEGRATION_AGENT_SERVICE=1, as the step Agent service of go-int.yml does")
+	if why := sc.skipIn(place{
+		deployment: deployment(),
+		rootLinux:  runtime.GOOS == "linux" && os.Geteuid() == 0,
+		cluster:    natsCluster,
+		writes:     runWrites,
+		services:   servicesRun,
+	}); why != "" {
+		t.Skip(why)
 	}
 	if sc.rootLinux {
 		if _, err := exec.LookPath("systemctl"); err != nil {
 			t.Skip("needs systemd: this host has no systemctl")
 		}
 	}
-	if sc.writeOp != "" {
-		skipWriteOp(t, sc.writeOp)
+	if sc.target && len(hostShell()) == 0 {
+		t.Skip("changes the target as root: set OSAPI_INTEGRATION_HOST_SHELL to the command " +
+			"that reaches it, as just int of osapi-lab does")
 	}
 	if sc.writeOp == "CONTROLLER_KEY_ROTATE" {
 		defer lockControllerKey(t)()
@@ -208,7 +207,7 @@ func (r *run) cleanup(
 	steps []step,
 ) {
 	for _, st := range steps {
-		args, err := r.expandAll(st.cli)
+		args, err := r.expandAll(append(append([]string{}, st.cli...), st.exec...))
 		if err != nil {
 			continue
 		}
@@ -235,6 +234,8 @@ func (r *run) builtin(
 		return target, true
 	case "stamp":
 		return r.stamp, true
+	case "build":
+		return binaryPath, true
 	case "subject":
 		// The suite holds the token that it runs with, so it does not
 		// verify the signature.
@@ -509,6 +510,9 @@ func (r *run) command(
 	if len(stdin) > 0 {
 		in = stdin[0]
 	}
+	if st.on == onTarget {
+		return runOnTarget(st, args)
+	}
 	if len(st.exec) > 0 {
 		// The checks read the output of an exec step, not its exit: systemctl
 		// is-active exits with 3 for a unit that is not active.
@@ -538,6 +542,40 @@ func (r *run) command(
 	}
 
 	return runCLIStdin(in, args...)
+}
+
+// hostShell is the command that reaches the target of a deployment as a
+// user with passwordless sudo, such as the lab's ssh to a VM, or nil.
+func hostShell() []string {
+	return strings.Fields(os.Getenv("OSAPI_INTEGRATION_HOST_SHELL"))
+}
+
+// runOnTarget runs args of st as root on the target, over hostShell: the
+// words of an exec step, or serviceBinary with the words of a cli step. As
+// on this host, the checks of an exec step read its output, not its exit.
+func runOnTarget(
+	st step,
+	args []string,
+) (string, string, int) {
+	if len(st.exec) == 0 {
+		args = append([]string{serviceBinary}, args...)
+	}
+	argv, _ := verify.RootCommand(hostShell(), os.Geteuid(), shellWords(args))
+	cmd := exec.Command(argv[0], argv[1:]...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := runTimed(cmd)
+	var exitErr *exec.ExitError
+	switch {
+	case len(st.exec) > 0:
+		return stdout.String(), "", 0
+	case err == nil:
+		return stdout.String(), stderr.String(), 0
+	case errors.As(err, &exitErr):
+		return stdout.String(), stderr.String(), exitErr.ExitCode()
+	default:
+		return stdout.String(), err.Error(), -1
+	}
 }
 
 // runFixtureHost runs bin on the fixture's host with no config file and no

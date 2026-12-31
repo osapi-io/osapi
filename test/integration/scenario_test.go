@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,8 +50,9 @@ import (
 // that a job opens.
 type scenario struct {
 	name string
-	// writeOp names the OSAPI_INTEGRATION_WRITE_* switch of a scenario that
-	// writes, such as JOIN. A scenario that only reads has none.
+	// writeOp is the kind of write of a scenario that writes, such as JOIN:
+	// it runs with OSAPI_INTEGRATION_WRITES=1. A scenario that only reads
+	// has none.
 	writeOp string
 	// fixture runs the steps against a fixture server of the scenario's
 	// own, with controller.pki.auto_admit as fixtureAutoAdmit.
@@ -72,7 +74,8 @@ type scenario struct {
 	// ownServer is a scenario that changes the host that runs the suite,
 	// such as the keys of its agent: it skips against a deployment.
 	ownServer bool
-	// rootLinux is a scenario that needs root on Linux with systemd.
+	// rootLinux is a scenario that installs the services of osapi, as root
+	// on Linux with systemd: it runs only with OSAPI_INTEGRATION_SERVICES=1.
 	rootLinux bool
 	// ownNATS is a scenario that reads osapi's NATS server of the suite's
 	// own server, which the cluster mode does not have.
@@ -81,10 +84,58 @@ type scenario struct {
 	// reboot of a lab VM: the CI runner and the suite's own host are not
 	// for it to lose.
 	labOnly bool
-	steps   []step
+	// target is a scenario whose steps onTarget change the target of a
+	// deployment as root: it runs only against a deployment.
+	target bool
+	steps  []step
 	// cleanup runs after the steps, also when one fails. Its failures are
 	// not the scenario's.
 	cleanup []step
+}
+
+// place is where a run of the suite runs: the runner reads it from the
+// environment, and the gate of the runs from a line of runs.txt.
+type place struct {
+	// deployment is a run against the deployment that
+	// OSAPI_INTEGRATION_OSAPIFILE names, such as the lab.
+	deployment bool
+	// rootLinux is a run as root on Linux, as on the CI runner.
+	rootLinux bool
+	// cluster is OSAPI_INTEGRATION_NATS=cluster.
+	cluster bool
+	// writes is OSAPI_INTEGRATION_WRITES=1.
+	writes bool
+	// services is OSAPI_INTEGRATION_SERVICES=1.
+	services bool
+}
+
+// skipIn is why sc does not run in p, or "" when it runs.
+func (sc scenario) skipIn(
+	p place,
+) string {
+	switch {
+	case sc.ownServer && p.deployment:
+		return "changes the host that runs the suite: runs against the suite's own server"
+	case sc.labOnly && !p.deployment:
+		return "runs only against a deployment such as the lab: it takes the target down"
+	case sc.target && !p.deployment:
+		return "changes the target of a deployment as root: runs only against a deployment"
+	case sc.rootLinux && !p.rootLinux:
+		return "needs root on Linux, as on the CI runner"
+	case sc.ownNATS && p.cluster:
+		return "reads osapi's NATS server: the cluster mode has none"
+	case sc.rootLinux && !p.services:
+		return "installs the services of osapi on this host: set OSAPI_INTEGRATION_SERVICES=1, " +
+			"as the run services of runs.txt does"
+	case !sc.rootLinux && p.services:
+		return "the run services runs only the scenarios that install the services of osapi"
+	// The join of an agent to a cluster of NATS is what the cluster mode
+	// tests, so a join runs there with no writes of the host.
+	case sc.writeOp != "" && !p.writes && (!p.cluster || sc.writeOp != "JOIN"):
+		return "a write: set OSAPI_INTEGRATION_WRITES=1"
+	}
+
+	return ""
 }
 
 // on is where a step's command runs.
@@ -98,10 +149,28 @@ const (
 	onHost
 	// onFixture is a command against the scenario's fixture server.
 	onFixture
-	// onFixtureHost is a command on the fixture's host with no config
-	// file, such as osapi install.
+	// onFixtureHost is a command on this host with no config file, such as
+	// osapi install: the host of a fixture, or of the services that a
+	// scenario installs.
 	onFixtureHost
+	// onTarget is a command as root on the target of a deployment, over
+	// OSAPI_INTEGRATION_HOST_SHELL, such as the lab's ssh to a VM: an exec
+	// step runs its words, and a cli step runs serviceBinary on the target.
+	onTarget
 )
+
+// shellWords is words as one line of a shell, each word in single quotes:
+// the shell of the target parses the line again.
+func shellWords(
+	words []string,
+) string {
+	quoted := make([]string, 0, len(words))
+	for _, w := range words {
+		quoted = append(quoted, "'"+strings.ReplaceAll(w, "'", `'\''`)+"'")
+	}
+
+	return strings.Join(quoted, " ")
+}
 
 // step is one command, or the start or the stop of a fixture's agent,
 // and its checks. A step with wait runs again until its exit and its
@@ -503,13 +572,14 @@ func noValue(
 }
 
 // placeholder is a word in braces: a name that a step captured, or one of
-// target, stamp, subject, dir:<name>, wrongfp:<name> and urlq:<name>, the
-// value of name as a URL query escapes it. subject is the subject of the
-// suite's token, which each step that is not on a fixture runs with.
+// target, stamp, subject, build, dir:<name>, wrongfp:<name> and urlq:<name>,
+// the value of name as a URL query escapes it. subject is the subject of the
+// suite's token, which each step that is not on a fixture runs with. build is
+// the binary of the suite, this build of osapi.
 var placeholder = regexp.MustCompile(`\{([a-z][a-zA-Z0-9]*)(?::([a-zA-Z0-9-]+))?\}`)
 
 // builtins are the placeholders that the runner gives each scenario.
-var builtins = []string{"target", "stamp", "subject", "dir", "wrongfp", "urlq"}
+var builtins = []string{"target", "stamp", "subject", "build", "dir", "wrongfp", "urlq"}
 
 // expand fills each placeholder of s from vars, and the others with fn.
 func expand(
@@ -626,17 +696,37 @@ func (s *ScenarioTestSuite) checkStep(
 		s.T().Logf("%s: %s: a background step runs on the fixture", sc.name, st.name)
 		s.Equal(onFixture, st.on)
 	}
-	if st.on == onFixture || st.on == onFixtureHost || st.start != "" || st.stop != "" ||
+	if st.on == onFixture || st.start != "" || st.stop != "" ||
 		st.kill != "" || st.logs != "" || st.machine != "" {
 		s.T().Logf("%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
 		s.True(sc.fixture)
 	}
+	if st.on == onFixtureHost {
+		// A command with no config runs only on a host that the scenario
+		// makes: a fixture's, or the services' of the run services.
+		s.T().Logf("%s: %s: an onFixtureHost step in a scenario with no fixture and no "+
+			"services", sc.name, st.name)
+		s.True(sc.fixture || sc.rootLinux)
+	}
+	if st.on == onTarget {
+		s.T().Logf("%s: %s: an onTarget step in a scenario that is not a target scenario",
+			sc.name, st.name)
+		s.True(sc.target)
+	}
+	if sc.target && len(st.exec) > 0 {
+		// The host of the suite is not the target.
+		s.T().Logf("%s: %s: an exec step of a target scenario that is not onTarget",
+			sc.name, st.name)
+		s.Equal(onTarget, st.on)
+	}
 	if len(st.exec) > 0 {
+		// Each Linux host with systemd has both: sh runs the tools of the
+		// upgrade, such as curl and sha256sum.
 		s.T().Logf("%s: %s: exec runs only known programs",
 			sc.name,
 			st.name)
 		s.Contains(
-			[]string{"systemctl"},
+			[]string{"systemctl", "sh"},
 			st.exec[0],
 		)
 	}
@@ -991,6 +1081,47 @@ func (s *ScenarioTestSuite) TestExpand() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *ScenarioTestSuite) TestShellWords() {
+	tests := []struct {
+		name  string
+		words []string
+	}{
+		{name: "plain words", words: []string{"install", "--agent", "--json"}},
+		{name: "a word with spaces", words: []string{"a b", "c"}},
+		{name: "a word with a quote", words: []string{"it's", "''"}},
+		{name: "a script and its arguments", words: []string{"x=\"$1\"; echo $x", "/var/tmp"}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The shell of the target parses the line, as ssh makes it do.
+			out, err := exec.Command("sh", "-c", `printf '%s\n' `+shellWords(tc.words)).Output()
+			s.Require().NoError(err)
+			s.Equal(strings.Join(tc.words, "\n")+"\n", string(out))
+		})
+	}
+}
+
+func (s *ScenarioTestSuite) TestTargetRunsOnlyAgainstADeployment() {
+	sc := targetUpgradeScenario()
+	tests := []struct {
+		name string
+		p    place
+		runs bool
+	}{
+		{name: "a deployment with writes", p: place{deployment: true, writes: true}, runs: true},
+		{name: "a deployment with no writes", p: place{deployment: true}},
+		{name: "the run server", p: place{rootLinux: true, writes: true}},
+		{name: "the run services", p: place{rootLinux: true, services: true}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.runs, sc.skipIn(tc.p) == "")
+		})
 	}
 }
 
