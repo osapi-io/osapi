@@ -42,9 +42,10 @@ such as a token of controller.client. The controller signs a build only when an
 admin approved each module at its version with its go.sum hash. A module with no
 decision gets a request with those powers, and --sign fails with the ID of the
 request. An admin approves it with osapi client extension approval approve --id
-&lt;id&gt;. Then run xbuild --sign again: the same source builds the same
-binary. A module of a directory has no hash, and no approval covers it: install
-such a build with --allow-unsigned.
+&lt;id&gt;. Then run xbuild --sign again: the approval covers each module at its
+version and hash, so the controller signs the new build. A module of a directory
+has no hash, and no approval covers it: install such a build with
+--allow-unsigned.
 
 It prints the path of the binary, its SHA-256, its platform, each --with,
 whether it has the UI, the build key that signed it, and the steps after it. It

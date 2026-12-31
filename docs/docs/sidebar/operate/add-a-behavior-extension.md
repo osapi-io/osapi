@@ -175,9 +175,10 @@ osapi client extension approval get --id 3f2a9c1d0b7e4a56
 osapi client extension approval approve --id 3f2a9c1d0b7e4a56
 ```
 
-Then run the two `xbuild --sign` commands again. The same source builds the same
-binaries, and the controller signs them. Fleet > Extensions of the UI has the
-same requests, with Approve and Deny, and the dashboard counts them.
+Then run the two `xbuild --sign` commands again. The approvals cover each module
+at its version and hash, so the controller signs the new binaries. Fleet >
+Extensions of the UI has the same requests, with Approve and Deny, and the
+dashboard counts them.
 
 A fleet with more than one admin can make a second admin approve each extension.
 Set `controller.extensions.separate_approver: true` in the config of the
