@@ -446,7 +446,23 @@ func (s *ClientPublicTestSuite) TestQuery() {
 			},
 		},
 		{
-			name:    "when the store cannot read the answer it is a timeout",
+			name:    "when the store cannot list the answers it is an error",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						storeErr:  errors.New("store unavailable"),
+					},
+				)
+			},
+			expectedErr: "list the stored answers of job",
+		},
+		{
+			name:    "when the store cannot read an answer it is an error",
 			timeout: 50 * time.Millisecond,
 			setupMocks: func() {
 				setupPublishAndWaitMocksWithOpts(
@@ -456,6 +472,24 @@ func (s *ClientPublicTestSuite) TestQuery() {
 						mockError: errors.New("timeout"),
 						errorMode: errorOnTimeout,
 						stored:    []string{""},
+						storeErr:  errors.New("read failed"),
+					},
+				)
+			},
+			expectedErr: "read the stored answer",
+		},
+		{
+			name:    "when an answer went away after the list it is a timeout",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+						stored:    []string{""},
+						storeErr:  jetstream.ErrKeyNotFound,
 					},
 				)
 			},
@@ -2281,9 +2315,12 @@ type publishAndWaitMockOpts struct {
 	closeWatch bool
 	// readsStore is a client that reads the store at its timeout, and
 	// stored are the answers that the store has then. A timeout of
-	// errorOnTimeout reads it too.
+	// errorOnTimeout reads it too. storeErr, when set, is the error of the
+	// list of the answers when stored is empty, else of the read of each
+	// empty answer of stored.
 	readsStore bool
 	stored     []string
+	storeErr   error
 }
 
 // setupPublishAndWaitMocks configures mocks for the publishAndWait flow.
@@ -2468,7 +2505,7 @@ func setupPublishAndWaitMocksWithOpts(
 		mockKV.EXPECT().
 			KVWatch(gomock.Any(), "jobs", gomock.Any()).
 			Return(ch, nil)
-		expectStored(ctrl, mockKV, opts.stored)
+		expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
 		return
 	}
 
@@ -2480,7 +2517,7 @@ func setupPublishAndWaitMocksWithOpts(
 			KVWatch(gomock.Any(), "jobs", gomock.Any()).
 			Return(ch, nil)
 		if opts.readsStore {
-			expectStored(ctrl, mockKV, opts.stored)
+			expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
 		}
 		return
 	}
@@ -2498,21 +2535,26 @@ func setupPublishAndWaitMocksWithOpts(
 		KVWatch(gomock.Any(), "jobs", gomock.Any()).
 		Return(ch, nil)
 	if opts.readsStore {
-		expectStored(ctrl, mockKV, opts.stored)
+		expectStored(ctrl, mockKV, opts.stored, opts.storeErr)
 	}
 }
 
 // expectStored expects the read of the store at the timeout of a client: the
-// keys of the answers of the job, and each answer of stored.
+// keys of the answers of the job, and each answer of stored. storeErr is the
+// error of the list when stored is empty, else of each empty answer.
 func expectStored(
 	ctrl *gomock.Controller,
 	mockKV *jobmocks.MockNATSClient,
 	stored []string,
+	storeErr error,
 ) {
 	if len(stored) == 0 {
+		if storeErr == nil {
+			storeErr = jetstream.ErrNoKeysFound
+		}
 		mockKV.EXPECT().
 			KVKeys(gomock.Any(), "jobs", gomock.Any()).
-			Return(nil, jetstream.ErrNoKeysFound)
+			Return(nil, storeErr)
 
 		return
 	}
@@ -2534,7 +2576,7 @@ func expectStored(
 			}))
 		// An empty answer is one that the store cannot read.
 		if data == "" {
-			get.Return(nil, errors.New("read failed"))
+			get.Return(nil, storeErr)
 
 			continue
 		}

@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -380,7 +381,11 @@ func (c *Client) publishAndWait(
 			// The watch can miss or hold back an answer that the store has,
 			// as when NATS makes the consumer of the watch again under load.
 			// Thus a timeout is a job whose answer the store does not have.
-			response, verifyErr = c.storedAnswer(colCtx, jobID, subject)
+			var storeErr error
+			response, verifyErr, storeErr = c.storedAnswer(colCtx, jobID, subject)
+			if storeErr != nil {
+				return "", nil, endSpan(colSpan, storeErr)
+			}
 			if response == nil && verifyErr == nil {
 				resp := timedOut(jobID, target)
 				endCollectSpan(colSpan, 1, map[string]*job.Response{target: resp})
@@ -436,29 +441,34 @@ func (c *Client) publishAndWait(
 }
 
 // storedAnswer is the answer to the job jobID on subject that the store has,
-// verified, or nil and no error when it has none of the machine of the job
-// or cannot be read: an answer of a different job or machine is not one.
+// verified, and the error of its verification. Both are nil when the store
+// has no answer of the machine of the job: an answer of a different job or
+// machine is not one. The last error is an error of the read of the store.
 func (c *Client) storedAnswer(
 	ctx context.Context,
 	jobID string,
 	subject string,
-) (*job.Response, error) {
+) (*job.Response, error, error) {
 	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket, "responses."+jobID+".>")
-	if err != nil {
-		return nil, nil
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, nil, fmt.Errorf("list the stored answers of job %s: %w", jobID, err)
 	}
 	for _, key := range keys {
 		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
-		if err != nil {
+		// An answer that went away after the list is not one.
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
 			continue
 		}
-		response, err := c.verifyResponse(ctx, jobID, subject, entry.Value())
-		if !errors.Is(err, ErrResponseNotForJob) {
-			return response, err
+		if err != nil {
+			return nil, nil, fmt.Errorf("read the stored answer %s: %w", key, err)
+		}
+		response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
+		if !errors.Is(verifyErr, ErrResponseNotForJob) {
+			return response, verifyErr, nil
 		}
 	}
 
-	return nil, nil
+	return nil, nil, nil
 }
 
 // publish stores a job in KV and publishes its notification, in the
