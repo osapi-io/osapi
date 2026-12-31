@@ -25,9 +25,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -673,8 +675,11 @@ func (s *StepsTestSuite) TestServedInstall() {
 		// builds are the build keys and the signatures of the fleet; nil is
 		// none.
 		builds func(*gomock.Controller) behavior.Builds
-		fs     func() avfs.VFS
-		in     UpdateInput
+		// buildErr is the error of a read of the build information of the
+		// object; nil is a build with no module.
+		buildErr error
+		fs       func() avfs.VFS
+		in       UpdateInput
 		// stepErr is what the broker gives back for a step that failed.
 		stepErr error
 		// replaced is a broker of the old build that puts the binary in place
@@ -880,6 +885,21 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
+			name:     "when the build information of the object does not read, it puts no binary on the host",
+			objects:  object,
+			builds:   fleet(sig, nil, keys, nil),
+			buildErr: errBoom,
+			in:       in,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.ErrorIs(err, ErrUnsigned)
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "read the build information")
+				s.Nil(got)
+				_, err = fs.Stat(Staged)
+				s.ErrorIs(err, avfs.ErrNoSuchFileOrDir)
+			},
+		},
+		{
 			name:    "when the keys of the fleet do not read, it puts no binary on the host",
 			objects: object,
 			builds:  fleet(sig, nil, nil, errBoom),
@@ -1046,6 +1066,9 @@ func (s *StepsTestSuite) TestServedInstall() {
 				Now:      func() time.Time { return now },
 				Platform: tc.platform, Logger: slog.Default(),
 				FileState: localstate.New(fs, localstate.Dir),
+				BuildInfo: func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return &debug.BuildInfo{}, tc.buildErr
+				},
 			}
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
