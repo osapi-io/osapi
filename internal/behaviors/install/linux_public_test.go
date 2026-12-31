@@ -2207,6 +2207,75 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the install has no agent on a host with the module, it labels the files " +
+				"of the trust",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "loaded", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				i := slices.IndexFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:-R -F ")
+				})
+				s.Require().GreaterOrEqual(i, 0)
+				s.Contains((*got)[i], install.ControllerKeyDir)
+				s.Contains((*got)[i], install.PolicyFile)
+			},
+		},
+		{
+			name: "when the install has no agent on a host with no module, it labels nothing",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "on", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.False(slices.ContainsFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:")
+				}))
+			},
+		},
+		{
+			name: "when the install has no agent and restorecon fails, it is the error",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "loaded", deployed: map[string]string{},
+				fail: map[string]error{"restorecon": errBoom},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "restorecon "+install.ControllerKeyDir)
+				s.ErrorContains(err, ": boom")
+			},
+		},
+		{
+			name: "when the install has no agent and the store of modules cannot be read, it " +
+				"is the error",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "badstore", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
+			},
+		},
+		{
 			name: "when the module is loaded and its file is the same, it does not load it again",
 			host: host{
 				files: map[string]string{

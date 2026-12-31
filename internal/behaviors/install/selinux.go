@@ -146,6 +146,22 @@ func (l *linux) relabel(
 	return nil
 }
 
+// relabelLoaded labels the files of the trust when the host has SELinux
+// and the module of osapi: with no module, the files have no type of osapi.
+func (r *run) relabelLoaded(
+	ctx context.Context,
+) error {
+	if securitypolicy.Mode(ctx, r.l.fs) == securitypolicy.Absent {
+		return nil
+	}
+	loaded, err := securitypolicy.Loaded(ctx, r.l.fs)
+	if err != nil || !loaded {
+		return err
+	}
+
+	return r.l.relabel(ctx)
+}
+
 // load writes the module text in stageDir, loads it with semodule -i, and
 // removes stageDir.
 func (l *linux) load(

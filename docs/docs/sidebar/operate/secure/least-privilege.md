@@ -282,9 +282,10 @@ host stays on. The module has these sets of rules: the three below,
   keys of the signer, of the controller and of NATS, the credentials of NATS of
   the controller, and the store of NATS, which holds the audit log, are
   `osapi_secret_t`. The config of the broker in `/etc/osapi/privileged` and the
-  files of the policy of osapi are `osapi_config_t`. The install labels each one
-  with `restorecon` after it loads the module. Only the agent writes its own
-  keys, and only the trust domain writes the other files.
+  files of the policy of osapi are `osapi_config_t`. Each install on a host with
+  the module labels each one with `restorecon`, also an install with no agent.
+  Only the agent writes its own keys, and only the trust domain writes the other
+  files.
 
 osapi writes the module from the behaviors. A behavior that reads a new path of
 `/etc` changes the module in the same release. A path that has no type in osapi

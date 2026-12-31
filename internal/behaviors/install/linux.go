@@ -261,6 +261,14 @@ func (l *linux) Install(
 			return r.result, err
 		}
 	}
+	// The agent labels the files of the trust after it loads the module,
+	// and it comes last. An install with no agent labels the directories
+	// that NATS and the controller made.
+	if !has(in.Components, Agent) {
+		if err := r.relabelLoaded(ctx); err != nil {
+			return r.result, err
+		}
+	}
 	for _, c := range []Part{Controller, Agent} {
 		if err := r.restart(ctx, in, c, newBinary[c]); err != nil {
 			return r.result, err
