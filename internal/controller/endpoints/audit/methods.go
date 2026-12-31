@@ -131,13 +131,14 @@ func Export(
 		return ExportAuditResponse{}, notConfigured()
 	}
 	limit := in.Limit
-	// The input rule makes After a number of at most 20 digits.
-	//nolint:errcheck // the input rule makes After a number of at most 20 digits
-	after, _ := strconv.ParseUint(in.After, 10, 64)
+	after, err := strconv.ParseUint(cmp.Or(in.After, "0"), 10, 64)
+	if err != nil {
+		return ExportAuditResponse{}, endpoint.Internal("failed to read the after of the page", err)
+	}
 
 	entries := make([]auditstore.Entry, 0, limit)
 	next := ""
-	err := d.Store.Scan(ctx, after, func(e auditstore.Entry) bool {
+	err = d.Store.Scan(ctx, after, func(e auditstore.Entry) bool {
 		if !authtoken.Sees(ctx, target(e)) {
 			return true
 		}

@@ -1094,7 +1094,6 @@ func factsRegistrationJSON() []byte {
 		PrimaryInterface: "eth0",
 		Facts:            map[string]any{"os_family": "debian"},
 	}
-	//nolint:errcheck // facts always marshal
 	data, _ := json.Marshal(facts)
 	return data
 }
@@ -1843,6 +1842,26 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			},
 		},
 		{
+			name:   "when the timeline does not read returns the error",
+			target: "abc123",
+			setupClient: func() *client.Client {
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return(agentRegistrationJSON("server1"))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.abc123").
+					Return(entry, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "drain.abc123").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
+					Return(nil, errors.New("nats down"))
+
+				return s.newClientWithAllKVs("registry", "", "state")
+			},
+			expectedErr: `agent abc123: list timeline keys for "server1": nats down`,
+		},
+		{
 			name:   "when drain flag set and not applied state is Draining",
 			target: "abc123",
 			setupClient: func() *client.Client {
@@ -2204,10 +2223,8 @@ func TestAgentPublicTestSuite(t *testing.T) {
 // The keys of the tests: the controller's, which signs each job record,
 // and the agents', which signs each response.
 var (
-	//nolint:errcheck // a key from crypto/rand does not fail
 	testControllerPub, testControllerPriv, _ = pki.GenerateKey()
-	//nolint:errcheck // a key from crypto/rand does not fail
-	testAgentPub, testAgentPriv, _ = pki.GenerateKey()
+	testAgentPub, testAgentPriv, _           = pki.GenerateKey()
 )
 
 // testSigner signs with the controller's key, and verifies a record with
@@ -2278,7 +2295,6 @@ func envelope(
 	machineID string,
 	payload []byte,
 ) []byte {
-	//nolint:errcheck // an envelope always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     payload,
 		Signature:   pki.Sign(priv, payload),
@@ -2306,7 +2322,6 @@ func agentSigned(
 	}
 	if _, ok := r["job_id"]; !ok {
 		r["job_id"] = parts[1]
-		//nolint:errcheck // a map from JSON always marshals
 		resp, _ = json.Marshal(r)
 	}
 	if name, ok := r["hostname"].(string); ok {

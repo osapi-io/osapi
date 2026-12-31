@@ -34,7 +34,6 @@ func sampleKey(
 	n byte,
 ) string {
 	seed := pki.EncryptionKey(append([]byte{1}, bytes.Repeat([]byte{n}, 32)...))
-	//nolint:errcheck // a seed of the size of its suite opens
 	pub, _ := seed.Public()
 
 	return pub

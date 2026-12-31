@@ -74,6 +74,18 @@ func Connect(
 	mp *sdkmetric.MeterProvider,
 ) (*Connection, error) {
 	namespace := conn.Namespace
+	jobs, err := bus.JobKV(namespace, cfg.KV)
+	if err != nil {
+		return nil, err
+	}
+	registry, err := bus.RegistryKV(namespace, cfg.Registry)
+	if err != nil {
+		return nil, err
+	}
+	facts, err := bus.FactsKV(namespace, cfg.Facts)
+	if err != nil {
+		return nil, err
+	}
 
 	opts, err := bus.ConnectionOptions(conn, conn.ClientName)
 	if err != nil {
@@ -89,15 +101,11 @@ func Connect(
 
 	c := &Connection{
 		NATS:           nc,
-		JobsBucket:     bus.JobKV(namespace, cfg.KV).Bucket,
-		RegistryBucket: bus.RegistryKV(namespace, cfg.Registry).Bucket,
+		JobsBucket:     jobs.Bucket,
+		RegistryBucket: registry.Bucket,
 	}
-	buckets := []jetstream.KeyValueConfig{
-		bus.JobKV(namespace, cfg.KV),
-		bus.RegistryKV(namespace, cfg.Registry),
-	}
+	buckets := []jetstream.KeyValueConfig{jobs, registry}
 	if cfg.Facts.Bucket != "" {
-		facts := bus.FactsKV(namespace, cfg.Facts)
 		c.FactsBucket = facts.Bucket
 		buckets = append(buckets, facts)
 	}

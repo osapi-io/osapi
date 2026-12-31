@@ -685,6 +685,11 @@ func (s *MethodsPublicTestSuite) TestTimeline() {
 			wantErr: true,
 		},
 		{name: "when the controller has no reader, it is an error", none: true, wantErr: true},
+		{
+			name:    "when the after is past the largest time, it is an error",
+			in:      health.TimelineInput{After: "9999999999999999999"},
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -719,7 +724,6 @@ func (s *MethodsPublicTestSuite) TestTimeline() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 

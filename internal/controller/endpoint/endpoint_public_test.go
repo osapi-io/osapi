@@ -87,7 +87,6 @@ type keyInput struct {
 	Force    bool   `json:"force"           in:"query" validate:"required"`
 	Limit    int    `json:"limit,omitempty" in:"query" validate:"omitempty,min=1"`
 	Hidden   string `json:"-"`
-	private  string //nolint:unused
 }
 
 type bodyInput struct {

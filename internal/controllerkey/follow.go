@@ -109,7 +109,11 @@ func (f Follower) trust(
 	key pki.PublicKey,
 ) error {
 	fingerprint := pki.FingerprintOf(key)
-	if f.trusted() == fingerprint {
+	trusted, err := f.trusted()
+	if err != nil {
+		return err
+	}
+	if trusted == fingerprint {
 		return nil
 	}
 	if err := f.Pending.Rewrite(ctx, "controller_key.trust", f.trustedFile(),
@@ -132,12 +136,15 @@ func (f Follower) trustedFile() string {
 	return f.CurrentFile + ".trusted"
 }
 
-// trusted is the fingerprint in trustedFile, or nothing.
-func (f Follower) trusted() string {
-	//nolint:errcheck // no file is no key with an entry: the trust writes one
-	data, _ := avfs.ReadFile(f.FS, f.trustedFile())
+// trusted is the fingerprint in trustedFile, or nothing when it is not
+// there.
+func (f Follower) trusted() (string, error) {
+	data, err := avfs.ReadFile(f.FS, f.trustedFile())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("read the trust of the controller key: %w", err)
+	}
 
-	return string(data)
+	return string(data), nil
 }
 
 // keepTrusted keeps key as the last one of CurrentFile that has an entry.
@@ -267,7 +274,6 @@ func (f Follower) takeNext(
 	// A record that names a rotation ends the wait of a key that Take
 	// kept: it names that key, or a different one, which replaces it. Each
 	// way, the key that it names is endorsed.
-	//nolint:errcheck // a time that stays only makes a later record with no rotation wait, at most TakeGrace
 	_ = f.FS.Remove(f.takenFile())
 	if bytes.Equal(rec.Next, next) {
 		if f.endorsed(next) {
@@ -319,7 +325,11 @@ func (f Follower) switchTo(
 			// The switch has its own entry, so the next start writes none for
 			// next. An agent, which does not read its file again, has no
 			// trustedFile.
-			if f.trusted() != "" {
+			trusted, err := f.trusted()
+			if err != nil {
+				return err
+			}
+			if trusted != "" {
 				if err := f.keepTrusted(ctx, next); err != nil {
 					return err
 				}
@@ -397,7 +407,6 @@ func (f Follower) Take(
 				return err
 			}
 			if err := Write(ctx, f.FS, f.NextFile, key, f.Mode); err != nil {
-				//nolint:errcheck // the take fails in any case; a time that stays keeps the stale next key at most TakeGrace
 				_ = f.FS.Remove(f.takenFile())
 
 				return err

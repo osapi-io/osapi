@@ -146,7 +146,6 @@ func (c *Client) WriteJobResponse(
 	}
 
 	// Marshal response (Response fields are always marshalable)
-	//nolint:errcheck // a response always marshals
 	responseJSON, _ := json.Marshal(response)
 
 	// Sign the response with the key of the agent.
@@ -343,7 +342,7 @@ func (c *Client) getAgent(
 			c.mergeFacts(ctx, &info)
 			c.overlayDrainState(ctx, &info)
 
-			return c.withTimeline(ctx, &info), nil
+			return c.withTimeline(ctx, &info)
 		}
 	}
 
@@ -378,7 +377,7 @@ func (c *Client) getAgent(
 	refused := fmt.Errorf("agent %s: %w", target, job.ErrNotFound)
 	for _, a := range claims {
 		if refused = c.refuseClaim(ctx, a, target); refused == nil {
-			return c.withTimeline(ctx, a), nil
+			return c.withTimeline(ctx, a)
 		}
 	}
 
@@ -410,18 +409,25 @@ func (c *Client) refuseClaim(
 	return err
 }
 
-// withTimeline is info with its timeline.
+// withTimeline is info with its timeline, or none when the client has no
+// state bucket. A timeline that does not read is the error: an agent with no
+// events and an agent whose events nobody can read are not the same.
 func (c *Client) withTimeline(
 	ctx context.Context,
 	info *job.AgentInfo,
-) *job.AgentInfo {
-	//nolint:errcheck // an agent whose timeline does not read shows none
-	timeline, _ := c.GetAgentTimeline(ctx, info.MachineID, info.Hostname)
+) (*job.AgentInfo, error) {
+	if c.stateBucket == "" {
+		return info, nil
+	}
+	timeline, err := c.GetAgentTimeline(ctx, info.MachineID, info.Hostname)
+	if err != nil {
+		return nil, fmt.Errorf("agent %s: %w", info.MachineID, err)
+	}
 	if len(timeline) > 0 {
 		info.Timeline = timeline
 	}
 
-	return info
+	return info, nil
 }
 
 // overlayDrainState sets the agent's state by job.EffectiveState, from the
@@ -729,7 +735,6 @@ func (c *Client) followHostname(
 		slog.String("old_hostname", was),
 		slog.String("new_hostname", reg.Hostname),
 	)
-	//nolint:errcheck // the timeline is a note: the rename is done
 	_ = c.WriteAgentTimelineEvent(ctx, reg.MachineID, reg.Hostname, "hostname_changed",
 		fmt.Sprintf("hostname changed from %s to %s", was, reg.Hostname),
 		job.Actor{Kind: job.ActorAgent, Name: reg.MachineID})

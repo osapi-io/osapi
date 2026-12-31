@@ -312,6 +312,33 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			responseCount:  1,
 		},
 		{
+			name:  "a response whose key has no time is not reported",
+			jobID: "job-1",
+			setupMocks: func() {
+				mockJobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				mockJobEntry.EXPECT().Value().Return([]byte(
+					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z","subject":"jobs.query.host.m_agent1"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-1").
+					Return(mockJobEntry, nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "status.job-1.>").
+					Return([]string{}, nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "responses.job-1.>").
+					Return([]string{"responses.job-1.agent1.soon"}, nil)
+				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				respEntry.EXPECT().Value().Return([]byte(
+					`{"status":"completed","data":"eyJ0ZXN0IjogdHJ1ZX0="}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "responses.job-1.agent1.soon").
+					Return(respEntry, nil)
+			},
+			expectedStatus: "submitted",
+		},
+		{
 			name:  "completed agent response propagates changed to queued job",
 			jobID: "job-changed",
 			setupMocks: func() {

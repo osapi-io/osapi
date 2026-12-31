@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
@@ -298,10 +297,12 @@ func ServerClientAuth(
 func JobKV(
 	namespace string,
 	kvCfg config.NATSKV,
-) jetstream.KeyValueConfig {
+) (jetstream.KeyValueConfig, error) {
 	bucket := job.ApplyNamespaceToInfraName(namespace, kvCfg.Bucket)
-	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
-	ttl, _ := time.ParseDuration(kvCfg.TTL)
+	ttl, err := duration("nats.kv.ttl", kvCfg.TTL)
+	if err != nil {
+		return jetstream.KeyValueConfig{}, err
+	}
 
 	return jetstream.KeyValueConfig{
 		Bucket:   bucket,
@@ -309,41 +310,45 @@ func JobKV(
 		MaxBytes: kvCfg.MaxBytes,
 		Storage:  StorageType(kvCfg.Storage),
 		Replicas: kvCfg.Replicas,
-	}
+	}, nil
 }
 
 // RegistryKV builds a jetstream.KeyValueConfig from registry config values.
 func RegistryKV(
 	namespace string,
 	registryCfg config.NATSRegistry,
-) jetstream.KeyValueConfig {
+) (jetstream.KeyValueConfig, error) {
 	registryBucket := job.ApplyNamespaceToInfraName(namespace, registryCfg.Bucket)
-	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
-	registryTTL, _ := time.ParseDuration(registryCfg.TTL)
+	registryTTL, err := duration("nats.registry.ttl", registryCfg.TTL)
+	if err != nil {
+		return jetstream.KeyValueConfig{}, err
+	}
 
 	return jetstream.KeyValueConfig{
 		Bucket:   registryBucket,
 		TTL:      registryTTL,
 		Storage:  StorageType(registryCfg.Storage),
 		Replicas: registryCfg.Replicas,
-	}
+	}, nil
 }
 
 // FactsKV builds a jetstream.KeyValueConfig from facts config values.
 func FactsKV(
 	namespace string,
 	factsCfg config.NATSFacts,
-) jetstream.KeyValueConfig {
+) (jetstream.KeyValueConfig, error) {
 	factsBucket := job.ApplyNamespaceToInfraName(namespace, factsCfg.Bucket)
-	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
-	factsTTL, _ := time.ParseDuration(factsCfg.TTL)
+	factsTTL, err := duration("nats.facts.ttl", factsCfg.TTL)
+	if err != nil {
+		return jetstream.KeyValueConfig{}, err
+	}
 
 	return jetstream.KeyValueConfig{
 		Bucket:   factsBucket,
 		TTL:      factsTTL,
 		Storage:  StorageType(factsCfg.Storage),
 		Replicas: factsCfg.Replicas,
-	}
+	}, nil
 }
 
 // StateKV builds a jetstream.KeyValueConfig from state config values.
@@ -366,7 +371,7 @@ func StateKV(
 func AuditStream(
 	namespace string,
 	auditCfg config.NATSAudit,
-) jetstream.StreamConfig {
+) (jetstream.StreamConfig, error) {
 	streamName := job.ApplyNamespaceToInfraName(
 		namespace,
 		auditCfg.Stream,
@@ -375,8 +380,10 @@ func AuditStream(
 		namespace,
 		auditCfg.Subject,
 	)
-	//nolint:errcheck // the config check parses it, and an empty value is zero: no limit of age
-	maxAge, _ := time.ParseDuration(auditCfg.MaxAge)
+	maxAge, err := duration("nats.audit.max_age", auditCfg.MaxAge)
+	if err != nil {
+		return jetstream.StreamConfig{}, err
+	}
 
 	return jetstream.StreamConfig{
 		Name:     streamName,
@@ -386,7 +393,7 @@ func AuditStream(
 		Storage:  StorageType(auditCfg.Storage),
 		Replicas: auditCfg.Replicas,
 		Discard:  jetstream.DiscardOld,
-	}
+	}, nil
 }
 
 // ObjectStore builds a jetstream.ObjectStoreConfig from objects config values.

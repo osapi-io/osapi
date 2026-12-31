@@ -36,6 +36,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/trace"
@@ -46,6 +48,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/controller/api"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -582,7 +585,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			e.Use(middleware.Recover())
 			reader := sdkmetric.NewManualReader()
 			meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("osapi")
-			mw, w := api.ExportAuditMiddleware(store, logger, time.Second, meter)
+			mw, w, err := api.ExportAuditMiddleware(store, logger, time.Second, meter)
+			s.Require().NoError(err)
 			defer w.Close(context.Background())
 			if tt.waiting {
 				w.Save(audit.Entry{ID: "held"})
@@ -605,7 +609,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 				}
 
 				if c.Request().Body != nil {
-					//nolint:errcheck // a body that cannot be read gives what it read, which a row checks
+					// A row's body fails its read on purpose: the handler
+					// sees what it read.
 					read, _ := io.ReadAll(c.Request().Body)
 					seenBody = string(read)
 				}
@@ -689,6 +694,89 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 	}
 }
 
+// failingMeter is a meter that does not make the instrument named fail.
+type failingMeter struct {
+	noop.Meter
+	fail string
+}
+
+func (m failingMeter) Int64Counter(
+	name string,
+	opts ...metric.Int64CounterOption,
+) (metric.Int64Counter, error) {
+	if name == m.fail {
+		return nil, errors.New("no counter")
+	}
+
+	return m.Meter.Int64Counter(name, opts...)
+}
+
+func (m failingMeter) Float64Histogram(
+	name string,
+	opts ...metric.Float64HistogramOption,
+) (metric.Float64Histogram, error) {
+	if name == m.fail {
+		return nil, errors.New("no histogram")
+	}
+
+	return m.Meter.Float64Histogram(name, opts...)
+}
+
+func (m failingMeter) Int64ObservableGauge(
+	name string,
+	opts ...metric.Int64ObservableGaugeOption,
+) (metric.Int64ObservableGauge, error) {
+	if name == m.fail {
+		return nil, errors.New("no gauge")
+	}
+
+	return m.Meter.Int64ObservableGauge(name, opts...)
+}
+
+func (s *AuditMiddlewarePublicTestSuite) TestNewAuditWriter() {
+	tests := []struct {
+		name    string
+		fail    string
+		wantErr string
+	}{
+		{
+			name: "when each instrument is made starts the writer",
+		},
+		{
+			name:    "when a counter is not made returns the error",
+			fail:    instruments.AuditRefused.Name,
+			wantErr: "the instrument " + instruments.AuditRefused.Name + ": no counter",
+		},
+		{
+			name:    "when the histogram is not made returns the error",
+			fail:    instruments.AuditWrite.Name,
+			wantErr: "the instrument " + instruments.AuditWrite.Name + ": no histogram",
+		},
+		{
+			name:    "when the gauge is not made returns the error",
+			fail:    instruments.AuditWaiting.Name,
+			wantErr: "the instrument " + instruments.AuditWaiting.Name + ": no gauge",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			store := mocks.NewMockStore(gomock.NewController(s.T()))
+			w, err := api.ExportNewAuditWriter(
+				store, slog.Default(), time.Second, failingMeter{fail: tt.fail})
+
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+				s.Nil(w)
+
+				return
+			}
+			s.Require().NoError(err)
+			w.Close(context.Background())
+		})
+	}
+}
+
 func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 	tests := []struct {
 		name string
@@ -754,7 +842,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 
 			reader := sdkmetric.NewManualReader()
 			meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("osapi")
-			w := api.ExportNewAuditWriter(store, slog.Default(), time.Second, meter)
+			w, err := api.ExportNewAuditWriter(store, slog.Default(), time.Second, meter)
+			s.Require().NoError(err)
 			if tt.closed {
 				w.Close(context.Background())
 			}
@@ -892,7 +981,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 
 			logs := &lockedBuffer{}
 			logger := slog.New(slog.NewTextHandler(logs, nil))
-			w := api.ExportNewAuditWriter(store, logger, 20*time.Millisecond, nil)
+			w, err := api.ExportNewAuditWriter(store, logger, 20*time.Millisecond, nil)
+			s.Require().NoError(err)
 			defer w.Close(context.Background())
 			if tt.closed {
 				w.Close(context.Background())
@@ -975,7 +1065,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 
 			logs := &lockedBuffer{}
 			logger := slog.New(slog.NewTextHandler(logs, nil))
-			w := api.ExportNewAuditWriter(store, logger, time.Second, nil)
+			w, err := api.ExportNewAuditWriter(store, logger, time.Second, nil)
+			s.Require().NoError(err)
 			if tt.kept {
 				w.Save(audit.Entry{ID: "kept"})
 			}

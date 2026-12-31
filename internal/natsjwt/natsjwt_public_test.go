@@ -165,8 +165,9 @@ func (s *NatsJWTPublicTestSuite) TestNewCreds() {
 		{
 			name: "when the key has no seed, it cannot sign",
 			validateFunc: func() {
-				_, err := natsjwt.BrokenSigner(s.account).
-					NewCreds("x", bus.Permissions{}, time.Time{})
+				broken, err := natsjwt.BrokenSigner(s.account)
+				s.Require().NoError(err)
+				_, err = broken.NewCreds("x", bus.Permissions{}, time.Time{})
 				s.Error(err, "a key with no seed cannot sign")
 			},
 		},

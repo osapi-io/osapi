@@ -176,7 +176,10 @@ func (c *Client) drain(
 				return
 			}
 			got = true
-			c.apply(gen, entry)
+			if err := c.apply(gen, entry); err != nil {
+				c.logger.Warn("an entry of the job store is not in the index",
+					slog.String("key", entry.Key()), slog.String("error", err.Error()))
+			}
 			c.reached(gen, watch, entry.Revision())
 			if !read && entry.Delta() == 0 {
 				read = true
@@ -319,11 +322,12 @@ func (c *Client) ended(
 // apply puts entry in the index of gen: a record, or a status event,
 // status.<id>.<event>.<host>.<unix nanoseconds>. A record that goes takes
 // its job out of the index. An event that goes changes nothing, as the
-// record of its job goes with it.
+// record of its job goes with it. An event whose time or value does not
+// parse is the error, and changes nothing.
 func (c *Client) apply(
 	gen int,
 	entry jetstream.KeyValueEntry,
-) {
+) error {
 	key := entry.Key()
 	put := entry.Operation() == jetstream.KeyValuePut
 	if id, ok := strings.CutPrefix(key, "jobs."); ok {
@@ -335,14 +339,16 @@ func (c *Client) apply(
 		}
 		c.putRecord(gen, id, put, entry, data, err)
 
-		return
+		return nil
 	}
 	parts := strings.SplitN(key, ".", 5)
 	if !put || len(parts) < 5 || parts[0] != "status" {
-		return
+		return nil
 	}
-	//nolint:errcheck // a key that osapi writes has the time there
-	at, _ := strconv.ParseInt(parts[4], 10, 64)
+	at, err := strconv.ParseInt(parts[4], 10, 64)
+	if err != nil {
+		return fmt.Errorf("the time of the event: %w", err)
+	}
 	event, host := types.AgentJobStatus(parts[2]), parts[3]
 	var value struct {
 		Hostname string `json:"hostname"`
@@ -353,20 +359,21 @@ func (c *Client) apply(
 	switch event {
 	case types.AgentJobStatusCompleted, types.AgentJobStatusFailed,
 		types.AgentJobStatusNotFound, types.AgentJobStatusSkipped:
-		//nolint:errcheck // an event that does not parse has no host and no error
-		_ = json.Unmarshal(entry.Value(), &value)
+		if err := json.Unmarshal(entry.Value(), &value); err != nil {
+			return fmt.Errorf("the value of the event: %w", err)
+		}
 	}
 
 	x := &c.index
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if gen != x.gen {
-		return
+		return nil
 	}
 	j := x.entry(parts[1])
 	j.updated = max(j.updated, at)
 	if host == apiHost {
-		return
+		return nil
 	}
 	if cur, ok := j.hosts[host]; !ok || job.StatusPriority[event] > job.StatusPriority[cur] {
 		j.hosts[host] = event
@@ -377,6 +384,8 @@ func (c *Client) apply(
 	if event != types.AgentJobStatusSkipped && value.Hostname != "" && at >= j.hostAt {
 		j.hostAt, j.hostname = at, value.Hostname
 	}
+
+	return nil
 }
 
 // putRecord puts the record of the job id in the index of gen, from entry

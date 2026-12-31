@@ -390,7 +390,7 @@ func (s *CopyPublicTestSuite) TestCopy() {
 			if tt.fsys != nil {
 				fsys = tt.fsys(dir)
 			}
-			storekey.SetFail(tt.fail)
+			s.Require().NoError(storekey.SetFail(tt.fail))
 			ctx, span := otel.Tracer("test").Start(context.Background(), "pki.key.rotate")
 			defer span.End()
 
@@ -546,7 +546,6 @@ func failing(
 	fail func(fn avfs.FnVFS, fp *failfs.FailParam) bool,
 ) avfs.VFS {
 	vfs := failfs.New(fsys)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
 		if fail(fn, fp) {
 			return storekey.ErrInjected

@@ -37,15 +37,15 @@ func ResetCreateUser() {
 // BrokenSigner is a signer whose key has no seed, so it cannot sign.
 func BrokenSigner(
 	account string,
-) *Signer {
-	//nolint:errcheck // a new account key does not fail
+) (*Signer, error) {
 	kp, _ := nkeys.CreateAccount()
-	//nolint:errcheck // a new key has its public key
 	pub, _ := kp.PublicKey()
-	//nolint:errcheck // a valid public key parses
-	public, _ := nkeys.FromPublicKey(pub)
+	public, err := nkeys.FromPublicKey(pub)
+	if err != nil {
+		return nil, err
+	}
 
-	return &Signer{key: public, account: account}
+	return &Signer{key: public, account: account}, nil
 }
 
 // The values that the setters replace, as the package has them, which

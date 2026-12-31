@@ -85,7 +85,6 @@ func failOn(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(base)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		got avfs.FnVFS,

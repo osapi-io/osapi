@@ -102,7 +102,6 @@ func Full(
 		params   = &part{what: "parameter"}
 	)
 	// The first entry has nothing to conflict with.
-	//nolint:errcheck // the first entry has nothing to conflict with
 	_ = schemas.put("ErrorResponse", errorResponse, ordered(shared), "the shared ErrorResponse")
 	for _, doc := range docs {
 		tree, err := toTree(doc)
@@ -313,7 +312,6 @@ func node(
 	}
 	n := &yaml.Node{}
 	// A value from JSON, or a string, always encodes.
-	//nolint:errcheck // a value from JSON, or a string, always encodes
 	_ = n.Encode(v)
 
 	return n
@@ -354,34 +352,42 @@ func toTree(
 		return nil, err
 	}
 
-	return numbers(tree), nil
+	return numbers(tree)
 }
 
 // numbers is v with each json.Number as an int64 when it is a whole
-// number, and else as a float64.
+// number, and else as a float64. A number past the range of a float64 is
+// the error.
 func numbers(
 	v any,
-) any {
+) (any, error) {
+	var err error
 	switch v := v.(type) {
 	case map[string]any:
 		for k, e := range v {
-			v[k] = numbers(e)
+			if v[k], err = numbers(e); err != nil {
+				return nil, err
+			}
 		}
 	case []any:
 		for i, e := range v {
-			v[i] = numbers(e)
+			if v[i], err = numbers(e); err != nil {
+				return nil, err
+			}
 		}
 	case json.Number:
 		if n, err := v.Int64(); err == nil {
-			return n
+			return n, nil
 		}
-		//nolint:errcheck // a JSON number that is not an int is a float
-		f, _ := v.Float64()
+		f, err := v.Float64()
+		if err != nil {
+			return nil, fmt.Errorf("the number %s: %w", v, err)
+		}
 
-		return f
+		return f, nil
 	}
 
-	return v
+	return v, nil
 }
 
 // write is v as YAML under the comment header.

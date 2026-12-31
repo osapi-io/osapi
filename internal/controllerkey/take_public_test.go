@@ -627,7 +627,6 @@ func failingTo(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fsys)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
 		if fn == avfs.FnRename && strings.HasSuffix(fp.NewPath, suffix) {
 			return errors.New("injected")

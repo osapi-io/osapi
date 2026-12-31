@@ -113,8 +113,10 @@ func New(
 	}
 
 	namespace := cfg.Controller.NATS.Namespace
-	//nolint:errcheck // the config check refuses a bad job_timeout; empty is the default
-	timeout, _ := time.ParseDuration(cfg.Controller.API.JobTimeout)
+	d, err := parseDurations(cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	conn, err := jobclient.Connect(
 		ctx,
@@ -122,7 +124,7 @@ func New(
 		cfg.Controller.NATS,
 		bus.RoleController,
 		cfg.NATS,
-		timeout,
+		d.jobTimeout,
 		validation.ResolveTarget,
 		o.meterProvider,
 	)
@@ -130,7 +132,7 @@ func New(
 		return nil, err
 	}
 
-	c, err := newController(ctx, log, cfg, o, conn, namespace)
+	c, err := newController(ctx, log, cfg, d, o, conn, namespace)
 	if err != nil {
 		bus.Close(conn.NATS)
 
@@ -144,13 +146,23 @@ func newController(
 	ctx context.Context,
 	log *slog.Logger,
 	cfg config.Config,
+	d durations,
 	o options,
 	conn *jobclient.Connection,
 	namespace string,
 ) (*Controller, error) {
 	if o.meterProvider != nil {
-		conn.Jobs.SetMeterProvider(o.meterProvider)
-		registerJobStoreMetrics(o.meterProvider.Meter("osapi"), conn.NATS, conn.JobsBucket)
+		mp := meterProviderFn(o.meterProvider)
+		if err := conn.Jobs.SetMeterProvider(mp); err != nil {
+			return nil, err
+		}
+		if err := registerJobStoreMetrics(
+			mp.Meter("osapi"),
+			conn.NATS,
+			conn.JobsBucket,
+		); err != nil {
+			return nil, err
+		}
 	}
 	registerTargetValidator(conn.Jobs)
 
@@ -186,10 +198,10 @@ func newController(
 
 	// The signer holds the controller key, the build key and the key of
 	// each vault: the controller asks it for each use (ADR 0044).
-	keys := newSigner(log, cfg, auditLog)
+	keys := newSigner(log, cfg, d, auditLog)
 
 	// Each agent is admitted, and each job is signed: PKI is always on.
-	enrolled, err := startEnrollment(ctx, log, conn, namespace, cfg, auditLog, keys)
+	enrolled, err := startEnrollment(ctx, log, conn, namespace, cfg, d, auditLog, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +262,13 @@ func newController(
 	if clusterStore != nil {
 		reporter.Rollout = clusterStore
 		if o.meterProvider != nil {
-			registerRolloutMetrics(o.meterProvider.Meter("osapi"), clusterStore)
+			err := registerRolloutMetrics(
+				meterProviderFn(o.meterProvider).Meter("osapi"),
+				clusterStore,
+			)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var reconcilers *reconciler.Manager
@@ -266,7 +284,7 @@ func newController(
 		conn,
 		o.version,
 		subs,
-		allConditions(auditConditions(&server, sinks), vaultConditions(vaults, cfg)),
+		allConditions(auditConditions(&server, sinks), vaultConditions(vaults, d)),
 		cfg,
 	)
 	steps := map[*reconciler.Definition]reconciler.Step{
@@ -280,7 +298,7 @@ func newController(
 		maps.Copy(steps, sinks.Steps())
 	}
 	reconcilers, err = newReconcilers(
-		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore, steps, hb.Event,
+		ctx, log, host, conn, namespace, cfg, d, auditLog, enrolled, clusterStore, steps, hb.Event,
 	)
 	if err != nil {
 		return nil, err
@@ -301,9 +319,9 @@ func newController(
 
 	// The audit writer of the server outlives ctx: it drains its queue at
 	// shutdown. Each handler runs with the ctx of its request.
-	srv := api.New(cfg, log, apiOpts...) //nolint:contextcheck // not the work of ctx
+	srv := api.New(cfg, log, apiOpts...)
 	server.Store(srv)
-	srv.RegisterHandlers(handlers(handlerDeps{ //nolint:contextcheck // per request
+	srv.RegisterHandlers(handlers(handlerDeps{
 		log:             log,
 		cfg:             cfg,
 		jobs:            conn.Jobs,

@@ -200,6 +200,33 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			},
 			wantErr: `nats.facts.ttl: time: invalid duration "soon"`,
 		},
+		{
+			name: "when the registry TTL does not parse returns the error",
+			cfg: func() config.NATS {
+				c := fullNATS()
+				c.Registry.TTL = "soon"
+				return c
+			},
+			wantErr: `nats.registry.ttl: time: invalid duration "soon"`,
+		},
+		{
+			name: "when the audit max age does not parse returns the error",
+			cfg: func() config.NATS {
+				c := fullNATS()
+				c.Audit.MaxAge = "soon"
+				return c
+			},
+			wantErr: `nats.audit.max_age: time: invalid duration "soon"`,
+		},
+		{
+			name: "when the dead letter max age does not parse returns the error",
+			cfg: func() config.NATS {
+				c := fullNATS()
+				c.DLQ.MaxAge = "soon"
+				return c
+			},
+			wantErr: `nats.dlq.max_age: time: invalid duration "soon"`,
+		},
 	}
 
 	for _, tc := range tests {

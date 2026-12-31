@@ -114,7 +114,6 @@ func joinRequestOf(
 	token string,
 	ekey string,
 ) pki.JoinRequest {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := pki.GenerateKey()
 	r := pki.JoinRequest{
 		Token:         token,

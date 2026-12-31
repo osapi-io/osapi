@@ -160,6 +160,12 @@ func (s *InboxPublicTestSuite) TestSetInbox() {
 			auth:    natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: accountCreds},
 			wantErr: "the ID of the NATS user",
 		},
+		{
+			name:    "creds that are only a seed are an error",
+			role:    bus.RoleAgent,
+			auth:    natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: seed},
+			wantErr: "read the JWT of the creds: input contains an NKey seed rather than a JWT",
+		},
 	}
 
 	for _, tc := range tests {

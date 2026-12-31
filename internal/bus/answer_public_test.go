@@ -118,7 +118,6 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 		bus.Answer(slog.New(slog.DiscardHandler),
 			bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
 				calls.Add(1)
-				//nolint:errcheck // the row checks the answer that comes
 				_ = controller.Respond(ctx, msg, []byte("answer"))
 			}),
 	)

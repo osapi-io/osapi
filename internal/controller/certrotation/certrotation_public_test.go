@@ -470,6 +470,28 @@ func (s *CertRotationPublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name: "when the time of the request does not parse, it is an error",
+			setup: func() {
+				rec := s.request()
+				rec.RequestedAt = "yesterday"
+				s.record(rec, s.keys.PrivateKey())
+			},
+			validateFunc: func(_ certrotation.Status, err error) {
+				s.ErrorContains(err, "the time of the request of the certificate record")
+			},
+		},
+		{
+			name: "when the time of the start does not parse, it is an error",
+			setup: func() {
+				rec := s.rotating(s.now)
+				rec.StartedAt = "yesterday"
+				s.record(rec, s.keys.PrivateKey())
+			},
+			validateFunc: func(_ certrotation.Status, err error) {
+				s.ErrorContains(err, "the time of the start of the certificate record")
+			},
+		},
+		{
 			name: "while a rotation waits, it shows the agents that it waits for",
 			setup: func() {
 				s.record(s.rotating(s.now), s.keys.PrivateKey())
@@ -663,6 +685,17 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 				s.servedErr = errBoom
 			},
 			validateFunc: func(_ bool, err error) { s.ErrorIs(err, errBoom) },
+		},
+		{
+			name: "when the time of the start does not parse, it is an error",
+			setup: func() {
+				rec := s.rotating(s.now)
+				rec.StartedAt = "yesterday"
+				s.record(rec, s.keys.PrivateKey())
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorContains(err, "the time of the start of the certificate record")
+			},
 		},
 		{
 			name: "when an agent does not trust the next certificate yet, it waits",

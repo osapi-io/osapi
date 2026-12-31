@@ -755,7 +755,6 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleObserver}, "test", perms, nil)
 

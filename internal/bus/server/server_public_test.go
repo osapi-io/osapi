@@ -63,6 +63,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/natsfollow"
@@ -82,7 +83,6 @@ func freePort(
 ) int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	//nolint:errcheck // the port is free for the caller, and a close that fails changes nothing
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -100,6 +100,8 @@ func serverNATS(
 			StoreDir:  t.TempDir(),
 			Namespace: "test",
 			Auth:      config.NATSServerAuth{Type: "none"},
+			// The rule min_duration of the key refuses an empty resync.
+			Reconcilers: config.Reconcilers{Resync: "1h"},
 		},
 		Stream: config.NATSStream{
 			Name:     "JOBS",
@@ -702,7 +704,6 @@ func (s *ServerPublicTestSuite) TestNew() {
 				c := serverNATS(s.T())
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				s.Require().NoError(err)
-				//nolint:errcheck // the test is done with the listener
 				s.T().Cleanup(func() { _ = l.Close() })
 				c.Server.Port = l.Addr().(*net.TCPAddr).Port
 				return c
@@ -1210,7 +1211,7 @@ func kvPutGet(
 	})
 	require.NoError(t, err)
 	defer nc.Close()
-	bucket := bus.RegistryKV(cfg.Server.Namespace, cfg.Registry).Bucket
+	bucket := job.ApplyNamespaceToInfraName(cfg.Server.Namespace, cfg.Registry.Bucket)
 	if value != "" {
 		_, err = nc.KVPut(context.Background(), bucket, key, []byte(value))
 		require.NoError(t, err)
@@ -1251,7 +1252,7 @@ func auditEntries(
 	defer nc.Close()
 	ns := cfg.Server.Namespace
 	store := audit.NewStreamStore(slog.Default(), nc,
-		bus.AuditStream(ns, cfg.Audit).Name, ns+"."+cfg.Audit.Subject)
+		job.ApplyNamespaceToInfraName(ns, cfg.Audit.Stream), ns+"."+cfg.Audit.Subject)
 	var entries []audit.Entry
 	err = store.Scan(context.Background(), 0, func(e audit.Entry) bool {
 		entries = append(entries, e)
@@ -1287,11 +1288,10 @@ func registryKeys(
 	})
 	require.NoError(t, err)
 	t.Cleanup(nc.Close)
-	bucket := bus.RegistryKV(cfg.Server.Namespace, cfg.Registry).Bucket
+	bucket := job.ApplyNamespaceToInfraName(cfg.Server.Namespace, cfg.Registry.Bucket)
 
 	return func() []string {
 		// An error reads as no keys, and the caller waits for them.
-		//nolint:errcheck // see above
 		keys, _ := nc.KVKeys(context.Background(), bucket)
 		return keys
 	}

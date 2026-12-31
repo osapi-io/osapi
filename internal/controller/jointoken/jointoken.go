@@ -143,7 +143,6 @@ func (s Store) create(
 		UsesLeft:  uses,
 		Labels:    labels,
 	}
-	//nolint:errcheck // a token of strings, numbers, times and a map always marshals
 	data, _ := json.Marshal(t)
 	if _, err := s.KV.KVCreate(ctx, s.Bucket, prefix+t.ID, data); err != nil {
 		return "", Token{}, fmt.Errorf("store the join token: %w", err)
@@ -220,7 +219,6 @@ func (s Store) consume(
 			return Token{}, err
 		}
 		t.UsesLeft--
-		//nolint:errcheck // a token of strings, numbers, times and a map always marshals
 		data, _ := json.Marshal(t)
 		_, err = s.KV.KVUpdate(ctx, s.Bucket, prefix+t.ID, data, rev)
 		if err == nil {
@@ -251,7 +249,6 @@ func (s Store) release(
 			return err
 		}
 		t.UsesLeft++
-		//nolint:errcheck // a token of strings, numbers, times and a map always marshals
 		data, _ := json.Marshal(t)
 		_, err = s.KV.KVUpdate(ctx, s.Bucket, prefix+t.ID, data, rev)
 		if err == nil {

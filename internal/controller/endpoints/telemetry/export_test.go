@@ -70,10 +70,9 @@ func ExportServices(
 // time they took.
 func ExportNATSCalls(
 	spans []TraceSpan,
-) (int, time.Duration) {
+) (int, time.Duration, error) {
 	t := tree("t", spans, false)
-	//nolint:errcheck // tree writes NATSTime as a duration
-	d, _ := time.ParseDuration(t.NATSTime)
+	d, err := time.ParseDuration(t.NATSTime)
 
-	return t.NATSCalls, d
+	return t.NATSCalls, d, err
 }

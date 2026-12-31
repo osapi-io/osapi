@@ -137,10 +137,15 @@ func list(
 ) (ListResponse, error) {
 	limit := in.Limit
 	at, seq, _ := strings.Cut(in.After, ".")
-	//nolint:errcheck // After is digits; past the int64 maximum it gives the maximum, the first page
-	before, _ := strconv.ParseInt(at, 10, 64)
-	//nolint:errcheck // After is digits; no sequence reads the log from its newest entry
-	from, _ := strconv.ParseUint(seq, 10, 64)
+	before, err := strconv.ParseInt(cmp.Or(at, "0"), 10, 64)
+	if err != nil {
+		return ListResponse{}, endpoint.Internal("failed to read the after of the page", err)
+	}
+	// No sequence reads the log from its newest entry.
+	from, err := strconv.ParseUint(cmp.Or(seq, "0"), 10, 64)
+	if err != nil {
+		return ListResponse{}, endpoint.Internal("failed to read the after of the page", err)
+	}
 	var names map[string]string
 	if d.Hostnames != nil {
 		names = d.Hostnames(ctx)
@@ -333,15 +338,21 @@ func fromJobs(
 	if in.Job != "" {
 		return fromJob(ctx, d, in.Job, before, p, keep)
 	}
+	var bad error
 	if err := d.Jobs.FailedJobs(ctx, before, func(qj *job.QueuedJob) bool {
-		it := failed(qj)
+		it, err := failed(qj)
+		if err != nil {
+			bad = err
+
+			return false
+		}
 
 		return !keep(it) || p.add(it)
 	}); err != nil {
 		return fmt.Errorf("read the failed jobs: %w", err)
 	}
 
-	return nil
+	return bad
 }
 
 // fromJob is each status event of the job id. A job that the store does
@@ -385,9 +396,11 @@ func fromJob(
 // error. A job stored before targets were kept has the host that answered.
 func failed(
 	qj *job.QueuedJob,
-) Item {
-	//nolint:errcheck // a time that does not parse is the zero time
-	at, _ := time.Parse(time.RFC3339Nano, cmp.Or(qj.UpdatedAt, qj.Created))
+) (Item, error) {
+	at, err := time.Parse(time.RFC3339Nano, cmp.Or(qj.UpdatedAt, qj.Created))
+	if err != nil {
+		return Item{}, fmt.Errorf("the time of the job %s: %w", qj.ID, err)
+	}
 	op, _ := qj.Operation["type"].(string)
 	it := Item{
 		Time: at, Kind: types.EventJob, Host: cmp.Or(qj.Target, qj.Hostname),
@@ -397,7 +410,7 @@ func failed(
 		it.Actor = Actor{Kind: job.ActorAgent, Name: qj.Hostname}
 	}
 
-	return it
+	return it, nil
 }
 
 // fromReconcilers is each key of a reconciler whose last outcome is error or

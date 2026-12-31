@@ -544,7 +544,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.withMeter {
-				s.jobsClient.SetMeterProvider(sdkmetric.NewMeterProvider())
+				s.Require().NoError(s.jobsClient.SetMeterProvider(sdkmetric.NewMeterProvider()))
 			}
 
 			tt.setupMocks()
@@ -1493,7 +1493,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			synctest.Test(s.T(), func(*testing.T) {
 				c := tt.setupMocks()
 				if tt.withMeter {
-					c.SetMeterProvider(sdkmetric.NewMeterProvider())
+					s.Require().NoError(c.SetMeterProvider(sdkmetric.NewMeterProvider()))
 				}
 
 				ctx := s.ctx
@@ -1664,7 +1664,7 @@ func (s *ClientPublicTestSuite) TestModify() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.withMeter {
-				s.jobsClient.SetMeterProvider(sdkmetric.NewMeterProvider())
+				s.Require().NoError(s.jobsClient.SetMeterProvider(sdkmetric.NewMeterProvider()))
 			}
 
 			tt.setupMocks()
@@ -1987,7 +1987,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 		s.Run(tt.name, func() {
 			c := tt.setupMocks()
 			if tt.withMeter {
-				c.SetMeterProvider(sdkmetric.NewMeterProvider())
+				s.Require().NoError(c.SetMeterProvider(sdkmetric.NewMeterProvider()))
 			}
 
 			jobID, results, err := c.ModifyBroadcast(

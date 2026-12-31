@@ -97,10 +97,12 @@ func (s *Server) read(
 	ctx, span := opspan.Start(ctx, tracerName, "resources/read",
 		attribute.String("mcp.method.name", "resources/read"),
 		attribute.String("mcp.resource.uri", uri))
-	// The SDK gives a URI that a resource or a template of the server
-	// matched, which parses.
-	//nolint:errcheck // the SDK gives a URI that it matched, which parses
-	u, _ := url.Parse(uri)
+	u, err := url.Parse(uri)
+	if err != nil {
+		return nil, opspan.End(span, &jsonrpc.Error{
+			Code: jsonrpc.CodeInvalidParams, Message: err.Error(),
+		})
+	}
 	rec := s.send(ctx, callerOf(ctx), http.MethodGet, &url.URL{
 		Path:     "/api/" + u.Host + u.Path,
 		RawPath:  "/api/" + u.Host + u.EscapedPath(),

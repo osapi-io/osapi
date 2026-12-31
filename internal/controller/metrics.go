@@ -33,6 +33,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -448,6 +449,10 @@ func convertSubComponents(
 	return result
 }
 
+// meterProviderFn is the meter provider of the instruments of the
+// controller. Tests swap it.
+var meterProviderFn = func(mp *sdkmetric.MeterProvider) metric.MeterProvider { return mp }
+
 // registerJobStoreMetrics reports the size of the jobs bucket and its
 // max_bytes on each scrape, so an alert can fire before it is full. A
 // scrape that cannot read the bucket reports nothing.
@@ -457,7 +462,7 @@ func registerJobStoreMetrics(
 		KVStatus(ctx context.Context, bucket string) (jetstream.KeyValueStatus, error)
 	},
 	jobsBucket string,
-) {
+) error {
 	observe := func(value func(jetstream.KeyValueStatus) int64) metric.Int64Callback {
 		return func(ctx context.Context, o metric.Int64Observer) error {
 			if status, err := nc.KVStatus(ctx, jobsBucket); err == nil {
@@ -467,22 +472,24 @@ func registerJobStoreMetrics(
 			return nil
 		}
 	}
-	//nolint:errcheck // a gauge with a valid name does not fail
-	_, _ = meter.Int64ObservableGauge(
-		instruments.JobStoreBytes.Name,
-		metric.WithDescription(instruments.JobStoreBytes.Doc),
-		metric.WithUnit(instruments.JobStoreBytes.Unit),
-		metric.WithInt64Callback(observe(func(s jetstream.KeyValueStatus) int64 {
-			return int64(s.Bytes()) //nolint:gosec // a bucket's size fits an int64
-		})),
-	)
-	//nolint:errcheck // a gauge with a valid name does not fail
-	_, _ = meter.Int64ObservableGauge(
-		instruments.JobStoreMaxBytes.Name,
-		metric.WithDescription(instruments.JobStoreMaxBytes.Doc),
-		metric.WithUnit(instruments.JobStoreMaxBytes.Unit),
-		metric.WithInt64Callback(observe(kvMaxBytes)),
-	)
+	for _, g := range []struct {
+		i     instruments.Instrument
+		value func(jetstream.KeyValueStatus) int64
+	}{
+		{instruments.JobStoreBytes, func(s jetstream.KeyValueStatus) int64 { return int64(s.Bytes()) }},
+		{instruments.JobStoreMaxBytes, kvMaxBytes},
+	} {
+		if _, err := meter.Int64ObservableGauge(
+			g.i.Name,
+			metric.WithDescription(g.i.Doc),
+			metric.WithUnit(g.i.Unit),
+			metric.WithInt64Callback(observe(g.value)),
+		); err != nil {
+			return fmt.Errorf("the instrument %s: %w", g.i.Name, err)
+		}
+	}
+
+	return nil
 }
 
 // registerRolloutMetrics reports the hosts of the rollout of the Cluster spec
@@ -492,9 +499,8 @@ func registerJobStoreMetrics(
 func registerRolloutMetrics(
 	meter metric.Meter,
 	r health.Rollout,
-) {
-	//nolint:errcheck // a gauge with a valid name does not fail
-	_, _ = meter.Int64ObservableGauge(
+) error {
+	_, err := meter.Int64ObservableGauge(
 		instruments.ClusterRolloutHosts.Name,
 		metric.WithDescription(instruments.ClusterRolloutHosts.Doc),
 		metric.WithInt64Callback(func(ctx context.Context, o metric.Int64Observer) error {
@@ -504,7 +510,7 @@ func registerRolloutMetrics(
 				p, _, err = r.Progress(ctx)
 			}
 			if err != nil || spec.Rollout == nil {
-				return nil //nolint:nilerr // a scrape reports what it can read
+				return nil
 			}
 			counts := clusterspec.StatusOf(spec, revision, p, nil).StateCounts
 			for _, state := range clusterspec.HostState("").Values() {
@@ -515,4 +521,9 @@ func registerRolloutMetrics(
 			return nil
 		}),
 	)
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.ClusterRolloutHosts.Name, err)
+	}
+
+	return nil
 }

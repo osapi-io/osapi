@@ -107,12 +107,10 @@ func signedConfig(
 	cfg job.AgentConfig,
 	priv pki.PrivateKey,
 ) []byte {
-	//nolint:errcheck // a struct of strings and a config always marshals
 	payload, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`
 	}{machine, cfg})
-	//nolint:errcheck // a struct of strings and a config always marshals
 	data, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`

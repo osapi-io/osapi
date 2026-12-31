@@ -113,7 +113,6 @@ const otherID = "d530664edc1c431eb5ef1e9dfd6617a5"
 func token(
 	role types.Role,
 ) string {
-	//nolint:errcheck // a token with no role is a 401, which fails its row
 	t, _ := authtoken.New().Generate(signingKey, []types.Role{role}, "test", nil, nil)
 
 	return t

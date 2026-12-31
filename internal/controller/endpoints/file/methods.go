@@ -78,7 +78,7 @@ func List(
 		files = append(files, Info{
 			Name:        obj.Name,
 			Sha256:      hexDigest(obj.Digest),
-			Size:        int(obj.Size), //nolint:gosec // an object's size fits an int
+			Size:        int(obj.Size),
 			ContentType: contentType(obj),
 			Source:      source,
 		})
@@ -107,7 +107,7 @@ func Get(
 	return InfoResponse{
 		Name:        info.Name,
 		Sha256:      hexDigest(info.Digest),
-		Size:        int(info.Size), //nolint:gosec // an object's size fits an int
+		Size:        int(info.Size),
 		ContentType: contentType(info),
 	}, nil
 }

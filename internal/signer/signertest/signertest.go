@@ -52,7 +52,6 @@ func Start(
 	// of a test is longer.
 	sockets, err := vfs.MkdirTemp("", "signer")
 	require.NoError(t, err)
-	//nolint:errcheck // a directory that stays in the temp directory changes no test
 	t.Cleanup(func() { _ = vfs.RemoveAll(sockets) })
 	socket := filepath.Join(sockets, "signer.sock")
 	srv := &signer.Server{

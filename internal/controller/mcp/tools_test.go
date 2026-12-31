@@ -77,6 +77,14 @@ func (s *ToolsTestSuite) TestToolsOf() {
 			},
 		},
 		{
+			name:  "when the JSON of the spec is not an object",
+			setup: func() { marshal = func(any) ([]byte, error) { return []byte(`[]`), nil } },
+			validateFunc: func(tools []*Tool, errs []error) {
+				s.Empty(tools)
+				s.ErrorContains(errors.Join(errs...), "x: json: cannot unmarshal array")
+			},
+		},
+		{
 			name: "when an operation that is not a tool is an error and the others are tools",
 			setup: func() {
 				marshal = func(any) ([]byte, error) {

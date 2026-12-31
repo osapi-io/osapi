@@ -56,7 +56,6 @@ type signedAgentConfig struct {
 func (s signedAgentConfig) payload() []byte {
 	// A struct of strings, numbers, a time, a list and a map of strings
 	// marshals with no error, and json sorts the keys of the map.
-	//nolint:errcheck // a struct of strings, numbers, a time, a list and a map always marshals
 	data, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`

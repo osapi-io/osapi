@@ -68,7 +68,6 @@ func (s *AgentPublicTestSuite) TearDownSubTest() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 

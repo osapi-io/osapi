@@ -220,7 +220,6 @@ func (c *Client) call(
 			attribute.String(AttrCode, resp.Code),
 			attribute.Int64(AttrPeerUID, int64(resp.PeerUID)),
 		)
-		//nolint:errcheck // End gives back err, which the call returns
 		_ = opspan.End(span, err)
 		c.record(ctx, req, resp, err)
 	}()
@@ -257,13 +256,10 @@ func (c *Client) exchange(
 	if err != nil {
 		return Response{}, fmt.Errorf("reach the signer on %s: %w", c.Socket, err)
 	}
-	//nolint:errcheck // the answer is read: a close that fails changes nothing
 	defer func() { _ = conn.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
-		//nolint:errcheck // a socket of the kernel always takes a deadline
 		_ = conn.SetDeadline(deadline)
 	}
-	//nolint:errcheck // a request of strings and bytes always marshals
 	data, _ := json.Marshal(req)
 	var resp Response
 	// The signer refuses a peer before it reads the request, and closes the

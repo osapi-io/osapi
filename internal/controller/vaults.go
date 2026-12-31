@@ -133,14 +133,12 @@ func makeVaultKeys(
 // controller has no vault.
 func vaultConditions(
 	set *vault.Set,
-	cfg config.Config,
+	d durations,
 ) func(ctx context.Context) []job.Condition {
 	if set == nil || len(set.Names()) == 0 {
 		return nil
 	}
-	//nolint:errcheck // the rule positive_duration of the key makes it a duration
-	timeout, _ := time.ParseDuration(cfg.Controller.Secrets.Timeout)
-	h := &vaultHealth{set: set, timeout: timeout}
+	h := &vaultHealth{set: set, timeout: d.secretsTimeout}
 
 	return h.Conditions
 }

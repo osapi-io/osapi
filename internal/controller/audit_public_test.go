@@ -104,6 +104,7 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 	tests := []struct {
 		name      string
 		stream    string
+		maxAge    string
 		setup     func(*mocks.MockAuditStreams, *gomock.Controller)
 		wantStore bool
 		wantErr   string
@@ -127,6 +128,12 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 			},
 			wantErr: "create audit stream: boom",
 		},
+		{
+			name:    "when the max age does not parse returns the error",
+			stream:  "AUDIT",
+			maxAge:  "soon",
+			wantErr: `nats.audit.max_age: time: invalid duration "soon"`,
+		},
 	}
 
 	for _, tc := range tests {
@@ -142,7 +149,7 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 				slog.Default(),
 				nc,
 				"ns",
-				config.NATSAudit{Stream: tc.stream, Subject: "audit"},
+				config.NATSAudit{Stream: tc.stream, Subject: "audit", MaxAge: tc.maxAge},
 			)
 
 			if tc.wantErr != "" {

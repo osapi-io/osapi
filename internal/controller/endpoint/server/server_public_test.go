@@ -89,6 +89,15 @@ func makePair(
 	return pair{Vault: "default", Key: in.Name + d.result}, d.err
 }
 
+// names is an output that is not an object, so it has no field.
+func names(
+	_ context.Context,
+	d deps,
+	in getInput,
+) ([]string, error) {
+	return []string{in.Name}, d.err
+}
+
 // sent is the output of a job that a request does not wait for.
 type sent struct {
 	JobID string `json:"job_id"`
@@ -141,6 +150,10 @@ var group = endpoint.Define("thing", "Things",
 		Answers(http.StatusServiceUnavailable, "Not ready."),
 	endpoint.Post[getInput, sent]("send").Sub("send").Handle(send).Public().
 		Answers(http.StatusAccepted, "Sent."),
+	endpoint.Post[getInput, []string]("sendnames").Sub("sendnames").Handle(names).Public().
+		Answers(http.StatusAccepted, "Sent."),
+	endpoint.Post[getInput, []string]("makenames").Sub("makenames").Handle(names).Public().
+		Status(http.StatusCreated).Location("name"),
 )
 
 // extGroup is the group of an extension, which the gate of the server
@@ -153,7 +166,6 @@ var extGroup = endpoint.Define("acme.thing", "The things of acme",
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 
@@ -199,6 +211,8 @@ func (s *ServerPublicTestSuite) serve(
 			r.Handler = server.Serve(srv, group, m.Name, makePair, decodeGet)
 		case "send":
 			r.Handler = server.Serve(srv, group, m.Name, send, decodeGet)
+		case "sendnames", "makenames":
+			r.Handler = server.Serve(srv, group, m.Name, names, decodeGet)
 		default:
 			r.Handler = server.Serve(srv, group, m.Name, get, decodeGet)
 		}
@@ -358,6 +372,21 @@ func (s *ServerPublicTestSuite) TestServe() {
 			wantCode: http.StatusAccepted,
 			wantBody: `{"job_id":"job-1"}`,
 			wantLoc:  "/api/job/job-1",
+		},
+		{
+			name:     "when the output of a 202 is not an object, it has no job and is an error",
+			deps:     deps{err: endpoint.Answer(http.StatusAccepted)},
+			method:   http.MethodPost,
+			path:     "/api/thing/sendnames/job-1",
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"message":"Internal Server Error"}`,
+		},
+		{
+			name:     "when the output of a Location is not an object, it is an error",
+			method:   http.MethodPost,
+			path:     "/api/thing/makenames/web",
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"message":"Internal Server Error"}`,
 		},
 		{
 			name:     "when the handler returns a mapped error, it is that status",

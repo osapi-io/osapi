@@ -65,6 +65,12 @@ func List(
 	for _, qj := range result.Jobs {
 		item := summary(qj)
 		item.TargetHost = names[item.Target]
+		if item.Result, err = decode(qj.Result); err != nil {
+			return ListJobsResponse{}, endpoint.Internal(
+				"failed to read the result of job "+qj.ID,
+				err,
+			)
+		}
 		items = append(items, item)
 	}
 
@@ -88,14 +94,22 @@ func Get(
 
 	out := summary(qj)
 	out.TargetHost = hostnames(ctx, d, 1)[out.Target]
+	if out.Result, err = decode(qj.Result); err != nil {
+		return DetailResponse{}, endpoint.Internal("failed to read the result of job "+qj.ID, err)
+	}
 	for _, hostname := range slices.Sorted(maps.Keys(qj.Responses)) {
 		r := qj.Responses[hostname]
+		data, err := decode(r.Data)
+		if err != nil {
+			return DetailResponse{}, endpoint.Internal(
+				"failed to read the response of "+hostname+" to job "+qj.ID, err)
+		}
 		out.Responses = append(out.Responses, Response{
 			Hostname: hostname,
 			Status:   r.Status,
 			Changed:  r.Changed,
 			Error:    r.Error,
-			Data:     decode(r.Data),
+			Data:     data,
 			Steps:    r.Steps,
 		})
 		if len(r.Steps) > 0 {
@@ -232,7 +246,7 @@ func Retry(
 	return CreateJobResponse{
 		JobID:     result.JobID,
 		Status:    result.Status,
-		Revision:  int64(result.Revision), //nolint:gosec // a KV revision fits an int64
+		Revision:  int64(result.Revision),
 		Timestamp: result.Timestamp,
 	}, nil
 }
@@ -307,7 +321,7 @@ func Sendable(
 }
 
 // summary is the fields of a job that list and get both have, with the
-// secrets of its operation masked.
+// secrets of its operation masked. List and Get decode its result.
 func summary(
 	qj *job.QueuedJob,
 ) DetailResponse {
@@ -329,7 +343,6 @@ func summary(
 		UpdatedAt: qj.UpdatedAt,
 		Changed:   qj.Changed,
 		Error:     qj.Error,
-		Result:    decode(qj.Result),
 
 		HostsExpected: qj.HostsExpected,
 	}
@@ -362,15 +375,16 @@ func operation(
 // decode is the value of raw JSON, or nil when there is none.
 func decode(
 	raw json.RawMessage,
-) any {
+) (any, error) {
 	if raw == nil {
-		return nil
+		return nil, nil
 	}
 	var v any
-	//nolint:errcheck // raw is JSON that the job stored
-	_ = json.Unmarshal(raw, &v)
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, err
+	}
 
-	return v
+	return v, nil
 }
 
 // DeadLetterGet is one dead letter, with its job. A dead letter whose target

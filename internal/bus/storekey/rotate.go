@@ -52,7 +52,6 @@ func Rotate(
 ) (res Result, err error) {
 	ctx, span := opspan.Root(ctx, tracerName, "nats.jetstream_key.rotate",
 		attribute.String("osapi.path", r.KeyFile))
-	//nolint:errcheck // End returns err, which Rotate returns
 	defer func() { _ = opspan.End(span, err) }()
 
 	oldKey, err := r.FS.ReadFile(r.KeyFile)

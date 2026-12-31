@@ -181,8 +181,10 @@ func directCalls(
 		if err != nil {
 			return err
 		}
-		//nolint:errcheck // the walk gives a path under root
-		rel, _ := filepath.Rel(root, p)
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
 		if d.IsDir() {
 			if strings.HasPrefix(d.Name(), ".") && rel != "." || d.Name() == "node_modules" {
 				return filepath.SkipDir
@@ -198,12 +200,15 @@ func directCalls(
 		}
 		f, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
 		if err != nil {
-			return nil //nolint:nilerr // a file that does not parse is the compiler's to report
+			// A file that does not parse is the compiler's to report.
+			return nil
 		}
 		imports := map[string]string{}
 		for _, imp := range f.Imports {
-			//nolint:errcheck // the parser gives a valid import path
-			ip, _ := strconv.Unquote(imp.Path.Value)
+			ip, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				return err
+			}
 			local := path.Base(ip)
 			if imp.Name != nil {
 				local = imp.Name.Name

@@ -552,6 +552,7 @@ func (suite *BusPublicTestSuite) TestBuildJobKVConfig() {
 		name         string
 		namespace    string
 		kvCfg        config.NATSKV
+		wantErr      string
 		validateFunc func(jetstream.KeyValueConfig)
 	}{
 		{
@@ -591,7 +592,7 @@ func (suite *BusPublicTestSuite) TestBuildJobKVConfig() {
 			},
 		},
 		{
-			name:      "when TTL is invalid defaults to zero",
+			name:      "when the TTL does not parse returns the error",
 			namespace: "",
 			kvCfg: config.NATSKV{
 				Bucket:   "job-queue",
@@ -600,15 +601,19 @@ func (suite *BusPublicTestSuite) TestBuildJobKVConfig() {
 				Storage:  "file",
 				Replicas: 1,
 			},
-			validateFunc: func(cfg jetstream.KeyValueConfig) {
-				assert.Equal(suite.T(), time.Duration(0), cfg.TTL)
-			},
+			wantErr: `nats.kv.ttl: time: invalid duration "invalid"`,
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			got := bus.JobKV(tc.namespace, tc.kvCfg)
+			got, err := bus.JobKV(tc.namespace, tc.kvCfg)
+			if tc.wantErr != "" {
+				suite.EqualError(err, tc.wantErr)
+
+				return
+			}
+			suite.Require().NoError(err)
 
 			tc.validateFunc(got)
 		})
@@ -620,6 +625,7 @@ func (suite *BusPublicTestSuite) TestBuildRegistryKVConfig() {
 		name         string
 		namespace    string
 		registryCfg  config.NATSRegistry
+		wantErr      string
 		validateFunc func(jetstream.KeyValueConfig)
 	}{
 		{
@@ -655,7 +661,7 @@ func (suite *BusPublicTestSuite) TestBuildRegistryKVConfig() {
 			},
 		},
 		{
-			name:      "when TTL is invalid defaults to zero",
+			name:      "when the TTL does not parse returns the error",
 			namespace: "",
 			registryCfg: config.NATSRegistry{
 				Bucket:   "agent-registry",
@@ -663,15 +669,19 @@ func (suite *BusPublicTestSuite) TestBuildRegistryKVConfig() {
 				Storage:  "file",
 				Replicas: 1,
 			},
-			validateFunc: func(cfg jetstream.KeyValueConfig) {
-				assert.Equal(suite.T(), time.Duration(0), cfg.TTL)
-			},
+			wantErr: `nats.registry.ttl: time: invalid duration "invalid"`,
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			got := bus.RegistryKV(tc.namespace, tc.registryCfg)
+			got, err := bus.RegistryKV(tc.namespace, tc.registryCfg)
+			if tc.wantErr != "" {
+				suite.EqualError(err, tc.wantErr)
+
+				return
+			}
+			suite.Require().NoError(err)
 
 			tc.validateFunc(got)
 		})
@@ -683,6 +693,7 @@ func (suite *BusPublicTestSuite) TestBuildFactsKVConfig() {
 		name         string
 		namespace    string
 		factsCfg     config.NATSFacts
+		wantErr      string
 		validateFunc func(jetstream.KeyValueConfig)
 	}{
 		{
@@ -718,7 +729,7 @@ func (suite *BusPublicTestSuite) TestBuildFactsKVConfig() {
 			},
 		},
 		{
-			name:      "when TTL is invalid defaults to zero",
+			name:      "when the TTL does not parse returns the error",
 			namespace: "",
 			factsCfg: config.NATSFacts{
 				Bucket:   "agent-facts",
@@ -726,15 +737,19 @@ func (suite *BusPublicTestSuite) TestBuildFactsKVConfig() {
 				Storage:  "file",
 				Replicas: 1,
 			},
-			validateFunc: func(cfg jetstream.KeyValueConfig) {
-				assert.Equal(suite.T(), time.Duration(0), cfg.TTL)
-			},
+			wantErr: `nats.facts.ttl: time: invalid duration "invalid"`,
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			got := bus.FactsKV(tc.namespace, tc.factsCfg)
+			got, err := bus.FactsKV(tc.namespace, tc.factsCfg)
+			if tc.wantErr != "" {
+				suite.EqualError(err, tc.wantErr)
+
+				return
+			}
+			suite.Require().NoError(err)
 
 			tc.validateFunc(got)
 		})
@@ -793,6 +808,7 @@ func (suite *BusPublicTestSuite) TestBuildAuditStreamConfig() {
 		name         string
 		namespace    string
 		auditCfg     config.NATSAudit
+		wantErr      string
 		validateFunc func(jetstream.StreamConfig)
 	}{
 		{
@@ -838,7 +854,7 @@ func (suite *BusPublicTestSuite) TestBuildAuditStreamConfig() {
 			},
 		},
 		{
-			name:      "when MaxAge is invalid defaults to zero",
+			name:      "when the max age does not parse returns the error",
 			namespace: "",
 			auditCfg: config.NATSAudit{
 				Stream:   "AUDIT",
@@ -848,15 +864,19 @@ func (suite *BusPublicTestSuite) TestBuildAuditStreamConfig() {
 				Storage:  "file",
 				Replicas: 1,
 			},
-			validateFunc: func(cfg jetstream.StreamConfig) {
-				assert.Equal(suite.T(), time.Duration(0), cfg.MaxAge)
-			},
+			wantErr: `nats.audit.max_age: time: invalid duration "invalid"`,
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			got := bus.AuditStream(tc.namespace, tc.auditCfg)
+			got, err := bus.AuditStream(tc.namespace, tc.auditCfg)
+			if tc.wantErr != "" {
+				suite.EqualError(err, tc.wantErr)
+
+				return
+			}
+			suite.Require().NoError(err)
 
 			tc.validateFunc(got)
 		})

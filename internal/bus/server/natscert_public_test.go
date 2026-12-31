@@ -30,6 +30,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"math/big"
 	"os"
@@ -109,12 +110,15 @@ func (s *CertFollowerPublicTestSuite) write(
 	s.Require().NoError(os.WriteFile(filepath.Join(s.dir, name), data, 0o600))
 }
 
-// read is the file name of the directory of the certificate, or nil.
+// read is the file name of the directory of the certificate, or nil when
+// it is not there.
 func (s *CertFollowerPublicTestSuite) read(
 	name string,
 ) []byte {
-	//nolint:errcheck // a file that is not there reads as empty, which a row checks
-	data, _ := os.ReadFile(filepath.Join(s.dir, name))
+	data, err := os.ReadFile(filepath.Join(s.dir, name))
+	if !errors.Is(err, fs.ErrNotExist) {
+		s.Require().NoError(err)
+	}
 
 	return data
 }

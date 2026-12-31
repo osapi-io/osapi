@@ -82,9 +82,7 @@ func (s *StorePublicTestSuite) rotate(
 
 // encryptionKey is a new public encryption key in pki.EncryptionKeyEncoding.
 func encryptionKey() string {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	k, _ := pki.GenerateEncryptionKey()
-	//nolint:errcheck // a new key opens
 	pub, _ := k.Public()
 
 	return pub

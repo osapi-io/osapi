@@ -171,6 +171,7 @@ func startEnrollment(
 	conn *jobclient.Connection,
 	namespace string,
 	cfg config.Config,
+	d durations,
 	auditLog audit.Writer,
 	held pki.Holder,
 ) (enrollment, error) {
@@ -230,9 +231,7 @@ func startEnrollment(
 	// duration above zero: with none, a rotation of the controller's key
 	// would switch at once, and cut off each agent that does not have the
 	// next key yet.
-	//nolint:errcheck // see above
-	grace, _ := time.ParseDuration(cfg.Controller.PKI.RotationGracePeriod)
-	watcher.SetRotationGracePeriod(grace)
+	watcher.SetRotationGracePeriod(d.rotationGrace)
 
 	// A join takes a use of a token in the same bucket that join token
 	// create writes.
@@ -254,7 +253,7 @@ func startEnrollment(
 	if auditLog != nil {
 		watcher.SetAudit(auditLog)
 	}
-	agentUser, mint, err := joinAgentUser(cfg, namespace)
+	agentUser, mint, err := joinAgentUser(cfg, d, namespace)
 	if err != nil {
 		return enrollment{}, fmt.Errorf("join over NATS: %w", err)
 	}
@@ -271,7 +270,7 @@ func startEnrollment(
 				slog.String("account_jwt_file", f),
 				slog.String("fix", "osapi nats auth operator update"),
 			)
-		} else if revoker, err = startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher, auditLog); err != nil {
+		} else if revoker, err = startRevocation(ctx, log, cfg, d, conn, enrollmentCfg.Bucket, watcher, auditLog); err != nil {
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
@@ -282,7 +281,7 @@ func startEnrollment(
 	// With a NATS server's auth callout, the controller decides each
 	// connection of a join or an agent.
 	if cfg.Controller.Join.Callout.IssuerKeyFile != "" {
-		svc, err := calloutService(cfg, namespace, watcher, tokens, log)
+		svc, err := calloutService(cfg, d, namespace, watcher, tokens, log)
 		if err != nil {
 			return enrollment{}, fmt.Errorf("auth callout: %w", err)
 		}
@@ -310,17 +309,15 @@ func startEnrollment(
 	// and switches the key when a rotation is ready.
 	// A retired key verifies the jobs that it signed for its lifetime only,
 	// so that a leaked old key cannot sign a stored job forever. An empty
-	// or bad lifetime is the default.
-	//nolint:errcheck // an empty or bad lifetime is the default
-	retiredLifetime, _ := time.ParseDuration(cfg.Controller.PKI.RetiredKeyLifetime)
+	// lifetime is the default.
 	rotation := keyrotation.New(keyrotation.Config{
 		KV:                 conn.NATS,
 		Bucket:             bus.StateKV(namespace, cfg.NATS.State).Bucket,
 		Keys:               keys,
 		Admitted:           watcher,
 		Seen:               conn.Jobs,
-		Grace:              grace,
-		RetiredKeyLifetime: retiredLifetime,
+		Grace:              d.rotationGrace,
+		RetiredKeyLifetime: d.retiredLifetime,
 		Audit:              auditLog,
 		Logger:             log,
 	})
@@ -336,7 +333,7 @@ func startEnrollment(
 		Served:   servedNATSCert(cfg),
 		Admitted: watcher,
 		Seen:     conn.Jobs,
-		Grace:    grace,
+		Grace:    d.rotationGrace,
 		Logger:   log,
 	})
 
@@ -355,6 +352,7 @@ func startEnrollment(
 // signed with controller.join.signing_key_file; else the static agent user.
 func joinAgentUser(
 	cfg config.Config,
+	d durations,
 	namespace string,
 ) (admission.AgentUser, admission.Mint, error) {
 	j := cfg.Controller.Join
@@ -380,17 +378,13 @@ func joinAgentUser(
 	// carries none.
 	var perms bus.Permissions
 	if !j.Scoped {
-		//nolint:errcheck // the agent role is known
 		perms, _ = bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
 	}
-	// The config's check refuses an agent_ttl that is not a duration; an
-	// empty one is no expiry.
-	//nolint:errcheck // the config check refuses a bad agent_ttl; empty is no expiry
-	ttl, _ := time.ParseDuration(j.AgentTTL)
+	// An empty agent_ttl is no expiry.
 	mint := func(userKey string, machineID string) (string, error) {
 		var expires time.Time
-		if ttl > 0 {
-			expires = time.Now().Add(ttl)
+		if d.agentTTL > 0 {
+			expires = time.Now().Add(d.agentTTL)
 		}
 
 		return signer.Mint(userKey, machineID, perms, expires)
@@ -411,6 +405,7 @@ func joinAgentUser(
 // and agent roles of the config.
 func calloutService(
 	cfg config.Config,
+	d durations,
 	namespace string,
 	watcher *admission.Watcher,
 	tokens admission.TokenChecker,
@@ -425,24 +420,18 @@ func calloutService(
 	if err != nil {
 		return natscallout.Service{}, fmt.Errorf("the issuer key: %w", err)
 	}
-	//nolint:errcheck // "" fails the check
 	if pub, _ := issuer.PublicKey(); !nkeys.IsValidPublicAccountKey(pub) {
 		return natscallout.Service{}, errors.New("the issuer key is not an account key (SA...)")
 	}
-	//nolint:errcheck // the join role is known
 	join, _ := bus.RolePermissions(bus.RoleJoin, namespace, cfg.NATS)
-	//nolint:errcheck // the agent role is known
 	agent, _ := bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
-	// The config's check refuses an agent_ttl that is not a duration.
-	//nolint:errcheck // the config check refuses a bad agent_ttl
-	ttl, _ := time.ParseDuration(cfg.Controller.Join.AgentTTL)
 
 	return natscallout.Service{
 		Issuer:  issuer,
 		Account: c.Account,
 		Logger:  log,
 		Decide: watcher.Callout(admission.CalloutRoles{
-			Join: join, Agent: agent, AgentTTL: ttl, Tokens: tokens,
+			Join: join, Agent: agent, AgentTTL: d.agentTTL, Tokens: tokens,
 		}),
 	}, nil
 }
@@ -455,6 +444,7 @@ func startRevocation(
 	ctx context.Context,
 	log *slog.Logger,
 	cfg config.Config,
+	d durations,
 	conn *jobclient.Connection,
 	bucket string,
 	watcher *admission.Watcher,
@@ -469,7 +459,6 @@ func startRevocation(
 	if err != nil {
 		return nil, fmt.Errorf("the operator signing key: %w", err)
 	}
-	//nolint:errcheck // "" fails the check
 	if pub, _ := signer.PublicKey(); !nkeys.IsValidPublicOperatorKey(pub) {
 		return nil, errors.New("the operator signing key is not an operator key (SO...)")
 	}
@@ -477,17 +466,14 @@ func startRevocation(
 	if err != nil {
 		return nil, err
 	}
-	// The config's check refuses an agent_ttl that is not a duration; an
-	// empty one keeps each revocation.
-	//nolint:errcheck // the config check refuses a bad agent_ttl; empty keeps each revocation
-	ttl, _ := time.ParseDuration(cfg.Controller.Join.AgentTTL)
+	// An empty agent_ttl keeps each revocation.
 	revoker := natsrevoke.New(natsrevoke.Config{
 		KV:             conn.NATS,
 		Bucket:         bucket,
 		Conn:           system,
 		Signer:         signer,
 		AccountJWTFile: r.AccountJWTFile,
-		TTL:            ttl,
+		TTL:            d.agentTTL,
 		Audit:          auditLog,
 		Logger:         log,
 	})

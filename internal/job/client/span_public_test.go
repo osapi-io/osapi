@@ -166,7 +166,6 @@ func (s *SpanPublicTestSuite) TestQuery() {
 
 			ctx, request := otel.Tracer("test").
 				Start(context.Background(), "GET /api/node/:hostname")
-			//nolint:errcheck // the rows check the spans, and some calls fail on purpose
 			_, _, _ = jobs.Query(ctx, "server1", "node", job.OperationType("hostname.get"), nil)
 			request.End()
 
@@ -425,7 +424,6 @@ func (s *SpanPublicTestSuite) TestReads() {
 				AnyTimes()
 
 			ctx, request := otel.Tracer("test").Start(context.Background(), "GET /api/job")
-			//nolint:errcheck // the rows check the spans, and some calls fail on purpose
 			_ = tc.call(jobs, ctx)
 			request.End()
 

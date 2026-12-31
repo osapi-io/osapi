@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -442,6 +443,15 @@ func (s *MethodsPublicTestSuite) TestExport() {
 			},
 		},
 		{
+			name:  "when after is past the largest sequence, it is the error",
+			in:    audit.ExportInput{After: "99999999999999999999", Limit: 2},
+			setup: func() {},
+			validateFunc: func(_ audit.ExportAuditResponse, err error) {
+				s.EqualError(err, "failed to read the after of the page")
+				s.ErrorIs(err, strconv.ErrRange)
+			},
+		},
+		{
 			name: "when after is set, it reads the entries older than it",
 			in:   audit.ExportInput{After: "8", Limit: 2},
 			setup: func() {
@@ -765,7 +775,6 @@ func (s *MethodsPublicTestSuite) TestSinks() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 

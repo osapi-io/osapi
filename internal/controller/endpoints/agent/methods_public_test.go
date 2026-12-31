@@ -1320,6 +1320,28 @@ func (s *MethodsPublicTestSuite) TestJoin() {
 				s.ErrorIs(err, admission.ErrNoJoinTokens)
 			},
 		},
+		{
+			name: "when the public key is not base64, it is the error",
+			validateFunc: func() {
+				bad := in
+				bad.Body.PublicKey = "not base64"
+
+				_, err := agent.Join(s.ctx, agent.Deps{Joiner: mocks.NewMockJoiner(s.ctrl)}, bad)
+
+				s.ErrorContains(err, "decode the public key: illegal base64 data")
+			},
+		},
+		{
+			name: "when the signature is not base64, it is the error",
+			validateFunc: func() {
+				bad := in
+				bad.Body.Signature = "not base64"
+
+				_, err := agent.Join(s.ctx, agent.Deps{Joiner: mocks.NewMockJoiner(s.ctrl)}, bad)
+
+				s.ErrorContains(err, "decode the signature: illegal base64 data")
+			},
+		},
 	}
 
 	for _, tc := range tests {

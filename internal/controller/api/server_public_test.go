@@ -118,6 +118,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
 						},
 					},
+					Audit: config.ControllerAudit{StoreTimeout: "5s"},
 				},
 			},
 			opts: []api.Option{
@@ -285,6 +286,15 @@ func (s *ServerPublicTestSuite) TestStart() {
 		validateFunc func(err error, buf *lockedBuffer)
 	}{
 		{
+			name: "when the audit store timeout does not parse returns the error of New",
+			setup: func(*config.APIServer) []api.Option {
+				return []api.Option{api.WithAuditStore(auditmocks.NewMockStore(s.mockCtrl))}
+			},
+			validateFunc: func(err error, _ *lockedBuffer) {
+				s.EqualError(err, `the audit writer: time: invalid duration ""`)
+			},
+		},
+		{
 			name: "when the port is in use it is the error",
 			setup: func(cfg *config.APIServer) []api.Option {
 				l, err := net.Listen("tcp", ":0")
@@ -398,7 +408,15 @@ func (s *ServerPublicTestSuite) TestStop() {
 
 					return c.String(http.StatusOK, "done")
 				})
-				go http.Get(fmt.Sprintf("http://localhost:%d/slow", port)) //nolint:errcheck
+				go func() {
+					// The server stops with the request in flight: its
+					// answer does not matter.
+					if resp, err := http.Get(
+						fmt.Sprintf("http://localhost:%d/slow", port),
+					); err == nil {
+						_ = resp.Body.Close()
+					}
+				}()
 				time.Sleep(50 * time.Millisecond)
 			},
 			ctx: func() context.Context {
@@ -430,6 +448,7 @@ func (s *ServerPublicTestSuite) TestStop() {
 							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
 						},
 					},
+					Audit: config.ControllerAudit{StoreTimeout: "5s"},
 				},
 			}
 			var opts []api.Option

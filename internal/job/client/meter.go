@@ -21,20 +21,26 @@
 package client
 
 import (
+	"fmt"
+
 	"go.opentelemetry.io/otel/metric"
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 )
 
-// SetMeterProvider creates OTEL instruments for job metrics.
+// SetMeterProvider creates OTEL instruments for job metrics. An instrument
+// that mp does not make is the error.
 func (c *Client) SetMeterProvider(
-	mp *sdkmetric.MeterProvider,
-) {
-	meter := mp.Meter("osapi-controller")
-	//nolint:errcheck // a counter with a valid name does not fail
-	c.jobsCreated, _ = meter.Int64Counter(
+	mp metric.MeterProvider,
+) error {
+	counter, err := mp.Meter("osapi-controller").Int64Counter(
 		instruments.JobsCreated.Name,
 		metric.WithDescription(instruments.JobsCreated.Doc),
 	)
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.JobsCreated.Name, err)
+	}
+	c.jobsCreated = counter
+
+	return nil
 }

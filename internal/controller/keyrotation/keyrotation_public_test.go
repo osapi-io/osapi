@@ -262,7 +262,6 @@ func failing(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, p *failfs.FailParam) error {
 		if got == fn &&
 			(strings.HasSuffix(p.Path, suffix) || strings.HasSuffix(p.NewPath, suffix)) {

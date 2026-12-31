@@ -340,7 +340,6 @@ func (c *Client) recordDeadLetter(
 	case !errors.Is(err, job.ErrNotFound):
 		return false, err
 	}
-	//nolint:errcheck // a struct of strings always marshals
 	data, _ := json.Marshal(rec)
 	if _, err := c.natsClient.KVCreate(ctx, c.configBucket, key, data); err != nil &&
 		!errors.Is(err, jetstream.ErrKeyExists) {

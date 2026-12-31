@@ -72,7 +72,6 @@ func (s *Server) Listen(
 		return fmt.Errorf("listen on %s: %w", path, err)
 	}
 	if err := s.FS.Chmod(path, socketMode); err != nil {
-		//nolint:errcheck // the listen failed already: the close changes nothing
 		_ = ln.Close()
 
 		return fmt.Errorf("set the mode of %s: %w", path, err)
@@ -101,7 +100,6 @@ func (s *Server) Stop(
 	ctx context.Context,
 ) {
 	close(s.done)
-	//nolint:errcheck // the server stops: a close that fails changes nothing
 	_ = s.Listener.Close()
 	stopped := make(chan struct{})
 	go func() {
@@ -142,9 +140,7 @@ func (s *Server) accept() {
 func (s *Server) serve(
 	conn net.Conn,
 ) {
-	//nolint:errcheck // the answer is written: a close that fails changes nothing
 	defer func() { _ = conn.Close() }()
-	//nolint:errcheck // a socket of the kernel always takes a deadline
 	_ = conn.SetDeadline(time.Now().Add(s.Timeout))
 	peer, err := s.PeerOf(conn)
 	resp := s.Answer(context.Background(), conn, peer, err)
