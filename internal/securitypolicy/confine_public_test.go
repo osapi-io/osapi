@@ -343,6 +343,10 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 				},
 				{Access: securitypolicy.Process, Target: "setcap", From: "program ip"},
 				{
+					Access: securitypolicy.Process, Target: "setpgid",
+					From: "the process group of each program of step net destroy",
+				},
+				{
 					Access: securitypolicy.Read, Target: "*",
 					From: "step net destroy, which reads each file that its unit shows it",
 				},
@@ -488,9 +492,13 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
 		Kind: securitypolicy.Broad,
 	}
+	hostnameSet := securitypolicy.Unit{
+		Confinement: behavior.StepConfinementOf("hostname", "set"), Owner: "hostname",
+		Step: "set", Runs: []string{"hostnamectl"},
+	}
 	builtIn, err := securitypolicy.Units(behavior.All(), securitypolicy.AppArmorFamilies)
 	s.Require().NoError(err)
-	var fileWrite, plan, compare securitypolicy.Unit
+	var fileWrite, plan, compare, containers, locked securitypolicy.Unit
 	for _, u := range builtIn {
 		switch u.Profile {
 		case "osapi-step-file-write":
@@ -499,6 +507,10 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			plan = u
 		case "osapi-step-install-compare":
 			compare = u
+		case "osapi-step-docker-containers":
+			containers = u
+		case "osapi-step-user-locked":
+			locked = u
 		}
 	}
 	rule := func(a securitypolicy.Access, target string) securitypolicy.Rule {
@@ -588,6 +600,26 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				"(optional osapi_call_svc_systemctl_write_etc_t_dir (allow " +
 					"osapi_call_svc_systemctl_t etc_t (dir (getattr open read " +
 					"search write add_name remove_name create rmdir setattr rename))))",
+			},
+		},
+		{
+			name: "SELinux: a step that runs a program sets the process group of the " +
+				"program, as the exec of osapi does",
+			render: securitypolicy.SELinuxUnit, unit: hostnameSet,
+			rules: securitypolicy.UnitModel(hostnameSet, streams),
+			want: []string{
+				"(allow osapi_step_hostname_set_t self (process (setpgid)))",
+			},
+		},
+		{
+			name: "SELinux: CAP_KILL also reads the /proc/<pid> of each process, as the " +
+				"signal step reads the process that it signals",
+			render: securitypolicy.SELinuxUnit, unit: svc,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Capability, "CAP_KILL")},
+			want: []string{
+				"(allow osapi_call_svc_systemctl_t domain (dir (getattr open read search)))",
+				"(allow osapi_call_svc_systemctl_t domain (file (getattr open read)))",
+				"(allow osapi_call_svc_systemctl_t domain (lnk_file (getattr read)))",
 			},
 		},
 		{
@@ -791,6 +823,33 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				"  /{,**} w,",
 				"  deny /var/lib/osapi/agent/pki{,/**} wl,",
 				"  deny /var/lib/osapi/signer{,/**} wl,",
+			},
+		},
+		{
+			name: "AppArmor: a broad profile connects to each socket in /run, as the plan of " +
+				"install connects to the private socket of systemd",
+			render: securitypolicy.AppArmorUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want:  []string{"  /run/** w,"},
+		},
+		{
+			name: "AppArmor: docker as root connects to the socket of dockerd, as the step " +
+				"containers of docker does",
+			render: securitypolicy.AppArmorUnit, unit: containers,
+			rules: securitypolicy.UnitModel(containers, streams),
+			want: []string{
+				"  /{,usr/,usr/local/}{,s}bin/docker ix,",
+				"  /run/docker.sock{,/**} rw,",
+			},
+		},
+		{
+			name: "AppArmor: the step locked of user runs id, with which the users collector " +
+				"of gohai names the current user",
+			render: securitypolicy.AppArmorUnit, unit: locked,
+			rules: securitypolicy.UnitModel(locked, streams),
+			want: []string{
+				"  /{,usr/,usr/local/}{,s}bin/id ix,",
+				"  /usr/lib/cargo/bin/coreutils/id ix,",
 			},
 		},
 		{

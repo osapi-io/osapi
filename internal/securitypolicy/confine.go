@@ -240,6 +240,8 @@ func (u *Unit) merge(
 // step, past its programNeeds. The needs of a program that it runs come
 // with it.
 var rootNeeds = map[string][]Rule{
+	// docker as root asks dockerd on its socket.
+	"docker": {{Access: Connect, Target: "/run/docker.sock"}},
 	// ip changes and removes a link through netlink.
 	"ip": {{Access: Network, Target: "netlink-admin"}},
 	// netplan apply has udev read the links again, restarts
@@ -312,6 +314,8 @@ func UnitModel(
 	add(Run, u.entry(), from)
 	for _, p := range u.Runs {
 		add(Run, path.Base(p), from)
+		// The exec of osapi runs each program in its own process group.
+		add(Process, "setpgid", "the process group of each program of "+from)
 	}
 	for _, w := range u.Writes {
 		add(Write, w, from)
@@ -529,9 +533,9 @@ func apparmorUnit(
 
 // apparmorBroad are the rules of the profile of a Broad unit u: each
 // capability, socket, signal and service of D-Bus, a read and a run of each
-// file, a read of each process, and a write of each tree that the sandbox
-// of the unit opens. The sandbox opens each path when the unit writes each
-// file or relaxes ProtectSystem.
+// file, a read of each process, a connect to each socket in /run, and a
+// write of each tree that the sandbox of the unit opens. The sandbox opens
+// each path when the unit writes each file or relaxes ProtectSystem.
 func apparmorBroad(
 	u Unit,
 	rules []Rule,
@@ -545,8 +549,12 @@ func apparmorBroad(
 	}
 	// A declared write, and the temporary file beside it, opens its
 	// directory, as behavior.Unit does. The other writes of the model, such
-	// as the private /tmp, are trees.
-	var dirs []string
+	// as the private /tmp, are trees. A connect to a socket is a write of its
+	// path to AppArmor, and the sandbox does not refuse one, so the profile
+	// writes the sockets of the host in /run, such as the private socket of
+	// systemd. The sandbox keeps /run read-only but for the trees that it
+	// opens.
+	dirs := []string{"/run/** w,"}
 	for _, r := range rules {
 		switch {
 		case r.Access != Write:

@@ -31,6 +31,7 @@ import (
 	"os/exec"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -241,8 +242,8 @@ type step struct {
 // items[state=Ready].hostname, the items whose state is Ready;
 // items[state!=Ready] are the others. "" is the whole output, "!stderr" the error output, and "!all" both.
 //
-// ==, !=, prefix, nonempty, empty and encryptionkey hold for each value at the path,
-// and the path must have one. has and lacks are that the values include
+// ==, !=, <=, prefix, nonempty, empty and encryptionkey hold for each value at the path,
+// and the path must have one. <= compares two integers. has and lacks are that the values include
 // want, or do not. contains and absent are that each value has want in it,
 // or does not. file and nofile are that want names a file, or does not: the
 // path is not read.
@@ -253,7 +254,7 @@ type check struct {
 }
 
 var checkOps = []string{
-	"==", "!=", "prefix", "nonempty", "empty", "encryptionkey",
+	"==", "!=", "<=", "prefix", "nonempty", "empty", "encryptionkey",
 	"has", "lacks", "contains", "absent", "file", "nofile",
 }
 
@@ -413,6 +414,13 @@ func (c check) eval(
 		return each(func(v string) bool { return v == c.want })
 	case "!=":
 		return each(func(v string) bool { return v != c.want })
+	case "<=":
+		return each(func(v string) bool {
+			n, err := strconv.Atoi(v)
+			want, werr := strconv.Atoi(c.want)
+
+			return err == nil && werr == nil && n <= want
+		})
 	case "prefix":
 		return each(func(v string) bool { return strings.HasPrefix(v, c.want) })
 	case "nonempty":
@@ -995,6 +1003,19 @@ func (s *ScenarioTestSuite) TestChecks() {
 			name: "lacks a value that is there",
 			path: "items[*].hostname",
 			c:    check{op: "lacks", want: "b"},
+			fail: true,
+		},
+		{name: "at most a number", path: "items[*].n", c: check{op: "<=", want: "3"}},
+		{
+			name: "more than a number",
+			path: "items[*].n",
+			c:    check{op: "<=", want: "2"},
+			fail: true,
+		},
+		{
+			name: "at most a number, with a value that is not one",
+			path: "items[0].hostname",
+			c:    check{op: "<=", want: "3"},
 			fail: true,
 		},
 		{name: "a bool", path: "items[0].ok", c: check{op: "==", want: "true"}},

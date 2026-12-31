@@ -53,6 +53,8 @@ func (s *LocalHostPublicTestSuite) TearDownSubTest() {
 
 func (s *LocalHostPublicTestSuite) TestLocalHost() {
 	log := slog.New(slog.DiscardHandler)
+	// named is the name that LocalHost gives the read of the identity.
+	var named string
 
 	tests := []struct {
 		name         string
@@ -90,6 +92,16 @@ func (s *LocalHostPublicTestSuite) TestLocalHost() {
 			},
 		},
 		{
+			name: "it gives the read of the identity the name of the kernel, so the read " +
+				"runs no hostname",
+			validateFunc: func(_ host.Host, err error) {
+				s.Require().NoError(err)
+				name, err := os.Hostname()
+				s.Require().NoError(err)
+				s.Equal(name, named)
+			},
+		},
+		{
 			name:        "when the machine ID of this host cannot be read, there is no host",
 			identityErr: errors.New("resolve machine-id: the host has none"),
 			validateFunc: func(_ host.Host, err error) {
@@ -100,7 +112,8 @@ func (s *LocalHostPublicTestSuite) TestLocalHost() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			privileged.SetGetIdentityFn(func(avfs.VFS, string) (*identity.Identity, error) {
+			privileged.SetGetIdentityFn(func(_ avfs.VFS, name string) (*identity.Identity, error) {
+				named = name
 				if tc.identityErr != nil {
 					return nil, tc.identityErr
 				}

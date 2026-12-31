@@ -156,6 +156,52 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			wantNot: []string{"osapi_broad_domain security_t (security (load_policy"},
 		},
 		{
+			name: "a broad domain asks the kernel through selinuxfs, and makes the home of a " +
+				"user with the SELinux user of the user, as useradd does",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"(allow osapi_broad_domain security_t (file (getattr open read write)))\n",
+				"(optional osapi_broad_identity (typeattributeset can_change_object_identity " +
+					"(osapi_broad_domain)))\n",
+			},
+			wantNot: []string{
+				"osapi_broad_domain security_t (security (load_policy",
+				"osapi_broad_domain security_t (security (setenforce",
+			},
+		},
+		{
+			name: "a broad domain has each file of /proc, such as /proc/pressure that the plan " +
+				"of install reads",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"(optional osapi_any_proc (typeattributeset osapi_any_file (proc_type)))\n",
+			},
+		},
+		{
+			name: "chpasswd asks whether the broad domain that runs it may change a password",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"(optional osapi_broad_passwd (allow osapi_broad_domain self (passwd (all))))\n",
+			},
+		},
+		{
+			name: "systemd binds a directory of the trust into the namespace of a unit, as " +
+				"NATS has its store",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"(allow init_t osapi_trust_file (dir (getattr search mounton)))\n",
+				"(allow init_t osapi_trust_file (file (getattr mounton)))\n",
+			},
+		},
+		{
 			name: "a root-equivalent call binds nothing",
 			behaviors: []*behavior.Behavior{
 				probe(

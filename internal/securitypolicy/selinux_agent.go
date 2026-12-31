@@ -235,8 +235,9 @@ func fromExtension(
 var socketPeers = map[string][]string{
 	// The root broker. systemd makes its socket with the domain of the
 	// broker, or with its own when it cannot find that domain.
-	"/run/osapi": {"init_t", "unconfined_service_t"},
-	"/run/dbus":  {"system_dbusd_t"},
+	"/run/osapi":       {"init_t", "unconfined_service_t"},
+	"/run/dbus":        {"system_dbusd_t"},
+	"/run/docker.sock": {"container_runtime_t"},
 	// systemd serves the users that it makes from PID 1, which was kernel_t
 	// when it made the socket, and systemd-userdbd and systemd-homed serve
 	// the others.
@@ -531,10 +532,14 @@ func selinuxRules(
 			blocks = appendNew(blocks, fmt.Sprintf("(allow osapi_agent_t self (%s (%s)))",
 				class, strings.ToLower(strings.TrimPrefix(r.Target, "CAP_"))))
 			// CAP_KILL is a signal of each process, which SELinux checks on
-			// the domain of the process.
+			// the domain of the process, and a read of its /proc/<pid>, which
+			// has that domain: a step reads the process that it signals.
 			if r.Target == "CAP_KILL" {
 				blocks = appendNew(blocks,
-					"(allow osapi_agent_t domain (process (signal signull sigkill sigstop)))")
+					"(allow osapi_agent_t domain (process (signal signull sigkill sigstop)))",
+					"(allow osapi_agent_t domain (dir (getattr open read search)))",
+					"(allow osapi_agent_t domain (file (getattr open read)))",
+					"(allow osapi_agent_t domain (lnk_file (getattr read)))")
 			}
 			wrote = append(wrote, r)
 

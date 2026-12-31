@@ -111,6 +111,16 @@ var broadRules = []string{
 	"(allow domain osapi_broad_domain (dbus (send_msg)))",
 	"(allow osapi_broad_domain filesystem_type (filesystem (getattr)))",
 	"(allow osapi_broad_domain security_t (security (check_context compute_av compute_create compute_member compute_relabel compute_user)))",
+	// A program asks those through the files of selinuxfs, such as access:
+	// useradd and userdel do. A write there loads no policy and changes no
+	// mode, which the class security above does not let.
+	"(allow osapi_broad_domain security_t (file (getattr open read write)))",
+	// useradd makes the home of a user with the SELinux user of the user,
+	// such as unconfined_u, which a constraint lets only such a domain do.
+	"(optional osapi_broad_identity (typeattributeset can_change_object_identity (osapi_broad_domain)))",
+	// chpasswd in passwd_t asks whether the domain that runs it may change
+	// a password, as root may.
+	"(optional osapi_broad_passwd (allow osapi_broad_domain self (passwd (all))))",
 	"(optional osapi_broad_systemd (allow osapi_broad_domain systemd_unit_file_type (service (all))) (allow osapi_broad_domain init_t (system (all))))",
 }
 
@@ -145,6 +155,10 @@ func selinuxTrust(
 		"(typeattributeset osapi_readable_file (and (file_type) (not (osapi_secret_file))))",
 		"(typeattribute osapi_any_file)",
 		"(typeattributeset osapi_any_file (file_type filesystem_type sysctl_type device_node))",
+		// The files of /proc, such as /proc/pressure, which the plan of
+		// install reads, and the keys of proc_security_t, which sysctl
+		// --system reads.
+		"(optional osapi_any_proc (typeattributeset osapi_any_file (proc_type)))",
 		"(typeattribute osapi_broad_file)",
 		"(typeattributeset osapi_broad_file (and (osapi_any_file) (not (osapi_trust_file))))",
 		"(typeattribute osapi_broad_readable_file)",
@@ -163,7 +177,12 @@ func selinuxTrust(
 	for _, p := range agentPerms[Read] {
 		lines = append(lines, fmt.Sprintf("(allow %s %s (%s))", agentType, configType, p))
 	}
-	lines = append(lines, "(typeattribute osapi_broad_domain)")
+	// systemd binds a directory of the trust into the namespace of a unit
+	// that writes it, such as /var/lib/osapi/nats for NATS, at each start.
+	lines = append(lines,
+		fmt.Sprintf("(allow %s osapi_trust_file (dir (getattr search mounton)))", unitDomain),
+		fmt.Sprintf("(allow %s osapi_trust_file (file (getattr mounton)))", unitDomain),
+		"(typeattribute osapi_broad_domain)")
 	for _, c := range fileClasses {
 		lines = append(lines,
 			fmt.Sprintf("(allow osapi_broad_domain osapi_broad_file (%s (all)))", c),

@@ -171,6 +171,8 @@ func steps() []behavior.Option {
 			Describe("Read from /etc/shadow whether each user is locked").
 			// /etc/shadow is 0640 root:shadow, or 0000 on RHEL.
 			Needs("CAP_DAC_READ_SEARCH").
+			// The users collector of gohai names the current user with id.
+			Runs("id").
 			Read(),
 	}
 }
