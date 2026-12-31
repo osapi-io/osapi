@@ -108,7 +108,7 @@ var DSL = guide.Spec{
 		},
 		{
 			Kind: KindCheck,
-			Name: "migrationtest.Run(t, m, h), migrationtest.Check(t, dir)",
+			Name: "migrationtest.Run(t, m, h), migrationtest.Check(t, vfs, dir)",
 			Does: "Run runs plan, apply and apply again, and fails when the second apply " +
 				"changes something. Check fails on each rule of osapi dsl migration validate, " +
 				"and on a migration file with no test beside it.",

@@ -1911,8 +1911,8 @@ func Packages() []PackageSpec {
 		Doc:  "Package migrationtest is the test helper of a migration: Run runs its\nplan, its apply and its apply again on a host, and Check holds the\nmigrations of a package to the rules of osapi dsl migration validate.",
 		Name: "migrationtest",
 		Names: []NameSpec{{
-			Decl: "func Check(t T, dir string)",
-			Doc:  "Check fails on each rule of osapi dsl migration validate that a registered migration breaks, and on each file of a migration in dir, such as 0005_move_audit_log.go, that has no test beside it or that no registered migration has the number and the name of.",
+			Decl: "func Check(t T, vfs github.com/avfs/avfs.VFS, dir string)",
+			Doc:  "Check fails on each rule of osapi dsl migration validate that a registered migration breaks, and on each file of a migration in dir on vfs, such as 0005_move_audit_log.go, that has no test beside it or that no registered migration has the number and the name of.",
 			Kind: "func",
 			Name: "Check",
 		}, {

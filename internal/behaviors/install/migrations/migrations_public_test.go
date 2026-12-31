@@ -23,6 +23,7 @@ package migrations_test
 import (
 	"testing"
 
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 
 	_ "github.com/osapi-io/osapi/internal/behaviors/install/migrations"
@@ -50,7 +51,7 @@ func (s *MigrationsPublicTestSuite) TestMigrations() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			migrationtest.Check(s.T(), tt.dir)
+			migrationtest.Check(s.T(), osfs.NewWithNoIdm(), tt.dir)
 		})
 	}
 }

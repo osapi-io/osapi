@@ -24,10 +24,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
@@ -184,9 +184,11 @@ func (s *MigrationtestPublicTestSuite) TestCheck() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			dir := s.T().TempDir()
+			vfs := memfs.New()
+			dir := "/src/migrations"
+			s.Require().NoError(vfs.MkdirAll(dir, 0o755))
 			for _, f := range tt.files {
-				s.Require().NoError(os.WriteFile(filepath.Join(dir, f), nil, 0o600))
+				s.Require().NoError(avfs.WriteFile(vfs, filepath.Join(dir, f), nil, 0o600))
 			}
 			if tt.register != nil {
 				migration.Register(tt.register)
@@ -196,7 +198,7 @@ func (s *MigrationtestPublicTestSuite) TestCheck() {
 				dir = filepath.Join(dir, "none")
 			}
 			r := &recorder{}
-			migrationtest.Check(r, dir)
+			migrationtest.Check(r, vfs, dir)
 			s.Len(r.errs, len(tt.want))
 			for i, w := range tt.want {
 				s.Contains(r.errs[i], w)

@@ -145,7 +145,7 @@ each one:
 
 - `github.com/osapi-io/osapi/pkg/sdk/extension/migration/migrationtest`:
   `Run(t, m, h)` runs the plan, the apply and the apply again, and fails when
-  the second apply changes something. `Check(t, dir)` fails on each rule of
+  the second apply changes something. `Check(t, vfs, dir)` fails on each rule of
   [`osapi dsl migration validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/validate),
   and on a migration file with no test.
 

@@ -84,7 +84,7 @@ extension, by the name of its module, each module by number.
 
 ## What holds a migration to its spec
 
-### `migrationtest.Run(t, m, h), migrationtest.Check(t, dir)`
+### `migrationtest.Run(t, m, h), migrationtest.Check(t, vfs, dir)`
 
 Run runs plan, apply and apply again, and fails when the second apply changes
 something. Check fails on each rule of osapi dsl migration validate, and on a

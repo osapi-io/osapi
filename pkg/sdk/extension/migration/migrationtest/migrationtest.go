@@ -26,10 +26,11 @@ package migrationtest
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
@@ -84,18 +85,19 @@ func Run(
 }
 
 // Check fails on each rule of osapi dsl migration validate that a
-// registered migration breaks, and on each file of a migration in dir, such
-// as 0005_move_audit_log.go, that has no test beside it or that no
+// registered migration breaks, and on each file of a migration in dir on
+// vfs, such as 0005_move_audit_log.go, that has no test beside it or that no
 // registered migration has the number and the name of.
 func Check(
 	t T,
+	vfs avfs.VFS,
 	dir string,
 ) {
 	t.Helper()
 	for _, p := range migration.Problems(migration.All(), migration.Retired()) {
 		t.Errorf("%s: %s: %s", p.Migration, p.Rule, p.Message)
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := avfs.ReadDir(vfs, dir)
 	if err != nil {
 		t.Errorf("read %s: %v", dir, err)
 
