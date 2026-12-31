@@ -1639,6 +1639,16 @@ func ExportUntrack(
 	a.untrack(id)
 }
 
+// EndSignaled is whether the end of a job is signaled, and no wait took it.
+func EndSignaled(
+	a *Agent,
+) bool {
+	a.runningMu.Lock()
+	defer a.runningMu.Unlock()
+
+	return len(a.endedLocked()) > 0
+}
+
 // SetAgentCordoned marks a as cordoned for its upgrade, or not.
 func SetAgentCordoned(
 	a *Agent,

@@ -328,6 +328,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.release = agent.HoldConsumers(s.testAgent)
 				agent.ExportTrack(s.testAgent, "job-1", "behavior.package.update", false)
 				agent.ExportTrack(s.testAgent, "job-2", "behavior.install.update", true)
+				agent.ExportTrack(s.testAgent, "job-3", "behavior.package.update", false)
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
 					Return("upgrade", nil)
@@ -349,8 +350,13 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				cordoned, consuming := agent.AgentCordoned(s.testAgent)
 				s.True(cordoned)
 				s.True(consuming)
-				// The job of the system does not hold the cordon.
+				// The cordon wakes at the end of job-1, and waits for job-3.
 				agent.ExportUntrack(s.testAgent, "job-1")
+				s.Eventually(func() bool { return !agent.EndSignaled(s.testAgent) },
+					3*time.Second, time.Millisecond)
+				s.Equal(types.AgentDraining, s.testAgent.State())
+				// The job of the system does not hold the cordon.
+				agent.ExportUntrack(s.testAgent, "job-3")
 				<-s.cordoned
 				s.Equal(types.AgentCordoned, s.testAgent.State())
 				agent.ExportUntrack(s.testAgent, "job-2")
