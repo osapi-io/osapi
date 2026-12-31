@@ -540,6 +540,8 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.MkdirAll("/sys/kernel/security/apparmor", 0o755))
 		s.Require().
 			NoError(fs.WriteFile("/sys/kernel/security/apparmor/profiles", []byte(list), 0o644))
+		// A host with AppArmor has the directory of its profiles.
+		s.Require().NoError(fs.MkdirAll("/etc/apparmor.d", 0o755))
 	}
 	if h.selinux != "" {
 		s.Require().NoError(fs.MkdirAll("/sys/fs/selinux", 0o755))
@@ -2428,11 +2430,13 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in:     install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
-				s.has(
-					got,
-					"file.deploy:"+install.ProfileFile,
-					"apparmor_parser-r:"+install.ProfileFile,
-				)
+				// The profile is longer than a step of managedfile takes, so the
+				// install writes it itself.
+				s.NotContains([]string(*got), "file.deploy:"+install.ProfileFile)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.ProfileFile, Changed: true,
+				})
+				s.has(got, "apparmor_parser-r:"+install.ProfileFile)
 				s.before(got, "apparmor_parser-r:"+install.ProfileFile, "unit.start")
 				s.Contains(r.Steps, install.Step{
 					Behavior: "apparmor", Method: "update", Item: "osapi-agent", Changed: true,
@@ -2491,15 +2495,17 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the file of the profile cannot be deployed, it is the error",
+			name: "when the file of the profile cannot be written, it is the error",
 			host: host{
-				files: withConfig, ping: "0 10", apparmor: "on",
-				fail: map[string]error{"file.deploy:" + install.ProfileFile: errBoom},
+				files: map[string]string{
+					install.AgentConfig: agentYAML, install.ProfileFile + "/x": "",
+				},
+				ping: "0 10", apparmor: "on",
 			},
 			policy: func() (string, error) { return "(module)\n", nil },
 			in:     install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "write "+install.ProfileFile)
 				s.NotContains([]string(*got), "apparmor_parser-r:"+install.ProfileFile)
 			},
 		},

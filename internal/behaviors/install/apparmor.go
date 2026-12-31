@@ -26,6 +26,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
@@ -63,7 +65,9 @@ func profileItem(
 // apparmor writes the AppArmor profile of the agent and loads it, when
 // AppArmor is enabled, before the unit of the agent starts in it. It loads
 // the profile when ProfileFile differs from it or the kernel does not have
-// it.
+// it. The profile, with the profile of each call and step, is longer than
+// the content of a step of managedfile, 48 KiB, so the install writes it
+// itself, as it writes the SELinux module.
 func (r *run) apparmor(
 	ctx context.Context,
 ) error {
@@ -79,10 +83,14 @@ func (r *run) apparmor(
 		return err
 	}
 	cur, err := r.l.fs.ReadFile(ProfileFile)
-	load := err != nil || !bytes.Equal(cur, []byte(text)) || !loaded
-	if _, err := r.file(ctx, profileItem(text)); err != nil {
-		return err
+	same := err == nil && bytes.Equal(cur, []byte(text))
+	load := !same || !loaded
+	if !same {
+		if err := atomicfile.Write(ctx, r.l.fs, ProfileFile, []byte(text), 0o644); err != nil {
+			return fmt.Errorf("write %s: %w", ProfileFile, err)
+		}
 	}
+	r.step(file.Behavior.Name(), methodUpdate, ProfileFile, !same)
 	if load {
 		if err := r.l.parser(ctx, "-r", ProfileFile); err != nil {
 			return err
