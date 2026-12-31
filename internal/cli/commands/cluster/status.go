@@ -25,6 +25,8 @@ import (
 	"fmt"
 	"time"
 
+	"go.opentelemetry.io/otel"
+
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -49,8 +51,9 @@ func Status(
 		return StatusOutput{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "cluster.status")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.status")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	c, err := d.Controller(ctx)
 	if err != nil {

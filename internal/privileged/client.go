@@ -248,7 +248,7 @@ func (c *Client) Do(
 	req Request,
 ) (resp Response, err error) {
 	name, attrs := c.spanOf(req)
-	ctx, span := otel.Tracer("osapi-privileged").Start(ctx, name, trace.WithAttributes(attrs...))
+	ctx, span := otel.Tracer(tracerName).Start(ctx, name, trace.WithAttributes(attrs...))
 	defer span.End()
 	defer func() { recordSpan(span, resp, err) }()
 	req.JobID, req.RequestedBy = behavior.JobOf(ctx)

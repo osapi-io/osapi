@@ -30,6 +30,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -74,13 +75,14 @@ func (c *Client) listComponents(
 func (c *Client) ListComponents(
 	ctx context.Context,
 ) ([]job.ComponentRegistration, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "component.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "component.list")
+	defer span.End()
 	out, err := c.listComponents(ctx)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.component.count", len(out)))
 	}
 
-	return out, opspan.End(span, err)
+	return out, opspan.Status(span, err)
 }
 
 // componentTimeline reads the events of the timeline of each controller and
@@ -137,10 +139,14 @@ func (c *Client) ComponentTimeline(
 	component string,
 	hostname string,
 ) ([]job.ComponentEvent, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "component.timeline",
-		attribute.String("osapi.component.type", component),
-		attribute.String("osapi.component.hostname", hostname))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "component.timeline",
+		trace.WithAttributes(
+			attribute.String("osapi.component.type", component),
+			attribute.String("osapi.component.hostname", hostname),
+		),
+	)
+	defer span.End()
 	out, err := c.componentTimeline(ctx, component, hostname)
 
-	return out, opspan.End(span, err)
+	return out, opspan.Status(span, err)
 }

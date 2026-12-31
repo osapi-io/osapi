@@ -30,6 +30,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -105,9 +106,13 @@ func (r runner) Execute(
 	if sub == "mod" && len(words) > 1 {
 		sub += " " + words[1]
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "xbuild.go",
-		attribute.String("osapi.subcommand", sub))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "xbuild.go",
+		trace.WithAttributes(
+			attribute.String("osapi.subcommand", sub),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	if sub == "build" {
 		// No -trimpath: with it, go keeps no -ldflags in the build
 		// information, and a signature reads main.with and main.parts there.

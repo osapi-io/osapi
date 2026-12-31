@@ -28,6 +28,7 @@ import (
 
 	"github.com/nats-io/nkeys"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/job"
@@ -97,9 +98,12 @@ func (w *Watcher) joinLabels(
 	ctx context.Context,
 	req pki.JoinRequest,
 ) (pki.PublicKey, map[string]string, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.join",
-		attribute.String("osapi.agent.machine_id", req.MachineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.join",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", req.MachineID),
+		),
 	)
+	defer span.End()
 	key, labels, err := w.join(ctx, req)
 	if err == nil {
 		// The machine is admitted, so a revocation that fails gives back no use
@@ -107,7 +111,7 @@ func (w *Watcher) joinLabels(
 		err = w.revokeReplaced(ctx, req.MachineID)
 	}
 
-	return key, labels, opspan.End(span, err)
+	return key, labels, opspan.Status(span, err)
 }
 
 // join checks the signature, takes a use of the token, and admits.

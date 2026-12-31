@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/jwt/v2"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -96,7 +97,8 @@ func (w *Watcher) Callout(
 	r CalloutRoles,
 ) natscallout.Decide {
 	return func(ctx context.Context, req *jwt.AuthorizationRequest) (natscallout.Decision, error) {
-		ctx, span := opspan.Root(ctx, tracerName, "admission.callout")
+		ctx, span := otel.Tracer(tracerName).Start(ctx, "admission.callout")
+		defer span.End()
 		d, actor, name, err := w.callout(ctx, r, req)
 		span.SetAttributes(attribute.String("osapi.callout.actor", name))
 		code, summary := http.StatusOK, "connected as "+d.Name
@@ -105,7 +107,7 @@ func (w *Watcher) Callout(
 		}
 		w.record(ctx, audit.Change(ctx, actor, name, "nats.connect", name, code, summary))
 
-		return d, opspan.End(span, err)
+		return d, opspan.Status(span, err)
 	}
 }
 

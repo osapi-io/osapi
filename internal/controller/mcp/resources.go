@@ -28,6 +28,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -94,12 +95,16 @@ func (s *Server) read(
 	req *mcp.ReadResourceRequest,
 ) (*mcp.ReadResourceResult, error) {
 	uri := req.Params.URI
-	ctx, span := opspan.Start(ctx, tracerName, "resources/read",
-		attribute.String("mcp.method.name", "resources/read"),
-		attribute.String("mcp.resource.uri", uri))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "resources/read",
+		trace.WithAttributes(
+			attribute.String("mcp.method.name", "resources/read"),
+			attribute.String("mcp.resource.uri", uri),
+		),
+	)
+	defer span.End()
 	u, err := url.Parse(uri)
 	if err != nil {
-		return nil, opspan.End(span, &jsonrpc.Error{
+		return nil, opspan.Status(span, &jsonrpc.Error{
 			Code: jsonrpc.CodeInvalidParams, Message: err.Error(),
 		})
 	}
@@ -110,14 +115,14 @@ func (s *Server) read(
 	}, nil)
 	switch {
 	case rec.Code == http.StatusNotFound:
-		return nil, opspan.End(span, mcp.ResourceNotFoundError(uri))
+		return nil, opspan.Status(span, mcp.ResourceNotFoundError(uri))
 	case rec.Code >= http.StatusBadRequest:
-		return nil, opspan.End(span, &jsonrpc.Error{
+		return nil, opspan.Status(span, &jsonrpc.Error{
 			Code: jsonrpc.CodeInvalidParams, Message: rec.Body.String(),
 		})
 	}
 
 	return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
 		URI: uri, MIMEType: mimeJSON, Text: rec.Body.String(),
-	}}}, opspan.End(span, nil)
+	}}}, nil
 }

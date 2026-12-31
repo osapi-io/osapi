@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/mod/module"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -140,11 +141,14 @@ func lookup(
 	ctx context.Context,
 	e types.Extension,
 ) (_ types.SumStatus, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.sum.lookup",
-		attribute.String("osapi.extension.module", e.Module),
-		attribute.String("osapi.extension.module_version", e.ModuleVersion),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.sum.lookup",
+		trace.WithAttributes(
+			attribute.String("osapi.extension.module", e.Module),
+			attribute.String("osapi.extension.module_version", e.ModuleVersion),
+		),
 	)
-	defer func() { err = opspan.End(span, err) }()
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	path, err := module.EscapePath(e.Module)
 	if err != nil {
 		return types.SumPrivate, err

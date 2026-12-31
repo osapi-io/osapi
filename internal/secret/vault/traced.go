@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -55,14 +56,16 @@ func (t traced) Get(
 	ctx context.Context,
 	key string,
 ) ([]byte, Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.get", t.attrs(key)...)
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "vault.get", trace.WithAttributes(t.attrs(key)...))
+	defer span.End()
 	value, meta, err := t.v.Get(ctx, key)
 	err = t.clean(err, "get", key, value)
 	if err != nil {
 		value = nil
 	}
 
-	return value, meta, opspan.End(span, err)
+	return value, meta, opspan.Status(span, err)
 }
 
 // Meta is the metadata of key, in a vault.meta span.
@@ -70,10 +73,12 @@ func (t traced) Meta(
 	ctx context.Context,
 	key string,
 ) (Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.meta", t.attrs(key)...)
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "vault.meta", trace.WithAttributes(t.attrs(key)...))
+	defer span.End()
 	meta, err := t.v.Meta(ctx, key)
 
-	return meta, opspan.End(span, err)
+	return meta, opspan.Status(span, err)
 }
 
 // Put writes value as the next version of key, in a vault.put span.
@@ -82,10 +87,12 @@ func (t traced) Put(
 	key string,
 	value []byte,
 ) (Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.put", t.attrs(key)...)
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "vault.put", trace.WithAttributes(t.attrs(key)...))
+	defer span.End()
 	meta, err := t.v.Put(ctx, key, value)
 
-	return meta, opspan.End(span, t.clean(err, "put", key, value))
+	return meta, opspan.Status(span, t.clean(err, "put", key, value))
 }
 
 // Delete deletes key, in a vault.delete span.
@@ -93,20 +100,24 @@ func (t traced) Delete(
 	ctx context.Context,
 	key string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.delete", t.attrs(key)...)
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "vault.delete", trace.WithAttributes(t.attrs(key)...))
+	defer span.End()
 
-	return opspan.End(span, t.v.Delete(ctx, key))
+	return opspan.Status(span, t.v.Delete(ctx, key))
 }
 
 // List is the metadata of each key, in a vault.list span.
 func (t traced) List(
 	ctx context.Context,
 ) ([]Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.list", t.attrs("")...)
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "vault.list", trace.WithAttributes(t.attrs("")...))
+	defer span.End()
 	list, err := t.v.List(ctx)
 	span.SetAttributes(attribute.Int("osapi.vault.keys", len(list)))
 
-	return list, opspan.End(span, err)
+	return list, opspan.Status(span, err)
 }
 
 // attrs are the attributes of a span on key: the vault, its type, and the

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -51,15 +52,19 @@ func Reconcile(
 	if !ok {
 		return reconciler.Result{}, nil
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "keycache.forget",
-		attribute.String("osapi.agent.machine_id", machineID))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "keycache.forget",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
+	)
+	defer span.End()
 	dropped := d.Keys.ForgetAgentKey(machineID)
 	span.SetAttributes(attribute.Bool("osapi.keycache.dropped", dropped))
 	if !dropped || d.Audit == nil {
-		return reconciler.Result{}, opspan.End(span, nil)
+		return reconciler.Result{}, nil
 	}
 	err := d.Audit.Write(ctx, audit.Change(ctx, audit.ActorReconciler, "reconciler:"+name,
 		"agent.key.forget", machineID, http.StatusOK, r.Key+": dropped the cached key"))
 
-	return reconciler.Result{}, opspan.End(span, err)
+	return reconciler.Result{}, opspan.Status(span, err)
 }

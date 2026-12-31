@@ -31,6 +31,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -333,9 +334,13 @@ func removeBinary(
 	c *client.Client,
 	name string,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.binary.delete",
-		attribute.String("osapi.object", name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.binary.delete",
+		trace.WithAttributes(
+			attribute.String("osapi.object", name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	err = wait(ctx, func() error { return answered(c.File.Delete(ctx, name)) })
 	// A 404 is a binary that another run removed after the list.
 	if missing := new(client.NotFoundError); err != nil && !errors.As(err, &missing) {
@@ -360,9 +365,14 @@ func (s *store) sign(
 	if sig, ok := s.signatures[p]; ok {
 		return sig, nil
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.sign",
-		attribute.String("osapi.platform", p), attribute.String("osapi.sha256", s.sums[p]))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.sign",
+		trace.WithAttributes(
+			attribute.String("osapi.platform", p),
+			attribute.String("osapi.sha256", s.sums[p]),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	in := client.BuildSignInput{SHA256: s.sums[p]}
 	from := s.from[p]
 	if from.Verified {
@@ -448,10 +458,11 @@ func putSpec(
 	c *client.Client,
 	change func(old client.ClusterSpec) any,
 ) (rev int, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.spec.write")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.spec.write")
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.revision", rev))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	for range 2 {
 		old, read, err := readSpec(ctx, c)

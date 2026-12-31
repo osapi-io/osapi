@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
@@ -369,16 +370,15 @@ func (a *Agent) handleJobMessage(
 	// reads it from the headers of the message.
 	// The span of a job that the agent refuses has the job, the host and the
 	// reason.
-	ctx, span := opspan.Root(ctx, "osapi-agent", "job.process", attribute.String("job.id", jobKey))
+	ctx, span := otel.Tracer("osapi-agent").
+		Start(ctx, "job.process", trace.WithAttributes(attribute.String("job.id", jobKey)))
+	defer span.End()
 	span.SetAttributes(a.identityAttrs()...)
 	defer func() {
 		// A job given back is not a failure: another agent runs it.
-		if errors.Is(err, errGivenBack) {
-			_ = opspan.End(span, nil)
-
-			return
+		if !errors.Is(err, errGivenBack) {
+			err = opspan.Status(span, err)
 		}
-		err = opspan.End(span, err)
 	}()
 
 	// A redelivered message for a job this agent already answered must not

@@ -556,14 +556,15 @@ func (s summary) queued() *job.QueuedJob {
 func (c *Client) FollowJobs(
 	ctx context.Context,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "job.index")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.index")
+	defer span.End()
 	err := c.follow(ctx)
 	x := &c.index
 	x.mu.Lock()
 	span.SetAttributes(attribute.Int("osapi.job.indexed", len(x.jobs)))
 	x.mu.Unlock()
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // FailedJobs gives fn each failed and partly failed job, at the time of
@@ -575,14 +576,15 @@ func (c *Client) FailedJobs(
 	before int64,
 	fn func(*job.QueuedJob) bool,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "job.failed")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.failed")
+	defer span.End()
 	jobs, err := c.jobs(ctx, func(s summary) bool {
 		return s.ok && (s.status == types.JobStatusFailed ||
 			s.status == types.JobStatusPartialFailure) &&
 			(before == 0 || s.updated < before)
 	})
 	if err != nil {
-		return opspan.End(span, err)
+		return opspan.Status(span, err)
 	}
 	slices.SortStableFunc(jobs, func(a, b summary) int { return cmp.Compare(b.updated, a.updated) })
 	for _, s := range jobs {
@@ -591,5 +593,5 @@ func (c *Client) FailedJobs(
 		}
 	}
 
-	return opspan.End(span, nil)
+	return nil
 }

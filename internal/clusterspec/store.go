@@ -28,6 +28,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -59,10 +60,11 @@ func New(
 func (s *Store) Get(
 	ctx context.Context,
 ) (spec Spec, revision uint64, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.get")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.get")
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(revision)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	e, err := s.kv.KVGet(ctx, s.bucket, Key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
@@ -87,11 +89,15 @@ func (s *Store) Put(
 	spec Spec,
 	read uint64,
 ) (revision uint64, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.update",
-		attribute.Int("osapi.cluster.hosts", len(spec.Hosts)))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.update",
+		trace.WithAttributes(
+			attribute.Int("osapi.cluster.hosts", len(spec.Hosts)),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(revision)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	// A spec marshals with no error: each field is a string, a list, a map
 	// of strings or a value of JSON.
@@ -119,9 +125,13 @@ func (s *Store) Delete(
 	ctx context.Context,
 	read uint64,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.delete",
-		attribute.Int64("osapi.cluster.revision", int64(read)))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.delete",
+		trace.WithAttributes(
+			attribute.Int64("osapi.cluster.revision", int64(read)),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	err = s.kv.KVDeleteRevision(ctx, s.bucket, Key, read)
 	if kvconflict.Is(err) {
 		return ErrConflict
@@ -146,10 +156,11 @@ const changeTries = 10
 func (s *Store) Progress(
 	ctx context.Context,
 ) (p Progress, revision uint64, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.get")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.get")
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(p.Revision)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	e, err := s.kv.KVGet(ctx, s.bucket, RolloutKey)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
@@ -173,10 +184,11 @@ func (s *Store) ChangeProgress(
 	ctx context.Context,
 	change func(p *Progress) (bool, error),
 ) (p Progress, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.update")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.update")
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(p.Revision)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	for range changeTries {
 		var read uint64

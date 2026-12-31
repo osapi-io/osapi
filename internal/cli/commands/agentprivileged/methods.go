@@ -31,6 +31,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -112,7 +113,8 @@ func change(
 		// This runs after the span ends, so the tracer sends it.
 		defer func() { _ = stop(ctx) }()
 	}
-	ctx, span := opspan.Root(ctx, "osapi-agent", "agent.privileged."+what)
+	ctx, span := otel.Tracer("osapi-agent").Start(ctx, "agent.privileged."+what)
+	defer span.End()
 	var changed []string
 	written := false
 	defer func() {
@@ -134,7 +136,7 @@ func change(
 				TraceID:     span.SpanContext().TraceID().String(),
 			})
 		}
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	before, err := read(d)
 	if err != nil {

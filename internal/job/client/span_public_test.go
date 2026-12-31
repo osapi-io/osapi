@@ -440,7 +440,7 @@ func (s *SpanPublicTestSuite) TestReads() {
 	}
 }
 
-func (s *SpanPublicTestSuite) TestEndCollectSpan() {
+func (s *SpanPublicTestSuite) TestRecordCollect() {
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -450,10 +450,11 @@ func (s *SpanPublicTestSuite) TestEndCollectSpan() {
 			validateFunc: func() {
 				_, span := otel.Tracer("test").Start(context.Background(), "job.collect")
 
-				client.ExportEndCollectSpan(span, 2, map[string]*job.Response{
+				client.ExportRecordCollect(span, 2, map[string]*job.Response{
 					"web-01": {Status: types.AgentJobStatusCompleted},
 					"web-02": {Status: types.AgentJobStatusTimeout},
 				})
+				span.End()
 
 				got := s.spans()["job.collect"]
 				s.Require().NotNil(got)

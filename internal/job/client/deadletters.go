@@ -33,6 +33,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
@@ -56,12 +57,17 @@ func (c *Client) ListDeadLetters(
 	limit int,
 	offset int,
 ) ([]job.DeadLetter, int, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.deadletter.list",
-		attribute.Int("osapi.limit", limit), attribute.Int("osapi.offset", offset))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.deadletter.list",
+		trace.WithAttributes(
+			attribute.Int("osapi.limit", limit),
+			attribute.Int("osapi.offset", offset),
+		),
+	)
+	defer span.End()
 	out, total, err := c.listDeadLetters(ctx, limit, offset)
 	span.SetAttributes(attribute.Int("osapi.count", len(out)))
 
-	return out, total, opspan.End(span, err)
+	return out, total, opspan.Status(span, err)
 }
 
 // listDeadLetters reads the dead letter stream from its last message back.
@@ -115,11 +121,15 @@ func (c *Client) GetDeadLetter(
 	ctx context.Context,
 	seq uint64,
 ) (job.DeadLetter, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.deadletter.get",
-		attribute.Int64("osapi.seq", int64(seq)))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.deadletter.get",
+		trace.WithAttributes(
+			attribute.Int64("osapi.seq", int64(seq)),
+		),
+	)
+	defer span.End()
 	dl, err := c.getDeadLetter(ctx, seq)
 
-	return dl, opspan.End(span, err)
+	return dl, opspan.Status(span, err)
 }
 
 // getDeadLetter is the dead letter seq, or job.ErrNotFound.
@@ -255,11 +265,12 @@ type deadLetters struct {
 func (c *Client) RecordDeadLetters(
 	ctx context.Context,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "job.deadletter.record")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.deadletter.record")
+	defer span.End()
 	n, err := c.recordDeadLetters(ctx)
 	span.SetAttributes(attribute.Int("osapi.count", n))
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // recordDeadLetters writes the records of the new dead letters, and returns

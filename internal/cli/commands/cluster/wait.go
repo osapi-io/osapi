@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -65,12 +66,16 @@ func waitHosts(
 	every time.Duration,
 	live *cli.Live,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait",
-		attribute.Int("osapi.cluster.revision", out.Revision))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.wait",
+		trace.WithAttributes(
+			attribute.Int("osapi.cluster.revision", out.Revision),
+		),
+	)
+	defer span.End()
 	w := hostWait{c: c, revision: out.Revision, every: every, live: live}
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	late, err := w.wait(ctx, out.Hosts)
 	switch {
@@ -292,12 +297,16 @@ func waitReady(
 	every time.Duration,
 	live *cli.Live,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait.ready",
-		attribute.String("osapi.timeout", timeout.String()))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.wait.ready",
+		trace.WithAttributes(
+			attribute.String("osapi.timeout", timeout.String()),
+		),
+	)
+	defer span.End()
 	w := readyWait{c: c, live: live}
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	end := hostsNow().Add(timeout)
 	for {

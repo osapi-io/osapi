@@ -27,6 +27,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -197,9 +198,11 @@ func lookUp(
 	lookup Lookup,
 ) bool {
 	target := targetOf(ctx, fl.Top())
-	ctx, span := opspan.Start(ctx, tracerName, name, attribute.String("osapi.target", target))
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, name, trace.WithAttributes(attribute.String("osapi.target", target)))
+	defer span.End()
 	refusal, err := lookup(ctx, target, fl)
-	failed := opspan.End(span, err) != nil
+	failed := opspan.Status(span, err) != nil
 	if failed {
 		refusal = unread[fl.GetTag()]
 	}

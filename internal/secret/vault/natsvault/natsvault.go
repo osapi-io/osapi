@@ -37,6 +37,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -342,12 +343,16 @@ func (v *Vault) Rotate(
 	ctx context.Context,
 	ring Keyring,
 ) (int, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.rotate",
-		attribute.String("osapi.vault.name", v.name))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "vault.rotate",
+		trace.WithAttributes(
+			attribute.String("osapi.vault.name", v.name),
+		),
+	)
+	defer span.End()
 	n, err := v.rotate(ctx, ring)
 	span.SetAttributes(attribute.Int("osapi.vault.rotated", n))
 
-	return n, opspan.End(span, err)
+	return n, opspan.Status(span, err)
 }
 
 // tracerName is the tracer of the nats vault.

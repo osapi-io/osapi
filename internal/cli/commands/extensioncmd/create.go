@@ -37,7 +37,9 @@ import (
 	"strings"
 	"text/template"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -133,9 +135,14 @@ func Create(
 		return CreateOutput{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "extension.create",
-		attribute.String("osapi.kind", string(in.Kind)), attribute.String("osapi.name", in.Name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "extension.create",
+		trace.WithAttributes(
+			attribute.String("osapi.kind", string(in.Kind)),
+			attribute.String("osapi.name", in.Name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	// xbuild runs after the cd of the first step, so its paths are absolute.
 	// A module that uses a checkout of osapi needs the same checkout for

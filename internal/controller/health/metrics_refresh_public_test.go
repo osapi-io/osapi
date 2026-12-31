@@ -39,7 +39,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/reconciler"
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 type MetricsRefreshPublicTestSuite struct {
@@ -126,7 +125,7 @@ func (s *MetricsRefreshPublicTestSuite) TestRefreshMetrics() {
 			metrics.ReconcilersFn = reconcilers.List
 			handler := health.New(s.logger, &health.NATSChecker{}, time.Now(), "0.1.0", metrics)
 
-			ctx, run := opspan.Root(s.ctx, "test", "reconciler.reconcile")
+			ctx, run := otel.Tracer("test").Start(s.ctx, "reconciler.reconcile")
 			err = handler.RefreshMetrics(ctx)
 			run.End()
 

@@ -28,6 +28,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"go.opentelemetry.io/otel"
 )
 
 // RunCmdFull executes the provided command with separate stdout and stderr
@@ -59,7 +61,7 @@ func (e *Exec) runFull(
 		limit = time.Duration(timeout) * time.Second
 	}
 
-	ctx, span := startSpan(ctx, name, args)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "exec "+name, spanAttrs(name))
 	defer span.End()
 
 	ctx, cancel := context.WithTimeout(ctx, limit)

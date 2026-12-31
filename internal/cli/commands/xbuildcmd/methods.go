@@ -34,7 +34,9 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/extensions"
@@ -85,9 +87,13 @@ func Build(
 		return Output{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "xbuild.build",
-		attribute.StringSlice("osapi.with", in.With))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "xbuild.build",
+		trace.WithAttributes(
+			attribute.StringSlice("osapi.with", in.With),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	// The builder, the build of the powers and the output all use the
 	// absolute path of the binary.
 	if in.Output, err = d.FS.Abs(in.Output); err != nil {
@@ -187,8 +193,9 @@ func declared(
 	r runner,
 	o xbuild.Options,
 ) (_ []types.ExtensionPart, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "xbuild.parts")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "xbuild.parts")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	bin := o.Output
 	if cmp.Or(d.Getenv("GOOS"), runtime.GOOS) != runtime.GOOS ||
 		cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH) != runtime.GOARCH {
@@ -317,9 +324,13 @@ func signed(
 	out Output,
 	data []byte,
 ) (_ Output, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "xbuild.sign",
-		attribute.String("osapi.sha256", out.SHA256))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "xbuild.sign",
+		trace.WithAttributes(
+			attribute.String("osapi.sha256", out.SHA256),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	info, err := d.BuildInfo(bytes.NewReader(data))
 	if err != nil {
 		return out, fmt.Errorf("read the build information of the binary: %w", err)

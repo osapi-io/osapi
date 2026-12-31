@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/memory"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/config"
@@ -230,9 +231,13 @@ func (r *run) verify(
 	for _, f := range files {
 		names = append(names, filepath.Base(f.path))
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "install.verify",
-		attribute.StringSlice("osapi.install.units", names))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "install.verify",
+		trace.WithAttributes(
+			attribute.StringSlice("osapi.install.units", names),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	// The guard of a step makes no temp directory, so each unit is in the
 	// state of osapi, which systemd does not read, until the verify ends.
 	args := []string{"verify"}
@@ -260,7 +265,8 @@ func (r *run) verify(
 func (r *run) readback(
 	ctx context.Context,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "install.readback")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "install.readback")
+	defer span.End()
 	differ := 0
 	for _, c := range []Part{NATS, Controller, Agent} {
 		ls, ok := r.limits[c]
@@ -273,7 +279,7 @@ func (r *run) readback(
 		}
 		data, _ := json.Marshal(read)
 		if err := atomicfile.Write(ctx, r.l.fs, limitFiles[c], data, 0o644); err != nil {
-			return opspan.End(span, fmt.Errorf("write %s: %w", limitFiles[c], err))
+			return opspan.Status(span, fmt.Errorf("write %s: %w", limitFiles[c], err))
 		}
 		for _, l := range read {
 			if l.Differs != "" {
@@ -285,7 +291,7 @@ func (r *run) readback(
 	span.SetAttributes(attribute.Int("osapi.install.limits", len(r.result.Limits)),
 		attribute.Int("osapi.install.limits_differ", differ))
 
-	return opspan.End(span, nil)
+	return nil
 }
 
 // show reads each directive of d back on unit with systemctl show.

@@ -32,6 +32,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
@@ -213,9 +214,10 @@ func (f CertFollower) offerAgain(
 			return nil
 		}
 	}
-	ctx, span := opspan.Root(ctx, tracerName, "nats.tls_cert.next")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "nats.tls_cert.next")
+	defer span.End()
 
-	return opspan.End(span, f.put(ctx, o, certFile, keyFile))
+	return opspan.Status(span, f.put(ctx, o, certFile, keyFile))
 }
 
 // put writes the offer o, signed with the key of certFile, the certificate

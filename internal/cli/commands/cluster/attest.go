@@ -32,6 +32,7 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/sigstore/sigstore-go/pkg/verify"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -84,10 +85,14 @@ func (s *store) verify(
 	name string,
 	data []byte,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.verify",
-		attribute.String("osapi.file", name),
-		attribute.String("osapi.release", s.tag()))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.verify",
+		trace.WithAttributes(
+			attribute.String("osapi.file", name),
+			attribute.String("osapi.release", s.tag()),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	if s.attestations == nil {
 		if s.attestations, err = s.get(ctx, attestationsFile); err != nil {
 			return err
@@ -137,9 +142,13 @@ func (s *store) trusted(
 	if s.verifier != nil {
 		return s.verifier, nil
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.trusted_root",
-		attribute.String("osapi.url", trustedRootURL))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.trusted_root",
+		trace.WithAttributes(
+			attribute.String("osapi.url", trustedRootURL),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	m, err := s.d.TrustedRoot(ctx, trustedRootURL)
 	if err != nil {
 		return nil, fmt.Errorf("read the trusted root of Sigstore: %w", err)

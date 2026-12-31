@@ -34,9 +34,6 @@ func SetExecutor(
 	e.executor = executor
 }
 
-// ExportStartSpan exposes startSpan for testing.
-var ExportStartSpan = startSpan
-
 // SetKillGroup replaces the function that kills a command's process group
 // and the wait for its output after that.
 func SetKillGroup(

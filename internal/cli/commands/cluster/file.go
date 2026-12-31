@@ -32,6 +32,7 @@ import (
 	"strings"
 
 	"github.com/avfs/avfs"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"gopkg.in/yaml.v3"
 
@@ -84,10 +85,11 @@ func check(
 	fs avfs.VFS,
 	path string,
 ) (f File, problems []clusterspec.Problem, err error) {
-	ctx, span := opspan.Root(ctx, tracerName, "cluster.validate")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.validate")
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.problems", len(problems)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	f, err = parse(ctx, fs, path)
 	if err != nil {

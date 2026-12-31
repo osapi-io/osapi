@@ -213,9 +213,10 @@ func (a *Agent) finishConfirm(
 func (a *Agent) reportPending(
 	ctx context.Context,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, "osapi-agent", "pending.report")
+	ctx, span := opspan.Tracer(ctx, "osapi-agent").Start(ctx, "pending.report")
+	defer span.End()
 	var errs []error
-	defer func() { err = opspan.End(span, errors.Join(errs...)) }()
+	defer func() { err = opspan.Status(span, errors.Join(errs...)) }()
 	confirming, err := a.pending.Confirming()
 	if err != nil {
 		errs = append(errs, fmt.Errorf("read the confirms: %w", err))

@@ -32,6 +32,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
@@ -237,12 +238,16 @@ func (c *Client) confirm(
 	resp *job.Response,
 ) {
 	hostname := resp.Hostname
-	ctx, span := opspan.Start(ctx, tracerName, "pending.send_confirm",
-		attribute.String("osapi.job.id", jobID),
-		attribute.String("osapi.agent.hostname", hostname),
-		attribute.String("osapi.agent.machine_id", resp.MachineID))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "pending.send_confirm",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", jobID),
+			attribute.String("osapi.agent.hostname", hostname),
+			attribute.String("osapi.agent.machine_id", resp.MachineID),
+		),
+	)
+	defer span.End()
 	err := confirmFn(ctx, c, resp.MachineID, jobID)
-	err = opspan.End(span, err)
+	err = opspan.Status(span, err)
 	if err != nil {
 		c.logger.WarnContext(ctx, "a pending change was not confirmed",
 			slog.String(keyJobID, jobID),
@@ -277,10 +282,14 @@ func (c *Client) auditRollback(
 	if c.auditLog == nil {
 		return nil
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "pending.audit_rollback",
-		attribute.String("osapi.job.id", jobID),
-		attribute.String("osapi.agent.machine_id", resp.MachineID))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "pending.audit_rollback",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", jobID),
+			attribute.String("osapi.agent.machine_id", resp.MachineID),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	claim := "audited." + jobID + "." + keyHost
 	if _, err = c.natsClient.KVCreate(

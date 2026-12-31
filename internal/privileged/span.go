@@ -33,8 +33,12 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
+// tracerName names the spans of the requests to the broker in a trace.
+const tracerName = "osapi-privileged"
+
 // spanOf is the name and the attributes of the span of one request to the
-// broker, named for what it runs: privileged.ping, privileged.call or privileged.step. Its attributes
+// broker, named for what it runs: privileged.ping, privileged.call or
+// privileged.step. Its attributes
 // name the behaviors, the step, and the index and the program of the call,
 // with the SELinux domain of its unit when the policy confines it. The
 // arguments and the input stay out of the span, because they can hold a
@@ -96,7 +100,7 @@ func brokerSpans(
 	if resp.Received.IsZero() {
 		return
 	}
-	tracer := otel.Tracer("osapi-privileged")
+	tracer := otel.Tracer(tracerName)
 	attrs := []attribute.KeyValue{
 		attribute.Int("osapi.privileged.peer_uid", int(resp.PeerUID)),
 	}

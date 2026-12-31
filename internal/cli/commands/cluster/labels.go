@@ -30,6 +30,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -102,9 +103,14 @@ func setLabel(
 	name string,
 	old []client.ClusterHost,
 ) (changed bool, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.agent.labels",
-		attribute.String("osapi.host", h.Address), attribute.String("osapi.agent", name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.agent.labels",
+		trace.WithAttributes(
+			attribute.String("osapi.host", h.Address),
+			attribute.String("osapi.agent", name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	var info client.AgentInfo
 	// The install restarts the controller after a new build: ask again
 	// until it answers. An agent that restarts, as after the reconcile of

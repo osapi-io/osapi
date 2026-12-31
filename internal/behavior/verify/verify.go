@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
@@ -63,8 +64,12 @@ func Binary(
 	flags ...string,
 ) Run {
 	return func(ctx context.Context, stdin string, args ...string) (string, string, int) {
-		ctx, span := opspan.Start(ctx, "osapi-cli", "behavior.verify.command",
-			attribute.String("osapi.command", words(args)))
+		ctx, span := opspan.Tracer(ctx, "osapi-cli").Start(ctx, "behavior.verify.command",
+			trace.WithAttributes(
+				attribute.String("osapi.command", words(args)),
+			),
+		)
+		defer span.End()
 		cmd := exec.CommandContext(ctx, path, append(append([]string{}, flags...), args...)...)
 		cmd.Stdin = strings.NewReader(stdin)
 		var stdout, stderr bytes.Buffer
@@ -80,7 +85,7 @@ func Binary(
 			stderr.WriteString(err.Error())
 		}
 		span.SetAttributes(attribute.Int("osapi.exit_code", code))
-		_ = opspan.End(span, err)
+		_ = opspan.Status(span, err)
 
 		return stdout.String(), stderr.String(), code
 	}

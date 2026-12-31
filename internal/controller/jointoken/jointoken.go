@@ -42,6 +42,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -359,23 +360,27 @@ func (s Store) Create(
 	uses int,
 	labels map[string]string,
 ) (string, Token, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.create",
-		attribute.Int("osapi.jointoken.uses", uses),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.create",
+		trace.WithAttributes(
+			attribute.Int("osapi.jointoken.uses", uses),
+		),
 	)
+	defer span.End()
 	token, t, err := s.create(ctx, expires, uses, labels)
 	span.SetAttributes(attribute.String("osapi.jointoken.id", t.ID))
 
-	return token, t, opspan.End(span, err)
+	return token, t, opspan.Status(span, err)
 }
 
 // List is each token, in a jointoken.list span.
 func (s Store) List(
 	ctx context.Context,
 ) ([]Token, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.list")
+	defer span.End()
 	tokens, err := s.list(ctx)
 
-	return tokens, opspan.End(span, err)
+	return tokens, opspan.Status(span, err)
 }
 
 // Revoke removes the token with id, in a jointoken.revoke span.
@@ -383,11 +388,14 @@ func (s Store) Revoke(
 	ctx context.Context,
 	id string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.revoke",
-		attribute.String("osapi.jointoken.id", id),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.revoke",
+		trace.WithAttributes(
+			attribute.String("osapi.jointoken.id", id),
+		),
 	)
+	defer span.End()
 
-	return opspan.End(span, s.revoke(ctx, id))
+	return opspan.Status(span, s.revoke(ctx, id))
 }
 
 // Consume takes a use of token, in a jointoken.consume span that names the
@@ -397,12 +405,15 @@ func (s Store) Consume(
 	token string,
 ) (Token, error) {
 	id, _ := ID(token)
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.consume",
-		attribute.String("osapi.jointoken.id", id),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.consume",
+		trace.WithAttributes(
+			attribute.String("osapi.jointoken.id", id),
+		),
 	)
+	defer span.End()
 	t, err := s.consume(ctx, token)
 
-	return t, opspan.End(span, err)
+	return t, opspan.Status(span, err)
 }
 
 // Release gives back a use of the token id, in a jointoken.release span
@@ -411,11 +422,14 @@ func (s Store) Release(
 	ctx context.Context,
 	id string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.release",
-		attribute.String("osapi.jointoken.id", id),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.release",
+		trace.WithAttributes(
+			attribute.String("osapi.jointoken.id", id),
+		),
 	)
+	defer span.End()
 
-	return opspan.End(span, s.release(ctx, id))
+	return opspan.Status(span, s.release(ctx, id))
 }
 
 // Check is token when it admits now, in a jointoken.check span that names
@@ -426,12 +440,15 @@ func (s Store) Check(
 	token string,
 ) (Token, error) {
 	id, _ := ID(token)
-	ctx, span := opspan.Start(ctx, tracerName, "jointoken.check",
-		attribute.String("osapi.jointoken.id", id),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "jointoken.check",
+		trace.WithAttributes(
+			attribute.String("osapi.jointoken.id", id),
+		),
 	)
+	defer span.End()
 	t, _, err := s.check(ctx, token)
 
-	return t, opspan.End(span, err)
+	return t, opspan.Status(span, err)
 }
 
 // tracerName is the tracer of the join token store.

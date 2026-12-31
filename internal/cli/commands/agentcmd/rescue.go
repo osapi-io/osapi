@@ -29,7 +29,9 @@ import (
 	"log/slog"
 	"strings"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -62,9 +64,13 @@ func Rescue(
 		// This runs after the span ends, so the tracer sends it.
 		defer func() { _ = stop(ctx) }()
 	}
-	ctx, span := opspan.Root(ctx, "osapi-agent", "pending.rescue_command",
-		attribute.String("osapi.job.id", target))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer("osapi-agent").Start(ctx, "pending.rescue_command",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", target),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	out, err = rescueJobs(ctx, d, in)
 	// The agent host keeps no audit log of its own, so Audit writes the entry

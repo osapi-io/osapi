@@ -43,7 +43,8 @@ import (
 func (c *Client) ListLoops(
 	ctx context.Context,
 ) ([]job.ProcessLoops, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "loop.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "loop.list")
+	defer span.End()
 	out, err := c.listLoops(ctx)
 	if err == nil {
 		loops := 0
@@ -53,7 +54,7 @@ func (c *Client) ListLoops(
 		span.SetAttributes(attribute.Int("osapi.loop.count", loops))
 	}
 
-	return out, opspan.End(span, err)
+	return out, opspan.Status(span, err)
 }
 
 func (c *Client) listLoops(

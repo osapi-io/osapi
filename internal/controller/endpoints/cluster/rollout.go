@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -118,10 +119,14 @@ func decide(
 	if d.Store == nil {
 		return struct{}{}, ErrOff
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.decide",
-		attribute.String("osapi.cluster.gate", id),
-		attribute.String("osapi.cluster.gate.state", string(state)))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.decide",
+		trace.WithAttributes(
+			attribute.String("osapi.cluster.gate", id),
+			attribute.String("osapi.cluster.gate.state", string(state)),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	revision, batch, ok := clusterspec.ParseGateID(id)
 	_, err = d.Store.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		if !ok || p.Revision != revision || batch >= len(p.Batches) {
@@ -161,12 +166,16 @@ func Resume(
 	if d.Store == nil {
 		return struct{}{}, ErrOff
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.resume",
-		attribute.Int("osapi.cluster.revision", in.Revision))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.resume",
+		trace.WithAttributes(
+			attribute.Int("osapi.cluster.revision", in.Revision),
+		),
+	)
+	defer span.End()
 	hosts := 0
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.hosts", hosts))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	_, err = d.Store.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		hosts = 0

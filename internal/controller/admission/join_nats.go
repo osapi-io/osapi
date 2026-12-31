@@ -31,6 +31,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -141,9 +142,10 @@ func (w *Watcher) respondJoin(
 	start := nowFn()
 	// The receive span of nats-client is its parent, when the connection
 	// traces; else it is the root of the join's trace.
-	ctx, span := opspan.Root(ctx, tracerName, "join.receive")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "join.receive")
+	defer span.End()
 	var err error
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { _ = opspan.Status(span, err) }()
 	req, reply := w.joinReply(ctx, msg.Data, agent)
 	data, _ := json.Marshal(reply)
 	if err = w.nc.Respond(ctx, msg, data); err != nil {

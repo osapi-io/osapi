@@ -556,18 +556,29 @@ The [constitution] has the rule.
   `internal/controller` fails a write route with no entry, and the
   `TestAuditsTested` of `internal/cli/commands/all` and
   `internal/reconcilers/all` fail a declared action that no test expects.
-- **Spans.** Start a span with
-  `opspan.Start(ctx, tracerName, "<area>.<verb>", ...)` for each operation that
-  reads or writes NATS, a vault, or a file, or runs a command. `opspan.Start`
-  starts no span when the ctx has no span. Thus work that no request or job
-  started, such as a timer's pass or a NATS callout, starts its span with
-  `opspan.Root`. End each span with `opspan.End(span, err)` on each path, with
-  the error, so an error marks it failed. A `defer` with a named error result
-  does this. Name attributes `osapi.<thing>`, such as `osapi.agent.machine_id`.
+
+- **Spans.** Start a span for each operation that reads or writes NATS, a vault,
+  or a file, or runs a command. The function that starts the span ends it, and
+  spancheck fails a span that it does not end:
+
+  ```go
+  ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "<area>.<verb>",
+  	trace.WithAttributes(attribute.String("osapi.job.id", id)))
+  defer span.End()
+  ```
+
+  The tracer of `opspan.Tracer` starts no span when the ctx has no span. Thus
+  work that no request or job started, such as a timer's pass or a NATS callout,
+  starts its span from `otel.Tracer(tracerName)`. Mark the span failed with
+  `opspan.Status(span, err)` on each path that returns an error. A `defer` with
+  a named error result does this. Name attributes `osapi.<thing>`, such as
+  `osapi.agent.machine_id`.
+
 - **No secret.** A span or an audit entry never holds the value of a secret, a
   token or a key: name it by its ID.
   `internal/audit/stream_store_public_test.go` and the redaction guard show how
   a test checks it.
+
 - **Test them.** A test of the change asserts its span, and its audit entry.
 
 ### Lifecycle

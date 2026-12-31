@@ -32,6 +32,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -254,12 +255,15 @@ func (s *StreamStore) Get(
 	ctx context.Context,
 	id string,
 ) (*Entry, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "audit.get",
-		attribute.String("osapi.audit.id", id),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "audit.get",
+		trace.WithAttributes(
+			attribute.String("osapi.audit.id", id),
+		),
 	)
+	defer span.End()
 	entry, err := s.get(ctx, id)
 
-	return entry, opspan.End(span, err)
+	return entry, opspan.Status(span, err)
 }
 
 // Scan gives each audit entry to fn, newest first, until fn returns false,
@@ -269,11 +273,12 @@ func (s *StreamStore) Scan(
 	before uint64,
 	fn func(Entry) bool,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "audit.scan")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "audit.scan")
+	defer span.End()
 	given, err := s.scan(ctx, before, fn)
 	span.SetAttributes(attribute.Int("osapi.audit.count", given))
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // tracerName names the spans of the audit store in a trace.

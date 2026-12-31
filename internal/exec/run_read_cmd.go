@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+	"go.opentelemetry.io/otel"
 )
 
 // RunReadCmd runs name with args to read the host, as gohai runs a command:
@@ -39,7 +40,7 @@ func (e *Exec) RunReadCmd(
 	name string,
 	args []string,
 ) ([]byte, error) {
-	ctx, span := startSpan(ctx, name, args)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "exec "+name, spanAttrs(name))
 	defer span.End()
 
 	out, err := source.Commands().Execute(ctx, name, args...)
