@@ -594,8 +594,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					Groups:          []string{"backup"},
 					PrivilegedSteps: []string{"snapshot"},
 					RootEquivalent:  []string{"mount", "snapshot"},
+					// Each call and each step has a domain and a profile.
 					Confined: []string{
 						"fsfreeze: osapi_call_acme_backup_fsfreeze_t, osapi-call-acme.backup-fsfreeze",
+						"mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount",
+						"snapshot: osapi_step_acme_backup_snapshot_t, osapi-step-acme.backup-snapshot",
 					},
 					Routes: []string{
 						"GET /api/node/{hostname}/acme.backup",
@@ -632,6 +635,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					Groups:          []string{"vault"},
 					PrivilegedSteps: []string{"acme.vault/status", "acme.vault/write"},
 					RootEquivalent:  []string{"acme.vault/write", "vaultctl"},
+					Confined: []string{
+						"acme.vault/status: osapi_step_acme_vault_status_t, osapi-step-acme.vault-status",
+						"acme.vault/write: osapi_step_acme_vault_write_t, osapi-step-acme.vault-write",
+						"vaultctl: osapi_call_acme_seal_vaultctl_t, osapi-call-acme.seal-vaultctl",
+					},
 				}, out.Powers)
 			},
 		},

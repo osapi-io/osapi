@@ -86,7 +86,7 @@ func EtcBinds(
 	}
 	writes := make([]string, 0, len(c.WritePaths))
 	for _, p := range c.WritePaths {
-		writes = append(writes, writeDir(p))
+		writes = append(writes, WriteDir(p))
 	}
 
 	return underEtc(reads), underEtc(writes), false
@@ -134,7 +134,7 @@ func opensEtc(
 		}
 	}
 	for _, d := range c.WritePaths {
-		if w := writeDir(d); w == "/etc" || w == "/" {
+		if w := WriteDir(d); w == "/etc" || w == "/" {
 			return true
 		}
 	}
@@ -148,7 +148,7 @@ func bindPath(
 	p string,
 ) string {
 	if strings.ContainsAny(p, `*?[\`) {
-		return writeDir(p)
+		return WriteDir(p)
 	}
 
 	return p

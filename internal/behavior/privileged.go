@@ -70,6 +70,10 @@ type PrivilegedStep struct {
 	NoWrites bool
 	// RunsPrograms are the programs that the step runs, as root.
 	RunsPrograms []string
+	// BusNames are the services of the system bus of D-Bus that the code of
+	// the step calls, set with Bus. The domain and the profile of its unit
+	// let it call only these and the services of the programs that it runs.
+	BusNames []string
 	// Caps are the capabilities that the step needs as root, such as
 	// CAP_KILL.
 	Caps []string
@@ -215,6 +219,17 @@ func (s *PrivilegedStep) Runs(
 	programs ...string,
 ) *PrivilegedStep {
 	s.RunsPrograms = append(s.RunsPrograms, programs...)
+
+	return s
+}
+
+// Bus declares the services of the system bus of D-Bus that the code of the
+// step calls, such as org.freedesktop.NetworkManager. A program that the
+// step runs brings the services that it calls.
+func (s *PrivilegedStep) Bus(
+	names ...string,
+) *PrivilegedStep {
+	s.BusNames = append(s.BusNames, names...)
 
 	return s
 }

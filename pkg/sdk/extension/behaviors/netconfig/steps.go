@@ -101,6 +101,7 @@ func checkpointStep() behavior.Option {
 	return behavior.Privileged(rescue.CheckpointStep, destroyCheckpoint).
 		Describe("Destroy the checkpoint of NetworkManager of a confirmed change").
 		Arg("job", jobPattern).
+		Bus("org.freedesktop.NetworkManager").
 		WritesNothing()
 }
 

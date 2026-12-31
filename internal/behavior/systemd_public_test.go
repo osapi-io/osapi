@@ -299,9 +299,18 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			},
 		},
 		{
-			name:          "when the call is RootEquivalent, its unit has no domain and no profile",
+			name: "when the call is RootEquivalent, its unit runs in its domain and profile",
+			call: behavior.Root("useradd", "x").RootEquivalent().Writes("/etc/passwd"),
+			want: []string{
+				"SELinuxContext=system_u:system_r:osapi_call_probe_useradd_t:s0",
+				"AppArmorProfile=-osapi-call-probe-useradd",
+			},
+		},
+		{
+			name:          "when the program has its own SELinux domain, its unit runs it there",
 			call:          behavior.Root("docker", "ps").RootEquivalent().WritesNothing(),
-			wantPrefixNot: []string{"SELinuxContext=", "AppArmorProfile="},
+			want:          []string{"AppArmorProfile=-osapi-call-probe-docker"},
+			wantPrefixNot: []string{"SELinuxContext="},
 		},
 		{
 			name:    "when the call runs as root",
@@ -343,6 +352,35 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			}
 			for _, prefix := range tc.wantPrefixNot {
 				s.Empty(lineWith(got, prefix))
+			}
+		})
+	}
+}
+
+func (s *SystemdPublicTestSuite) TestStepUnit() {
+	tests := []struct {
+		name string
+		step *behavior.PrivilegedStep
+		want []string
+	}{
+		{
+			name: "when a step runs, its unit has its sandbox in its domain and its profile",
+			step: behavior.Privileged("set", signal).Writes("/etc/probe/*").Needs("CAP_CHOWN"),
+			want: []string{
+				"ReadWritePaths=-/etc/probe",
+				"CapabilityBoundingSet=CAP_CHOWN",
+				"SELinuxContext=system_u:system_r:osapi_step_probe_set_t:s0",
+				"AppArmorProfile=-osapi-step-probe-set",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := rootBehavior(tc.step)
+			got := b.StepUnit(b.PrivilegedStep("set"))
+			for _, w := range tc.want {
+				s.Contains(got, w)
 			}
 		})
 	}

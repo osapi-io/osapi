@@ -56,16 +56,17 @@ func (c *Client) startSpan(
 			calls := r.GrantedCalls(c.Platform)
 			if *req.Call >= 0 && *req.Call < len(calls) {
 				g := calls[*req.Call]
-				attrs = append(attrs, attribute.String("process.executable.name", g.Call.Program))
-				if g.From.Confines(g.Call) {
-					attrs = append(attrs, attribute.String("osapi.privileged.domain",
+				attrs = append(attrs,
+					attribute.String("process.executable.name", g.Call.Program),
+					attribute.String("osapi.privileged.domain",
 						behavior.ConfinementOf(g.Owner, g.Call.Program).Domain))
-				}
 			}
 		}
 	case req.Step != "":
 		name = "privileged.step"
-		attrs = append(attrs, attribute.String("osapi.privileged.step", req.Step))
+		attrs = append(attrs, attribute.String("osapi.privileged.step", req.Step),
+			attribute.String("osapi.privileged.domain",
+				behavior.StepConfinementOf(req.Owner, req.Step).Domain))
 	}
 
 	//nolint:spancheck // it returns the span, and its caller ends it

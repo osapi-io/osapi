@@ -598,6 +598,14 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
+	// The module of SELinux goes last: it has the trust domain that the
+	// uninstall of the agent runs in, and the kernel refuses each access of
+	// a process whose domain the policy no longer has.
+	if has(in.Components, Agent) {
+		if err := r.unselinux(ctx); err != nil {
+			return r.result, err
+		}
+	}
 
 	return r.result, nil
 }
@@ -633,13 +641,26 @@ func (l *linux) uninstallLater(
 		"--description=osapi uninstall of the agent after its job",
 		"--property=StandardInput=data",
 		"--property=StandardInputData=" + base64.StdEncoding.EncodeToString(data),
-		bin,
-	}, behavior.PrivilegedArgs(name, stepUninstall)...)); err != nil {
+	}, append(trustUnit(), append([]string{bin},
+		behavior.PrivilegedArgs(name, stepUninstall)...)...)...)); err != nil {
 		return r.result, fmt.Errorf("uninstall the agent later: %w", err)
 	}
 	r.step(service.Name, methodDelete, agentUnit, true)
 
 	return r.result, nil
+}
+
+// trustUnit are the options of systemd-run that run the unit of the
+// uninstall in the trust domain and its profile, as the root broker runs
+// the step uninstall.
+func trustUnit() []string {
+	props := internalbehavior.StepConfinementOf(name, stepUninstall).Unit()
+	out := make([]string, 0, len(props))
+	for _, p := range props {
+		out = append(out, "--property="+p)
+	}
+
+	return out
 }
 
 // lastComponents reports whether parts are the last components of the
@@ -695,9 +716,6 @@ func (r *run) remove(
 			return err
 		}
 		if err := r.unping(ctx); err != nil {
-			return err
-		}
-		if err := r.unselinux(ctx); err != nil {
 			return err
 		}
 		if err := r.unapparmor(ctx); err != nil {

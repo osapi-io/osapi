@@ -5,7 +5,7 @@ osapi.
 
 It prints the module in CIL, as install writes it. semodule -i loads it with no
 compiler. With --kind apparmor, it prints the profile of the agent and the
-profile of each confined call, which apparmor_parser loads.
+profile of each call and step, which apparmor_parser loads.
 
 ```bash
 osapi agent policy get [flags]

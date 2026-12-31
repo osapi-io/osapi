@@ -83,6 +83,7 @@ func (s *PrivilegedPublicTestSuite) TestPrivileged() {
 				Refuses("/etc/shadow").
 				Writes("/etc/acme/*").
 				Runs("install").
+				Bus("org.freedesktop.NetworkManager").
 				Needs("CAP_CHOWN").
 				Relaxes(behavior.ProtectSystem).
 				RootEquivalent().
@@ -99,6 +100,7 @@ func (s *PrivilegedPublicTestSuite) TestPrivileged() {
 				s.Equal([]string{"/etc/shadow"}, st.Refused)
 				s.Equal([]string{"/etc/acme/*"}, st.WritePaths)
 				s.Equal([]string{"install"}, st.RunsPrograms)
+				s.Equal([]string{"org.freedesktop.NetworkManager"}, st.BusNames)
 				s.Equal([]string{"CAP_CHOWN"}, st.Caps)
 				s.Equal([]internalbehavior.Relax{internalbehavior.ProtectSystem}, st.Relaxed)
 				s.True(st.RootEq)

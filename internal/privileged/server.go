@@ -366,7 +366,7 @@ func (s *Server) step(
 			"take; declare each field with .Arg or .Data on its behavior.Privileged", "%v", err)
 	}
 	resp := s.run(ctx, b.Name, cmp.Or(g.Step.Runtime, s.Runtime),
-		g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...),
+		g.From.StepUnit(g.Step),
 		append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...),
 		string(req.Input))
 	// The exit code of a step is the kind of its error; the exit code of a

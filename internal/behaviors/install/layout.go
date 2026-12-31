@@ -85,8 +85,11 @@ const (
 	AgentUnit = "/etc/systemd/system/osapi-agent.service"
 )
 
-// AgentFiles are the files of the agent that its SELinux domain and its AppArmor
-// profile let it read and write.
+// AgentFiles are the files of the agent that its SELinux domain and its
+// AppArmor profile let it read and write, and the files of the trust of
+// osapi, which only the trust domain of the install writes: the keys of each
+// component, the store of NATS with the audit log, the config of the broker,
+// and the policy of osapi.
 var AgentFiles = securitypolicy.Agent{
 	Config:  AgentConfig,
 	State:   AgentDir,
@@ -95,6 +98,9 @@ var AgentFiles = securitypolicy.Agent{
 	Rescue:  rescue.RescueDir,
 	Check:   rescue.CheckDir,
 	Streams: privileged.Streams,
+	Keys:    AgentKeyDir,
+	Secrets: []string{ControllerKeyDir, NATSStoreDir, SignerDir},
+	Configs: []string{filepath.Dir(privileged.EnabledPath), PolicyFile, ProfileFile},
 }
 
 // Admin is the group of the admin, which reads the keys of each component.

@@ -70,6 +70,14 @@ func (s *ConfinePublicTestSuite) TestConfinementOf() {
 				Profile: "osapi-call-acme-a-b-c-",
 			},
 		},
+		{
+			name:    "when the program has its own SELinux domain, the call keeps it",
+			owner:   "package",
+			program: "dnf",
+			want: behavior.Confinement{
+				Domain: "rpm_t", Profile: "osapi-call-package-dnf", Own: true,
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -79,42 +87,78 @@ func (s *ConfinePublicTestSuite) TestConfinementOf() {
 	}
 }
 
-func (s *ConfinePublicTestSuite) TestConfines() {
+func (s *ConfinePublicTestSuite) TestStepConfinementOf() {
 	tests := []struct {
-		name string
-		b    *behavior.Behavior
-		want bool
+		name  string
+		owner string
+		step  string
+		want  behavior.Confinement
 	}{
 		{
-			name: "when the call is bounded by what it declares, the policy confines it",
-			b:    rootBehavior(behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
-			want: true,
+			name:  "when the names are words, the domain and the profile hold them",
+			owner: "install",
+			step:  "uninstall",
+			want: behavior.Confinement{
+				Domain:  "osapi_step_install_uninstall_t",
+				Profile: "osapi-step-install-uninstall",
+			},
 		},
 		{
-			name: "when the call is RootEquivalent, it gets no domain",
-			b:    rootBehavior(behavior.Root("docker", "ps").RootEquivalent().WritesNothing()),
-		},
-		{
-			name: "when the call writes each path, it gets no domain",
-			b:    rootBehavior(behavior.Root("tar", "x").Writes("*")),
-		},
-		{
-			name: "when the call relaxes ProtectSystem, it gets no domain",
-			b: rootBehavior(behavior.Root("dnf", "-y", "install", "x").RootEquivalent().
-				Relaxes(behavior.ProtectSystem)),
-		},
-		{
-			name: "when its behavior relaxes ProtectSystem, it gets no domain",
-			b: rootBehavior(behavior.Relaxes(behavior.ProtectSystem),
-				behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			name:  "when a name has a dot or a dash, the domain has _ in its place",
+			owner: "acme.Net",
+			step:  "checkpoint-destroy",
+			want: behavior.Confinement{
+				Domain:  "osapi_step_acme_net_checkpoint_destroy_t",
+				Profile: "osapi-step-acme.net-checkpoint-destroy",
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			calls := tc.b.EachRootCall()
-			s.Require().Len(calls, 1)
-			s.Equal(tc.want, tc.b.Confines(calls[0]))
+			s.Equal(tc.want, behavior.StepConfinementOf(tc.owner, tc.step))
+		})
+	}
+}
+
+func (s *ConfinePublicTestSuite) TestOwnDomain() {
+	tests := []struct {
+		name    string
+		program string
+		want    string
+	}{
+		{
+			name: "when the program has its own domain, it is the domain", program: "dnf",
+			want: "rpm_t",
+		},
+		{
+			name:    "when the program is a path, its name has the domain",
+			program: "/usr/bin/docker", want: "container_runtime_t",
+		},
+		{name: "when the program has no domain of its own, it is empty", program: "systemctl"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.OwnDomain(tc.program))
+		})
+	}
+}
+
+func (s *ConfinePublicTestSuite) TestOwnPrograms() {
+	tests := []struct {
+		name string
+		want []string
+	}{
+		{
+			name: "when it lists them, each program with a domain of its own is there, sorted",
+			want: []string{"chpasswd", "dnf", "docker", "passwd", "rpm", "zypper"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.OwnPrograms())
 		})
 	}
 }
@@ -132,6 +176,11 @@ func (s *ConfinePublicTestSuite) TestUnit() {
 				"SELinuxContext=system_u:system_r:osapi_call_ntp_systemctl_t:s0",
 				"AppArmorProfile=-osapi-call-ntp-systemctl",
 			},
+		},
+		{
+			name: "when the program has its own domain, the unit sets no SELinux context",
+			c:    behavior.ConfinementOf("package", "dnf"),
+			want: []string{"AppArmorProfile=-osapi-call-package-dnf"},
 		},
 	}
 

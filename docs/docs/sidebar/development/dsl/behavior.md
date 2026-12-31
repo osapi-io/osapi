@@ -404,7 +404,7 @@ chrony: a capability such as CAP_DAC_OVERRIDE opens each file of root.
 RootEquivalent for docker, a package manager, a user tool, or a service that a
 job names.
 
-### `.Arg(field, pattern), .Data(field, max), .Secret(), .Refuses(patterns...), .Writes(paths...), .WritesNothing(), .Runs(programs...), .Needs(caps...), .Relaxes(settings...), .MaxRuntime(d), .Read() and .RootEquivalent() on a step`
+### `.Arg(field, pattern), .Data(field, max), .Secret(), .Refuses(patterns...), .Writes(paths...), .WritesNothing(), .Runs(programs...), .Bus(names...), .Needs(caps...), .Relaxes(settings...), .MaxRuntime(d), .Read() and .RootEquivalent() on a step`
 
 Arg is the check of a field by its JSON name: its value as text, or each value
 of a \[]string field, matches the whole pattern. Data is a field of data, such
@@ -413,8 +413,10 @@ field out of the record. Refuses names path.Match patterns that no Arg may
 match. Writes names the paths that the step writes, as absolute path.Match
 patterns or "\*", and WritesNothing declares a step that writes no file; a step
 that is not a read step declares one of them or Relaxes(ProtectSystem). Runs
-names the programs that it runs as root, and Needs the capabilities that it
-needs, the only ones in the bounding set of its unit. Relaxes turns off settings
+names the programs that it runs as root, Bus the services of D-Bus that its code
+calls, and Needs the capabilities that it needs, the only ones in the bounding
+set of its unit. The domain and the profile of the unit of the step let it do
+only what it declares, unless it is RootEquivalent. Relaxes turns off settings
 of the sandbox of the unit of this step only, as the option Relaxes does for
 each unit of the behavior; ProtectSystem needs RootEquivalent. MaxRuntime is the
 longest that the step runs, agent.broker.runtime when it is not set. Read marks

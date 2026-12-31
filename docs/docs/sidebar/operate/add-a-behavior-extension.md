@@ -190,16 +190,16 @@ extension.
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code itself: the policy of the agent and the
 root broker hold the code to its declarations on each host. The policy makes the
-domain and the profile of each call that is not root-equivalent from the files
-that the call writes, its program and its capabilities, as for a built-in call
-([The policy of a call](secure/least-privilege.md#the-policy-of-a-call)). Thus
-`confined` names what holds each such call. A relaxed setting or a
-root-equivalent call or step lets the code do more than its files and programs,
-so read those rows first. A new version, or a new hash of the same version, is a
-new request. A module of a directory has no hash, and no approval covers it:
-install such a build with `--allow-unsigned`. `deny` takes a reason, and the
-fleet disables the extensions of a denied module at the version, as the kill
-switch does.
+domain and the profile of each call and each step from the files that it writes,
+the programs that it runs and its capabilities, as for a built-in call
+([The policy of a call and of a step](secure/least-privilege.md#the-policy-of-a-call-and-of-a-step)).
+Thus `confined` names what holds each one. A relaxed setting or a
+root-equivalent call or step gets a broad domain, which lets the code do more
+than its files and programs, so read those rows first. A new version, or a new
+hash of the same version, is a new request. A module of a directory has no hash,
+and no approval covers it: install such a build with `--allow-unsigned`. `deny`
+takes a reason, and the fleet disables the extensions of a denied module at the
+version, as the kill switch does.
 
 ## Check the build
 

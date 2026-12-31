@@ -13,7 +13,7 @@ export interface ExtensionPowers {
      */
   capabilities?: string[];
   /**
-     * Its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call writes, its program and its capabilities.
+     * Its root calls, by program, and its privileged steps, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call or the step writes, the programs that it runs and its capabilities. A program with an SELinux domain of its own, such as dnf, keeps it.
      * @maxItems 64
      * @items.maxLength 512
      */

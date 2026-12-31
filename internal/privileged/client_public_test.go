@@ -425,7 +425,8 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			out: privileged.Output{Stdout: `"on"`}, want: `"on"`,
 			wantAttrs: map[string]string{
 				"osapi.privileged.requester": "privtest", "osapi.privileged.owner": "privtest",
-				"osapi.privileged.step": "note",
+				"osapi.privileged.step":   "note",
+				"osapi.privileged.domain": "osapi_step_privtest_note_t",
 			},
 		},
 		{
@@ -548,13 +549,14 @@ func (s *ClientPublicTestSuite) TestDo() {
 			wantErr: "grants no call 9 of privcall",
 		},
 		{
-			name: "when the call is RootEquivalent, its span names no domain",
+			name: "when the program of the call has its own domain, its span names it",
 			req: privileged.Request{
 				Requester: "privcall", Owner: "privcall", Call: at(5), Args: []string{"ps"},
 			},
 			wantSpan: "privileged.call",
 			wantAttrs: map[string]string{
-				"process.executable.name": "docker", "osapi.privileged.domain": "",
+				"process.executable.name": "docker",
+				"osapi.privileged.domain": "container_runtime_t",
 			},
 			wantErr: "the behavior privcall is not enabled",
 		},

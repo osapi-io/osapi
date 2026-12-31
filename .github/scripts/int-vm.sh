@@ -163,11 +163,16 @@ EOF
 }
 
 # ours prints each denial of its input that names a type of the SELinux module
-# of osapi, such as osapi_agent_t or the domain of a call, osapi_call_*_t, or an
-# AppArmor profile of osapi, osapi-agent or the profile of a call,
-# osapi-call-*. Such a denial is an access that a declaration of osapi does not
-# have. A denial of a different program is not.
-ours() { grep -E ':osapi_[a-z0-9_]+_t:|="osapi-(agent|call-[a-z0-9._-]+)(//[^"]*)?"'; }
+# of osapi, such as osapi_agent_t or the domain of a call or a step,
+# osapi_call_*_t or osapi_step_*_t, or an AppArmor profile of osapi,
+# osapi-agent or the profile of a call or a step, osapi-call-* or
+# osapi-step-*. Such a denial is an access that a declaration of osapi does not
+# have. A denial of a different program is not, and neither is the denial of
+# a file named osapi-int-deny, which TestConfinedCalls makes on purpose.
+ours() {
+    grep -v 'osapi-int-deny' |
+        grep -E ':osapi_[a-z0-9_]+_t:|="osapi-(agent|(call|step)-[a-z0-9._-]+)(//[^"]*)?"'
+}
 
 security() {
     # With no --input-logs, ausearch reads its standard input here, not the
@@ -211,6 +216,9 @@ y audit: type=1400 apparmor="DENIED" operation="signal" class="signal" profile="
 y audit: type=1400 apparmor="DENIED" operation="signal" class="signal" profile="docker-default" comm="sh" requested_mask="send" denied_mask="send" signal=term peer="osapi-agent"
 y type=AVC avc:  denied  { write } for  comm=systemctl name=private dev="tmpfs" scontext=system_u:system_r:osapi_call_ntp_systemctl_t:s0 tcontext=system_u:object_r:init_var_run_t:s0 tclass=sock_file permissive=0
 y audit: type=1400 apparmor="DENIED" operation="mknod" class="file" profile="osapi-call-netconfig-netplan" name="/run/netplan/a.yaml" comm="netplan" requested_mask="c" denied_mask="c" fsuid=0 ouid=0
+y audit: type=1400 apparmor="DENIED" operation="open" class="file" profile="osapi-step-file-write" name="/var/lib/osapi/agent/pki/agent.key" comm="osapi" requested_mask="wc" denied_mask="wc" fsuid=0 ouid=0
+n audit: type=1400 apparmor="DENIED" operation="mknod" class="file" profile="osapi-step-command-run" name="/var/lib/osapi/agent/pki/osapi-int-deny" comm="sh" requested_mask="c" denied_mask="c" fsuid=0 ouid=0
+n audit: type=1400 apparmor="DENIED" operation="open" class="file" profile="osapi-stepx" name="/etc/shadow" comm="x" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
 n type=AVC avc:  denied  { rmdir } for  comm=(sd-rmrf) name=zypp.tmp dev="vda3" scontext=system_u:system_r:init_t:s0 tcontext=system_u:object_r:rpm_var_cache_t:s0 tclass=dir permissive=0
 n type=AVC avc:  denied  { read } for  comm=cat name=osapi_agent.yaml scontext=unconfined_u:unconfined_r:unconfined_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0
 n type=AVC avc:  denied  { read } for  comm=cat scontext=system_u:system_r:osapi_agent_tool_tx:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0

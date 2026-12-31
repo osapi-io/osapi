@@ -21,6 +21,8 @@
 package behavior
 
 import (
+	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -28,17 +30,22 @@ import (
 )
 
 // Confinement is the SELinux domain and the AppArmor profile of the
-// transient unit of a declared call. internal/securitypolicy writes them
-// from what the calls of the behavior that run the program declare: the
-// files that they write, the program and its capabilities. The calls of a
-// behavior that run one program share them.
+// transient unit of a declared call or of a privileged step.
+// internal/securitypolicy writes them from what the call or the step
+// declares: the files that it writes, the programs that it runs and its
+// capabilities. The calls of a behavior that run one program share them.
 type Confinement struct {
 	// Domain is the SELinux type of the unit, such as
-	// osapi_call_ntp_systemctl_t.
+	// osapi_call_ntp_systemctl_t, or the domain of a program that has its
+	// own, such as rpm_t for dnf.
 	Domain string
 	// Profile is the AppArmor profile of the unit, such as
 	// osapi-call-ntp-systemctl.
 	Profile string
+	// Own marks the domain of a program that has its own, OwnDomain: the
+	// unit sets no SELinux context, and systemd runs the program through
+	// the transition of the policy of the host.
+	Own bool
 }
 
 // The characters that a name of a domain and of a profile cannot hold.
@@ -47,12 +54,45 @@ var (
 	profileChars = pattern.New(`[^a-z0-9._-]`)
 )
 
-// ConfinementOf is the confinement of a call of the behavior owner that runs
-// program: osapi_call_<owner>_<program>_t and osapi-call-<owner>-<program>.
-// Each character of a domain that is not a lowercase letter or a digit is _.
-func ConfinementOf(
-	owner string,
+// ownDomains are the SELinux domains of the programs that have their own:
+// the policy of the host changes the domain to it when the program runs.
+// The deny list of osapi does not apply in such a domain.
+var ownDomains = map[string]string{
+	"chpasswd": passwdDomain,
+	"dnf":      rpmDomain,
+	docker:     "container_runtime_t",
+	"passwd":   passwdDomain,
+	"rpm":      rpmDomain,
+	"zypper":   rpmDomain,
+}
+
+// The domains and the program of ownDomains that more than one entry has.
+const (
+	passwdDomain = "passwd_t"
+	rpmDomain    = "rpm_t"
+	docker       = "docker"
+)
+
+// OwnDomain is the SELinux domain that program, by its name or its path,
+// has of its own, or "".
+func OwnDomain(
 	program string,
+) string {
+	return ownDomains[path.Base(program)]
+}
+
+// OwnPrograms are the programs that have their own SELinux domain, sorted.
+func OwnPrograms() []string {
+	return slices.Sorted(maps.Keys(ownDomains))
+}
+
+// confinement is the confinement osapi_<kind>_<owner>_<name>_t and
+// osapi-<kind>-<owner>-<name>. Each character of a domain that is not a
+// lowercase letter or a digit is _.
+func confinement(
+	kind string,
+	owner string,
+	name string,
 ) Confinement {
 	domain := func(s string) string { return domainChars.ReplaceAllString(strings.ToLower(s), "_") }
 	profile := func(s string) string {
@@ -60,32 +100,49 @@ func ConfinementOf(
 	}
 
 	return Confinement{
-		Domain:  "osapi_call_" + domain(owner) + "_" + domain(program) + "_t",
-		Profile: "osapi-call-" + profile(owner) + "-" + profile(program),
+		Domain:  "osapi_" + kind + "_" + domain(owner) + "_" + domain(name) + "_t",
+		Profile: "osapi-" + kind + "-" + profile(owner) + "-" + profile(name),
 	}
 }
 
-// Confines reports whether the policy confines the unit of the call c of b
-// in a domain and a profile of its own. A call that is RootEquivalent, or
-// that writes each file with Writes("*") or Relaxes(ProtectSystem), gets
-// none: it can do what root does by design, so a domain gives it no new
-// limit. install and package are such.
-func (b *Behavior) Confines(
-	c *RootCall,
-) bool {
-	return !c.RootEq && !slices.Contains(c.WritePaths, "*") &&
-		!slices.Contains(slices.Concat(b.Relaxed, c.Relaxed), ProtectSystem)
+// ConfinementOf is the confinement of a call of the behavior owner that runs
+// program: osapi_call_<owner>_<program>_t and osapi-call-<owner>-<program>.
+// A program that has its own SELinux domain, OwnDomain, keeps it.
+func ConfinementOf(
+	owner string,
+	program string,
+) Confinement {
+	c := confinement("call", owner, program)
+	if own := OwnDomain(program); own != "" {
+		c.Domain, c.Own = own, true
+	}
+
+	return c
+}
+
+// StepConfinementOf is the confinement of the privileged step of the
+// behavior owner: osapi_step_<owner>_<step>_t and
+// osapi-step-<owner>-<step>.
+func StepConfinementOf(
+	owner string,
+	step string,
+) Confinement {
+	return confinement("step", owner, step)
 }
 
 // Unit are the properties that run a unit in the confinement: its SELinux
 // context and its AppArmor profile. systemd takes the context of a
 // transient unit as a string, with no - to ignore a failure: a host with
 // no SELinux does not use it, and the install loads the domain on a host
-// with SELinux. The - of the profile lets the unit start on a host whose
-// AppArmor does not have it, as the unit of the agent does.
+// with SELinux. A domain of a program of its own has no context: systemd
+// runs the program, and the policy of the host changes its domain. The -
+// of the profile lets the unit start on a host whose AppArmor does not
+// have it, as the unit of the agent does.
 func (c Confinement) Unit() []string {
-	return []string{
-		"SELinuxContext=system_u:system_r:" + c.Domain + ":s0",
-		"AppArmorProfile=-" + c.Profile,
+	var lines []string
+	if !c.Own {
+		lines = append(lines, "SELinuxContext=system_u:system_r:"+c.Domain+":s0")
 	}
+
+	return append(lines, "AppArmorProfile=-"+c.Profile)
 }

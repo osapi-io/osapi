@@ -24,6 +24,7 @@ package integration_test
 
 import (
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 
@@ -34,12 +35,13 @@ import (
 )
 
 // TestConfinedCalls: the policy of the binary has a domain and a profile for
-// each declared call that it confines, and the install loads them: the
-// kernel has the profile of each such call on a host with AppArmor, and the
-// module that semodule loaded has its domain on a host with SELinux. The
-// module holds the calls of the SELinux families and the AppArmor file those
-// of Debian, on each host. The write examples of the behaviors run each
-// confined call in enforcing mode. The job of each VM fails on a denial of a
+// each declared call and each privileged step, and the install loads them:
+// the kernel has the profile of each one on a host with AppArmor, and the
+// module that semodule loaded has its domain on a host with SELinux. A call
+// of a program with an SELinux domain of its own, such as dnf, keeps it. The
+// module holds the units of the SELinux families and the AppArmor file those
+// of Debian, on each host. The write examples of the behaviors run each call
+// and step in enforcing mode. The job of each VM fails on a denial of a
 // domain or a profile of osapi (.github/scripts/int-vm.sh), and the report of
 // verify names the example that ran when the policy recorded one.
 func (s *BehaviorSmokeSuite) TestConfinedCalls() {
@@ -51,29 +53,38 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 	s.Require().NotEmpty(domains)
 	s.Require().NotEmpty(profiles)
 
-	s.Run("the policy of the binary has the domain and the profile of each confined call",
+	s.Run("the policy of the binary has the domain and the profile of each call and step",
 		func() {
 			module, stderr, code := runService("agent", "policy", "get", "--kind", "selinux")
 			s.Require().NoError(exitError(code, stderr))
 			profile, stderr, code := runService("agent", "policy", "get", "--kind", "apparmor")
 			s.Require().NoError(exitError(code, stderr))
 			for _, c := range domains {
-				s.Contains(module, "(type "+c.Domain+")")
+				if !c.Own {
+					s.Contains(module, "(type "+c.Domain+")")
+				}
 			}
 			for _, c := range profiles {
-				s.Contains(profile, "profile "+c.Profile+" flags=(attach_disconnected) {")
+				s.Contains(profile, "profile "+c.Profile+" flags=(")
 			}
+			// The trust domain of install is the one profile that is
+			// unconfined.
+			trust := behavior.StepConfinementOf("install", "install")
+			s.Contains(profile, "profile "+trust.Profile+" flags=(unconfined) {")
+			s.Contains(module, "(typeattributeset unconfined_domain_type ("+trust.Domain+"))")
 		})
-	s.Run("the kernel enforces the profile of each confined call", func() {
+	s.Run("the kernel enforces the profile of each call and step", func() {
 		loaded, err := os.ReadFile("/sys/kernel/security/apparmor/profiles")
 		if err != nil {
 			s.T().Skip("the host has no AppArmor")
 		}
+		lines := strings.Split(string(loaded), "\n")
 		for _, c := range profiles {
-			s.Contains(strings.Split(string(loaded), "\n"), c.Profile+" (enforce)")
+			s.True(slices.Contains(lines, c.Profile+" (enforce)") ||
+				slices.Contains(lines, c.Profile+" (unconfined)"), c.Profile)
 		}
 	})
-	s.Run("the module that semodule loaded has the domain of each confined call", func() {
+	s.Run("the module that semodule loaded has the domain of each call and step", func() {
 		if _, err := os.Stat("/sys/fs/selinux/enforce"); err != nil {
 			s.T().Skip("the host has no SELinux")
 		}
@@ -81,24 +92,52 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		module, err := os.ReadFile(install.PolicyFile)
 		s.Require().NoError(err)
 		for _, c := range domains {
-			s.Contains(string(module), "(type "+c.Domain+")")
+			if !c.Own {
+				s.Contains(string(module), "(type "+c.Domain+")")
+			}
 		}
+	})
+	s.Run("a broad domain does not write a file of the trust", func() {
+		// The name osapi-int-deny marks the denial that this test makes, which
+		// the job of the VM does not count (.github/scripts/int-vm.sh).
+		broad := behavior.StepConfinementOf("command", "run")
+		target := install.AgentKeyDir + "/osapi-int-deny"
+		args := []string{
+			"--wait", "--pipe", "--collect", "--quiet",
+			"--property=AppArmorProfile=" + broad.Profile,
+		}
+		if _, err := os.Stat("/sys/fs/selinux/enforce"); err == nil {
+			args = append(args, "--property=SELinuxContext=system_u:system_r:"+broad.Domain+":s0")
+		} else if _, err := os.Stat("/sys/kernel/security/apparmor/profiles"); err != nil {
+			s.T().Skip("the host has no SELinux and no AppArmor")
+		}
+		args = append(args, "/bin/sh", "-c", "echo x > "+target)
+		out, err := exec.Command("systemd-run", args...).CombinedOutput()
+		s.Error(err, string(out))
+		s.Contains(string(out), "Permission denied")
+		_, serr := os.Stat(target)
+		s.True(os.IsNotExist(serr), "the broad domain wrote %s", target)
 	})
 }
 
-// confinedOn are the confinements of the calls that the policy confines on
-// the platforms, each one time.
+// confinedOn are the confinements of the calls and the steps on the
+// platforms, each one time.
 func confinedOn(
 	platforms ...behavior.PlatformName,
 ) []behavior.Confinement {
 	var out []behavior.Confinement
+	add := func(c behavior.Confinement) {
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
 	for _, b := range behavior.All() {
 		for _, p := range platforms {
 			for _, c := range b.RootCallsOn(p) {
-				conf := behavior.ConfinementOf(b.Name, c.Program)
-				if b.Confines(c) && !slices.Contains(out, conf) {
-					out = append(out, conf)
-				}
+				add(behavior.ConfinementOf(b.Name, c.Program))
+			}
+			for _, st := range b.StepsOn(p) {
+				add(behavior.StepConfinementOf(b.Name, st.Name))
 			}
 		}
 	}

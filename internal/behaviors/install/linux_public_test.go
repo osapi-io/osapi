@@ -469,6 +469,10 @@ func (s *LinuxPublicTestSuite) provider(
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("semodule"+args[0], args[1])
 		})
+	exec.EXPECT().RunCmd(gomock.Any(), "restorecon", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("restorecon", strings.Join(args, " "))
+		})
 	exec.EXPECT().RunCmd(gomock.Any(), "apparmor_parser", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("apparmor_parser"+args[0], args[1])
@@ -2180,6 +2184,26 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "selinux", Method: "update", Item: "osapi", Changed: true,
 				})
+				// The install labels each file of the trust that the host has.
+				i := slices.IndexFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:-R -F ")
+				})
+				s.Require().GreaterOrEqual(i, 0)
+				s.Contains((*got)[i], install.PolicyFile)
+				s.Contains((*got)[i], install.NATSStoreDir)
+			},
+		},
+		{
+			name: "when restorecon does not label the files of the trust, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", selinux: "on",
+				fail: map[string]error{"restorecon": errBoom},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "restorecon "+install.NATSStoreDir)
+				s.ErrorContains(err, ": boom")
 			},
 		},
 		{
@@ -3597,6 +3621,9 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			"--description=osapi uninstall of the agent after its job " +
 			"--property=StandardInput=data --property=StandardInputData=" +
 			base64.StdEncoding.EncodeToString([]byte(stdin)) +
+			// The unit of the uninstall runs in the trust domain.
+			" --property=SELinuxContext=system_u:system_r:osapi_step_install_uninstall_t:s0" +
+			" --property=AppArmorProfile=-osapi-step-install-uninstall" +
 			" " + bin + " agent privileged run install uninstall"
 	}
 	// units are the units of each component, as a host with each of them

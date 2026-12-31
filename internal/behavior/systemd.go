@@ -163,9 +163,10 @@ func (b *Behavior) requiredClosure() map[string]*Behavior {
 	return required
 }
 
-// writeDir is the directory that the transient unit opens for pattern: the part of it
-// before the first glob character, to its last /. "*" is the root.
-func writeDir(
+// WriteDir is the directory that the transient unit opens for pattern: the
+// part of it before the first glob character, to its last /. "*" is the
+// root.
+func WriteDir(
 	pattern string,
 ) string {
 	if i := strings.IndexAny(pattern, `*?[\`); i >= 0 {
@@ -207,7 +208,7 @@ func (b *Behavior) Unit(
 	}
 	var dirs []string
 	for _, p := range writes {
-		if d := writeDir(p); !slices.Contains(dirs, d) {
+		if d := WriteDir(p); !slices.Contains(dirs, d) {
 			dirs = append(dirs, d)
 		}
 	}
@@ -265,8 +266,11 @@ func (b *Behavior) Unit(
 //
 // unmountable reports a path that systemd cannot hide on the host: SELinux
 // refuses a mount over a file of some types, and the unit would fail. The
-// unit leaves such a path open. Nil is no such path. A call that b Confines
-// runs in its SELinux domain and its AppArmor profile, ConfinementOf.
+// unit leaves such a path open. Nil is no such path. Each call runs in its
+// SELinux domain and its AppArmor profile, ConfinementOf. A call that is
+// RootEquivalent gets no allowlist of /etc and hides no path: no shape of
+// its arguments makes it safe, and its domain holds it from the files of
+// the trust of osapi.
 func (b *Behavior) CallUnit(
 	c *RootCall,
 	unmountable func(path string) bool,
@@ -275,26 +279,33 @@ func (b *Behavior) CallUnit(
 	if c.User != "" {
 		lines = append(lines, "User="+c.User)
 	}
-	if c.RootEq {
-		return lines
-	}
-	if _, _, open := EtcBinds(c); !open {
-		lines = append(lines, etcAllowlist(c)...)
-	}
-	var hidden []string
-	for _, p := range hiddenPaths {
-		if !declares(p, c.WritePaths, c.ReadPaths) && (unmountable == nil || !unmountable(p)) {
-			hidden = append(hidden, "-"+p)
+	if !c.RootEq {
+		if _, _, open := EtcBinds(c); !open {
+			lines = append(lines, etcAllowlist(c)...)
+		}
+		var hidden []string
+		for _, p := range hiddenPaths {
+			if !declares(p, c.WritePaths, c.ReadPaths) &&
+				(unmountable == nil || !unmountable(p)) {
+				hidden = append(hidden, "-"+p)
+			}
+		}
+		if len(hidden) > 0 {
+			lines = append(lines, "InaccessiblePaths="+strings.Join(hidden, " "))
 		}
 	}
-	if len(hidden) > 0 {
-		lines = append(lines, "InaccessiblePaths="+strings.Join(hidden, " "))
-	}
-	if b.Confines(c) {
-		lines = append(lines, ConfinementOf(b.Name, c.Program).Unit()...)
-	}
 
-	return lines
+	return append(lines, ConfinementOf(b.Name, c.Program).Unit()...)
+}
+
+// StepUnit are the properties of the transient unit of the step s of b: the
+// Unit of its writes, its capabilities and the settings that it relaxes, in
+// its SELinux domain and its AppArmor profile, StepConfinementOf.
+func (b *Behavior) StepUnit(
+	s *PrivilegedStep,
+) []string {
+	return append(b.Unit(s.WritePaths, s.Caps, s.Relaxed...),
+		StepConfinementOf(b.Name, s.Name).Unit()...)
 }
 
 // etcAllowlist are the properties that make /etc an empty read-only tmpfs

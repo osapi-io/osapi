@@ -663,6 +663,11 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "PrivilegedStep.Arg",
 		}, {
+			Decl: "func (*PrivilegedStep).Bus(names ...string) *PrivilegedStep",
+			Doc:  "Bus declares the services of the system bus of D-Bus that the code of the step calls, such as org.freedesktop.NetworkManager. A program that the step runs brings the services that it calls.",
+			Kind: "method",
+			Name: "PrivilegedStep.Bus",
+		}, {
 			Decl: "func (*PrivilegedStep).Data(name string, maxBytes int) *PrivilegedStep",
 			Doc:  "Data declares the input field name as data, such as the content of a file: it is never an argument of a program, so only its length is checked, at most maxBytes. The record of the step has its length and its SHA-256, not its value.",
 			Kind: "method",

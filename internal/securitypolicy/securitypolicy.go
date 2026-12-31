@@ -115,27 +115,11 @@ var etcLabels = map[string]label{
 	"/etc/udev":            {dir, []string{"etc_t", "udev_etc_t"}},
 }
 
-// transitions are the domains that a program enters when it runs, by the
-// name of the program. Under NoNewPrivileges SELinux refuses the change of
-// domain unless the policy allows it with nnp_transition.
-var transitions = map[string]string{
-	"chpasswd": "passwd_t",
-	"chronyc":  "chronyc_t",
-	"dnf":      "rpm_t",
-	"docker":   "container_runtime_t",
-	"passwd":   "passwd_t",
-	"rpm":      "rpm_t",
-	"zypper":   "rpm_t",
-}
-
-// The domains that run the programs of osapi as root: the root broker and
-// the unit of each of its steps run as a service, and a unit of a root call
-// runs in the domain of systemd. The agent has its own domain,
-// osapi_agent_t, with no transition, so a program that it runs stays in it.
-const (
-	brokerDomain = "unconfined_service_t"
-	unitDomain   = "init_t"
-)
+// unitDomain is the domain of systemd, which makes each unit of the root
+// broker and starts it. The root broker runs as a service, in
+// unconfined_service_t. The agent has its own domain, osapi_agent_t, with no
+// transition, so a program that it runs stays in it.
+const unitDomain = "init_t"
 
 // SELinux is the module of osapi for behaviors, the collectors of specs and
 // the files of agent, in CIL, which semodule -i
@@ -160,9 +144,16 @@ func SELinux(
 	for _, r := range rules {
 		b.WriteString(r)
 	}
-	b.WriteString("\n;; The programs that change domain under NoNewPrivileges.\n")
+	b.WriteString("\n;; The programs of a call that systemd runs in their own domain under\n")
+	b.WriteString(";; NoNewPrivileges.\n")
 	for _, r := range transitionRules(behaviors) {
 		b.WriteString(r)
+	}
+	b.WriteString("\n;; The files of the trust of osapi: only the trust domain writes them,\n")
+	b.WriteString(";; and only the agent, in its own keys. No domain of a unit reads a\n")
+	b.WriteString(";; secret, and no domain but the trust domain changes the policy.\n")
+	for _, l := range selinuxTrust(agent) {
+		b.WriteString(l + "\n")
 	}
 	domain, _, err := selinuxAgent(models(behaviors, specs, agent, selinuxFamilies))
 	if err != nil {
@@ -177,8 +168,9 @@ func SELinux(
 	if err != nil {
 		return "", err
 	}
-	b.WriteString("\n;; The domain of each unit of a declared call of the root broker: the\n")
-	b.WriteString(";; calls of one behavior that run one program share it.\n")
+	b.WriteString("\n;; The domain of each unit of a declared call and of a privileged step\n")
+	b.WriteString(";; of the root broker: the calls of one behavior that run one program\n")
+	b.WriteString(";; share it.\n")
 	for _, l := range units {
 		b.WriteString(l + "\n")
 	}
@@ -223,8 +215,9 @@ func AppArmor(
 		return "", err
 	}
 	if len(units) > 0 {
-		b.WriteString("\n# The profile of each unit of a declared call of the root broker: the\n")
-		b.WriteString("# calls of one behavior that run one program share it.\n")
+		b.WriteString("\n# The profile of each unit of a declared call and of a privileged step\n")
+		b.WriteString("# of the root broker: the calls of one behavior that run one program\n")
+		b.WriteString("# share it.\n")
 	}
 	for _, l := range units {
 		b.WriteString(strings.TrimRight(l, " ") + "\n")
@@ -310,37 +303,27 @@ func mountRules(
 	return rules, nil
 }
 
-// transitionRules are the nnp_transition rules of each program that
-// behaviors run as root, in a unit of a root call or in a step of the
-// broker, that changes domain, sorted.
+// transitionRules are the nnp_transition rules of each program of a call
+// of behaviors that has its own domain, sorted: systemd starts the unit of
+// such a call with no context, and the program changes to its domain. The
+// domain of a unit of a step that runs such a program has its own rule.
 func transitionRules(
 	behaviors []*behavior.Behavior,
 ) []string {
 	var rules []string
-	add := func(from string, programs []string) {
-		for _, p := range programs {
-			to, ok := transitions[path.Base(p)]
-			if !ok {
-				continue
-			}
-			r := fmt.Sprintf(
-				"(optional osapi_nnp_%s_%s (allow %s %s (process2 (nnp_transition nosuid_transition))))\n",
-				from,
-				to,
-				from,
-				to,
-			)
-			if !slices.Contains(rules, r) {
-				rules = append(rules, r)
-			}
-		}
-	}
 	for _, b := range behaviors {
 		for _, p := range selinuxPlatforms {
-			root, _ := b.Programs(p)
-			add(unitDomain, root)
-			for _, s := range b.StepsOn(p) {
-				add(brokerDomain, s.RunsPrograms)
+			for _, c := range b.RootCallsOn(p) {
+				to := behavior.OwnDomain(c.Program)
+				if to == "" {
+					continue
+				}
+				r := fmt.Sprintf("(optional osapi_nnp_%s_%s (allow %s %s "+
+					"(process2 (nnp_transition nosuid_transition))))\n",
+					unitDomain, to, unitDomain, to)
+				if !slices.Contains(rules, r) {
+					rules = append(rules, r)
+				}
 			}
 		}
 	}

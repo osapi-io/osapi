@@ -79,7 +79,8 @@ func signalStep() *behavior.PrivilegedStep {
 		Arg("hash", `[a-z]{0,8}`).Secret().
 		Data("body", 4).
 		Arg("Plain", `[a-z]{0,4}`).
-		Writes("/run/x").Runs("kill").Needs("CAP_KILL").RootEquivalent()
+		Writes("/run/x").Runs("kill").Bus("org.freedesktop.login1").Needs("CAP_KILL").
+		RootEquivalent()
 }
 
 func (s *PrivilegedPublicTestSuite) TestDeclare() {
@@ -104,6 +105,7 @@ func (s *PrivilegedPublicTestSuite) TestDeclare() {
 				s.Equal("Send a signal", step.Description)
 				s.Equal([]string{"/run/x"}, step.WritePaths)
 				s.Equal([]string{"kill"}, step.RunsPrograms)
+				s.Equal([]string{"org.freedesktop.login1"}, step.BusNames)
 				s.Equal([]string{"CAP_KILL"}, step.Caps)
 				s.True(step.RootEq)
 			},
