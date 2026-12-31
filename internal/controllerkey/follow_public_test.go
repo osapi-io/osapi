@@ -365,7 +365,7 @@ func (s *FollowPublicTestSuite) TestTrust() {
 				}
 				s.Require().NoError(err)
 			}
-			s.Empty(tc.wantErr, "a step must fail")
+			s.Empty(tc.wantErr)
 
 			var want []string
 			for _, key := range tc.want {
