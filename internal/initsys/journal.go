@@ -35,8 +35,10 @@ func JournalNamespace(
 	ctx context.Context,
 	src source.Sources,
 ) []string {
-	cg, err := cgroup.Key.Collect(ctx, src, nil)
-	if err != nil || cg == nil || cg.SystemdVersion < NamespaceSystemd {
+	// gohai keeps the version with the error of a later read, such as of
+	// pressure, so the version decides and the error does not.
+	cg, _ := cgroup.Key.Collect(ctx, src, nil)
+	if cg == nil || cg.SystemdVersion < NamespaceSystemd {
 		return nil
 	}
 

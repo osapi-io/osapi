@@ -46,16 +46,27 @@ func (s *JournalPublicTestSuite) TestJournalNamespace() {
 	tests := []struct {
 		name string
 		// cgroups is whether the host has cgroups, version what systemctl
-		// --version prints for gohai on it, and versionErr its error.
+		// --version prints for gohai on it, versionErr its error, and
+		// pressure what /proc/pressure/cpu has.
 		cgroups      bool
 		version      string
 		versionErr   error
+		pressure     string
 		validateFunc func([]string)
 	}{
 		{
 			name:    "when the systemd of the host is 245 or later, the read has the namespace of osapi",
 			cgroups: true,
 			version: "systemd 255 (255.4-1ubuntu8)\n+PAM +AUDIT\n",
+			validateFunc: func(got []string) {
+				s.Equal([]string{"--namespace=+osapi"}, got)
+			},
+		},
+		{
+			name:     "when a read after the version fails, the version keeps the namespace of osapi",
+			cgroups:  true,
+			version:  "systemd 255 (255.4-1ubuntu8)\n",
+			pressure: "some avg10=bad\n",
 			validateFunc: func(got []string) {
 				s.Equal([]string{"--namespace=+osapi"}, got)
 			},
@@ -93,6 +104,12 @@ func (s *JournalPublicTestSuite) TestJournalNamespace() {
 				s.Require().NoError(
 					fs.WriteFile("/sys/fs/cgroup/cgroup.controllers", []byte("cpu memory\n"), 0o644),
 				)
+				if tc.pressure != "" {
+					s.Require().NoError(fs.MkdirAll("/proc/pressure", 0o755))
+					s.Require().NoError(
+						fs.WriteFile("/proc/pressure/cpu", []byte(tc.pressure), 0o644),
+					)
+				}
 				exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", []string{"--version"}).
 					Return([]byte(tc.version), tc.versionErr)
 			}
