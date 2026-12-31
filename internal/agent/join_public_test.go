@@ -163,20 +163,13 @@ func (s *JoinPublicTestSuite) TestJoin() {
 		},
 	)
 
-	s.Run("when the join timeout does not parse, it asks over NATS", func() {
-		srv := s.controller(good, http.StatusOK)
-
-		a, _ := enrollWithJoin(s.joinString(srv, fingerprint(srv)), "soon")
-
-		s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey(), "not enrolled")
-		s.Equal(types.AgentPending, a.State())
-	})
-
 	for _, tc := range []struct {
 		name string
 		join func(*httptest.Server) string
 		key  string
 		code int
+		// timeout is the join timeout of the config, when the row sets one.
+		timeout string
 	}{
 		{
 			name: "when the certificate is not the one that the string pins, it does not send the token",
@@ -203,13 +196,23 @@ func (s *JoinPublicTestSuite) TestJoin() {
 			join: func(*httptest.Server) string { return "osapi://controller:8080?token=x" },
 			key:  good, code: http.StatusOK,
 		},
+		{
+			name: "when the join timeout does not parse, it asks over NATS",
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
+			key:  good, code: http.StatusOK, timeout: "soon",
+		},
 	} {
 		s.Run(tc.name, func() {
 			srv := s.controller(tc.key, tc.code)
+			var timeout []string
+			if tc.timeout != "" {
+				timeout = append(timeout, tc.timeout)
+			}
 
-			a, _ := enrollWithJoin(tc.join(srv))
+			a, _ := enrollWithJoin(tc.join(srv), timeout...)
 
-			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey(), "not enrolled")
+			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey())
+			s.Equal(types.AgentPending, a.State())
 		})
 	}
 }
