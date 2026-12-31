@@ -444,9 +444,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				s.appConfig.Agent.MaxJobs = tt.maxJobs
 			}
 			if tt.factsInterval != "" {
-				was := s.appConfig.Agent.Facts.Interval
 				s.appConfig.Agent.Facts.Interval = tt.factsInterval
-				defer func() { s.appConfig.Agent.Facts.Interval = was }()
 			}
 			a := s.buildAgent()
 			tt.setup(a)

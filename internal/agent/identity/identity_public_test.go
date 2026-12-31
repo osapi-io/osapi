@@ -42,6 +42,7 @@ type IdentityPublicTestSuite struct {
 
 func (suite *IdentityPublicTestSuite) TearDownSubTest() {
 	identity.ResetGetMachineIDFn()
+	identity.ResetGetAgentHostnameFn()
 	identity.ResetOSPlatform()
 }
 
@@ -118,7 +119,6 @@ func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 			}
 			if tc.hostnameFn != nil {
 				identity.SetGetAgentHostnameFn(tc.hostnameFn)
-				defer identity.ResetGetAgentHostnameFn()
 			}
 
 			tc.validateFunc(identity.GetIdentity(fs, tc.configHostname))

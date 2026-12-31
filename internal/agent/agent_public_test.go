@@ -232,7 +232,7 @@ func (s *AgentPublicTestSuite) SetupTest() {
 			Hostname: "test-agent",
 			MaxJobs:  5,
 			PKI:      config.AgentPKI{KeyDir: keyDir},
-			Facts:    config.AgentFacts{Interval: "60s"},
+			Facts:    config.AgentFacts{Interval: testFactsInterval},
 			Consumer: config.AgentConsumer{
 				AckWait:       "30s",
 				BackOff:       []string{"1s", "2s", "5s"},
@@ -272,7 +272,12 @@ func (s *AgentPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
+// testFactsInterval is the interval of the facts of the config of the tests,
+// which a row that changes it puts back.
+const testFactsInterval = "60s"
+
 func (s *AgentPublicTestSuite) TearDownSubTest() {
+	s.appConfig.Agent.Facts.Interval = testFactsInterval
 	agent.ResetLookPath()
 	agent.ResetJoinNATSFns()
 	agent.ResetRenewFns()

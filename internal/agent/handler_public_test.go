@@ -126,6 +126,9 @@ type HandlerPublicTestSuite struct {
 	// that signedJob signs with. A row that gives the agent its own puts
 	// it back.
 	trusted *pki.Manager
+	// appConfig is the config of the test agent, which a row that changes
+	// it puts back.
+	appConfig config.Config
 }
 
 func (s *HandlerPublicTestSuite) SetupTest() {
@@ -142,6 +145,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 		processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
 	})
 	s.trusted = agent.GetAgentPKIManager(s.testAgent)
+	s.appConfig = agent.GetAgentAppConfig(s.testAgent)
 
 	// Set up a real MeterProvider so the instrumentation nil-guards are exercised.
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -159,6 +163,7 @@ func (s *HandlerPublicTestSuite) TearDownSubTest() {
 	agent.ResetInProgressInterval()
 	agent.ResetAgentProcessorFn(s.testAgent)
 	agent.SetAgentPKIManager(s.testAgent, s.trusted)
+	agent.SetAgentAppConfig(s.testAgent, s.appConfig)
 }
 
 func (s *HandlerPublicTestSuite) TearDownTest() {
@@ -2322,12 +2327,9 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			agent.SetInProgressInterval(5 * time.Millisecond)
 			if tt.ackWait != "" {
 				agent.SetInProgressInterval(0)
-				defer agent.SetInProgressInterval(5 * time.Millisecond)
-				was := agent.GetAgentAppConfig(s.testAgent)
-				cfg := was
+				cfg := s.appConfig
 				cfg.Agent.Consumer.AckWait = tt.ackWait
 				agent.SetAgentAppConfig(s.testAgent, cfg)
-				defer agent.SetAgentAppConfig(s.testAgent, was)
 			}
 
 			// The bubble has its own clock: a wait moves it on at once,
