@@ -763,6 +763,7 @@ func (s *AuditMiddlewarePublicTestSuite) TestNewAuditWriter() {
 		s.Run(tt.name, func() {
 			store := mocks.NewMockStore(gomock.NewController(s.T()))
 			w, err := api.ExportNewAuditWriter(
+				context.Background(),
 				store, slog.Default(), time.Second, failingMeter{fail: tt.fail})
 
 			if tt.wantErr != "" {
@@ -842,7 +843,13 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 
 			reader := sdkmetric.NewManualReader()
 			meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("osapi")
-			w, err := api.ExportNewAuditWriter(store, slog.Default(), time.Second, meter)
+			w, err := api.ExportNewAuditWriter(
+				context.Background(),
+				store,
+				slog.Default(),
+				time.Second,
+				meter,
+			)
 			s.Require().NoError(err)
 			if tt.closed {
 				w.Close(context.Background())
@@ -981,7 +988,13 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 
 			logs := &lockedBuffer{}
 			logger := slog.New(slog.NewTextHandler(logs, nil))
-			w, err := api.ExportNewAuditWriter(store, logger, 20*time.Millisecond, nil)
+			w, err := api.ExportNewAuditWriter(
+				context.Background(),
+				store,
+				logger,
+				20*time.Millisecond,
+				nil,
+			)
 			s.Require().NoError(err)
 			defer w.Close(context.Background())
 			if tt.closed {
@@ -994,6 +1007,55 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 			}
 
 			tt.validateFunc(w, logs.String())
+		})
+	}
+}
+
+// TestAuditWriterContext: the writer keeps the values of the ctx of the
+// server and outlives its end, so an entry that the queue has when the
+// server stops is still written.
+func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterContext() {
+	type key struct{}
+	tests := []struct {
+		name         string
+		validateFunc func(err error, value any)
+	}{
+		{
+			name: "when the ctx of the server ends, the write still runs with its values",
+			validateFunc: func(err error, value any) {
+				s.NoError(err)
+				s.Equal("the server", value)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctrl := gomock.NewController(s.T())
+			store := mocks.NewMockStore(ctrl)
+			var writeErr error
+			var value any
+			wrote := make(chan struct{})
+			store.EXPECT().
+				Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, _ audit.Entry) error {
+					writeErr, value = ctx.Err(), ctx.Value(key{})
+					close(wrote)
+
+					return nil
+				})
+
+			ctx, cancel := context.WithCancel(
+				context.WithValue(context.Background(), key{}, "the server"),
+			)
+			w, err := api.ExportNewAuditWriter(ctx, store, slog.Default(), time.Second, nil)
+			s.Require().NoError(err)
+			cancel()
+			w.Enqueue(audit.Entry{ID: "after the end"})
+			w.Close(context.Background())
+			<-wrote
+
+			tt.validateFunc(writeErr, value)
 		})
 	}
 }
@@ -1065,7 +1127,13 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 
 			logs := &lockedBuffer{}
 			logger := slog.New(slog.NewTextHandler(logs, nil))
-			w, err := api.ExportNewAuditWriter(store, logger, time.Second, nil)
+			w, err := api.ExportNewAuditWriter(
+				context.Background(),
+				store,
+				logger,
+				time.Second,
+				nil,
+			)
 			s.Require().NoError(err)
 			if tt.kept {
 				w.Save(audit.Entry{ID: "kept"})

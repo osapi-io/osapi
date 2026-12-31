@@ -49,7 +49,7 @@ import (
 // shutdownGracePeriod bounds how long Stop waits for in-flight requests.
 const shutdownGracePeriod = 10 * time.Second
 
-// New initialize a new Server and configure an Echo server. ctx is the
+// New initializes a new Server and configure an Echo server. ctx is the
 // lifetime of the server: its audit writer keeps the values of ctx and drains
 // its queue after ctx ends.
 func New(

@@ -121,12 +121,13 @@ type AuditWriter struct{ w *auditWriter }
 // ExportNewAuditWriter starts an audit writer of store, whose writes wait
 // at most timeout.
 func ExportNewAuditWriter(
+	ctx context.Context,
 	store audit.Store,
 	logger *slog.Logger,
 	timeout time.Duration,
 	meter metric.Meter,
 ) (*AuditWriter, error) {
-	w, err := newAuditWriter(context.Background(), store, logger, timeout, meter)
+	w, err := newAuditWriter(ctx, store, logger, timeout, meter)
 	if err != nil {
 		return nil, err
 	}
