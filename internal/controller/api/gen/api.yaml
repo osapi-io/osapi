@@ -6312,7 +6312,7 @@ paths:
             path: /var/lib/osapi-directory-example
       x-osapi-method: get
     put:
-      description: 'Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused. A path of osapi, such as /etc/osapi, a directory of the system, such as /run, and a directory above a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there can stop osapi or the host. A directory below one, such as /etc/app, is valid.'
+      description: 'Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused. A path of osapi, such as /etc/osapi, a directory of the system, such as /run, and a directory above a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there can stop osapi or the host. A directory below one, such as /etc/app, is valid. A path outside the write allowlist, behaviors.directory.writes, is refused: by default /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www.'
       operationId: PutNodeDirectory
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7384,7 +7384,7 @@ paths:
       x-osapi-method: stop
   /api/node/{hostname}/file:
     delete:
-      description: 'Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi is refused, as update refuses it. The object stays in the object store.'
+      description: 'Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi, and a path outside the write allowlist, are refused, as update refuses them. The object stays in the object store.'
       operationId: DeleteNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7560,7 +7560,7 @@ paths:
             path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A path outside the write allowlist, behaviors.file.writes, is refused too: by default /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -19963,11 +19963,11 @@ components:
     DirectoryDeleteRequest:
       properties:
         path:
-          description: 'Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid. It is not one of these trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.'
+          description: 'Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid. It is not one of these trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd. It is in the write allowlist of directory, behaviors.directory.writes, or below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**, /var/www/**.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,clean_path,not_osapi_path,not_system_dir,not_system_tree
+            validate: required,clean_path,not_osapi_path,not_system_dir,not_system_tree,directory_writes
         recursive:
           description: Also remove what the directory holds; without it, only an empty directory is removed
           type: boolean
@@ -20078,11 +20078,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: 'Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid.'
+          description: 'Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid. It is in the write allowlist of directory, behaviors.directory.writes, or below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**, /var/www/**.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,clean_path,not_osapi_path,not_system_dir
+            validate: required,clean_path,not_osapi_path,not_system_dir,directory_writes
       required:
         - path
         - mode
@@ -20700,11 +20700,11 @@ components:
     FileDeleteRequest:
       properties:
         path:
-          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is in the write allowlist of file, behaviors.file.writes, or below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**, /var/www/**.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,clean_path,not_osapi_path
+            validate: required,clean_path,not_osapi_path,file_writes
       required:
         - path
       type: object
@@ -20819,11 +20819,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is in the write allowlist of file, behaviors.file.writes, or below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**, /var/www/**.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,clean_path,not_osapi_path
+            validate: required,clean_path,not_osapi_path,file_writes
         vars:
           additionalProperties:
             pattern: ^[^\r\n]*$

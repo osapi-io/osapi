@@ -101,7 +101,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			name:    "when the path is not one that file writes, the step refuses it",
 			writes:  []string{"/etc/osapi/*.conf"},
 			path:    "/etc/hosts",
-			wantErr: "/etc/hosts: not a path that file writes",
+			wantErr: "/etc/hosts: not in the write allowlist of file",
 		},
 		{
 			name:  "when a match is given, the result says whether the content has it",

@@ -473,6 +473,22 @@ func (s *GuardPublicTestSuite) TestWriteFile() {
 			perm: 0o644,
 		},
 		{
+			name: "when a tree declares a path below its directory",
+			env:  env{writes: []string{"/etc/**"}},
+			path: "/etc/app/dir/deep.conf",
+			perm: 0o644,
+			validateFunc: func(base avfs.VFS, at func(string) string) {
+				s.Equal("data", s.content(base, at("/etc/app/dir/deep.conf")))
+			},
+		},
+		{
+			name:    "when a tree does not hold the path",
+			env:     env{writes: []string{"/srv/**"}},
+			path:    "/etc/app/a.conf",
+			perm:    0o644,
+			wantErr: privileged.ErrNotDeclared,
+		},
+		{
 			name:    "when the open of / fails",
 			env:     env{on: onHost, sys: sysErrs{root: errBoom}},
 			path:    "/etc/app/a.conf",

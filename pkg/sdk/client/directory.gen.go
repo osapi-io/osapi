@@ -78,7 +78,10 @@ type DirectoryUpdateInput struct {
 	// /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with
 	// osapi-. It is not a directory of the system, such as /etc or /run, or one
 	// above a path of osapi, such as /usr/local/bin. A directory below one, such
-	// as /etc/app, is valid.
+	// as /etc/app, is valid. It is in the write allowlist of directory,
+	// behaviors.directory.writes, or below a path of it: by default /etc/**,
+	// /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**,
+	// /var/www/**.
 	Path string `json:"path"`
 }
 
@@ -94,7 +97,9 @@ type DirectoryUpdateInput struct {
 // link, are refused. A path of osapi, such as /etc/osapi, a directory of the
 // system, such as /run, and a directory above a path of osapi, such as
 // /usr/local/bin, are refused too: a new mode or owner there can stop osapi or
-// the host. A directory below one, such as /etc/app, is valid.
+// the host. A directory below one, such as /etc/app, is valid. A path outside
+// the write allowlist, behaviors.directory.writes, is refused: by default
+// /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www.
 //
 // It sends PUT /api/node/{hostname}/directory, and needs the permission
 // directory:write.
@@ -132,7 +137,10 @@ type DirectoryDeleteInput struct {
 	// such as /etc/app, is valid. It is not one of these trees of the system, or
 	// below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys,
 	// /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt,
-	// /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.
+	// /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd. It is in the write allowlist
+	// of directory, behaviors.directory.writes, or below a path of it: by default
+	// /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**,
+	// /var/lib/**, /var/www/**.
 	Path string `json:"path"`
 
 	// Also remove what the directory holds; without it, only an empty directory is

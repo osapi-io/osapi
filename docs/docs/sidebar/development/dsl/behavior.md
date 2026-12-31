@@ -344,6 +344,15 @@ its schema in the spec, such as rule.Pattern(re).
 
 Use: When no standard validate tag checks a value.
 
+### `RequestValidator("tag", check, schema, message)`
+
+Declares a validate tag as Validator does, which holds only a request: a call of
+the method in the same process, through behavior.Call, passes, as the install
+writes the paths of osapi through file and directory.
+
+Use: When a rule holds what a request may change, such as the write allowlist of
+file.
+
 ## Methods
 
 ### `Read("name", fn)`
@@ -411,17 +420,18 @@ of a \[]string field, matches the whole pattern. Data is a field of data, such
 as the content of a file, with only a length. Secret keeps the value of the last
 field out of the record. Refuses names path.Match patterns that no Arg may
 match. Writes names the paths that the step writes, as absolute path.Match
-patterns or "\*", and WritesNothing declares a step that writes no file; a step
-that is not a read step declares one of them or Relaxes(ProtectSystem). Runs
-names the programs that it runs as root, Bus the services of D-Bus that its code
-calls, and Needs the capabilities that it needs, the only ones in the bounding
-set of its unit. The domain and the profile of the unit of the step let it do
-only what it declares, unless it is RootEquivalent. Relaxes turns off settings
-of the sandbox of the unit of this step only, as the option Relaxes does for
-each unit of the behavior; ProtectSystem needs RootEquivalent. MaxRuntime is the
-longest that the step runs, agent.broker.runtime when it is not set. Read marks
-a read step, which writes nothing and returns no secret, and which a read method
-may run. RootEquivalent marks a step that no check makes safe.
+patterns, a pattern that ends in /\*\* for a directory and each path below it,
+or "\*", and WritesNothing declares a step that writes no file; a step that is
+not a read step declares one of them or Relaxes(ProtectSystem). Runs names the
+programs that it runs as root, Bus the services of D-Bus that its code calls,
+and Needs the capabilities that it needs, the only ones in the bounding set of
+its unit. The domain and the profile of the unit of the step let it do only what
+it declares, unless it is RootEquivalent. Relaxes turns off settings of the
+sandbox of the unit of this step only, as the option Relaxes does for each unit
+of the behavior; ProtectSystem needs RootEquivalent. MaxRuntime is the longest
+that the step runs, agent.broker.runtime when it is not set. Read marks a read
+step, which writes nothing and returns no secret, and which a read method may
+run. RootEquivalent marks a step that no check makes safe.
 
 Use: On each step: an Arg or a Data for each field, and Writes for each path
 that it writes, or WritesNothing.

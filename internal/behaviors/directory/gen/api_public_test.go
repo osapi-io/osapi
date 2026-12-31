@@ -671,7 +671,17 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/directory",
-				Body:   `{"path":"/run","mode":"0700"}`,
+				Body:   `{"path":"/srv","mode":"0700"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a path outside the write allowlist, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/directory",
+				Body:   `{"path":"/mnt/example","mode":"0755"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1095,6 +1105,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/directory",
 				Body:   `{"path":"/etc/osapi"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a path outside the write allowlist, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/directory",
+				Body:   `{"path":"/mnt/example"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

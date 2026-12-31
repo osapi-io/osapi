@@ -435,3 +435,7 @@ behavior.PrivilegedStep.BusNames []string	identity	a well-known name of a servic
 behavior.StepConfinementOf(owner string)	identity	a name that the registry, the route or the command path holds
 behavior.StepConfinementOf(step string)	identity	a name that the registry, the route or the command path holds
 behavior.WriteDir(pattern string)	path pattern	a path or a path.Match pattern
+behavior.MatchWrite(p string)	path pattern	a path or a path.Match pattern
+behavior.MatchWrite(pattern string)	path pattern	a path or a path.Match pattern
+behavior.RequestValidator(message string)	free text	prose for a page or a message
+behavior.RequestValidator(tag string)	checked	a validate tag that package rule declares and checks

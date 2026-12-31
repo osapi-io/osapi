@@ -4,8 +4,9 @@ Remove a file that osapi deployed.
 
 Removes the file and keeps its record, marked undeployed, so status reports
 missing. A path that osapi did not deploy, or deleted already, does not change
-and reports changed: false. A path of osapi is refused, as update refuses it.
-The object stays in the object store.
+and reports changed: false. A path of osapi, and a path outside the write
+allowlist, are refused, as update refuses them. The object stays in the object
+store.
 
 ```bash
 osapi client node file delete [flags]
@@ -115,10 +116,11 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call            | Flags                          | Fails with     |
-| --------------- | ------------------------------ | -------------- |
-| A relative path | `--path etc/x`                 | clean_path     |
-| A path of osapi | `--path /etc/osapi/osapi.yaml` | not_osapi_path |
+| Call                               | Flags                          | Fails with     |
+| ---------------------------------- | ------------------------------ | -------------- |
+| A relative path                    | `--path etc/x`                 | clean_path     |
+| A path of osapi                    | `--path /etc/osapi/osapi.yaml` | not_osapi_path |
+| A path outside the write allowlist | `--path /usr/bin/example`      | file_writes    |
 
 ## Permission
 

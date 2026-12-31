@@ -465,6 +465,24 @@ denies the files of the trust and `/sys/kernel/security`, where a program loads
 a profile of AppArmor. The sandbox of the unit and the checks of the broker
 still limit a broad unit.
 
+`file` and `directory` write only the paths of their write allowlist,
+`behaviors.file.writes` and `behaviors.directory.writes`. The default of each is
+the flag `--file-writes` or `--directory-writes`:
+
+```text
+/etc/** /opt/** /srv/** /usr/local/etc/** /usr/local/share/** /var/lib/** /var/www/**
+```
+
+A pattern that ends in `/**` is a directory and each path below it. The steps of
+the two behaviors declare the default as their writes. Thus the guard of each
+step, the `ReadWritePaths=` of its unit and its AppArmor profile hold it. On
+SELinux, a type is the unit of a write, so the broad domain of a step writes
+each type but the types of the trust. The agent and the controller refuse a
+request with a path outside the list of the config, with the rule `file_writes`
+or `directory_writes`. A config can make the list shorter, not longer. The
+install writes the paths of osapi through the same behaviors in its own process,
+so the rule does not hold it.
+
 A program with its own SELinux domain is not under the deny list. `rpm_t`, a
 scriptlet in `rpm_script_t`, or a container with a bind mount of `/` can write
 the files of the trust. A broad unit can also start a unit of systemd, which

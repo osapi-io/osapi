@@ -765,7 +765,17 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/file",
-				Body:   `{"object_name":"example.conf","path":"/usr/local/bin/osapi"}`,
+				Body:   `{"object_name":"example.conf","path":"/etc/osapi/osapi.yaml"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a path outside the write allowlist, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file",
+				Body:   `{"object_name":"example.conf","path":"/usr/bin/example"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1225,6 +1235,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/file",
 				Body:   `{"path":"/etc/osapi/osapi.yaml"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a path outside the write allowlist, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/file",
+				Body:   `{"path":"/usr/bin/example"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

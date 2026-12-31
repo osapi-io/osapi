@@ -72,14 +72,13 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
-	// It writes the path its caller names.
+	// It writes the path its caller names, in its write allowlist.
+	behavior.Config(defaults),
 	behavior.Writes(writes...),
+	allowlist(),
 	// Root writes the file, through these steps. A file at each path is
 	// root.
 	behavior.Options(managedfile.Steps(true, writes...)...),
-	// The write step writes each path, so the unit of a step has no
-	// read-only system.
-	behavior.Relaxes(behavior.ProtectSystem),
 	sumStep(),
 	behavior.Validator(
 		"plain_mode",
@@ -121,6 +120,8 @@ var Behavior = behavior.Register(behavior.Define(
 			".Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
 			"was read. A path of osapi is refused: its binary, its units of systemd, and each "+
 			"path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. "+
+			"A path outside the write allowlist, behaviors.file.writes, is refused too: by "+
+			"default /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www. "+
 			"A mode with a setuid, setgid or sticky bit is refused. "+
 			"A file that holds the content, mode and owner already, from the same "+
 			"object, does not change and reports changed: false. osapi client file stale "+
@@ -161,8 +162,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A path of osapi",
 			UpdateInput{
 				ObjectName: "example.conf",
-				Path:       "/usr/local/bin/osapi",
+				Path:       "/etc/osapi/osapi.yaml",
 			}, "not_osapi_path").
+		Fails("A path outside the write allowlist",
+			UpdateInput{ObjectName: "example.conf", Path: "/usr/bin/example"}, tagWrites).
 		Fails("No object and no content", UpdateInput{Path: path}, "required_without").
 		Fails("An object and content",
 			UpdateInput{ObjectName: "example.conf", Content: raw, Path: path}, "excluded_with").
@@ -220,8 +223,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Remove a file that osapi deployed").
 		Explain("Removes the file and keeps its record, marked undeployed, so status reports "+
 			"missing. A path that osapi did not deploy, or deleted already, does not "+
-			"change and reports changed: false. A path of osapi is refused, as update refuses "+
-			"it. The object stays in the object store.").
+			"change and reports changed: false. A path of osapi, and a path outside the write "+
+			"allowlist, are refused, as update refuses them. The object stays in the object "+
+			"store.").
 		Example("Remove a deployed file", DeleteInput{Path: path},
 			DeleteResult{Path: path, Changed: true},
 			stored,
@@ -234,5 +238,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}, "path", "state"),
 		).
 		Fails("A relative path", DeleteInput{Path: "etc/x"}, "clean_path").
-		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi/osapi.yaml"}, "not_osapi_path"),
+		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi/osapi.yaml"}, "not_osapi_path").
+		Fails("A path outside the write allowlist", DeleteInput{Path: "/usr/bin/example"},
+			tagWrites),
 ))

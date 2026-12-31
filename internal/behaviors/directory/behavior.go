@@ -60,13 +60,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
-	// It writes the path its caller names.
+	// It writes the path its caller names, in its write allowlist.
+	behavior.Config(defaults),
 	behavior.Writes(writes...),
+	allowlist(),
 	// Root makes, reads and removes the directory, through these steps.
 	behavior.Options(steps()...),
-	// The make step writes each path, so the unit of a step has no
-	// read-only system.
-	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.Validator("not_system_dir", notSystemDir,
 		func(t behavior.Target) {
 			t.Describe(
@@ -103,7 +102,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"that is there and is not a directory, and a link, are refused. A path of osapi, "+
 			"such as /etc/osapi, a directory of the system, such as /run, and a directory above "+
 			"a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there "+
-			"can stop osapi or the host. A directory below one, such as /etc/app, is valid.").
+			"can stop osapi or the host. A directory below one, such as /etc/app, is valid. A "+
+			"path outside the write allowlist, behaviors.directory.writes, is refused: by "+
+			"default /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www.").
 		Example("Make a directory with the setgid bit", made,
 			Result{Path: dir, Changed: true},
 			passwd, group,
@@ -125,7 +126,9 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A relative path", UpdateInput{Path: "var/lib/x", Mode: "0755"}, "clean_path").
 		Fails("A path of osapi", UpdateInput{Path: "/var/lib/osapi", Mode: "0755"}, "not_osapi_path").
-		Fails("A directory of the system", UpdateInput{Path: "/run", Mode: "0700"}, "not_system_dir").
+		Fails("A directory of the system", UpdateInput{Path: "/srv", Mode: "0700"}, "not_system_dir").
+		Fails("A path outside the write allowlist", UpdateInput{Path: "/mnt/example", Mode: "0755"},
+			tagWrites).
 		Fails("A mode that is not octal", UpdateInput{Path: dir, Mode: "rwx"}, "file_mode").
 		Fails("A setuid bit", UpdateInput{Path: dir, Mode: "4755"}, "dir_mode").
 		Fails("A sticky bit", UpdateInput{Path: dir, Mode: "1777"}, "dir_mode").
@@ -165,6 +168,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "clean_path").
 		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi"}, "not_osapi_path").
+		Fails("A path outside the write allowlist", DeleteInput{Path: "/mnt/example"}, tagWrites).
 		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "not_system_dir").
 		Fails("A directory in a tree of the system", DeleteInput{Path: "/etc/netplan"},
 			"not_system_tree"),

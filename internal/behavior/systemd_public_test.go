@@ -435,6 +435,54 @@ func (s *SystemdPublicTestSuite) TestIsRootEquivalent() {
 	}
 }
 
+func (s *SystemdPublicTestSuite) TestMatchWrite() {
+	tests := []struct {
+		name    string
+		pattern string
+		path    string
+		want    bool
+	}{
+		{
+			name: "when the pattern is *, it holds each path", pattern: "*", path: "/etc/a",
+			want: true,
+		},
+		{
+			name:    "when a path.Match pattern matches, it holds the path",
+			pattern: "/etc/sysctl.d/osapi-*.conf", path: "/etc/sysctl.d/osapi-a.conf", want: true,
+		},
+		{
+			name:    "when a path.Match pattern does not match a path below, it does not hold it",
+			pattern: "/etc/*", path: "/etc/app/a.conf",
+		},
+		{
+			name: "when the pattern is a tree, it holds its directory", pattern: "/etc/**",
+			path: "/etc", want: true,
+		},
+		{
+			name:    "when the pattern is a tree, it holds each path below its directory",
+			pattern: "/etc/**", path: "/etc/app/conf.d/a.conf", want: true,
+		},
+		{
+			name:    "when the directory of a tree is a pattern, it holds each path below a match",
+			pattern: "/home/*/**", path: "/home/ann/.ssh/authorized_keys", want: true,
+		},
+		{
+			name: "when the path is outside the tree, it does not hold it", pattern: "/etc/**",
+			path: "/etcd/a",
+		},
+		{
+			name: "when the pattern does not parse, it holds nothing", pattern: "/etc/[",
+			path: "/etc/[",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.MatchWrite(tc.pattern, tc.path))
+		})
+	}
+}
+
 func (s *SystemdPublicTestSuite) TestRootGroup() {
 	tests := []struct {
 		name  string

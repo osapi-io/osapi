@@ -177,6 +177,20 @@ func Validator(
 	return option{behavior.Validator(tag, check, func(t rule.Target) { schema(t) }, message)}
 }
 
+// RequestValidator declares a validate tag as Validator does, which holds
+// only a request: a call of the method in the same process, through Call,
+// passes.
+func RequestValidator(
+	tag string,
+	check func(value string) bool,
+	schema func(t Target),
+	message string,
+) Option {
+	return option{
+		behavior.RequestValidator(tag, check, func(t rule.Target) { schema(t) }, message),
+	}
+}
+
 // internalOptions are the internal options of opts.
 func internalOptions(
 	opts []Option,

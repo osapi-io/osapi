@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
@@ -74,6 +75,50 @@ func (s *RulePublicTestSuite) TestValidator() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// requested is an input with a rule that holds only a request.
+type requested struct {
+	Path string `json:"path" validate:"rule_test_request" doc:"test"`
+}
+
+func (s *RulePublicTestSuite) TestRequestValidator() {
+	behavior.Define("request", "x",
+		behavior.RequestValidator("rule_test_request", func(v string) bool { return v == "/ok" },
+			rule.Pattern("^/"), "is not /ok"),
+	)
+	tests := []struct {
+		name    string
+		ctx     context.Context
+		path    string
+		wantMsg string
+	}{
+		{
+			name: "when a request breaks the rule, it is refused", ctx: context.Background(),
+			path: "/no", wantMsg: "is not /ok",
+		},
+		{
+			name: "when a request holds the rule, it passes", ctx: context.Background(),
+			path: "/ok",
+		},
+		{
+			name: "when a call in the same process breaks the rule, it passes",
+			ctx:  validation.InProcess(context.Background()), path: "/no",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			msg, ok := validation.Struct(tc.ctx, requested{Path: tc.path})
+			if tc.wantMsg == "" {
+				s.True(ok, msg)
+
+				return
+			}
+			s.False(ok)
+			s.Contains(msg, tc.wantMsg)
+		})
 	}
 }
 

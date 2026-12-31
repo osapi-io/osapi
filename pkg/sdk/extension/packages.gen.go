@@ -573,6 +573,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Relaxes",
 		}, {
+			Decl: "func RequestValidator(tag string, check func(value string) bool, schema func(t Target), message string) Option",
+			Doc:  "RequestValidator declares a validate tag as Validator does, which holds only a request: a call of the method in the same process, through Call, passes.",
+			Kind: "func",
+			Name: "RequestValidator",
+		}, {
 			Decl: "func Requires(behaviors ...*Behavior) Option",
 			Doc:  "Requires declares the behaviors that this one is built on. The agent builds the provider of each one first, and the builder of this behavior reads it with Require. The provider then runs a method of a required behavior with Call, on the same host, in the same job.",
 			Kind: "func",

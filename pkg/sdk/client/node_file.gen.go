@@ -91,7 +91,9 @@ type NodeFileUpdateInput struct {
 	// part, no // and no / at its end. It is not a path of osapi, or below one:
 	// /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor
 	// profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts
-	// with osapi-.
+	// with osapi-. It is in the write allowlist of file, behaviors.file.writes, or
+	// below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**,
+	// /usr/local/share/**, /var/lib/**, /var/www/**.
 	Path string `json:"path"`
 
 	// The vars of a template, as key=value; a key or a value has no line breaks.
@@ -107,11 +109,13 @@ type NodeFileUpdateInput struct {
 // template, is rendered first with .Fact, .Vars and .Hostname. The record
 // keeps the SHA-256 of the object as it was read. A path of osapi is refused:
 // its binary, its units of systemd, and each path under /etc/osapi,
-// /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a
-// setuid, setgid or sticky bit is refused. A file that holds the content, mode
-// and owner already, from the same object, does not change and reports
-// changed: false. osapi client file stale list compares the object now with
-// that SHA-256, so it shows the deployments whose object changed since.
+// /var/lib/osapi and /run/osapi, which osapi install writes. A path outside
+// the write allowlist, behaviors.file.writes, is refused too: by default /etc,
+// /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www. A mode
+// with a setuid, setgid or sticky bit is refused. A file that holds the
+// content, mode and owner already, from the same object, does not change and
+// reports changed: false. osapi client file stale list compares the object now
+// with that SHA-256, so it shows the deployments whose object changed since.
 //
 // It sends PUT /api/node/{hostname}/file, and needs the permission file:write.
 func (s *NodeFileService) Update(
@@ -143,7 +147,9 @@ type NodeFileDeleteInput struct {
 	// part, no // and no / at its end. It is not a path of osapi, or below one:
 	// /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor
 	// profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts
-	// with osapi-.
+	// with osapi-. It is in the write allowlist of file, behaviors.file.writes, or
+	// below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**,
+	// /usr/local/share/**, /var/lib/**, /var/www/**.
 	Path string `json:"path"`
 }
 
@@ -151,8 +157,9 @@ type NodeFileDeleteInput struct {
 //
 // Removes the file and keeps its record, marked undeployed, so status reports
 // missing. A path that osapi did not deploy, or deleted already, does not
-// change and reports changed: false. A path of osapi is refused, as update
-// refuses it. The object stays in the object store.
+// change and reports changed: false. A path of osapi, and a path outside the
+// write allowlist, are refused, as update refuses them. The object stays in
+// the object store.
 //
 // It sends DELETE /api/node/{hostname}/file, and needs the permission
 // file:write.

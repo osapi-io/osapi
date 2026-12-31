@@ -184,6 +184,34 @@ func WriteDir(
 	return pattern
 }
 
+// MatchWrite reports whether the write pattern of a step holds the clean
+// path p: "*" is each path, a pattern that ends in /** is each directory
+// that its part before /** matches and each path below one, and another
+// pattern is a path.Match pattern.
+func MatchWrite(
+	pattern string,
+	p string,
+) bool {
+	if pattern == "*" {
+		return true
+	}
+	if dir, ok := strings.CutSuffix(pattern, "/**"); ok {
+		for q := p; ; q = path.Dir(q) {
+			//nolint:errcheck // a bad pattern matches nothing
+			if ok, _ := path.Match(dir, q); ok {
+				return true
+			}
+			if q == "/" || q == "." {
+				return false
+			}
+		}
+	}
+	//nolint:errcheck // a bad pattern matches nothing
+	ok, _ := path.Match(pattern, p)
+
+	return ok
+}
+
 // Unit are the properties of the transient unit that the broker starts
 // for one call or step of b, which writes writes and needs caps: the host
 // read-only but for the directories of writes, the capabilities of caps

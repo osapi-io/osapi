@@ -441,6 +441,14 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
 		Kind: securitypolicy.Broad,
 	}
+	builtIn, err := securitypolicy.Units(behavior.All(), securitypolicy.AppArmorFamilies)
+	s.Require().NoError(err)
+	var fileWrite securitypolicy.Unit
+	for _, u := range builtIn {
+		if u.Profile == "osapi-step-file-write" {
+			fileWrite = u
+		}
+	}
 	rule := func(a securitypolicy.Access, target string) securitypolicy.Rule {
 		return securitypolicy.Rule{Access: a, Target: target}
 	}
@@ -646,6 +654,18 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				Relaxed: []behavior.Relax{behavior.ProtectSystem},
 			},
 			want: []string{"  /{,**} w,", "  deny /sys/kernel/security/{,**} w,"},
+		},
+		{
+			name: "AppArmor: the write step of file writes only the trees of its write " +
+				"allowlist, and not a file of the trust",
+			render: securitypolicy.AppArmorUnit, unit: fileWrite,
+			rules: securitypolicy.UnitModel(fileWrite, streams),
+			want: []string{
+				"  /etc{,/**} w,", "  /opt{,/**} w,", "  /srv{,/**} w,", "  /var/lib{,/**} w,",
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+			},
+			wantNot: []string{"  /{,**} w,", "  /usr{,/**} w,"},
 		},
 		{
 			name:   "AppArmor: the trust profile is unconfined",
