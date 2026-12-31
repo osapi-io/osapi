@@ -405,7 +405,7 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 				CertFile: "/no/such.crt",
 				KeyFile:  "/no/such.key",
 			},
-			wantErr: "tls: load the server certificate",
+			wantErr: "tls: read the server certificate",
 		},
 	}
 
