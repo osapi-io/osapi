@@ -22,6 +22,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // AgentTestSuite holds that the agent keeps its keys in a directory of its
@@ -89,6 +91,23 @@ type refuseIn struct{}
 
 // cmdPrivTest is a behavior of the tests, whose step refuse refuses its
 // input as a provider does, with behavior.ErrInvalid.
+// The migrations of the tests of migrate: one that moves a file, one that
+// is done, and one that fails.
+var (
+	_ = migration.Register(migration.Define(1, "acme.cmd-move", "v1.2.0", "Move", nil,
+		func(context.Context, migration.Host) ([]migration.Change, error) {
+			return []migration.Change{
+				{Path: "/var/lib/acme/old", Does: "move to /var/lib/acme/new"},
+			}, nil
+		}))
+	_ = migration.Register(migration.Define(2, "acme.cmd-done", "v1.2.0", "Move", nil,
+		func(context.Context, migration.Host) ([]migration.Change, error) { return nil, nil }))
+	_ = migration.Register(migration.Define(3, "acme.cmd-fail", "v1.2.0", "Move", nil,
+		func(context.Context, migration.Host) ([]migration.Change, error) {
+			return nil, errors.New("no disk")
+		}))
+)
+
 var cmdPrivTest = behavior.Register(behavior.Define("cmdprivtest", "A step that refuses",
 	behavior.Node, behavior.Internal,
 	behavior.Privileged("refuse", func(context.Context, host.Host, refuseIn) (struct{}, error) {
@@ -149,6 +168,43 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 				s.ErrorIs(err, clicommand.FailedError{})
 				s.Equal(3, cli.ExitCode(err))
 				s.Equal("/etc/x: a directory, not a file: invalid input\n", out)
+			},
+		},
+		{
+			name:  "when migrate names a migration of the build, it prints the changes of its apply",
+			args:  []string{"agent", "privileged", "migrate", "acme.cmd-move"},
+			setup: func() *os.File { return nil },
+			validateFunc: func(err error, out string) {
+				s.Require().NoError(err)
+				s.JSONEq(`[{"path":"/var/lib/acme/old","does":"move to /var/lib/acme/new"}]`, out)
+			},
+		},
+		{
+			name:  "when the apply of the migration changes nothing, it prints an empty list",
+			args:  []string{"agent", "privileged", "migrate", "acme.cmd-done"},
+			setup: func() *os.File { return nil },
+			validateFunc: func(err error, out string) {
+				s.Require().NoError(err)
+				s.JSONEq(`[]`, out)
+			},
+		},
+		{
+			name:  "when the apply of the migration fails, it is the error",
+			args:  []string{"agent", "privileged", "migrate", "acme.cmd-fail"},
+			setup: func() *os.File { return nil },
+			validateFunc: func(err error, _ string) {
+				s.EqualError(err, "no disk")
+			},
+		},
+		{
+			name:  "when migrate names no migration of the build, it is the error",
+			args:  []string{"agent", "privileged", "migrate", "acme.nosuch"},
+			setup: func() *os.File { return nil },
+			validateFunc: func(err error, _ string) {
+				s.ErrorContains(
+					err,
+					"no migration acme.nosuch: osapi dsl migration list has each one",
+				)
 			},
 		},
 		{

@@ -135,6 +135,20 @@ each one:
   the audit log. `Define` takes a check of the config block and `open`, which
   gives the `Sender` of one sink, with `Send(ctx, batch)` of `Entry` values.
 
+- `github.com/osapi-io/osapi/pkg/sdk/extension/migration`: the kit of a
+  migration of a release. `Define(number, name, since, doc, plan, apply, ...)`
+  with `Stops`, `Reads` and `Writes`, and `Register`. `Move(File{...})` gives
+  the plan and the apply of the move of a file. `Retire` keeps the number of a
+  deleted migration. `Ledger`, `StatusOf` and `Gate` read the ledger of a host.
+  The name of a migration of an extension is `<vendor>.<name>`, and the approval
+  of the extension names its units and its files.
+
+- `github.com/osapi-io/osapi/pkg/sdk/extension/migration/migrationtest`:
+  `Run(t, m, h)` runs the plan, the apply and the apply again, and fails when
+  the second apply changes something. `Check(t, vfs, dir)` fails on each rule of
+  [`osapi dsl migration validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/validate),
+  and on a migration file with no test.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/vault`: the kit of a vault type,
   a backend of the secrets of the fleet. `Define` takes a check of the config
   block and `open`, which gives the `Vault` of one vault: `Get`, `Meta`, `Put`,

@@ -75,6 +75,15 @@ func (s *AuthorizationSuite) TestAuditLocal() {
 			want:     []string{`"actor":"local"`, `"action":"cluster.apply"`, `"user":"ops"`},
 		},
 		{
+			name:   "an admin gives the entry of a migration that the install of a host ran",
+			method: http.MethodPost, path: "/api/audit/local", token: admin,
+			body: fmt.Sprintf(`{"id":%q,"timestamp":%q,"user":"ops","action":"install.migrate",`+
+				`"target":"move-audit-log","response_code":200,`+
+				`"summary":"host=controller.example.com number=5 module=m build=v1.0.0 changes=1"}`,
+				uuid.NewString(), time.Now().UTC().Format(time.RFC3339)),
+			wantCode: http.StatusNoContent,
+		},
+		{
 			name:   "an auditor reads the log, and cannot write to it",
 			method: http.MethodPost, path: "/api/audit/local", body: body, token: auditor,
 			wantCode: http.StatusForbidden,

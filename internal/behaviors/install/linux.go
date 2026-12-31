@@ -182,6 +182,9 @@ type run struct {
 	// compared is the state of each file of the trust of a plan, by its
 	// path; nil in compare, which reads them.
 	compared map[string]State
+	// policyLoaded is whether the run loaded the policy of the build, which
+	// has the domain of each migration of an extension.
+	policyLoaded bool
 }
 
 // The methods of the behaviors that a step of the install names, as each
@@ -228,9 +231,23 @@ func (l *linux) Install(
 		}
 	}
 	if in.SHA256 != "" {
-		if err := r.upgrade(ctx, in); err != nil {
+		replaced, err := r.upgrade(ctx, in)
+		if err != nil {
 			return r.result, err
 		}
+		// The broker of this build put the binary of the upgrade in place. The
+		// broker of the new build runs the chain, with the migrations of its
+		// build: the agent asks for the step again.
+		if replaced && l.later {
+			r.result.Replaced = true
+
+			return r.result, nil
+		}
+	}
+	// Each pending migration runs before the services start, as root on the
+	// host, outside the mounts of each unit.
+	if err := r.migrate(ctx, in.Binary); err != nil {
+		return r.result, err
 	}
 	sum, err := l.binarySum(in.Binary)
 	if err != nil {
@@ -504,29 +521,37 @@ func sumOf(
 func (r *run) upgrade(
 	ctx context.Context,
 	in UpdateInput,
-) error {
+) (bool, error) {
+	// The step reads the staged bytes one time: each check and the copy are
+	// of these bytes, which the agent cannot change after the check.
 	data, err := r.l.readBinary(Staged)
 	if err != nil {
-		return fmt.Errorf("read the binary of the upgrade: %w", err)
+		return false, fmt.Errorf("read the binary of the upgrade: %w", err)
 	}
 	if got := sumOf(data); got != in.SHA256 {
-		return fmt.Errorf("the binary of the upgrade has the SHA-256 %s, not %s", got, in.SHA256)
+		return false, fmt.Errorf("the binary of the upgrade has the SHA-256 %s, not %s", got,
+			in.SHA256)
 	}
 	// Only the step has the bytes that it copies: the agent staged them after
 	// the rule install_object checked the object.
 	if why := BuildOf(r.l.buildInfo, data).Refusal(runtime.GOARCH); why != "" {
-		return fmt.Errorf("%w: the binary of the upgrade %s", behavior.ErrInvalid, why)
+		return false, fmt.Errorf("%w: the binary of the upgrade %s", behavior.ErrInvalid, why)
 	}
 	cur, err := r.l.binarySum(in.Binary)
 	changed := err != nil || cur != in.SHA256
+	if changed && r.l.later {
+		if err := r.checkUpgrade(ctx, data); err != nil {
+			return false, err
+		}
+	}
 	if changed {
 		if err := atomicfile.Write(ctx, r.l.fs, in.Binary, data, 0o755); err != nil {
-			return fmt.Errorf("copy the binary of the upgrade: %w", err)
+			return false, fmt.Errorf("copy the binary of the upgrade: %w", err)
 		}
 	}
 	r.step(file.Behavior.Name(), methodUpdate, in.Binary, changed)
 
-	return nil
+	return changed, nil
 }
 
 // nats makes the user, the directories, the config and the unit of NATS,

@@ -59,6 +59,7 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescueMocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -538,6 +539,40 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.True(byType[types.ConditionFactsIncomplete].Status)
 				s.Equal("gohai extensions with no full fact: acme.raid (failed): no mdstat",
 					byType[types.ConditionFactsIncomplete].Reason)
+			},
+		},
+		{
+			name: "when the host has a ledger of the migrations, the registration has its rows",
+			setup: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(filepath.Dir(migration.LedgerFile), 0o755))
+				s.Require().NoError(fs.WriteFile(migration.LedgerFile, []byte(`{"rows":[`+
+					`{"name":"move-key","number":1,"module":"github.com/osapi-io/osapi",`+
+					`"time":"2026-12-30T10:00:00Z","build":"v0.4.0","result":"ok"}]}`), 0o644))
+				agent.SetAppFs(s.testAgent, fs)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal([]migration.Row{{
+					Name: "move-key", Number: 1, Module: migration.Module,
+					Time:  time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC),
+					Build: "v0.4.0", Result: migration.ResultOK,
+				}}, regs[0].Migrations)
+			},
+		},
+		{
+			name: "when the ledger of the migrations does not parse, the registration has no rows",
+			setup: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(filepath.Dir(migration.LedgerFile), 0o755))
+				s.Require().NoError(fs.WriteFile(migration.LedgerFile, []byte(`{`), 0o644))
+				agent.SetAppFs(s.testAgent, fs)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Nil(regs[0].Migrations)
 			},
 		},
 		{

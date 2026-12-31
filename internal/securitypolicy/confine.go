@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // Kind is what the domain and the profile of a unit let it do.
@@ -202,6 +203,9 @@ func Units(
 			}
 		}
 	}
+	if len(platforms) > 0 {
+		out = append(out, migrationUnits()...)
+	}
 	slices.SortFunc(out, func(a, b Unit) int {
 		return cmp.Or(cmp.Compare(a.Domain, b.Domain), cmp.Compare(a.Profile, b.Profile))
 	})
@@ -234,6 +238,58 @@ func (u *Unit) merge(
 			u.Relaxed = append(u.Relaxed, r)
 		}
 	}
+}
+
+// MigrationProgram is the program of the unit of a migration of an
+// extension: osapi, which runs the migration.
+const MigrationProgram = "osapi"
+
+// migrationCaps are the capabilities of the unit of a migration: a move
+// reads and removes a file of another user, and gives the new file its owner.
+var migrationCaps = []string{"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER"}
+
+// MigrationConfinement is the SELinux domain and the AppArmor profile of the
+// migration name of an extension, which the install runs in a transient unit.
+func MigrationConfinement(
+	name string,
+) behavior.Confinement {
+	return behavior.ConfinementOf(name, "migrate")
+}
+
+// MigrationCaps are the capabilities of the unit of a migration.
+func MigrationCaps() []string {
+	return slices.Clone(migrationCaps)
+}
+
+// MigrationWrites are the paths that the unit of the migration m writes:
+// Writes, and Reads, because a move removes the old file that it reads. The
+// domain, the unit and the approval all use them.
+func MigrationWrites(
+	m *migration.Migration,
+) []string {
+	return slices.Concat(m.Reads, m.Writes)
+}
+
+// migrationUnits are the units of the migrations of the extensions of the
+// build, each in a domain of its own that writes only what it declares. A
+// migration of osapi runs in the trust domain of the install.
+func migrationUnits() []Unit {
+	var out []Unit
+	for _, m := range migration.All() {
+		if m.Module() == migration.Module {
+			continue
+		}
+		out = append(out, Unit{
+			Confinement: MigrationConfinement(m.Name),
+			Owner:       m.Name,
+			Program:     MigrationProgram,
+			Kind:        kindOf(false, MigrationWrites(m), nil, nil),
+			Writes:      MigrationWrites(m),
+			Caps:        MigrationCaps(),
+		})
+	}
+
+	return out
 }
 
 // rootNeeds is what a program does as root in the unit of a call or of a

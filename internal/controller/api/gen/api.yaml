@@ -14986,6 +14986,11 @@ components:
           type: string
         memory:
           $ref: '#/components/schemas/MemoryResponse'
+        migrations:
+          description: 'The ledger of the migrations of the host, oldest first: each run of each migration that osapi install ran, as the agent sends it with its registration. A failed run has its error as the result. Absent when the host ran no migration or the agent could not read the ledger.'
+          items:
+            $ref: '#/components/schemas/AgentMigration'
+          type: array
         missing_programs:
           description: The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed.
           items:
@@ -15052,6 +15057,35 @@ components:
       required:
         - hostname
         - state
+      type: object
+    AgentMigration:
+      properties:
+        build:
+          description: The version of the build that ran the migration
+          type: string
+        module:
+          description: 'The Go module of the migration: osapi, or the module of an extension'
+          type: string
+        name:
+          description: The name of the migration, such as move-audit-log, or acme.move-store of an extension
+          type: string
+        number:
+          description: The order of the migration in its module
+          type: integer
+        result:
+          description: ok, or the error of the run
+          type: string
+        time:
+          description: When the install ran the migration
+          format: date-time
+          type: string
+      required:
+        - name
+        - number
+        - module
+        - time
+        - build
+        - result
       type: object
     AgentState:
       description: 'The scheduling state of an agent: Ready, Draining, Cordoned or Pending. A drain that the agent has not applied yet is Draining.'
@@ -15249,6 +15283,7 @@ components:
         - reconciler
         - sink
         - vault
+        - migration
       type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.
@@ -15992,10 +16027,11 @@ components:
         - items
       type: object
     LocalAction:
-      description: LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local.
+      description: LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran.
       enum:
         - cluster.apply
         - cluster.reset
+        - install.migrate
       type: string
     SinksResponse:
       properties:
@@ -16296,6 +16332,15 @@ components:
             validate: max=64,dive,max=512
         sends_audit_log:
           description: Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        stops:
+          description: The units that its migration stops before it moves their state, such as osapi-controller. A unit does not start while the migration is pending.
           items:
             maxLength: 512
             type: string
@@ -21340,6 +21385,49 @@ components:
         - set
         - read
       type: object
+    InstallMigration:
+      properties:
+        build:
+          description: The version of the build that ran it, or failed
+          type: string
+        changes:
+          description: 'What a pending migration would change on the host, from its plan, or what the run changed, each as path: what'
+          items:
+            type: string
+          type: array
+        doc:
+          description: What the migration does
+          type: string
+        module:
+          description: 'The Go module of the migration: osapi, or the module of an extension'
+          type: string
+        name:
+          description: The name of the migration, such as move-audit-log, or acme.move-store of an extension
+          type: string
+        number:
+          description: The order of the migration in its module
+          type: integer
+        state:
+          description: ran, pending or failed
+          type: string
+        stops:
+          description: 'The units whose state the migration moves: a unit does not start while the migration is pending'
+          items:
+            type: string
+          type: array
+        time:
+          description: When the run of the ledger ran it, or failed, in RFC 3339
+          type: string
+        why:
+          description: 'Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it'
+          type: string
+      required:
+        - number
+        - name
+        - module
+        - doc
+        - state
+      type: object
     InstallResult:
       properties:
         changed:
@@ -21356,6 +21444,14 @@ components:
           items:
             $ref: '#/components/schemas/InstallLimit'
           type: array
+        migrations:
+          description: 'Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed'
+          items:
+            $ref: '#/components/schemas/InstallMigration'
+          type: array
+        replaced:
+          description: 'Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install'
+          type: boolean
         restarted:
           description: The services that the install started again
           items:

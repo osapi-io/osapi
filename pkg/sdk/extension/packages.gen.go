@@ -1616,6 +1616,282 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/vault",
 		Synopsis: "Package vault is the kit of a vault type: a backend that keeps the secrets of the fleet, such as HashiCorp Vault, a cloud secrets manager or 1Password.",
 	}, {
+		Doc:  "Package migration is the kit of a migration of a release: a numbered step\nthat moves a state of a host, such as a file of a component, from where\none build keeps it to where the next build keeps it. osapi install runs\neach pending migration one time, in order, as root, before it starts the\nservices. A migration goes forward only, and does nothing when its work is\ndone.\n\nThe migrations of osapi and the migrations of an extension are written\nwith this package in the same way:\n\n\tvar plan, apply = migration.Move(migration.File{\n\t\tFrom: \"/var/lib/osapi/audit.log\", To: \"/var/lib/osapi/audit/audit.log\",\n\t\tOwner: \"osapi-controller\", Group: \"osapi-controller\", Mode: 0o600,\n\t})\n\n\tvar Migration = migration.Register(migration.Define(\n\t\t5, \"move-audit-log\", \"v0.7.0\",\n\t\t\"Move the audit log of the controller to its own directory\",\n\t\tplan, apply,\n\t\tmigration.Stops(\"osapi-controller\"),\n\t\tmigration.Reads(\"/var/lib/osapi/audit.log\"),\n\t\tmigration.Writes(\"/var/lib/osapi/audit/*\"),\n\t))\n\nThe number gives the order of a migration in its Go module, and a number\nis never used again: Retire keeps the number and the name of a migration\nthat a change deleted. The name of a migration of osapi has no dot. The\nname of a migration of an extension is <vendor>.<name>. plan tells what\nthe migration changes on the host, and changes nothing. apply makes the\nchange. migrationtest.Run runs plan, apply and apply again, and fails\nwhen the second apply changes something.",
+		Name: "migration",
+		Names: []NameSpec{{
+			Decl: "const RuleNumber = \"number\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleNumber",
+		}, {
+			Decl: "const RuleName = \"name\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleName",
+		}, {
+			Decl: "const RuleSince = \"since\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleSince",
+		}, {
+			Decl: "const RuleDoc = \"doc\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleDoc",
+		}, {
+			Decl: "const RuleFuncs = \"funcs\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleFuncs",
+		}, {
+			Decl: "const RulePaths = \"paths\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RulePaths",
+		}, {
+			Decl: "const RuleTest = \"test\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RuleTest",
+		}, {
+			Decl: "const LedgerFile = \"/var/lib/osapi/migrations.json\"",
+			Doc:  "LedgerFile is the ledger of the migrations of a host: a file of root that each user can read, as the limits of a component are.",
+			Kind: "const",
+			Name: "LedgerFile",
+		}, {
+			Decl: "const Module = \"github.com/osapi-io/osapi\"",
+			Doc:  "Module is the Go module of osapi. Its migrations run first.",
+			Kind: "const",
+			Name: "Module",
+		}, {
+			Decl: "const ResultOK = \"ok\"",
+			Doc:  "ResultOK is the result of a row of a migration that completed.",
+			Kind: "const",
+			Name: "ResultOK",
+		}, {
+			Decl: "var ErrDiffer error",
+			Doc:  "ErrDiffer is a move whose old file and new file are both there with a different content. The move changes neither, so it never removes the only copy of a key.",
+			Kind: "var",
+			Name: "ErrDiffer",
+		}, {
+			Decl: "var ErrPending error",
+			Doc:  "ErrPending is a unit that starts while a migration that names it is pending: its build did not move its state yet.",
+			Kind: "var",
+			Name: "ErrPending",
+		}, {
+			Decl: "var Rules []Rule",
+			Doc:  "Rules are the rules of a migration, in order. osapi dsl migration validate prints them.",
+			Kind: "var",
+			Name: "Rules",
+		}, {
+			Decl: "func Gate(vfs github.com/avfs/avfs.VFS, unit string) error",
+			Doc:  "Gate is ErrPending, with the name of each migration, when a migration of the build that names unit is pending in the ledger of vfs. Each component checks it when it starts, so no unit runs on a state that its build did not move yet.",
+			Kind: "func",
+			Name: "Gate",
+		}, {
+			Decl: "func ModuleOf(pkg string) string",
+			Doc:  "ModuleOf is the Go module of the package pkg: the module of the build with the longest path that pkg is in, or pkg when the build has none.",
+			Kind: "func",
+			Name: "ModuleOf",
+		}, {
+			Decl: "func Move(files ...File) (plan Func, apply Func)",
+			Doc:  "Move is the plan and the apply of the move of each file. A move copies the file to a temporary file in the directory of To, syncs it and renames it into place, sets the owner and the group, and removes From. A rename across directories can fail across a mount, so Move copies. When From and To are both there with the same content, it sets the owner and the group of To and removes From, so a run completes a move that stopped. When they differ, it is ErrDiffer, and it changes neither. A file that is not there at From is moved.",
+			Kind: "func",
+			Name: "Move",
+		}, {
+			Decl: "func Unregister(name string)",
+			Doc:  "Unregister removes the migration name and each retirement of it. A test that registers a migration removes it with this.",
+			Kind: "func",
+			Name: "Unregister",
+		}, {
+			Decl: "func WriteLedger(ctx context.Context, vfs github.com/avfs/avfs.VFS, path string, l Ledger) error",
+			Doc:  "WriteLedger writes l at path on vfs, with the mode 0644.",
+			Kind: "func",
+			Name: "WriteLedger",
+		}, {
+			Decl: "type Change struct {\n\t// Path is the file or the unit that the change is to.\n\tPath string `json:\"path\"`\n\t// Does is what the change does, such as \"move to /var/lib/osapi/audit\".\n\tDoes string `json:\"does\"`\n}",
+			Doc:  "Change is one change that a migration makes on a host, or that its plan says that it would make.",
+			Kind: "type",
+			Name: "Change",
+		}, {
+			Decl: "type File struct {\n\tFrom  string\n\tTo    string\n\tOwner string\n\tGroup string\n\tMode  fs.FileMode\n}",
+			Doc:  "File is one file that Move moves: from From to To, with the owner, the group and the mode that the new state needs. An empty owner or group is root.",
+			Kind: "type",
+			Name: "File",
+		}, {
+			Decl: "type Func func(ctx context.Context, h Host) ([]Change, error)",
+			Doc:  "Func is the plan or the apply of a migration: each change that it makes, or that it would make.",
+			Kind: "type",
+			Name: "Func",
+		}, {
+			Decl: "type Host struct {\n\t// FS is the file system of the host, with its users and groups.\n\tFS avfs.VFS\n}",
+			Doc:  "Host is what a migration reads and changes. It runs as root.",
+			Kind: "type",
+			Name: "Host",
+		}, {
+			Decl: "type Ledger struct {\n\tRows []Row `json:\"rows\"`\n}",
+			Doc:  "Ledger is each run of each migration on a host, oldest first. A migration is pending when the ledger has no row of it with the result ok.",
+			Kind: "type",
+			Name: "Ledger",
+		}, {
+			Decl: "func ReadLedger(vfs github.com/avfs/avfs.VFS, path string) (Ledger, error)",
+			Doc:  "ReadLedger is the ledger at path on vfs. A host with no ledger has run no migration.",
+			Kind: "func",
+			Name: "ReadLedger",
+		}, {
+			Decl: "func (Ledger).Done(name string) bool",
+			Doc:  "Done is whether the ledger has a row of the migration name with the result ok.",
+			Kind: "method",
+			Name: "Ledger.Done",
+		}, {
+			Decl: "func (Ledger).Last(name string) (Row, bool)",
+			Doc:  "Last is the last row of the migration name.",
+			Kind: "method",
+			Name: "Ledger.Last",
+		}, {
+			Decl: "type Migration struct {\n\t// Number is the order of the migration in its module.\n\tNumber int `json:\"number\"`\n\t// Name identifies the migration in the ledger, the span, the audit\n\t// entry and the commands.\n\tName string `json:\"name\"`\n\t// Since is the release that adds the migration, such as v0.7.0.\n\tSince string `json:\"since\"`\n\t// Doc says what the migration does, in one sentence.\n\tDoc string `json:\"doc\"`\n\t// Stops are the units whose state the migration moves. The install\n\t// stops each one that is active before the migration runs, and a unit\n\t// does not start while the migration is pending.\n\tStops []string `json:\"stops,omitempty\"`\n\t// Reads are the files that the migration reads. A move removes the old\n\t// file, so the unit of a migration of an extension can write them too.\n\tReads []string `json:\"reads,omitempty\"`\n\t// Writes are the paths that the migration writes, as path.Match\n\t// patterns.\n\tWrites []string `json:\"writes,omitempty\"`\n\t// By is the package that registered the migration.\n\tBy string `json:\"-\"`\n\t// contains filtered or unexported fields\n}",
+			Doc:  "Migration is one defined migration. Define makes one, and Register adds it to the migrations of the build.",
+			Kind: "type",
+			Name: "Migration",
+		}, {
+			Decl: "func All() []*Migration",
+			Doc:  "All is each registered migration, in the order that the install runs them: the migrations of osapi first, then those of each extension, by the name of its module, each module by number.",
+			Kind: "func",
+			Name: "All",
+		}, {
+			Decl: "func Blocks(ms []*Migration, l Ledger, unit string) []*Migration",
+			Doc:  "Blocks is each migration of ms that names unit and that l does not have a row ok of.",
+			Kind: "func",
+			Name: "Blocks",
+		}, {
+			Decl: "func Define(number int, name string, since string, doc string, plan Func, apply Func, opts ...Option) *Migration",
+			Doc:  "Define makes a migration with its number, its name, the release that adds it, a sentence that says what it does, plan and apply.",
+			Kind: "func",
+			Name: "Define",
+		}, {
+			Decl: "func Lookup(name string) (*Migration, bool)",
+			Doc:  "Lookup is the registered migration name.",
+			Kind: "func",
+			Name: "Lookup",
+		}, {
+			Decl: "func Register(m *Migration) *Migration",
+			Doc:  "Register adds m to the migrations of the build and returns it, so that a package defines and registers a migration in one statement: var Migration = migration.Register(migration.Define(...)) A second migration with the same name stops the start of osapi with an error that names the two packages.",
+			Kind: "func",
+			Name: "Register",
+		}, {
+			Decl: "func (*Migration).Apply(ctx context.Context, h Host) ([]Change, error)",
+			Doc:  "Apply makes the change of m on h, and gives each change that it made.",
+			Kind: "method",
+			Name: "Migration.Apply",
+		}, {
+			Decl: "func (*Migration).Module() string",
+			Doc:  "Module is the Go module of the package that registered m.",
+			Kind: "method",
+			Name: "Migration.Module",
+		}, {
+			Decl: "func (*Migration).Plan(ctx context.Context, h Host) ([]Change, error)",
+			Doc:  "Plan is each change that m would make on h. It changes nothing.",
+			Kind: "method",
+			Name: "Migration.Plan",
+		}, {
+			Decl: "type Option func(m *Migration)",
+			Doc:  "Option is a declaration of a migration.",
+			Kind: "type",
+			Name: "Option",
+		}, {
+			Decl: "func Reads(paths ...string) Option",
+			Doc:  "Reads declares the files that the migration reads.",
+			Kind: "func",
+			Name: "Reads",
+		}, {
+			Decl: "func Stops(units ...string) Option",
+			Doc:  "Stops declares the units whose state the migration moves, such as osapi-controller.",
+			Kind: "func",
+			Name: "Stops",
+		}, {
+			Decl: "func Writes(patterns ...string) Option",
+			Doc:  "Writes declares the paths that the migration writes, as path.Match patterns, such as /var/lib/osapi/audit/*.",
+			Kind: "func",
+			Name: "Writes",
+		}, {
+			Decl: "type Problem struct {\n\t// Migration is the migration it is about.\n\tMigration string `json:\"migration\"`\n\t// Rule is the name of the rule, from Checks.\n\tRule string `json:\"rule\"`\n\t// Message says what is wrong.\n\tMessage string `json:\"message\"`\n\t// Fix is how to fix it, from the check of Rule.\n\tFix string `json:\"fix\" table:\"-\"`\n}",
+			Doc:  "Problem is one rule that a migration breaks.",
+			Kind: "type",
+			Name: "Problem",
+		}, {
+			Decl: "func Problems(ms []*Migration, retired []Retirement) []Problem",
+			Doc:  "Problems is each rule that a migration of ms breaks, with the retired migrations of retired: the rules of Checks but test, which a test of the package checks.",
+			Kind: "func",
+			Name: "Problems",
+		}, {
+			Decl: "type Retirement struct {\n\tNumber int    `json:\"number\"`\n\tName   string `json:\"name\"`\n\t// By is the package that retired the migration.\n\tBy string `json:\"-\"`\n}",
+			Doc:  "Retirement is the number and the name of a migration that a change deleted. A new migration of its module uses neither again.",
+			Kind: "type",
+			Name: "Retirement",
+		}, {
+			Decl: "func Retire(number int, name string) Retirement",
+			Doc:  "Retire keeps number and name as a migration of the module of the caller that a change deleted, in the list of retired migrations: var _ = migration.Retire(3, \"move-store\") It gives the retirement.",
+			Kind: "func",
+			Name: "Retire",
+		}, {
+			Decl: "func Retired() []Retirement",
+			Doc:  "Retired is each retired migration.",
+			Kind: "func",
+			Name: "Retired",
+		}, {
+			Decl: "func (Retirement).Module() string",
+			Doc:  "Module is the Go module of the package that retired r.",
+			Kind: "method",
+			Name: "Retirement.Module",
+		}, {
+			Decl: "type Row struct {\n\tName   string    `json:\"name\"`\n\tNumber int       `json:\"number\"`\n\tModule string    `json:\"module\"`\n\tTime   time.Time `json:\"time\"`\n\t// Build is the version of the build that ran the migration.\n\tBuild string `json:\"build\"`\n\t// Result is ok, or the error of the run.\n\tResult string `json:\"result\"`\n}",
+			Doc:  "Row is one run of one migration on a host.",
+			Kind: "type",
+			Name: "Row",
+		}, {
+			Decl: "type Rule struct {\n\tName     string `json:\"rule\"`\n\tRequires string `json:\"requires\"`\n\tFix      string `json:\"fix\"`\n}",
+			Doc:  "Rule is one rule of a migration: what it requires, and how to fix what breaks it.",
+			Kind: "type",
+			Name: "Rule",
+		}, {
+			Decl: "type State string",
+			Doc:  "State is the state of a migration on a host.",
+			Kind: "type",
+			Name: "State",
+		}, {
+			Decl: "const StateRan State = \"ran\"",
+			Doc:  "StateRan is a migration that the ledger has a row ok of.",
+			Kind: "const",
+			Name: "StateRan",
+		}, {
+			Decl: "const StatePending State = \"pending\"",
+			Doc:  "StatePending is a migration that did not run yet.",
+			Kind: "const",
+			Name: "StatePending",
+		}, {
+			Decl: "const StateFailed State = \"failed\"",
+			Doc:  "StateFailed is a migration whose last run failed. The install stopped there, and the next run continues from it.",
+			Kind: "const",
+			Name: "StateFailed",
+		}, {
+			Decl: "type Status struct {\n\tNumber int      `json:\"number\"`\n\tName   string   `json:\"name\"`\n\tModule string   `json:\"module\"`\n\tDoc    string   `json:\"doc\"             table:\"-\"`\n\tStops  []string `json:\"stops,omitempty\"           none:\"none\"`\n\tState  State    `json:\"state\"`\n\t// Time and Build are of the row of the run: the one that ran it, or the\n\t// one that failed.\n\tTime  *time.Time `json:\"time,omitempty\"  none:\"never\"`\n\tBuild string     `json:\"build,omitempty\" none:\"none\"  table:\"-\"`\n\t// Why is why a migration did not run: the error of its last run, or the\n\t// migration that failed before it.\n\tWhy string `json:\"why,omitempty\" none:\"none\"`\n\t// Changes are what a pending migration would change on the host, from\n\t// its plan, or what a run changed.\n\tChanges []Change `json:\"changes,omitempty\" table:\"-\"`\n}",
+			Doc:  "Status is one declared migration of the build on a host, with its state.",
+			Kind: "type",
+			Name: "Status",
+		}, {
+			Decl: "func StatusOf(ms []*Migration, l Ledger) []Status",
+			Doc:  "StatusOf is each migration of ms, in order, with its state in l: ran, failed with its error, or pending. A pending migration after a failed one waits for it.",
+			Kind: "func",
+			Name: "StatusOf",
+		}, {
+			Decl: "func (Status).Done() bool",
+			Doc:  "Done is whether s ran.",
+			Kind: "method",
+			Name: "Status.Done",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/migration",
+		Synopsis: "Package migration is the kit of a migration of a release: a numbered step that moves a state of a host, such as a file of a component, from where one build keeps it to where the next build keeps it.",
+	}, {
 		Doc:  "Package extensiontest is the test kit of the extension kit of the SDK.\nCheck runs each example and each refusal of a behavior on a fake host, with\nthe provider of each platform, and fails the test with each problem. A\nbuilt-in behavior of osapi and the behavior of an extension use the same\nchecks:\n\n\tfunc TestBehavior(t *testing.T) {\n\t\textensiontest.Check(t, hello.Behavior)\n\t}\n\nThe fake host has a filesystem in memory and records each program that a\nprovider runs. Each example gives it what the host has before the example,\nand says what the example changes. A provider that does more than its\nexamples say, or less, fails.\n\nIt is a package of its own, as net/http/httptest is, so that a binary does\nnot link the code of the tests.",
 		Name: "extensiontest",
 		Names: []NameSpec{{
@@ -1636,6 +1912,27 @@ func Packages() []PackageSpec {
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest",
 		Synopsis: "Package extensiontest is the test kit of the extension kit of the SDK.",
+	}, {
+		Doc:  "Package migrationtest is the test helper of a migration: Run runs its\nplan, its apply and its apply again on a host, and Check holds the\nmigrations of a package to the rules of osapi dsl migration validate.",
+		Name: "migrationtest",
+		Names: []NameSpec{{
+			Decl: "func Check(t T, vfs github.com/avfs/avfs.VFS, dir string)",
+			Doc:  "Check fails on each rule of osapi dsl migration validate that a registered migration breaks, and on each file of a migration in dir on vfs, such as 0005_move_audit_log.go, that has no test beside it or that no registered migration has the number and the name of.",
+			Kind: "func",
+			Name: "Check",
+		}, {
+			Decl: "func Run(t T, m *github.com/osapi-io/osapi/pkg/sdk/extension/migration.Migration, h github.com/osapi-io/osapi/pkg/sdk/extension/migration.Host) (plan []github.com/osapi-io/osapi/pkg/sdk/extension/migration.Change, applied []github.com/osapi-io/osapi/pkg/sdk/extension/migration.Change)",
+			Doc:  "Run runs the plan of m on h, then its apply, then its apply again, and gives the changes of the plan and of the first apply. It fails when a step fails, when the plan and the apply differ, and when the second apply changes something: a migration does nothing when its work is done.",
+			Kind: "func",
+			Name: "Run",
+		}, {
+			Decl: "type T interface {\n\tHelper()\n\tErrorf(format string, args ...any)\n}",
+			Doc:  "T is the part of testing.TB that the helpers use.",
+			Kind: "type",
+			Name: "T",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/migration/migrationtest",
+		Synopsis: "Package migrationtest is the test helper of a migration: Run runs its plan, its apply and its apply again on a host, and Check holds the migrations of a package to the rules of osapi dsl migration validate.",
 	}, {
 		Doc:  "Package reconciler is the DSL of an osapi reconciler: a loop that makes\nthe observed state of osapi equal to a desired state. It gets a key from\nits queue, reads the two states again, and fixes the difference. osapi\ngives each reconciler its queue, a retry with a backoff, a deadline, a\nstatus, and a pause.\n\nThe built-in reconcilers of osapi are written with this package:\n\n\tvar Reconciler = reconciler.Register(reconciler.Define(\n\t\t\"agent-renew\", \"Renews the JWT of the NATS user of the agent.\",\n\t\treconciler.RunStep,\n\t\treconciler.Kind(\"AgentNATSUser\"),\n\t\treconciler.NoAudit(\"runs in the agent, whose host keeps no audit log\"),\n\t\treconciler.InAgent(),\n\t\treconciler.Every(time.Minute),\n\t))\n\nThe handler of a reconciler takes its deps: the process that runs it gives\nthem when it starts. A reconciler whose work is one function of its\nprocess takes a Step, and RunStep is its handler.",
 		Name: "reconciler",

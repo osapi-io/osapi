@@ -1676,6 +1676,35 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			},
 		},
 		{
+			name:   "when the registration has the ledger of the migrations the info has its rows",
+			target: "abc123",
+			setupClient: func() *client.Client {
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte(
+					`{"machine_id":"abc123","hostname":"server1","migrations":[{"name":"move-key",` +
+						`"number":1,"module":"github.com/osapi-io/osapi",` +
+						`"time":"2026-12-30T10:00:00Z","build":"v0.4.0","result":"ok"}]}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.abc123").
+					Return(entry, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "drain.abc123").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
+					Return([]string{}, nil)
+
+				return s.newClientWithAllKVs("registry", "", "state")
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Require().NotNil(info)
+				s.Require().Len(info.Migrations, 1)
+				s.Equal("move-key", info.Migrations[0].Name)
+				s.Equal("ok", info.Migrations[0].Result)
+			},
+		},
+		{
 			name:   "when unmarshal fails on direct lookup returns error",
 			target: "abc123",
 			setupClient: func() *client.Client {

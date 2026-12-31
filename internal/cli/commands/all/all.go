@@ -37,6 +37,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/join"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/migrationdsl"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/natsperms"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/natsserver"

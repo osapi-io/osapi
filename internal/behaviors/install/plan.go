@@ -72,6 +72,9 @@ func (l *linux) Plan(
 	if err != nil {
 		return r.result, err
 	}
+	if err := r.planMigrations(ctx); err != nil {
+		return r.result, err
+	}
 	sums := l.sums()
 	// The step plan takes the state of each file of the trust from the step
 	// compare. In this process, as osapi install runs it, the plan compares

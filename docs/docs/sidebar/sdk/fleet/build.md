@@ -240,7 +240,7 @@ ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
 A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`,
-`vault`.
+`vault`, `migration`.
 
 ### ExtensionPart
 
@@ -267,6 +267,7 @@ A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`,
 | `Runs`            | `[]string` | The programs that it runs as the agent.                                                                                                                                                                                                                                                                                                                                              |
 | `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.                                                                                                                                                                                                                                                                                                                          |
 | `SendsAuditLog`   | `[]string` | Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.                                                                                                                                                                                                                                    |
+| `Stops`           | `[]string` | The units that its migration stops before it moves their state, such as osapi-controller. A unit does not start while the migration is pending.                                                                                                                                                                                                                                      |
 | `StoresSecrets`   | `[]string` | Its vault types, each with the backend that it names, such as acme.store: Each secret in the store of Acme. A vault of such a type stores and reads the secrets of the fleet in that backend, outside osapi.                                                                                                                                                                         |
 | `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                                                                                                                                                                                                                                                                                                                                    |
 

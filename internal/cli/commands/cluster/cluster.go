@@ -104,7 +104,13 @@ var Group = command.Register(command.Define(
 			"stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that\n"+
 			"the error names. The run keeps its audit entry, cluster.apply, in\n"+
 			"osapi-cluster.audit beside the cluster file, and gives it to the\n"+
-			"controller at the end.").
+			"controller at the end, with the entry install.migrate of each migration\n"+
+			"that the install of a host ran.\n\n"+
+			"With --dry-run it changes no host. It writes a copy of this build, which only\n"+
+			"root can write, to /run/osapi-plan on each host, after the check of a build\n"+
+			"that apply does, and runs its install --dry-run. Then it removes the copy.\n"+
+			"Each host has the steps that the install would change, and the state of\n"+
+			"each migration of this build, with what each pending one changes.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
@@ -125,11 +131,13 @@ var Group = command.Register(command.Define(
 		Prints(sampleUpgrade).
 		Example("--file osapi-cluster.yaml --allow-unsigned", "A development build, which no "+
 			"key of the fleet signs").
+		Example("--file osapi-cluster.yaml --dry-run --json", "What the upgrade to this build "+
+			"changes on each host, from the plan of a copy of this build").
 		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon", Interval: "2s"}).
 		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s", Interval: "2s"}).
 		Fails("an --interval that is not a duration", ApplyInput{WaitTimeout: "5m", Interval: "often"}).
 		Fails("an --interval of no time", ApplyInput{WaitTimeout: "5m", Interval: "0s"}).
-		Audits(string(types.LocalActionClusterApply)).
+		Audits(string(types.LocalActionClusterApply), string(types.LocalActionInstallMigrate)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
@@ -206,4 +214,36 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Reset),
+	command.SubDoc("migration",
+		"Show the state of each migration of this build on each host of a cluster file"),
+	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
+		Sub("migration").
+		Short("Show the state of each migration of this build on each host, by module").
+		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
+			"It connects to each host over SSH, as apply does, and reads the ledger of\n"+
+			"the migrations of the host, /var/lib/osapi/migrations.json. Each migration\n"+
+			"of this build has its state on the host: ran, pending, or failed with the\n"+
+			"error. A pending migration after a failed one waits for it. It changes no\n"+
+			"host. osapi cluster migration get shows what one pending migration changes.").
+		Example("--file osapi-cluster.yaml").
+		Prints(sampleMigrationStatus).
+		Example("--file osapi-cluster.yaml --json").
+		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
+			"suite does not have").
+		Handle(MigrationStatus),
+	command.Method[MigrationGetInput, MigrationGetOutput]("get").
+		Sub("migration").
+		Short("Show what one migration of this build changes on each host where it is pending").
+		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
+			"It writes a copy of this build, which only root can write, to\n"+
+			"/run/osapi-plan on each host, after the check of a build that apply does,\n"+
+			"runs its install --dry-run, and removes the copy. Thus the plan comes from\n"+
+			"this build, which has the new migrations. It changes no host.").
+		Example("--file osapi-cluster.yaml --name move-audit-log").
+		Prints(sampleMigrationGet).
+		Example("--file osapi-cluster.yaml --name move-audit-log --json").
+		Fails("no name", MigrationGetInput{}).
+		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
+			"suite does not have").
+		Handle(MigrationGet),
 ))

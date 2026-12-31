@@ -22,6 +22,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -42,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // brokerTimeout bounds one request to the root broker, such as a package
@@ -152,6 +154,32 @@ var agentPrivilegedRunCmd = &cobra.Command{
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
 
 		return errors.Join(clicommand.Fail(), privileged.StepFailed(err))
+	},
+}
+
+// agentPrivilegedMigrateCmd runs the apply of one migration of an extension
+// as root, and prints its changes as JSON. Only the install runs it, in the
+// transient unit of the domain of the migration, which writes only what the
+// migration declares. It reads no config file and no environment.
+var agentPrivilegedMigrateCmd = &cobra.Command{
+	Use:    "migrate <name>",
+	Short:  "Run one migration of an extension as root, in its own unit",
+	Hidden: true,
+	Args:   cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		m, ok := migration.Lookup(args[0])
+		if !ok {
+			return fmt.Errorf("no migration %s: osapi dsl migration list has each one", args[0])
+		}
+		changes, err := m.Apply(cmd.Context(), migration.Host{FS: osfs.New()})
+		if err != nil {
+			return err
+		}
+		if changes == nil {
+			changes = []migration.Change{}
+		}
+
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(changes)
 	},
 }
 

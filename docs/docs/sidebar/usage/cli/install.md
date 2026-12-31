@@ -72,6 +72,9 @@ $ osapi install --url https://ops.example.com
 
 [1;38;2;255;209;0mLimits (0):[0m
   [38;2;138;138;138mNone.[0m
+
+[1;38;2;69;174;23mMigrations (0):[0m
+  [38;2;138;138;138mNone.[0m
 ```
 
 With `--json`, the command prints:
@@ -113,6 +116,7 @@ With `--json`, the command prints:
     }
   ],
   "limits": null,
+  "migrations": null,
   "ui": "https://hub.example.com:8080",
   "next": "sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin"
 }

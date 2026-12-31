@@ -141,6 +141,50 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
 1. In operator mode, sign the NATS credentials again when the notes of the
    release say that a role has a new subject: `osapi nats auth operator update`.
 
+### The migrations of a release
+
+A release can move a state of a host, such as a file of a component, to a new
+place. A migration of the release does the move. `osapi install` runs each
+pending migration one time, as root, before it starts the services: the
+migrations of osapi first, then those of each extension, by the name of its
+module, each module by number. A migration goes forward only.
+
+```bash
+osapi dsl migration list                               # the migrations of this build
+osapi dsl migration get --name move-audit-log          # its units and its files
+sudo osapi install --url https://ops.example.com --dry-run   # the state of each one here
+osapi cluster migration status --file osapi-cluster.yaml     # the state on each host
+osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log
+osapi cluster apply --file osapi-cluster.yaml --dry-run      # what the upgrade changes
+```
+
+Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
+`failed` one has the error in `why`, and each migration after it waits for it.
+
+- The ledger `/var/lib/osapi/migrations.json` has a row of each run: the name,
+  the number, the module, the time, the build and the result. A migration is
+  pending when the ledger has no row of it with the result `ok`. The agent sends
+  the rows with its registration:
+  `osapi client agent get --hostname web-01 --json` has them in `migrations`.
+- Before a migration moves a state, the install stops each active unit that the
+  migration names. A unit does not start while a migration that names it is
+  pending: the component exits with an error that names the migration.
+- When a migration fails, the install stops, and the next run of the install
+  continues from that migration. The install does not go back to the old build.
+- Through the controller, the broker of the old build reads the staged binary
+  one time, writes a copy that only root can write, and runs its
+  `install --dry-run`. When a pending migration stops the agent, the broker or
+  NATS, it refuses the upgrade and keeps the old binary. Run
+  `sudo osapi install` with the new binary on the host. Else it puts the same
+  bytes in place, and the broker of the new build runs the install.
+- Each migration has the span `install.migrate` and the audit entry
+  `install.migrate`, with its name as the target. When the audit log does not
+  take the entry, the install keeps it in `/var/lib/osapi/install.audit`, and
+  the next install sends it. `osapi cluster apply` gives the entry of each
+  migration of a host to the controller.
+
+[Migration DSL](../development/dsl/migration.md) tells how to write a migration.
+
 ### Roll out a change in batches
 
 With no `rollout` block, `osapi cluster apply` changes each host at the same

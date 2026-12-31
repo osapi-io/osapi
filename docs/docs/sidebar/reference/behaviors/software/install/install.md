@@ -43,11 +43,11 @@ examples make.
 
 ### Types (3)
 
-| NAME                     | INPUT                                                                                                                                                                                                                                 | OUTPUT                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [get](#method-get)       | GetInput &#123; components\*, privileged, restart, url &#125;                                                                                                                                                                         | Result &#123; changed, steps, restarted, limits &#125; |
-| [update](#method-update) | UpdateInput &#123; components\*, binary\*, join, privileged, labels, tracing, tracing_tls, tracing_server_name, tracing_ca_file, restart, url, object, sha256, allow_unsigned, managed, nats_keys, controller_keys, agent_keys &#125; | Result &#123; changed, steps, restarted, limits &#125; |
-| [delete](#method-delete) | DeleteInput &#123; components\*, purge &#125;                                                                                                                                                                                         | Result &#123; changed, steps, restarted, limits &#125; |
+| NAME                     | INPUT                                                                                                                                                                                                                                 | OUTPUT                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; components\*, privileged, restart, url &#125;                                                                                                                                                                         | Result &#123; changed, steps, restarted, limits, replaced, migrations &#125; |
+| [update](#method-update) | UpdateInput &#123; components\*, binary\*, join, privileged, labels, tracing, tracing_tls, tracing_server_name, tracing_ca_file, restart, url, object, sha256, allow_unsigned, managed, nats_keys, controller_keys, agent_keys &#125; | Result &#123; changed, steps, restarted, limits, replaced, migrations &#125; |
+| [delete](#method-delete) | DeleteInput &#123; components\*, purge &#125;                                                                                                                                                                                         | Result &#123; changed, steps, restarted, limits, replaced, migrations &#125; |
 
 ### Settings (0)
 
@@ -87,14 +87,16 @@ None. Declare them with behavior.Config.
 | restart    | boolean | no       |             | Restart each component, also when nothing of it changed                                          |
 | url        | string  | no       | format uri  | Where a person reaches the API and the UI of the controller, in the new config of the controller |
 
-### Output (4)
+### Output (6)
 
-| FIELD     | TYPE    | DESCRIPTION                                                                                                   |
-| --------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| changed   | boolean | Whether a step changed the host, or would change it in a read                                                 |
-| steps     | array   | Each step, in order                                                                                           |
-| restarted | array   | The services that the install started again                                                                   |
-| limits    | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                               |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| changed    | boolean | Whether a step changed the host, or would change it in a read                                                             |
+| steps      | array   | Each step, in order                                                                                                       |
+| restarted  | array   | The services that the install started again                                                                               |
+| limits     | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart             |
+| replaced   | boolean | Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install |
+| migrations | array   | Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed  |
 
 ### Examples (1)
 
@@ -140,14 +142,16 @@ None. Declare them with behavior.Config.
 | controller_keys     | object  | no       | max 256                               | With managed, the keys of the config of the controller, by their names in osapi config, each with its value as the type of its key                                                                                                                  |
 | agent_keys          | object  | no       | max 256                               | With managed, the keys of the config of the agent, by their names in osapi config, each with its value as the type of its key                                                                                                                       |
 
-### Output (4)
+### Output (6)
 
-| FIELD     | TYPE    | DESCRIPTION                                                                                                   |
-| --------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| changed   | boolean | Whether a step changed the host, or would change it in a read                                                 |
-| steps     | array   | Each step, in order                                                                                           |
-| restarted | array   | The services that the install started again                                                                   |
-| limits    | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                               |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| changed    | boolean | Whether a step changed the host, or would change it in a read                                                             |
+| steps      | array   | Each step, in order                                                                                                       |
+| restarted  | array   | The services that the install started again                                                                               |
+| limits     | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart             |
+| replaced   | boolean | Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install |
+| migrations | array   | Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed  |
 
 ### Examples (1)
 
@@ -177,14 +181,16 @@ None. Declare them with behavior.Config.
 | components | array   | yes      | The components to remove: nats, controller and agent. It has no nats and no controller that runs now on a host of the target. |
 | purge      | boolean | no       | Also remove the config files and the state directories                                                                        |
 
-### Output (4)
+### Output (6)
 
-| FIELD     | TYPE    | DESCRIPTION                                                                                                   |
-| --------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| changed   | boolean | Whether a step changed the host, or would change it in a read                                                 |
-| steps     | array   | Each step, in order                                                                                           |
-| restarted | array   | The services that the install started again                                                                   |
-| limits    | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                               |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| changed    | boolean | Whether a step changed the host, or would change it in a read                                                             |
+| steps      | array   | Each step, in order                                                                                                       |
+| restarted  | array   | The services that the install started again                                                                               |
+| limits     | array   | Each resource directive of the units that the install wrote, as systemctl show read it back after the restart             |
+| replaced   | boolean | Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install |
+| migrations | array   | Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed  |
 
 ### Examples (1)
 

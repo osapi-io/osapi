@@ -56,13 +56,10 @@ var ErrUnsigned = errors.New("this binary would replace the osapi of the host, a
 
 // controllerKeys are the files of the controller keys that the host trusts:
 // the key of the controller that admitted its agent, as the agent keeps it,
-// and the key of the controller of the host, which its signer keeps. An
-// older install kept it in the key directory of the controller, from where
-// the signer takes it at its next start.
+// and the key of the controller of the host, which its signer keeps.
 var controllerKeys = []string{
 	install.AgentKeyDir + "/enrolled-controller.pub",
 	install.SignerDir + "/controller.pub",
-	install.ControllerKeyDir + "/controller.pub",
 }
 
 // adminToken is the command that makes the first admin token, with the
@@ -77,6 +74,10 @@ const auditCopy = "natsauth.copy"
 // auditLimits is the action of the entry of the resource limits that the
 // install wrote in the units and read back after the restart.
 const auditLimits = "install.limits"
+
+// auditMigrate is the action of the entry of each migration that the
+// install ran.
+const auditMigrate = string(types.LocalActionInstallMigrate)
 
 // auditUninstall is the action of the entry of an uninstall, which it
 // writes before it stops a unit.
@@ -132,6 +133,7 @@ func Install(
 	if in.Agent {
 		r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
 		recordLimits(ctx, d, r)
+		recordMigrations(ctx, d, r)
 
 		return output(r, nil), err
 	}
@@ -148,6 +150,7 @@ func Install(
 		audit.RecordLocal(ctx, d.Audit, auditCopy, in.NATSURL, copied)
 	}
 	recordLimits(ctx, d, servers)
+	recordMigrations(ctx, d, servers)
 	if err != nil || in.NATS {
 		return output(servers, nil), err
 	}
@@ -162,6 +165,7 @@ func Install(
 	}
 	r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
 	recordLimits(ctx, d, r)
+	recordMigrations(ctx, d, r)
 	if err != nil {
 		return output(servers, &r), err
 	}
@@ -320,12 +324,17 @@ func output(
 ) InstallOutput {
 	out := InstallOutput{
 		Changed: a.Changed, Steps: a.Steps, Restarted: a.Restarted, Limits: a.Limits,
+		Migrations: a.Migrations,
 	}
 	if b != nil {
 		out.Changed = out.Changed || b.Changed
 		out.Steps = append(out.Steps, b.Steps...)
 		out.Restarted = append(out.Restarted, b.Restarted...)
 		out.Limits = append(out.Limits, b.Limits...)
+		out.Migrations = append(out.Migrations, b.Migrations...)
+	}
+	if out.Migrations == nil {
+		out.Migrations = []install.Migration{}
 	}
 	if out.Restarted == nil {
 		out.Restarted = []string{}

@@ -135,9 +135,8 @@ func storedClient(
 
 // natsKeys are the files that NATS makes at its first start, of which each
 // config makes one or more, natsTrusts is the key of the controller that NATS
-// trusts, and controllerKeys are the key of the controller: in the key
-// directory of its signer, or in its own key directory, where an older
-// install kept it and from where the signer takes it at its next start.
+// trusts, and controllerKeys are the key of the controller, in the key
+// directory of its signer.
 var (
 	natsKeys = []string{
 		filepath.Join(natsAuth, "operator.nk"),
@@ -145,10 +144,7 @@ var (
 		filepath.Join(config.NATSTLSDir(install.NATSKeyDir), "nats.key"),
 	}
 	natsTrusts     = config.NATSControllerKey(install.NATSKeyDir)
-	controllerKeys = []string{
-		filepath.Join(install.SignerDir, "controller.skey"),
-		filepath.Join(install.ControllerKeyDir, "controller.skey"),
-	}
+	controllerKeys = []string{filepath.Join(install.SignerDir, "controller.skey")}
 
 	// oldKeys are the key files of an osapi from before the hybrid suite,
 	// which this build does not read.
@@ -259,9 +255,10 @@ func startNATS(
 	if err != nil {
 		return nil, false, err
 	}
-	args = slices.Concat(args, []string{"--nats", "--nats-url", f.natsURL()},
+	args = slices.Concat(args, []string{"--nats", flagNATSURL, f.natsURL()},
 		tracingArgs(f.Tracing), st.unsignedArgs())
-	installed, err := runInstall(ctx, sh, h.Address, args, nil, again)
+	installed, ran, err := runInstall(ctx, sh, h.Address, args, nil, again)
+	st.ran(h.Address, ran)
 	if err != nil {
 		return nil, false, err
 	}

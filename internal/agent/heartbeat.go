@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // seenInterval is how often the heartbeat records when the agent last
@@ -167,6 +168,11 @@ func (a *Agent) writeRegistration(
 	}
 	if a.loops != nil {
 		reg.Loops = a.loops.Loops()
+	}
+	if a.appFs != nil {
+		if l, err := migration.ReadLedger(a.appFs, migration.LedgerFile); err == nil {
+			reg.Migrations = l.Rows
+		}
 	}
 	// A store that the agent cannot read leaves the count absent, not 0.
 	if a.pending != nil {

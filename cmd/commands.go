@@ -64,6 +64,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
+	"github.com/osapi-io/osapi/internal/cli/commands/migrationdsl"
 	natsauthcmd "github.com/osapi-io/osapi/internal/cli/commands/natsauth"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsperms"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
@@ -101,6 +102,7 @@ import (
 	"github.com/osapi-io/osapi/internal/wiring"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -205,6 +207,7 @@ func init() {
 	command.Provide(reconcilerdsl.Group, reconcilerDSLDeps)
 	command.Provide(sinkdsl.Group, sinkDSLDeps)
 	command.Provide(vaultdsl.Group, vaultDSLDeps)
+	command.Provide(migrationdsl.Group, migrationDSLDeps)
 	command.Provide(clidocs.Group, func() clidocs.Deps {
 		return clidocs.Deps{
 			Root:   rootCmd,
@@ -238,8 +241,8 @@ func init() {
 	// The commands written by hand for a local group are added here, before
 	// the attach: an init of a later file runs after it, and its commands
 	// are in no tree. wiring.Check stops osapi on such a command.
-	command.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd)
-	command.AddCommands(signercmd.Group, controllerSignerAdoptCmd)
+	command.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd,
+		agentPrivilegedMigrateCmd)
 	wiring.Check(command.CheckAttached)
 
 	if err := command.AttachLocal(rootCmd, command.Deps{
@@ -298,6 +301,7 @@ const (
 	dslCommand    = "command"
 	dslSink       = "sink"
 	dslVault      = "vault"
+	dslMigration  = "migration"
 )
 
 // dslPages are the DSLs of the binary as pages of the docs site, each from the
@@ -360,6 +364,16 @@ func dslPages() []clidocs.DSL {
 				"and `osapi dsl vault get` describes the config block of each type. " +
 				"[Secrets](../../operate/secure/secrets.md) tells how to use a vault.",
 			Spec: vault.DSL,
+		},
+		{
+			Slug: dslMigration, Title: "Migration DSL", Position: 9,
+			Intro: "Each part of a migration of a release: a numbered step that moves a state of " +
+				"a host from where one build keeps it to where the next build keeps it. `osapi " +
+				"dsl migration spec get` prints the same list from this build, and `osapi dsl " +
+				"migration list` lists the migrations of the build. [The migrations of a " +
+				"release](../../operate/fleet.md#the-migrations-of-a-release) tells how the " +
+				"install runs them.",
+			Spec: migrationdsl.DSL,
 		},
 	}
 }
@@ -449,6 +463,16 @@ func sinkDSLDeps() sinkdsl.Deps {
 		Keys:     config.SinkTypeKeys,
 		Validate: sink.Validate,
 		Spec:     func() guide.Spec { return sink.Spec },
+	}
+}
+
+// migrationDSLDeps is what the migrationdsl commands use.
+func migrationDSLDeps() migrationdsl.Deps {
+	return migrationdsl.Deps{
+		Migrations: migration.All,
+		Retired:    migration.Retired,
+		Sources:    extensions.Sources,
+		Spec:       func() guide.Spec { return migrationdsl.DSL },
 	}
 }
 

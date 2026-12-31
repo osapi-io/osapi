@@ -23,6 +23,7 @@ package cluster
 import (
 	"slices"
 
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 )
 
@@ -32,6 +33,7 @@ type ApplyInput struct {
 	Wait          bool   `json:"wait"           validate:"omitempty"                     doc:"After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout."`
 	WaitTimeout   string `json:"wait_timeout"   validate:"go_duration,positive_duration" doc:"How long --wait waits for the agents to be Ready, as a Go duration such as 5m."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             default:"5m"`
 	Interval      string `json:"interval"       validate:"go_duration,positive_duration" doc:"How often the run reads the results of the hosts, the rollout and the agents while it waits, as a Go duration such as 2s."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  default:"2s"`
+	DryRun        bool   `json:"dry_run"        validate:"omitempty"                     doc:"Print what the install of this build would change on each host, and change nothing: a copy of this build that only root can write runs its install --dry-run on each host, and the run removes it."`
 	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty"                     doc:"Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents."`
 }
 
@@ -153,6 +155,12 @@ type HostResult struct {
 	// Error is why apply did not see the host at the revision of the spec, or why
 	// reset did not reach a host with remove.
 	Error string `json:"error,omitempty"`
+	// Changes are the steps that the install of this build would change on
+	// the host, with --dry-run, each as behavior method item.
+	Changes []string `json:"changes,omitempty"`
+	// Migrations are the migrations of this build on the host, with
+	// --dry-run: the state of each one, and what each pending one changes.
+	Migrations []install.Migration `json:"migrations,omitempty"`
 }
 
 // HostState is what a command of the cluster group did on a host, or the
@@ -175,6 +183,9 @@ const (
 	// an agent: apply changed nothing on it, and the Cluster reconciler
 	// updates it in its batch.
 	HostPlanned HostState = "planned"
+	// HostChanges is a host that the install of this build would change: the
+	// state of apply --dry-run.
+	HostChanges HostState = "changes"
 	// HostSkipped is a host with no osapi, which reset has nothing to
 	// remove from.
 	HostSkipped HostState = "skipped"
@@ -354,4 +365,38 @@ type host struct {
 	// pin is the fingerprint of the certificate of the API, which
 	// controllerClient reads, or "" for an http URL.
 	pin string
+}
+
+// MigrationStatusInput is the cluster file of osapi cluster migration
+// status.
+type MigrationStatusInput struct {
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
+}
+
+// MigrationStatusOutput is the state of each migration of this build on
+// each host of the cluster file.
+type MigrationStatusOutput struct {
+	_     struct{}        `title:"Migrations"`
+	Hosts []MigrationHost `                   json:"hosts"`
+}
+
+// MigrationHost is the migrations of this build on one host.
+type MigrationHost struct {
+	Address    string              `json:"address"`
+	Migrations []install.Migration `json:"migrations" none:"none"`
+}
+
+// MigrationGetInput names a migration of this build, and the cluster file.
+type MigrationGetInput struct {
+	Name          string `json:"name"           validate:"required"  doc:"The migration, from osapi dsl migration list"`
+	File          string `json:"file"           validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
+	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build."`
+}
+
+// MigrationGetOutput is what one migration changes on each host where it is
+// pending.
+type MigrationGetOutput struct {
+	_     struct{}        `title:"Migration"`
+	Name  string          `                  json:"name"`
+	Hosts []MigrationHost `                  json:"hosts"`
 }

@@ -36,6 +36,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -84,6 +85,9 @@ type hostOf struct {
 	releaseErr error
 	// readErr is the error of a read of each path that it has.
 	readErr map[string]error
+	// fs is the file system where the install keeps the entries of the
+	// migrations that the audit log did not take.
+	fs avfs.VFS
 }
 
 // thisBinary is the content of this binary in the tests.
@@ -134,6 +138,7 @@ func deps(
 			return f.info, nil
 		},
 		Release: func(context.Context, []byte) error { return f.releaseErr },
+		FS:      f.fs,
 	}
 }
 
@@ -211,6 +216,29 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		},
 	}}
 	var entry audit.Entry
+	// ranKey is a migration that the install ran.
+	ranKey := install.Migration{
+		Number:  1,
+		Name:    "move-key",
+		Module:  "github.com/osapi-io/osapi",
+		State:   "ran",
+		Build:   "v0.4.0",
+		Changes: []string{"/var/lib/osapi/old/key: move to /var/lib/osapi/new/key"},
+	}
+	// keeps is a host whose audit log does not take an entry, and sends one
+	// with a kept entry.
+	keeps, sends := memfs.New(), memfs.New()
+	for _, h := range []avfs.VFS{keeps, sends} {
+		s.Require().NoError(h.MkdirAll("/var/lib/osapi", 0o755))
+	}
+	keptEntry, err := json.Marshal([]audit.Entry{{Action: "install.migrate", Target: "kept-key"}})
+	s.Require().NoError(err)
+	s.Require().NoError(avfs.WriteFile(sends, "/var/lib/osapi/install.audit", keptEntry, 0o600))
+	// unread is a host whose kept entries do not parse, and nodir a host
+	// with no directory for them.
+	unread, nodir := memfs.New(), memfs.New()
+	s.Require().NoError(unread.MkdirAll("/var/lib/osapi", 0o755))
+	s.Require().NoError(avfs.WriteFile(unread, "/var/lib/osapi/install.audit", []byte("{"), 0o600))
 	tests := []struct {
 		name  string
 		host  hostOf
@@ -220,9 +248,136 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		copies bool
 		// limits is whether the audit log gets the limits that the install
 		// read back.
-		limits       bool
+		limits bool
+		// migrate is how many entries install.migrate the audit log gets,
+		// and migrateErr what it answers.
+		migrate      int
+		migrateErr   error
 		validateFunc func(installcmd.InstallOutput, error)
 	}{
+		{
+			name: "when the install runs a migration, the output has it and the audit entry " +
+				"install.migrate names it",
+			in: installcmd.InstallInput{Agent: true},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Changed: true, Steps: []install.Step{step("agent")},
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate: 1,
+			validateFunc: func(out installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]install.Migration{ranKey}, out.Migrations)
+				s.Equal("install.migrate", entry.Action)
+				s.Equal("move-key", entry.Target)
+				s.Equal(200, entry.ResponseCode)
+				s.Equal("number=1 module=github.com/osapi-io/osapi build=v0.4.0 changes=1",
+					entry.RequestSummary)
+			},
+		},
+		{
+			name: "when a migration fails, the audit entry has the code 500 and the error",
+			in:   installcmd.InstallInput{Agent: true},
+			setup: func(p *mocks.MockProvider) {
+				failed := ranKey
+				failed.State, failed.Why, failed.Changes = "failed", "no disk", nil
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{failed},
+				}, errors.New("the migration 0001 move-key: no disk"))
+			},
+			migrate: 1,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorContains(err, "no disk")
+				s.Equal(500, entry.ResponseCode)
+				s.Contains(entry.RequestSummary, "error=no disk")
+			},
+		},
+		{
+			name: "when the audit log does not take the entry of a migration, the install keeps it",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: keeps},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate:    1,
+			migrateErr: errors.New("NATS could not be reached"),
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				b, err := avfs.ReadFile(keeps, "/var/lib/osapi/install.audit")
+				s.Require().NoError(err)
+				var kept []audit.Entry
+				s.Require().NoError(json.Unmarshal(b, &kept))
+				s.Require().Len(kept, 1)
+				s.Equal("move-key", kept[0].Target)
+				info, err := keeps.Stat("/var/lib/osapi/install.audit")
+				s.Require().NoError(err)
+				s.Equal(fs.FileMode(0o600), info.Mode().Perm())
+			},
+		},
+		{
+			name: "when the install has kept entries, the next install sends them and removes the file",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: sends},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{}, nil)
+			},
+			migrate: 1,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("kept-key", entry.Target)
+				_, err = sends.Stat("/var/lib/osapi/install.audit")
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the kept entries do not parse, the install sends only the entry of its migration",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: unread},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate: 1,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("move-key", entry.Target)
+			},
+		},
+		{
+			name: "when the install cannot keep the entry of a migration, it still installs",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: nodir},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate:    1,
+			migrateErr: errors.New("NATS could not be reached"),
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				_, err = nodir.Stat("/var/lib/osapi/install.audit")
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the install has no file system, it keeps no entry",
+			in:   installcmd.InstallInput{Agent: true},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate:    1,
+			migrateErr: errors.New("NATS could not be reached"),
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
 		{
 			name: "when the install reads limits back, the output has them and the audit entry names each",
 			in:   installcmd.InstallInput{Agent: true},
@@ -370,25 +525,6 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 					bin + ".sig": signature,
 					"/var/lib/osapi/agent/pki/enrolled-controller.pub": nil,
 					"/var/lib/osapi/signer/controller.pub": pki.PublicKeyPEM(
-						controller.PublicKey(),
-					),
-				}),
-			},
-			in:    installcmd.InstallInput{Agent: true},
-			setup: agentOnly,
-			validateFunc: func(_ installcmd.InstallOutput, err error) {
-				s.Require().NoError(err)
-			},
-		},
-		{
-			name: "when the key of the controller is where an older install kept it, it " +
-				"installs it: the signer takes the key at its next start",
-			host: hostOf{
-				agentConf: true, releaseErr: errBoom,
-				files: upgrade(map[string][]byte{
-					bin + ".sig": signature,
-					"/var/lib/osapi/agent/pki/enrolled-controller.pub": nil,
-					"/var/lib/osapi/controller/pki/controller.pub": pki.PublicKeyPEM(
 						controller.PublicKey(),
 					),
 				}),
@@ -746,6 +882,15 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 						entry = e
 
 						return nil
+					})
+			}
+			if tc.migrate > 0 {
+				w.EXPECT().Write(gomock.Any(), audittest.Action("install.migrate")).
+					Times(tc.migrate).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entry = e
+
+						return tc.migrateErr
 					})
 			}
 			if tc.limits {

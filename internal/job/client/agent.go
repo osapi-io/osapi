@@ -508,6 +508,7 @@ func agentInfoFromRegistration(
 		PendingChanges:    reg.PendingChanges,
 		Conditions:        reg.Conditions,
 		Limits:            reg.Limits,
+		Migrations:        reg.Migrations,
 		Cgroup:            reg.Cgroup,
 		State:             reg.State,
 		Fingerprint:       reg.Fingerprint,

@@ -25,6 +25,8 @@ import (
 	"io"
 	"runtime/debug"
 
+	"github.com/avfs/avfs"
+
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 )
@@ -59,6 +61,9 @@ type Deps struct {
 	// BuildInfo reads the build information of a binary:
 	// debug/buildinfo.Read.
 	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
+	// FS is the file system of this host, where the install keeps the audit
+	// entries of its migrations that the audit log did not take.
+	FS avfs.VFS
 	// Release is nil when data is the binary of the release of this osapi
 	// for this platform, whose attestation the release workflow of osapi
 	// signed, as osapi cluster apply checks a release.

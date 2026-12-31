@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -61,8 +62,13 @@ func registerParts() func() {
 		osapiModule+"/internal/extensions_test")
 	vault.RegisterBy(vault.Define[struct{}]("plainvault", "A built-in.", nil, nil),
 		osapiModule+"/internal/extensions_test")
+	migration.Register(migration.Define(1, "acme.move-store", "v1.2.0", "Move the store", nil,
+		nil))
+	migration.Register(migration.Define(1, "plain-move", "v1.2.0", "A built-in", nil, nil))
 
 	return func() {
+		migration.Unregister("acme.move-store")
+		migration.Unregister("plain-move")
 		sink.Unregister("acme.relay")
 		sink.Unregister("plainsink")
 		vault.Unregister("acme.store")
@@ -106,7 +112,7 @@ func (s *ExtensionsPublicTestSuite) TestList() {
 			},
 			validateFunc: func(items []types.Extension) {
 				m := osapiModule + "/internal"
-				s.Require().Len(items, 6)
+				s.Require().Len(items, 7)
 				s.Equal(collectorstest.Name, items[0].Name)
 				s.Equal(types.ExtensionCollector, items[0].Kind)
 				s.Equal(osapiModule, items[0].Module)
@@ -117,6 +123,7 @@ func (s *ExtensionsPublicTestSuite) TestList() {
 					item("acme.tick", types.ExtensionReconciler, m, "v0.4.0", "h1:ext="),
 					item("acme.relay", types.ExtensionSink, m, "v0.4.0", "h1:ext="),
 					item("acme.store", types.ExtensionVault, m, "v0.4.0", "h1:ext="),
+					item("acme.move-store", types.ExtensionMigration, m, "v0.4.0", "h1:ext="),
 				}, items[1:])
 			},
 		},

@@ -101,7 +101,7 @@ func init() {
 	_ = extensionGetCmd.MarkFlagRequired("name")
 	extensionCreateCmd.Flags().String("name", "", "The name of the extension, <vendor>.<name>, such as acme.hello")
 	_ = extensionCreateCmd.MarkFlagRequired("name")
-	extensionCreateCmd.Flags().String("kind", "", "The kind of the extension (collector, behavior, endpoint, reconciler, sink, vault)")
+	extensionCreateCmd.Flags().String("kind", "", "The kind of the extension (collector, behavior, endpoint, reconciler, sink, vault, migration)")
 	_ = extensionCreateCmd.MarkFlagRequired("kind")
 	extensionCreateCmd.Flags().String("dir", "", "The directory to write, which has no go.mod (default: <vendor>-<name>)")
 	extensionCreateCmd.Flags().String("module", "", "The module path of the extension (default: example.com/<vendor>/osapi-<name>, or gohai-<name> for a collector)")

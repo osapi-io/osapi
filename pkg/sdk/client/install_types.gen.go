@@ -24,6 +24,43 @@ type InstallLimit struct {
 	Unit string `json:"unit"`
 }
 
+// InstallMigration is the InstallMigration of the spec.
+type InstallMigration struct {
+	// The version of the build that ran it, or failed.
+	Build string `json:"build,omitempty"`
+
+	// What a pending migration would change on the host, from its plan, or what
+	// the run changed, each as path: what.
+	Changes []string `json:"changes,omitempty"`
+
+	// What the migration does.
+	Doc string `json:"doc"`
+
+	// The Go module of the migration: osapi, or the module of an extension.
+	Module string `json:"module"`
+
+	// The name of the migration, such as move-audit-log, or acme.move-store of an
+	// extension.
+	Name string `json:"name"`
+
+	// The order of the migration in its module.
+	Number int `json:"number"`
+
+	// ran, pending or failed.
+	State string `json:"state"`
+
+	// The units whose state the migration moves: a unit does not start while the
+	// migration is pending.
+	Stops []string `json:"stops,omitempty"`
+
+	// When the run of the ledger ran it, or failed, in RFC 3339.
+	Time string `json:"time,omitempty"`
+
+	// Why the migration did not run: the error of its last run, the error of its
+	// plan, or the migration that failed before it.
+	Why string `json:"why,omitempty"`
+}
+
 // InstallResult is the InstallResult of the spec.
 type InstallResult struct {
 	// Whether a step changed the host, or would change it in a read.
@@ -38,6 +75,14 @@ type InstallResult struct {
 	// Each resource directive of the units that the install wrote, as systemctl
 	// show read it back after the restart.
 	Limits []InstallLimit `json:"limits,omitempty"`
+
+	// Each migration of the build on the host, in the order that the install runs
+	// them, with its state: ran, pending or failed.
+	Migrations []InstallMigration `json:"migrations,omitempty"`
+
+	// Whether the broker put the binary of the upgrade in place and stopped there:
+	// the broker of the new build runs the install.
+	Replaced bool `json:"replaced,omitempty"`
 
 	// The services that the install started again.
 	Restarted []string `json:"restarted,omitempty"`

@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // Deps is what the commands of the cluster group use. The CLI gives it with
@@ -90,6 +91,9 @@ type Deps struct {
 	// Audit keeps the audit entry of a run on this computer, until a run
 	// gives it to the controller of its cluster: Keep, in production.
 	Audit func(ctx context.Context, e audit.Entry) error
+	// Migrations are the migrations of this build, which osapi cluster
+	// migration status reads the state of on each host.
+	Migrations func() []*migration.Migration
 	// Hostname is the name of this computer, which the entry of a run names.
 	Hostname func() (string, error)
 	// Tracer starts the tracer of the service name, and returns what stops

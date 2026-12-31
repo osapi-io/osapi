@@ -185,6 +185,7 @@ components:
         - reconciler
         - sink
         - vault
+        - migration
       type: string
     ExtensionPart:
       properties:
@@ -313,6 +314,15 @@ components:
             validate: max=64,dive,max=512
         sends_audit_log:
           description: Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        stops:
+          description: The units that its migration stops before it moves their state, such as osapi-controller. A unit does not start while the migration is pending.
           items:
             maxLength: 512
             type: string

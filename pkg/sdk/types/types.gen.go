@@ -99,7 +99,7 @@ func (LabelOwner) Doc() string {
 
 // Doc is what LocalAction is, from its doc comment.
 func (LocalAction) Doc() string {
-	return "LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local."
+	return "LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran."
 }
 
 // Doc is what Lock is, from its doc comment.
@@ -545,6 +545,11 @@ func All() []TypeSpec {
 			Doc:  "SendsAuditLog are its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller.",
 			JSON: "sends_audit_log",
 			Name: "SendsAuditLog",
+			Type: "[]string",
+		}, {
+			Doc:  "Stops are the units that its migrations stop before they move their state.",
+			JSON: "stops",
+			Name: "Stops",
 			Type: "[]string",
 		}, {
 			Doc:  "StoresSecrets are its vault types, each with the backend that it names. A vault of such a type stores and reads the secrets of the fleet in that backend.",

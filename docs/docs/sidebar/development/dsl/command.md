@@ -829,7 +829,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ### `types.ExtensionKind`
 
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
-osapi. Values: collector, behavior, endpoint, reconciler, sink, vault.
+osapi. Values: collector, behavior, endpoint, reconciler, sink, vault,
+migration.
 
 Use: A field that takes one of these values: types.ExtensionKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -894,8 +895,9 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ### `types.LocalAction`
 
 LocalAction is the action of an entry of a run of osapi cluster, which the run
-keeps on the computer that ran it and gives to POST /api/audit/local. Values:
-cluster.apply, cluster.reset.
+keeps on the computer that ran it and gives to POST /api/audit/local, or of a
+migration that the install of a host ran. Values: cluster.apply, cluster.reset,
+install.migrate.
 
 Use: A field that takes one of these values: types.LocalAction with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

@@ -113,6 +113,7 @@ type Info struct {
 	Routes            []RouteResponse             `json:"routes,omitempty"              doc:"Network routing table entries."                                                                                                                                                                                                                                                                                                                                                                                                                                            table:"-"`
 	Limits            *limits.Host                `json:"limits,omitempty"              doc:"The resource limits of each component on the host, the use of osapi.slice and the pressure of the host, and why a directive has no effect there. Absent in the list."                                                                                                                                                                                                                                                                                                      table:"-"`
 	LimitConditions   []limits.HostCondition      `json:"limit_conditions,omitempty"    doc:"The conditions of the resource limits that hold now on the host: LimitsDiffer and LimitsNear of the agent and of each controller and NATS server on it. The Limits chip of the Agents page lists each host that has one."`
+	Migrations        []MigrationRow              `json:"migrations,omitempty"          doc:"The ledger of the migrations of the host, oldest first: each run of each migration that osapi install ran, as the agent sends it with its registration. A failed run has its error as the result. Absent when the host ran no migration or the agent could not read the ledger."                                                                                                                                                                                           table:"-"`
 	MissingPrograms   []string                    `json:"missing_programs,omitempty"    doc:"The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed."                                                                                                                                                                                                                                                                                                                   label:"Missing programs"      table:"-"`
 	Facts             map[string]any              `json:"facts,omitempty"               doc:"The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat gives them."                                                                                                                                                                                                                                         render:"flat"                                                  table:"-"`
 	Timeline          []TimelineEvent             `json:"timeline,omitempty"            doc:"Agent state transition history."                                                                                                                                                                                                                                                                                                                                                                                                                                           table:"-"`
@@ -148,6 +149,18 @@ type NetworkInterfaceResponse struct {
 	IPv6   string              `json:"ipv6,omitempty"   example:"fe80::1"`
 	MAC    string              `json:"mac,omitempty"    example:"00:11:22:33:44:55"`
 	Family types.AddressFamily `json:"family,omitempty" example:"dual"              doc:"IP address family." validate:"enum"`
+}
+
+// MigrationRow is one run of one migration on the host, from the ledger of
+// the migrations that the agent sends with its registration.
+type MigrationRow struct {
+	_      struct{}  `schema:"AgentMigration"`
+	Name   string    `                        json:"name"   doc:"The name of the migration, such as move-audit-log, or acme.move-store of an extension"`
+	Number int       `                        json:"number" doc:"The order of the migration in its module"`
+	Module string    `                        json:"module" doc:"The Go module of the migration: osapi, or the module of an extension"`
+	Time   time.Time `                        json:"time"   doc:"When the install ran the migration"`
+	Build  string    `                        json:"build"  doc:"The version of the build that ran the migration"`
+	Result string    `                        json:"result" doc:"ok, or the error of the run"`
 }
 
 // NodeCondition is a condition the controller evaluated for the host.

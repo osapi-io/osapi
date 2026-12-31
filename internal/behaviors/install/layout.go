@@ -130,10 +130,10 @@ const (
 	cmdNATS       = "nats"
 	cmdController = "controller"
 	cmdSigner     = "signer"
-	cmdAdopt      = "adopt"
 	cmdAgent      = "agent"
 	cmdStart      = "start"
 	cmdRescue     = "rescue"
+	cmdInstall    = "install"
 )
 
 // The keys of the configs that the install writes, which more than one
@@ -652,11 +652,8 @@ func controllerUnits(
 	controller := "osapi-" + controllerUnit + ".service"
 	signer := initsys.Service{
 		Name: "osapi-" + signerUnit, Description: "osapi signer",
-		Args:   []string{bin, "-f", SignerConfig, cmdController, cmdSigner, cmdStart},
-		Header: header,
-		// Before each start, root moves the keys that an older install kept in
-		// the state of the controller to the signer, so an upgrade keeps them.
-		Prepare: []string{bin, "-f", ControllerConfig, cmdController, cmdSigner, cmdAdopt},
+		Args:    []string{bin, "-f", SignerConfig, cmdController, cmdSigner, cmdStart},
+		Header:  header,
 		Sandbox: append([]string{"Type=notify"}, initsys.SignerSandbox()...),
 		PartOf:  controller,
 		Limits:  signerLimits(limits),

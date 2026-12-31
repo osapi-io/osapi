@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // update rewrites the golden files of the policy of the units:
@@ -101,9 +102,22 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 	tests := []struct {
 		name      string
 		behaviors []*behavior.Behavior
-		want      []securitypolicy.Unit
-		wantErr   string
+		// migrations registers a migration of an extension and one of osapi.
+		migrations bool
+		want       []securitypolicy.Unit
+		wantErr    string
 	}{
+		{
+			name: "when the build has a migration of an extension, it has a unit of its own " +
+				"domain that writes what it reads and writes, and one of osapi has none",
+			migrations: true,
+			want: []securitypolicy.Unit{{
+				Confinement: securitypolicy.MigrationConfinement("acme.move-store"),
+				Owner:       "acme.move-store", Program: securitypolicy.MigrationProgram,
+				Writes: []string{"/var/lib/acme/old.db", "/var/lib/acme/store/*"},
+				Caps:   securitypolicy.MigrationCaps(),
+			}},
+		},
 		{
 			name:      "when the calls of a behavior run one program, they share a unit",
 			behaviors: confined()[3:4],
@@ -229,6 +243,16 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.migrations {
+				ext := migration.Register(migration.Define(1, "acme.move-store", "v1.2.0",
+					"Move", nil, nil, migration.Reads("/var/lib/acme/old.db"),
+					migration.Writes("/var/lib/acme/store/*")))
+				// The package of a migration of an extension is of its own module.
+				ext.By = "github.com/acme/osapi-store/migrations"
+				migration.Register(migration.Define(1, "move-store", "v0.4.0", "Move", nil, nil))
+				defer migration.Unregister("acme.move-store")
+				defer migration.Unregister("move-store")
+			}
 			got, err := securitypolicy.Units(tc.behaviors, securitypolicy.SELinuxPlatforms)
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)

@@ -47,7 +47,15 @@ func (s *InstallPlanSuite) TestDryRun() {
 		// whose step does not.
 		want []string
 		keep []string
+		// migrations is whether the plan has the state of each migration of
+		// the build on the host.
+		migrations bool
 	}{
+		{
+			name: "when the install plans the host, it has the state of each migration of the " +
+				"build, and what each pending one changes",
+			migrations: true,
+		},
 		{
 			name: "when the install gives the TLS credentials of NATS, the plan changes the TLS " +
 				"keys of the config of NATS and of the controller",
@@ -74,6 +82,10 @@ func (s *InstallPlanSuite) TestDryRun() {
 			s.T().Log(stderr)
 			s.Require().Zero(code)
 			var out struct {
+				Migrations []struct {
+					Name  string `json:"name"`
+					State string `json:"state"`
+				} `json:"migrations"`
 				Steps []struct {
 					Behavior string `json:"behavior"`
 					Method   string `json:"method"`
@@ -94,6 +106,12 @@ func (s *InstallPlanSuite) TestDryRun() {
 			for _, f := range tt.keep {
 				s.Contains(changed, f)
 				s.False(changed[f])
+			}
+			if tt.migrations {
+				s.NotNil(out.Migrations)
+				for _, m := range out.Migrations {
+					s.Contains([]string{"ran", "pending", "failed"}, m.State)
+				}
 			}
 		})
 	}

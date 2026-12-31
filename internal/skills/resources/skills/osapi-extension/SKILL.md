@@ -109,6 +109,11 @@ obey it:
 - A vault type: `go tool osapi dsl vault spec get --json`. Its sentence names
   its backend, which the approval shows. Return `vault.ErrNotFound` for a key
   that is not there. Put no value in an error.
+- A migration of a state of the module:
+  `go tool osapi dsl migration spec get --json`. Name it `<vendor>.<name>`, with
+  the next number of the module. Declare its units with `Stops` and each file
+  that it reads and writes. The approval names them, and the install runs it in
+  a unit of its own domain, which writes only these paths.
 
 ## 3. Generate and test it
 
@@ -134,6 +139,8 @@ Change the test of the part to yours, with a row for each case:
 - A sink type: call `Check` with a config block, and `Open`, then `Send` a batch
   to a fake receiver, and check what it got.
 - A vault type: call `Open`, then `Put`, `Get` and `Delete` a key.
+- A migration: call `migrationtest.Run` on a fake host, and
+  `migrationtest.Check` on the directory of the migrations.
 
 Fix each problem, and run it again until it passes.
 

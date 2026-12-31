@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { InstallLimit } from './installLimit';
+import type { InstallMigration } from './installMigration';
 import type { InstallStep } from './installStep';
 import type { RowStatus } from './rowStatus';
 
@@ -17,6 +18,10 @@ export interface InstallResult {
   hostname: string;
   /** Each resource directive of the units that the install wrote, as systemctl show read it back after the restart */
   limits?: InstallLimit[];
+  /** Each migration of the build on the host, in the order that the install runs them, with its state: ran, pending or failed */
+  migrations?: InstallMigration[];
+  /** Whether the broker put the binary of the upgrade in place and stopped there: the broker of the new build runs the install */
+  replaced?: boolean;
   /** The services that the install started again */
   restarted?: string[];
   status: RowStatus;

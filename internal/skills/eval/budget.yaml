@@ -54,11 +54,15 @@ osapi:
         - ask: osapi help client node timezone get --json
         - run: osapi client node timezone get --target web-01 --json
 osapi-extension:
-  skill: 12900
-  references: 3000
+  # A migration of an extension (ADR 0068): its spec, its powers, its test,
+  # and the page of its spec.
+  skill: 13600
+  references: 3200
 osapi-operations:
   skill: 5700
-  references: 111400
+  # The migrations of a release (ADR 0068): the commands of the state of each
+  # migration on a host and on a cluster, with the link of each page.
+  references: 113600
   tasks:
     - task: check the health of osapi
       steps: 2
@@ -79,5 +83,6 @@ osapi-operations:
         - read: SKILL.md
         - run: osapi config validate --json
 osapi-sdk:
-  skill: 8300
+  # The kit of a migration and its test helper, pkg/sdk/extension/migration.
+  skill: 9100
   references: 800

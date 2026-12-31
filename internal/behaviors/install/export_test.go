@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // Providers are the providers that the install calls, for a test.
@@ -222,3 +223,45 @@ func NATSUnit(
 
 // ValidRemoteFiles is the rule nats_files, for a test.
 var ValidRemoteFiles = validRemoteFiles
+
+// SetMigrations replaces the migrations of the build with ms, and the
+// version of the build with v0.4.0. A migration of ms with no package is of
+// osapi.
+func SetMigrations(
+	ms []*migration.Migration,
+) {
+	// A migration with no package is of osapi, as one of the migrations
+	// package is.
+	for _, m := range ms {
+		if m.By == "" {
+			m.By = migration.Module + "/internal/behaviors/install/migrations"
+		}
+	}
+	migrations = func() []*migration.Migration { return ms }
+	SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
+		return &debug.BuildInfo{Main: debug.Module{Version: "v0.4.0"}}, true
+	})
+}
+
+// ResetMigrations puts back what SetMigrations replaced.
+func ResetMigrations() {
+	migrations = migration.All
+	ResetReadBuildInfo()
+}
+
+// SetReadBuildInfo replaces debug.ReadBuildInfo, which gives the version of
+// the build.
+func SetReadBuildInfo(
+	fn func() (*debug.BuildInfo, bool),
+) {
+	readBuildInfo = fn
+}
+
+// ResetReadBuildInfo puts back what SetReadBuildInfo replaced.
+func ResetReadBuildInfo() {
+	readBuildInfo = debug.ReadBuildInfo
+}
+
+// BuildVersion is the version of the build that runs, as a row of the
+// ledger names it.
+var BuildVersion = buildVersion

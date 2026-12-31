@@ -159,12 +159,11 @@ Each request has the audit entry `signer.<op>` of the controller, such as
 and no span has a key, a signature or a value. When the signer does not answer,
 the controller does not start, and a job fails with `reach the signer`.
 
-Before each start of the signer, root moves the keys that an older install kept
-in the state of the controller to `signer.key_dir`, and gives them to
-`osapi-signer`. Thus an upgrade keeps the keys, and no agent needs a new
-admission. The audit entry `signer.adopt` names the files that moved, and the
-span `signer.adopt` has their count. A move that fails writes the entry with the
-code 500, the error and the files that moved before it.
+A host of a build before the signer kept the keys in the state of the
+controller. No release has that state, so the install does not move it: such a
+host gets a fresh install, and each of its agents needs a new admission. A
+release that moves a state has a migration, which `osapi install` runs
+([The migrations of a release](fleet.md#the-migrations-of-a-release)).
 `osapi client pki key rotate` and `osapi client build key rotate` rotate the
 controller key and the build key through the signer.
 

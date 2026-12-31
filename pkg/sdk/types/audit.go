@@ -24,7 +24,7 @@ import "slices"
 
 // LocalAction is the action of an entry of a run of osapi cluster, which
 // the run keeps on the computer that ran it and gives to POST
-// /api/audit/local.
+// /api/audit/local, or of a migration that the install of a host ran.
 type LocalAction string
 
 // The values of LocalAction: the runs of osapi cluster that change a
@@ -34,11 +34,16 @@ const (
 	LocalActionClusterApply LocalAction = "cluster.apply"
 	// LocalActionClusterReset is a run of osapi cluster reset.
 	LocalActionClusterReset LocalAction = "cluster.reset"
+	// LocalActionInstallMigrate is a migration that osapi install ran on a
+	// host, which osapi cluster apply gives to the controller.
+	LocalActionInstallMigrate LocalAction = "install.migrate"
 )
 
 // Values are the actions of the runs of osapi cluster.
 func (LocalAction) Values() []LocalAction {
-	return []LocalAction{LocalActionClusterApply, LocalActionClusterReset}
+	return []LocalAction{
+		LocalActionClusterApply, LocalActionClusterReset, LocalActionInstallMigrate,
+	}
 }
 
 // Valid reports whether a is one of the values.

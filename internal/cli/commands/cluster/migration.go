@@ -1,0 +1,404 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// planDir is the directory of the copy of this build that a dry run runs on
+// a host: only root can write it, so no user changes the copy after its
+// check.
+const planDir, planCopy = install.PlanDir, install.PlanCopy
+
+// errNoMigration is a name that no migration of this build has.
+var errNoMigration = errors.New("no migration of this build has the name: " +
+	"osapi dsl migration list has each one")
+
+// hostPlan is what the install of this build would do on a host, from the
+// install --dry-run of a copy of this build.
+type hostPlan struct {
+	Changed    bool                `json:"changed"`
+	Steps      []install.Step      `json:"steps"`
+	Migrations []install.Migration `json:"migrations"`
+}
+
+// planOn copies the binary of this build for host to planCopy, which only
+// root can write, as root, checks its SHA-256, runs its install --dry-run
+// with args, and removes it. A host that has another osapi needs a build
+// that apply would install: a release whose attestation verifies, a
+// controller that signs it, or --allow-unsigned. Thus the plan comes from
+// the new build, which has the new migrations.
+func planOn(
+	ctx context.Context,
+	st *store,
+	sh Shell,
+	host string,
+	args []string,
+	stdin []byte,
+) (hostPlan, error) {
+	p, want, err := summed(ctx, st, sh, host)
+	if err != nil {
+		return hostPlan{}, err
+	}
+	res, err := try(ctx, sh, host, []string{sha256sum, binary}, nil)
+	if err != nil {
+		return hostPlan{}, err
+	}
+	have, _, _ := strings.Cut(string(res.Stdout), " ")
+	if res.Code == 0 && have != want && st.pre == nil && !st.unsigned && !st.from[p].Verified {
+		return hostPlan{}, fmt.Errorf("the host %s, %s: %w", host, p, errUnsigned)
+	}
+	data, err := st.binary(ctx, p)
+	if err != nil {
+		return hostPlan{}, fmt.Errorf("the host %s, %s: %w", host, p, err)
+	}
+	//nolint:errcheck // a copy that stays is in /run, which a boot clears
+	defer func() {
+		_, _ = try(context.WithoutCancel(ctx), sh, host,
+			[]string{sudoProgram, "-n", "rm", "-rf", planDir}, nil)
+	}()
+	if _, err := run(ctx, sh, host, []string{
+		sudoProgram, "-n", "sh", "-c",
+		"umask 077 && rm -rf " + planDir + " && mkdir -m 0700 " + planDir + " && cat > " +
+			planCopy + " && chmod 0700 " + planCopy,
+	}, data); err != nil {
+		return hostPlan{}, err
+	}
+	res, err = run(ctx, sh, host, []string{sudoProgram, "-n", sha256sum, planCopy}, nil)
+	if err != nil {
+		return hostPlan{}, err
+	}
+	if got, _, _ := strings.Cut(string(res.Stdout), " "); got != want {
+		return hostPlan{}, fmt.Errorf("on %s, the copy of this build has the SHA-256 %s, not %s",
+			host, got, want)
+	}
+	res, err = run(ctx, sh, host,
+		append([]string{sudoProgram, "-n", planCopy, "install", "--json", "--dry-run"}, args...),
+		stdin)
+	if err != nil {
+		return hostPlan{}, err
+	}
+	var out hostPlan
+	if err := json.Unmarshal(res.Stdout, &out); err != nil {
+		return hostPlan{}, fmt.Errorf("on %s, the plan of the install: %w", host, errOutput)
+	}
+
+	return out, nil
+}
+
+// planArgs are the flags of the install --dry-run of h in f: of NATS and of
+// the controller, or of an agent.
+func planArgs(
+	f File,
+	h Host,
+) ([]string, []byte) {
+	var args []string
+	var stdin []byte
+	switch {
+	case f.split() && h.has(RoleNATS):
+		args = []string{"--nats", flagNATSURL, f.natsURL()}
+	case f.split() && h.has(RoleController):
+		args = []string{
+			"--controller",
+			"--url",
+			f.URL,
+			flagNATSURL,
+			f.natsURL(),
+			"--nats-auth",
+			"-",
+		}
+		stdin = []byte("{}")
+	case h.has(RoleController):
+		args = []string{"--url", f.URL}
+	default:
+		args = []string{"--agent"}
+	}
+	if len(h.Privileged) > 0 {
+		args = append(args, "--privileged", strings.Join(enabledOf(h), ","))
+	}
+
+	return append(args, tracingArgs(f.Tracing)...), stdin
+}
+
+// changes are the words of each step of steps that changes the host.
+func changes(
+	steps []install.Step,
+) []string {
+	var out []string
+	for _, s := range steps {
+		if s.Changed {
+			out = append(out, s.Behavior+" "+s.Method+" "+s.Item)
+		}
+	}
+
+	return out
+}
+
+// hostMigrations are the migrations that the install of a host ran.
+type hostMigrations struct {
+	host       string
+	migrations []install.Migration
+}
+
+// recordMigrations keeps, with d.Audit, the entry install.migrate of each
+// migration that the install of a host ran, as the user of this computer,
+// in dir, the directory of the cluster file. send gives them to the
+// controller with the entry of the run.
+func recordMigrations(
+	ctx context.Context,
+	d Deps,
+	dir string,
+	ran []hostMigrations,
+) {
+	if d.Audit == nil {
+		return
+	}
+	ctx = withDir(context.WithoutCancel(ctx), dir)
+	for _, h := range ran {
+		for _, m := range h.migrations {
+			summary := fmt.Sprintf("host=%s number=%d module=%s build=%s changes=%d",
+				h.host, m.Number, m.Module, m.Build, len(m.Changes))
+			if m.State == string(migration.StateFailed) {
+				audit.RecordLocalFailure(ctx, d.Audit, string(types.LocalActionInstallMigrate),
+					m.Name, summary, errors.New(m.Why))
+
+				continue
+			}
+			audit.RecordLocal(ctx, d.Audit, string(types.LocalActionInstallMigrate), m.Name,
+				summary)
+		}
+	}
+}
+
+// shellsOf is a shell of each host of f that stays, after the check of its
+// sudo, and what closes them.
+func shellsOf(
+	ctx context.Context,
+	d Deps,
+	f File,
+) (map[string]Shell, func(), error) {
+	shells := map[string]Shell{}
+	closeAll := func() {
+		for _, sh := range shells {
+			_ = sh.Close()
+		}
+	}
+	key, via, err := keys(d, f.SSH)
+	if err != nil {
+		return nil, closeAll, err
+	}
+	for _, h := range f.ordered() {
+		if h.Remove {
+			continue
+		}
+		sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
+		if err != nil {
+			return nil, closeAll, err
+		}
+		shells[h.Address] = sh
+		if err := checkSudo(ctx, sh, h.Address); err != nil {
+			return nil, closeAll, err
+		}
+	}
+
+	return shells, closeAll, nil
+}
+
+// load is the cluster file of path, or of the directory of the config file.
+func load(
+	ctx context.Context,
+	d Deps,
+	path string,
+) (File, error) {
+	return Load(ctx, d.FS, cmp.Or(path, filepath.Join(filepath.Dir(d.File()), defaultFile)))
+}
+
+// MigrationStatus is the state of each migration of this build on each host
+// of the cluster file that stays, from the ledger of the host, by module.
+func MigrationStatus(
+	ctx context.Context,
+	d Deps,
+	in MigrationStatusInput,
+) (MigrationStatusOutput, error) {
+	f, err := load(ctx, d, in.File)
+	if err != nil {
+		return MigrationStatusOutput{}, err
+	}
+	shells, closeAll, err := shellsOf(ctx, d, f)
+	defer closeAll()
+	if err != nil {
+		return MigrationStatusOutput{}, err
+	}
+	out := MigrationStatusOutput{Hosts: []MigrationHost{}}
+	for _, h := range f.ordered() {
+		sh, ok := shells[h.Address]
+		if !ok {
+			continue
+		}
+		res, err := try(ctx, sh, h.Address, []string{"cat", migration.LedgerFile}, nil)
+		if err != nil {
+			return out, err
+		}
+		// A host with no ledger, or an empty one, ran no migration.
+		l := migration.Ledger{}
+		if res.Code == 0 && len(bytes.TrimSpace(res.Stdout)) > 0 {
+			if err := json.Unmarshal(res.Stdout, &l); err != nil {
+				return out, fmt.Errorf("on %s, the ledger of the migrations: %w", h.Address, err)
+			}
+		}
+		host := MigrationHost{Address: h.Address, Migrations: []install.Migration{}}
+		for _, s := range migration.StatusOf(d.Migrations(), l) {
+			host.Migrations = append(host.Migrations, install.MigrationOf(s))
+		}
+		out.Hosts = append(out.Hosts, host)
+	}
+
+	return out, nil
+}
+
+// MigrationGet is what the migration of in changes on each host of the
+// cluster file where it is pending, from the install --dry-run of a copy of
+// this build on the host.
+func MigrationGet(
+	ctx context.Context,
+	d Deps,
+	in MigrationGetInput,
+) (MigrationGetOutput, error) {
+	if _, ok := lookup(d.Migrations(), in.Name); !ok {
+		return MigrationGetOutput{}, fmt.Errorf("%w: %s", errNoMigration, in.Name)
+	}
+	f, err := load(ctx, d, in.File)
+	if err != nil {
+		return MigrationGetOutput{}, err
+	}
+	shells, closeAll, err := shellsOf(ctx, d, f)
+	defer closeAll()
+	if err != nil {
+		return MigrationGetOutput{}, err
+	}
+	st := newStore(d, f)
+	st.unsigned = in.AllowUnsigned
+	out := MigrationGetOutput{Name: in.Name, Hosts: []MigrationHost{}}
+	for _, h := range f.ordered() {
+		sh, ok := shells[h.Address]
+		if !ok {
+			continue
+		}
+		args, stdin := planArgs(f, h)
+		p, err := planOn(ctx, st, sh, h.Address, args, stdin)
+		if err != nil {
+			return out, err
+		}
+		host := MigrationHost{Address: h.Address, Migrations: []install.Migration{}}
+		for _, m := range p.Migrations {
+			if m.Name == in.Name && m.State != string(migration.StateRan) {
+				host.Migrations = append(host.Migrations, m)
+			}
+		}
+		out.Hosts = append(out.Hosts, host)
+	}
+
+	return out, nil
+}
+
+// lookup is the migration name of ms.
+func lookup(
+	ms []*migration.Migration,
+	name string,
+) (*migration.Migration, bool) {
+	for _, m := range ms {
+		if m.Name == name {
+			return m, true
+		}
+	}
+
+	return nil, false
+}
+
+// dryRun is the plan of the install of this build on each host of f that
+// stays, from the install --dry-run of a copy of this build on the host. It
+// changes no host.
+func dryRun(
+	ctx context.Context,
+	d Deps,
+	f File,
+	in ApplyInput,
+	pre *client.Client,
+) (ApplyOutput, error) {
+	shells, closeAll, err := shellsOf(ctx, d, f)
+	defer closeAll()
+	if err != nil {
+		return ApplyOutput{}, err
+	}
+	st := newStore(d, f)
+	st.unsigned = in.AllowUnsigned
+	st.pre = pre
+	out := ApplyOutput{URL: f.URL, Hosts: []HostResult{}}
+	for _, h := range f.ordered() {
+		sh, ok := shells[h.Address]
+		if !ok {
+			out.Hosts = append(out.Hosts,
+				HostResult{Address: h.Address, Roles: h.Roles, State: HostLeaving})
+
+			continue
+		}
+		args, stdin := planArgs(f, h)
+		p, err := planOn(ctx, st, sh, h.Address, args, stdin)
+		if err != nil {
+			return out, err
+		}
+		state := HostUnchanged
+		if p.Changed {
+			state = HostChanges
+		}
+		out.Hosts = append(out.Hosts, HostResult{
+			Address: h.Address, Roles: h.Roles, State: state,
+			Changes: changes(p.Steps), Migrations: p.Migrations,
+		})
+	}
+
+	return out, nil
+}
+
+// ran keeps the migrations that the install of host ran, for their audit
+// entries.
+func (s *store) ran(
+	host string,
+	ms []install.Migration,
+) {
+	if len(ms) > 0 {
+		s.migrated = append(s.migrated, hostMigrations{host: host, migrations: ms})
+	}
+}

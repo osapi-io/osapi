@@ -58,6 +58,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -628,7 +629,11 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				Facts:           map[string]any{"rack": "a1"},
 				MissingPrograms: []string{"chronyc"},
 				PendingChanges:  new(2),
-				State:           types.AgentDraining,
+				Migrations: []migration.Row{{
+					Name: "move-key", Number: 1, Module: migration.Module, Time: at,
+					Build: "v0.4.0", Result: migration.ResultOK,
+				}},
+				State: types.AgentDraining,
 				Conditions: []job.Condition{{
 					Type: "HighLoad", Status: true, Reason: "load", LastTransitionTime: at,
 				}, {
@@ -674,6 +679,10 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.Equal(map[string]any{"rack": "a1"}, got.Facts)
 				s.Equal([]string{"chronyc"}, got.MissingPrograms)
 				s.Equal(new(2), got.PendingChanges)
+				s.Equal([]agent.MigrationRow{{
+					Name: "move-key", Number: 1, Module: migration.Module, Time: at,
+					Build: "v0.4.0", Result: migration.ResultOK,
+				}}, got.Migrations)
 				s.Equal(types.AgentDraining, got.State)
 				s.Equal(
 					[]agent.NodeCondition{
