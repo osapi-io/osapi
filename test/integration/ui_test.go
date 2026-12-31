@@ -53,8 +53,8 @@ func (s *UIFlowsSuite) TestFlows() {
 		Generate(signingKey, []types.Role{types.RoleRead}, "ui-flows@test", nil, nil)
 	s.Require().NoError(err)
 
-	stdout, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.Require().Zero(code, stderr)
+	stdout, _, code := runCLI("client", "agent", "list", "--json")
+	s.Require().Zero(code)
 	var agents struct {
 		Items []struct {
 			Hostname string `json:"hostname"`
@@ -72,5 +72,5 @@ func (s *UIFlowsSuite) TestFlows() {
 		"FLOWS_HOST="+agents.Items[0].Hostname,
 	)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	s.NoError(cmd.Run(), "the flow tests of the UI failed")
+	s.NoError(cmd.Run())
 }
