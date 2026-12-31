@@ -49,18 +49,51 @@ test("the node list has the agent, and its link opens its page", async ({
   await expect(page.getByText("Machine ID:")).toBeVisible();
 });
 
-test("a read on the Plans page runs on the agent and shows its result", async ({
-  page,
-}) => {
-  await signIn(page, env("FLOWS_ADMIN_TOKEN"));
+/** runRead runs hostname.get on the host from the Plans page. */
+async function runRead(page: Page) {
   await findMethods(page);
   await page.getByTitle(/^Add hostname\.get:/).click();
   await page.getByRole("button", { name: "Select a target" }).click();
   await page.getByRole("button", { name: host, exact: true }).click();
   await page.getByRole("button", { name: /^Run/ }).click();
-  const main = page.locator("main");
-  await expect(main).toContainText("1 host: 1 ok");
-  await expect(main).toContainText(new RegExp(`name:\\s*${host}`));
+  // The job goes through NATS to the agent: a slow runner needs more than 5s.
+  await expect(page.locator("main")).toContainText("1 host: 1 ok", {
+    timeout: 30_000,
+  });
+}
+
+test("a read on the Plans page runs on the agent and shows its result", async ({
+  page,
+}) => {
+  await signIn(page, env("FLOWS_ADMIN_TOKEN"));
+  await runRead(page);
+  await expect(page.locator("main")).toContainText(
+    new RegExp(`name:\\s*${host}`),
+  );
+});
+
+test("the Jobs page has the job of a read, and its link opens the job", async ({
+  page,
+}) => {
+  await signIn(page, env("FLOWS_ADMIN_TOKEN"));
+  await runRead(page);
+  await page.goto("/jobs");
+  await page.getByRole("link", { name: "hostname · get" }).first().click();
+  await expect(page).toHaveURL(/\/jobs\/[^/]+$/);
+  await expect(
+    page.getByRole("heading", { name: "hostname · get", level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator("main")).toContainText(host);
+});
+
+test("the Reconcilers page has the reconcilers of the controller, and a row opens its page", async ({
+  page,
+}) => {
+  await signIn(page, env("FLOWS_ADMIN_TOKEN"));
+  await page.goto("/reconcilers");
+  await page.getByRole("link", { name: /^revocation\b/ }).click();
+  await expect(page).toHaveURL("/reconcilers/revocation");
+  await expect(page.locator("main")).toContainText("Runs on");
 });
 
 test("a write is refused for a token of the role read, with the permission that it needs", async ({
