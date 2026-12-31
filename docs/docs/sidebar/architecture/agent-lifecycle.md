@@ -188,11 +188,11 @@ which no API token made, such as the `install update`.
 1. When the jobs that ran before the cordon are complete, the state changes to
    `Cordoned`. The reconciler then sends the `install update`.
 1. When the jobs are not complete in `controller.cluster.quiet_timeout`, the
-   reconciler sends the `install update` all the same. The stop of the old agent
-   waits for the jobs, and the reconciler waits for the new agent while the old
-   one runs a job.
-1. When the new agent is `Ready`, the reconciler deletes the flag, and the agent
-   takes each job again.
+   reconciler also sends the `install update`. The stop of the old agent waits
+   for the jobs, and the reconciler waits for the new agent while the old one
+   runs a job.
+1. When the new agent runs, the reconciler deletes the flag, and waits until the
+   agent is `Ready`. The agent then takes each job again.
 
 The timeline has the events `cordon`, `cordoned` and `uncordon`. A drain of a
 person stays after the upgrade. A drain of a person while the agent is cordoned

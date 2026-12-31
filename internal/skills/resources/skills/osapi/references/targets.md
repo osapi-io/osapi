@@ -30,7 +30,7 @@ machine ID as the target.
 
 `osapi client agent list --target <target> --json` lists the hosts that a job to
 the target reaches, by the same rule: `group:web` lists the hosts of `group=web`
-and of `group=web.dev`. A drained or a cordoned host is in the list: it gets the
+and of `group=web.dev`. A host that a person drained is in the list: it gets the
 job after its undrain. A host that the Cluster reconciler cordoned for its
 upgrade skips the job: the job ends with the status `skipped` and the error
 `the host is cordoned for its upgrade`. Send the job again when its agent is

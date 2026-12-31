@@ -141,13 +141,13 @@ func offline(
 // update that replaces the binary of the agent quiets the host first: it
 // cordons it, so the agent takes no job that a person sends, and waits for the
 // jobs that run to end. The agent takes the install update in its cordon, as
-// a job of the system, and the cordon ends when the new agent is Ready. An update that
-// does not replace the binary takes back a cordon that an upgrade left. An update that
-// replaces the binary counts in cluster_upgrades_total, and each of its
-// errors has the reason where it stopped. track, or nil, records each step of
-// the upgrade: the record of a rollout has the step of each host that runs.
-// A step is for the view of the upgrade only: one that does not write stops
-// nothing, and its span has the error.
+// a job of the system, and the cordon ends when the new agent runs. An update
+// that does not replace the binary takes back a cordon that an upgrade left.
+// An update that replaces the binary counts in cluster_upgrades_total, and
+// each of its errors has the reason where it stopped. track, or nil, records
+// each step of the upgrade: the record of a rollout has the step of each host
+// that runs. A step is for the view of the upgrade only: one that does not
+// write stops nothing, and its span has the error.
 func update(
 	ctx context.Context,
 	d Deps,
