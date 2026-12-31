@@ -23,6 +23,7 @@ package integration_test
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -36,6 +37,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/sinks"
 )
 
@@ -84,7 +86,12 @@ func syslogReceiver(
 			}
 			go func() {
 				defer func() { _ = conn.Close() }()
-				keepActions(name, conn)
+				keepActions(conn, func(action string) {
+					receivers.Lock()
+					defer receivers.Unlock()
+					receivers.actions[name] = append(receivers.actions[name], action)
+					writeSinkActions()
+				})
 			}()
 		}
 	}()
@@ -93,12 +100,12 @@ func syslogReceiver(
 }
 
 // keepActions reads each message of conn, which has its length before it
-// (octet counting, RFC 6587) and the entry as JSON after "- audit - ", and
-// keeps the action of the entry for the sink name: its action, or its
-// operation ID, which the filter of a sink reads.
+// (octet counting, RFC 6587) and the entry as JSON after " - audit - ", and
+// gives keep the action of the entry: its action, or its operation ID, which
+// the filter of a sink reads.
 func keepActions(
-	name string,
 	conn io.Reader,
+	keep func(action string),
 ) {
 	r := bufio.NewReader(conn)
 	for {
@@ -118,10 +125,7 @@ func keepActions(
 		}
 		//nolint:errcheck // an entry that does not parse is kept as "", which no filter takes
 		_ = json.Unmarshal([]byte(data), &e)
-		receivers.Lock()
-		receivers.actions[name] = append(receivers.actions[name], cmp.Or(e.Action, e.OperationID))
-		writeSinkActions()
-		receivers.Unlock()
+		keep(cmp.Or(e.Action, e.OperationID))
 	}
 }
 
@@ -422,5 +426,79 @@ func auditSinkScenarios() []scenario {
 				},
 			},
 		},
+	}
+}
+
+// TestKeepActions: keepActions reads what the syslog sink sends, and keeps
+// the action that the filter of a sink reads.
+func (s *ScenarioTestSuite) TestKeepActions() {
+	tests := []struct {
+		name    string
+		entries []string
+		want    []string
+	}{
+		{
+			name:    "an entry with an action",
+			entries: []string{`{"action":"audit_sink.create"}`},
+			want:    []string{"audit_sink.create"},
+		},
+		{
+			name:    "a summary with the separator and braces",
+			entries: []string{`{"action":"signer.open","request_summary":"a - audit - {b}"}`},
+			want:    []string{"signer.open"},
+		},
+		{
+			name:    "an entry with an operation ID and no action",
+			entries: []string{`{"operation_id":"PutNode"}`},
+			want:    []string{"PutNode"},
+		},
+		{
+			name:    "an entry with neither",
+			entries: []string{`{"method":"GET"}`},
+			want:    []string{""},
+		},
+		{
+			name:    "an entry that does not parse",
+			entries: []string{`not json`},
+			want:    []string{""},
+		},
+		{
+			name: "a batch of entries on one connection",
+			entries: []string{
+				`{"action":"audit_sink.create"}`,
+				`{"action":"signer.open"}`,
+				`{"operation_id":"PutNode"}`,
+			},
+			want: []string{"audit_sink.create", "signer.open", "PutNode"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			s.Require().NoError(err)
+			defer func() { _ = l.Close() }()
+			typ, ok := sink.Lookup(sinks.Syslog.Name())
+			s.Require().True(ok)
+			cfg, err := typ.Decode(map[string]any{"address": l.Addr().String()})
+			s.Require().NoError(err)
+			sender, err := typ.Open(cfg, sink.Env{Hostname: "controller.example.com"})
+			s.Require().NoError(err)
+			batch := make([]sink.Entry, 0, len(tc.entries))
+			for _, e := range tc.entries {
+				batch = append(batch, sink.Entry{Time: time.Now(), JSON: []byte(e)})
+			}
+
+			// The sender writes the batch and closes the connection, which
+			// ends the read of keepActions.
+			s.Require().NoError(sender.Send(context.Background(), batch))
+			conn, err := l.Accept()
+			s.Require().NoError(err)
+			defer func() { _ = conn.Close() }()
+			var got []string
+			keepActions(conn, func(action string) { got = append(got, action) })
+
+			s.Equal(tc.want, got)
+		})
 	}
 }
