@@ -54,7 +54,6 @@ func (a *Agent) renewIfDue(
 	}
 	// ParseDecoratedJWT gives text that is not a creds file as it is: the
 	// decode below refuses it.
-	//nolint:errcheck // see above
 	userJWT, _ := jwt.ParseDecoratedJWT(creds)
 	uc, err := jwt.DecodeUserClaims(userJWT)
 	if err != nil {
@@ -68,15 +67,12 @@ func (a *Agent) renewIfDue(
 	if err != nil {
 		return fmt.Errorf("%s: %w", s.CredsFile, err)
 	}
-	//nolint:errcheck // a key pair parsed from a seed has its seed and its public key
 	seed, _ := kp.Seed()
-	//nolint:errcheck // a key pair parsed from a seed has its seed and its public key
 	userKey, _ := kp.PublicKey()
 
 	a.reloadKeys()
 	req := pki.RenewRequest{MachineID: a.machineID, NATSUserKey: userKey, At: now}
 	req.Sign(a.pkiManager.PrivateKey())
-	//nolint:errcheck // a request of strings and keys always marshals
 	data, _ := json.Marshal(req)
 	settings, _ := a.settings()
 	cfg, err := applyJoin(ctx, a.appFs, settings, s)

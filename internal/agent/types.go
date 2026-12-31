@@ -276,6 +276,8 @@ type Agent struct {
 	jobsProcessed metric.Int64Counter
 	jobsActive    metric.Int64UpDownCounter
 	jobDuration   metric.Float64Histogram
+	// meterErr is the error of the instruments, which Start returns.
+	meterErr error
 
 	// lastHeartbeatTime is the time of the last successful heartbeat write,
 	// nil before the first.

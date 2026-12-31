@@ -238,7 +238,7 @@ func ExportWriteFacts(
 // ExportFactsInterval is the interval of the facts that the config gives now.
 func ExportFactsInterval(
 	a *Agent,
-) time.Duration {
+) (time.Duration, error) {
 	return a.currentFactsInterval()
 }
 
@@ -394,6 +394,13 @@ func SetMarshalJSON(
 // ResetMarshalJSON restores the default marshalJSON function.
 func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
+}
+
+// SetUnmarshalJSON overrides the unmarshalJSON function for testing.
+func SetUnmarshalJSON(
+	fn func([]byte, any) error,
+) {
+	unmarshalJSON = fn
 }
 
 // ResetUnmarshalJSON restores the default unmarshalJSON function.
@@ -1320,7 +1327,7 @@ func ExportOpenJob(
 // ExportKeepAliveInterval exposes the private keepAliveInterval for testing.
 func ExportKeepAliveInterval(
 	c config.AgentConsumer,
-) time.Duration {
+) (time.Duration, error) {
 	return keepAliveInterval(c)
 }
 

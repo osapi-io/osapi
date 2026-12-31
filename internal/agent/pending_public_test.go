@@ -269,7 +269,6 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			},
 			setup: func() {
 				failing := failfs.New(memfs.New())
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, "result.json") {
@@ -415,7 +414,6 @@ func (s *PendingPublicTestSuite) TestHandle() {
 				}
 				// The rescue unit of the job rolls the change back.
 				go func() {
-					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
 				}()
 				// The processor runs on a goroutine of the agent: a check here
@@ -460,7 +458,6 @@ func (s *PendingPublicTestSuite) TestHandle() {
 						s.Require().NoError(confirmErr)
 						go func() {
 							defer close(done)
-							//nolint:errcheck // the row reads the order of the writes, not this error
 							_ = agent.ExportFinishConfirm(
 								context.Background(), s.agent, holderJobID,
 							)
@@ -679,7 +676,6 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					Store:    store,
 				}
 				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {
@@ -708,7 +704,6 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			setup: func() {
 				s.begin()
 				failing := failfs.New(s.fs)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRename {
@@ -825,6 +820,19 @@ func (s *PendingPublicTestSuite) TestReport() {
 			},
 		},
 		{
+			name: "when the result of a change does not read, it is announced with no data",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.MarkHandled(pendingJobID))
+				s.jobs.EXPECT().
+					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), nil,
+						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.T().Cleanup(func() { s.True(s.store.Announced(pendingJobID)) })
+			},
+			wantErr: "announced with no data: ",
+		},
+		{
 			name: "when the pending result cannot be written, it is tried again later",
 			setup: func() {
 				s.begin()
@@ -908,7 +916,6 @@ func (s *PendingPublicTestSuite) TestReport() {
 			name: "when the store cannot be read, the reporter goes on",
 			setup: func() {
 				failing := failfs.New(memfs.New())
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnReadDir {
@@ -988,7 +995,6 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, ".reported") {
@@ -1024,7 +1030,6 @@ func (s *PendingPublicTestSuite) TestReport() {
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {

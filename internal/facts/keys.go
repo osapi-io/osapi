@@ -256,7 +256,6 @@ func Type(
 func extensionKey(
 	key string,
 ) (ExtensionKey, bool) {
-	//nolint:errcheck // with no description of the extensions, keys is nil: no key is known
 	keys, _ := ExtensionKeys()
 	i := slices.IndexFunc(keys, func(k ExtensionKey) bool { return k.Key == key })
 	if i < 0 {

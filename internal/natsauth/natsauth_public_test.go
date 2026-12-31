@@ -977,9 +977,7 @@ func wiped(
 func publicOnly(
 	kp nkeys.KeyPair,
 ) nkeys.KeyPair {
-	//nolint:errcheck // a key pair has its public key
 	pub, _ := kp.PublicKey()
-	//nolint:errcheck // a public key of a key pair parses
 	out, _ := nkeys.FromPublicKey(pub)
 
 	return out

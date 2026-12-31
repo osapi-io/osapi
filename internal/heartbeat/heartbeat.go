@@ -309,7 +309,6 @@ func (h *Heartbeat) Event(
 		attribute.String("osapi.component.type", h.componentType),
 		attribute.String("osapi.component.event", event))
 	now := time.Now()
-	//nolint:errcheck // an event of strings and a time always marshals
 	data, _ := json.Marshal(job.ComponentEvent{
 		Timestamp: now, Component: h.componentType, Hostname: h.hostname,
 		Event: event, Message: message,

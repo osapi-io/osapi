@@ -21,6 +21,7 @@
 package identity_test
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -49,6 +50,7 @@ func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 		name           string
 		configHostname string
 		machineIDFn    func(avfs.VFS) (string, error)
+		hostnameFn     func(string) (string, error)
 		validateFunc   func(*identity.Identity, error)
 	}{
 		{
@@ -78,6 +80,22 @@ func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 			},
 		},
 		{
+			name:           "when the host gives no name, the identity has the error",
+			configHostname: "",
+			machineIDFn: func(_ avfs.VFS) (string, error) {
+				return "abc123", nil
+			},
+			hostnameFn: func(string) (string, error) {
+				return "unknown", errors.New("read the hostname: it is empty")
+			},
+			validateFunc: func(got *identity.Identity, err error) {
+				require.NoError(suite.T(), err)
+				require.NotNil(suite.T(), got)
+				assert.Equal(suite.T(), "unknown", got.Hostname)
+				assert.EqualError(suite.T(), got.HostnameErr, "read the hostname: it is empty")
+			},
+		},
+		{
 			name:           "when machine-id resolution fails",
 			configHostname: "my-host",
 			machineIDFn: func(_ avfs.VFS) (string, error) {
@@ -97,6 +115,10 @@ func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 
 			if tc.machineIDFn != nil {
 				identity.SetGetMachineIDFn(tc.machineIDFn)
+			}
+			if tc.hostnameFn != nil {
+				identity.SetGetAgentHostnameFn(tc.hostnameFn)
+				defer identity.ResetGetAgentHostnameFn()
 			}
 
 			tc.validateFunc(identity.GetIdentity(fs, tc.configHostname))

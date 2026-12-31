@@ -104,7 +104,6 @@ func runSuite(
 		fmt.Fprintf(os.Stderr, "create temp dir: %v\n", err)
 		return 1
 	}
-	//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	storeDir = filepath.Join(tempDir, "jetstream")
@@ -277,7 +276,6 @@ func freePorts(
 		if err != nil {
 			return nil, fmt.Errorf("listen for a free port: %w", err)
 		}
-		//nolint:errcheck // the test is done with the listener
 		defer func() { _ = l.Close() }()
 		addr, ok := l.Addr().(*net.TCPAddr)
 		if !ok {
@@ -387,7 +385,6 @@ type certTransport struct {
 func (c *certTransport) RoundTrip(
 	req *http.Request,
 ) (*http.Response, error) {
-	//nolint:errcheck // before a controller makes the file, apiClientFor trusts the system roots
 	pem, _ := os.ReadFile(c.file)
 	c.mu.Lock()
 	if c.t == nil || !bytes.Equal(pem, c.pem) {
@@ -404,7 +401,6 @@ func (c *certTransport) RoundTrip(
 func apiClientFor(
 	certFile string,
 ) *http.Client {
-	//nolint:errcheck // with no system pool, the pool below starts empty
 	pool, _ := x509.SystemCertPool()
 	if pool == nil {
 		pool = x509.NewCertPool()
@@ -431,7 +427,6 @@ func waitForReady(
 		case err != nil:
 			last = err
 		default:
-			//nolint:errcheck // a close of a body that was read has nothing to tell
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return nil
@@ -573,11 +568,9 @@ func runTimed(
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	//nolint:errcheck // Wait below tells the end of the command
 	timer := time.AfterFunc(commandTimeout, func() { _ = cmd.Process.Kill() })
 	err := cmd.Wait()
 	if !timer.Stop() && cmd.Stderr != nil {
-		//nolint:errcheck // a write to stderr that fails has nothing to tell
 		_, _ = fmt.Fprintf(cmd.Stderr, "\nthe suite killed the command after %v: %s\n",
 			commandTimeout, redact(strings.Join(cmd.Args, " ")))
 	}

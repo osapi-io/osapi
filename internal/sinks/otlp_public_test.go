@@ -120,7 +120,7 @@ func (o *otlpReceiver) serveHTTP(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	data, _ := io.ReadAll(r.Body) //nolint:errcheck // a body that does not read does not decode
+	data, _ := io.ReadAll(r.Body)
 	req := &collogspb.ExportLogsServiceRequest{}
 	if r.Header.Get("Content-Type") != "application/x-protobuf" ||
 		proto.Unmarshal(data, req) != nil {
@@ -339,7 +339,7 @@ func (s *OTLPPublicTestSuite) checkExport(
 	records := rl[0].GetScopeLogs()[0].GetLogRecords()
 	s.Require().Len(records, 2)
 	s.Equal(`{"id":"a","action":"agent.admit","seq":1}`, records[0].GetBody().GetStringValue())
-	s.Equal(uint64(at.UnixNano()), records[0].GetTimeUnixNano()) //nolint:gosec // a time after 1970
+	s.Equal(uint64(at.UnixNano()), records[0].GetTimeUnixNano())
 	s.NotZero(records[0].GetObservedTimeUnixNano())
 	s.Equal("INFO", records[0].GetSeverityText())
 	s.Equal(int32(9), int32(records[0].GetSeverityNumber()))

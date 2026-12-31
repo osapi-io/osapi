@@ -95,7 +95,7 @@ func (s *Store) Put(
 	}()
 	// A spec marshals with no error: each field is a string, a list, a map
 	// of strings or a value of JSON.
-	b, _ := json.Marshal(spec) //nolint:errcheck // see above
+	b, _ := json.Marshal(spec)
 	if read == 0 {
 		revision, err = s.kv.KVCreate(ctx, s.bucket, Key, b)
 	} else {
@@ -188,7 +188,7 @@ func (s *Store) ChangeProgress(
 			return p, err
 		}
 		// A record has only numbers, texts, times, lists and maps.
-		b, _ := json.Marshal(p) //nolint:errcheck // see above
+		b, _ := json.Marshal(p)
 		if read == 0 {
 			_, err = s.kv.KVCreate(ctx, s.bucket, RolloutKey, b)
 		} else {

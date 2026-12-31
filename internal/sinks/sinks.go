@@ -276,7 +276,7 @@ func New(
 		opts:   opts,
 		log:    opts.Logger.With(slog.String("subsystem", "controller.audit.sink")),
 		batch:  c.Batch,
-		behind: uint64(max(c.Behind, 0)), //nolint:gosec // the check keeps it at 1 or more
+		behind: uint64(max(c.Behind, 0)),
 	}
 	for _, d := range []struct {
 		to    *time.Duration
@@ -424,20 +424,17 @@ func (r *Runner) instruments() {
 		{&r.batches, instruments.AuditSinkBatches},
 		{&r.retries, instruments.AuditSinkRetries},
 	} {
-		//nolint:errcheck // an instrument with a valid name does not fail
 		*c.to, _ = meter.Int64Counter(
 			c.i.Name,
 			metric.WithDescription(c.i.Doc),
 			metric.WithUnit(c.i.Unit),
 		)
 	}
-	//nolint:errcheck // an instrument with a valid name does not fail
 	r.delivery, _ = meter.Float64Histogram(
 		instruments.AuditSinkDelivery.Name,
 		metric.WithDescription(instruments.AuditSinkDelivery.Doc),
 		metric.WithUnit(instruments.AuditSinkDelivery.Unit),
 	)
-	//nolint:errcheck // a gauge with a valid name does not fail
 	_, _ = meter.Int64ObservableGauge(
 		instruments.AuditSinkBacklog.Name,
 		metric.WithDescription(instruments.AuditSinkBacklog.Doc),
@@ -450,13 +447,12 @@ func (r *Runner) instruments() {
 				o.Observe(
 					int64(backlog(info)),
 					r.labels(s),
-				) //nolint:gosec // a backlog fits an int64
+				)
 			}
 
 			return nil
 		}),
 	)
-	//nolint:errcheck // a gauge with a valid name does not fail
 	_, _ = meter.Float64ObservableGauge(
 		instruments.AuditSinkLastDelivery.Name,
 		metric.WithDescription(instruments.AuditSinkLastDelivery.Doc),
@@ -704,7 +700,7 @@ func (r *Runner) record(
 	}
 	text := ""
 	if summary != nil {
-		data, _ := json.Marshal(summary) //nolint:errcheck // a map of strings marshals
+		data, _ := json.Marshal(summary)
 		text = string(data)
 	}
 	entry := audit.Change(ctx, audit.ActorSystem, "controller", action, name, code, text)
@@ -818,7 +814,6 @@ func (r *Runner) hold(
 	last uint64,
 ) []jetstream.Msg {
 	for _, m := range msgs {
-		//nolint:errcheck // a mark that fails ends at the ack wait: NATS gives the batch again
 		_ = m.InProgress()
 	}
 	pulled, err := r.opts.NATS.ConsumerFetch(ctx, r.opts.Stream, consumerName(s.name),
@@ -859,11 +854,11 @@ func (r *Runner) attempt(
 		attribute.Int64(
 			"osapi.audit.first_seq",
 			int64(first),
-		), //nolint:gosec // a sequence fits an int64
+		),
 		attribute.Int64(
 			"osapi.audit.last_seq",
 			int64(last),
-		), //nolint:gosec // a sequence fits an int64
+		),
 		attribute.Int("osapi.audit.attempt", n),
 	)
 	start := time.Now()
@@ -922,7 +917,6 @@ func (r *Runner) items(
 		if !s.wants(action) {
 			continue
 		}
-		//nolint:errcheck // an entry that parsed marshals
 		data, _ := json.Marshal(wire{Entry: e, Seq: seq})
 		out = append(out, sink.Entry{Seq: seq, Time: e.Timestamp, Action: action, JSON: data})
 	}
@@ -975,7 +969,7 @@ func (r *Runner) note(
 	} else {
 		rec.Error, rec.ErrorAt = err.Error(), now
 	}
-	data, _ := json.Marshal(rec) //nolint:errcheck // a record of strings and times marshals
+	data, _ := json.Marshal(rec)
 	if _, perr := r.opts.NATS.KVPut(ctx, r.opts.StateBucket, StateKey(name), data); perr != nil {
 		r.log.Warn("the status of an audit sink is not written",
 			slog.String("sink", name), slog.String("error", perr.Error()))
@@ -999,7 +993,6 @@ func (r *Runner) read(
 	if err != nil {
 		return rec, fmt.Errorf("read the status of the audit sink %s: %w", name, err)
 	}
-	//nolint:errcheck // a status that does not parse is no status
 	_ = json.Unmarshal(entry.Value(), &rec)
 
 	return rec, nil
@@ -1010,7 +1003,7 @@ func (r *Runner) read(
 func backlog(
 	info *jetstream.ConsumerInfo,
 ) uint64 {
-	return info.NumPending + uint64(max(info.NumAckPending, 0)) //nolint:gosec // not below 0
+	return info.NumPending + uint64(max(info.NumAckPending, 0))
 }
 
 // Status is the state of each sink, in the order of the config: its

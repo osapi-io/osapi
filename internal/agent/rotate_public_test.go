@@ -131,7 +131,6 @@ func failOn(
 	anywhere ...bool,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		match := strings.HasSuffix(fp.Path, suffix)
 		if len(anywhere) > 0 && anywhere[0] {

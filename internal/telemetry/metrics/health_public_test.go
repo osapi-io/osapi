@@ -43,7 +43,6 @@ type HealthPublicTestSuite struct {
 func (s *HealthPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
-	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -77,7 +76,7 @@ func (s *HealthPublicTestSuite) TestHandleHealth() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/health", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -93,7 +92,7 @@ func (s *HealthPublicTestSuite) TestHandleHealth() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/health", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -179,7 +178,7 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 
 			url := fmt.Sprintf("http://127.0.0.1:%d/health/ready", port)
 
-			resp, err := http.Get(url) //nolint:gosec
+			resp, err := http.Get(url)
 			s.Require().NoError(err)
 			defer func() { s.NoError(resp.Body.Close()) }()
 

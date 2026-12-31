@@ -56,7 +56,6 @@ type specProxy struct {
 // Close stops the proxy's listeners.
 func (p *specProxy) Close() {
 	for _, l := range p.listeners {
-		//nolint:errcheck // the test is done with the listener
 		_ = l.Close()
 	}
 }
@@ -98,7 +97,6 @@ func startSpecProxy(
 	}
 	p.listeners = append(p.listeners, l)
 	go func() {
-		//nolint:errcheck // Serve ends with an error when the test closes the listener
 		_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if sdkMode {
 				p.replay(w, r, true)
@@ -123,7 +121,6 @@ func startSpecProxy(
 	unchecked := httputil.NewSingleHostReverseProxy(target)
 	unchecked.Transport = recorder
 	go func() {
-		//nolint:errcheck // Serve ends with an error when the test closes the listener
 		_ = http.Serve(direct, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if sdkMode {
 				p.replay(w, r, false)

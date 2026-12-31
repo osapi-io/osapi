@@ -277,7 +277,6 @@ func (s *JobPublicTestSuite) TestAbort() {
 					Return("", nil)
 				// The rescue unit of the job does the roll back.
 				go func() {
-					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = j.Store.RescueWhenDue(context.Background(), job, func() {})
 				}()
 			}

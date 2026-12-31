@@ -18,7 +18,7 @@ set -euo pipefail
 net=192.0.2.0/24
 hosts=(nats-1 controller-1)
 declare -A address=([nats-1]=192.0.2.10 [controller-1]=192.0.2.11)
-units="osapi-nats osapi-controller osapi-agent"
+units=(osapi-nats osapi-controller osapi-agent)
 
 fail() {
     echo "FAIL: $*" >&2
@@ -104,8 +104,7 @@ DOCKERFILE
 starts() {
     local h
     for h in "${hosts[@]}"; do
-        # shellcheck disable=SC2086 # each unit is one word
-        on "$h" systemctl show -p Id -p InvocationID -p ActiveState $units
+        on "$h" systemctl show -p Id -p InvocationID -p ActiveState "${units[@]}"
     done
 }
 

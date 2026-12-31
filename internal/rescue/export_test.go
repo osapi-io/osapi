@@ -62,7 +62,6 @@ func (s *Store) KeepBefore(
 ) error {
 	r, _ := s.rescuer(behavior)
 	// A test that keeps the copy with no snapshot gets a change of no file.
-	//nolint:errcheck // see above
 	c, _ := s.Get(job)
 	c.JobID = job
 

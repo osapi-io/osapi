@@ -79,7 +79,6 @@ func stopping(
 ) avfs.VFS {
 	renames := 0
 	stop := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = stop.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
 		if f != avfs.FnRename {
 			return nil

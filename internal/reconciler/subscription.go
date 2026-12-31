@@ -78,7 +78,6 @@ func (s *Subscription) Check(
 			return nil
 		}
 		// The server has no interest to remove: only the client drops it.
-		//nolint:errcheck // a subscription that the client dropped already is gone
 		_ = s.sub.Unsubscribe()
 	}
 	sub, err := s.subscribe(ctx)
@@ -95,7 +94,6 @@ func (s *Subscription) Stop() {
 	if s.sub == nil {
 		return
 	}
-	//nolint:errcheck // a subscription that stopped already is gone
 	_ = s.sub.Unsubscribe()
 	s.sub = nil
 }

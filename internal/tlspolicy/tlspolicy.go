@@ -84,7 +84,7 @@ func Pinned(
 	mismatch error,
 ) *tls.Config {
 	c := Client()
-	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection pins the certificate
+	c.InsecureSkipVerify = true
 	c.VerifyConnection = func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) == 0 || Fingerprint(cs.PeerCertificates[0]) != fingerprint {
 			return mismatch

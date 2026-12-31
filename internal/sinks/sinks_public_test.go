@@ -271,7 +271,7 @@ func counting(
 ) []uint64 {
 	out := make([]uint64, 0, n)
 	for i := range n {
-		out = append(out, uint64(i+1)) //nolint:gosec // a small count
+		out = append(out, uint64(i+1))
 	}
 
 	return out

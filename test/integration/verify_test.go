@@ -88,7 +88,6 @@ func (s *BehaviorSmokeSuite) TearDownSuite() {
 			s.started)
 	}
 	// A report is JSON data.
-	//nolint:errcheck // see above
 	out, _ := json.MarshalIndent(
 		verify.NewReport("each behavior", target, from, s.findings, records),
 		"",

@@ -42,6 +42,10 @@ var machineIDTimeout = 10 * time.Second
 // Overridable in tests via export_test.go.
 var getMachineIDFn = defaultGetMachineID
 
+// getAgentHostnameFn reads the name of the host, and is a variable for the
+// tests.
+var getAgentHostnameFn = job.GetAgentHostname
+
 // osPlatform holds the current platform string. Defaults to runtime.GOOS.
 // Overridable in tests via export_test.go to cover all platform branches.
 var osPlatform = runtime.GOOS
@@ -86,13 +90,13 @@ func GetIdentity(
 
 	// When the host gives no name, GetAgentHostname returns "unknown" and an
 	// error. The agent starts with that name, because the machine ID is its
-	// identity. The log of the start shows the name, and the heartbeat reads
+	// identity. The log of the start shows the error, and the heartbeat reads
 	// the name again and logs each read that fails.
-	//nolint:errcheck // see above
-	hostname, _ := job.GetAgentHostname(configHostname)
+	hostname, err := getAgentHostnameFn(configHostname)
 
 	return &Identity{
-		MachineID: machineID,
-		Hostname:  hostname,
+		MachineID:   machineID,
+		Hostname:    hostname,
+		HostnameErr: err,
 	}, nil
 }

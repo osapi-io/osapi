@@ -425,8 +425,8 @@ type input struct {
 	Note    string `json:"note,omitempty"`
 	Plain   string
 	Skipped string `json:"-"`
-	hidden  string //nolint:unused
-	Body    retry  `                      in:"body"`
+	_       string
+	Body    retry `                      in:"body"`
 }
 
 func (s *RulePublicTestSuite) TestUntagged() {
@@ -470,8 +470,8 @@ type needsInput struct {
 	Dashed string            `json:"-x"              validate:"max=1"`
 	Free   string            `json:"free"`
 	Asks   string            `json:"asks"            validate:"rule_test_lookup,max=5"`
-	hidden string            //nolint:unused
-	Body   needsBody         `             in:"body" validate:"required"`
+	_      string
+	Body   needsBody `             in:"body" validate:"required"`
 }
 
 // TestNeeds names each rule that needs a bad input, and leaves out what a

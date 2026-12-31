@@ -334,7 +334,6 @@ func writeServerConfig(
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return fmt.Errorf("make the directory of %s: %w", file, err)
 	}
-	//nolint:gosec // the users of the components must read it; see above
 	if err := os.WriteFile(file, out, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
@@ -404,7 +403,6 @@ func stopProcess(
 		err = cmd.Wait()
 		close(done)
 	}()
-	//nolint:errcheck // a process that ended refuses the signal, and done tells the end
 	_ = cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-done:
@@ -415,7 +413,6 @@ func stopProcess(
 	case <-time.After(shutdownTimeout):
 		fmt.Fprintf(os.Stderr, "%s did not stop %s after SIGTERM: the suite kills it\n",
 			strings.Join(cmd.Args[1:3], " "), shutdownTimeout)
-		//nolint:errcheck // a process that ended refuses the kill, and done tells the end
 		_ = cmd.Process.Kill()
 		<-done
 	}
@@ -434,7 +431,6 @@ func stopServers() error {
 		return nil
 	}
 	_, stderr, code := runService("uninstall", "--purge", "--json")
-	//nolint:errcheck // the suite copied the binary, which no uninstall removes
 	_ = os.Remove(serviceBinary)
 	if code != 0 {
 		return fmt.Errorf("osapi uninstall --purge: %s", redact(stderr))
@@ -548,7 +544,6 @@ func printAgentJournal() {
 	if !installed {
 		return
 	}
-	//nolint:errcheck // this report of a failure prints what the journal gives
 	// The components log into the namespace of osapi, and the broker into
 	// the default one: --namespace=+osapi reads the two.
 	out, _ := exec.Command("journalctl", "--namespace=+osapi", "-u", "osapi-nats", "-u", "osapi-controller",
@@ -606,14 +601,12 @@ func copyFile(
 	if err != nil {
 		return fmt.Errorf("open %s: %w", src, err)
 	}
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = in.Close() }()
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dst, err)
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		//nolint:errcheck // best effort: the error of the copy is returned
 		_ = out.Close()
 
 		return fmt.Errorf("copy to %s: %w", dst, err)

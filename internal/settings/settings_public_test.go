@@ -61,7 +61,6 @@ func (s *SettingsPublicTestSuite) TestOwn() {
 		{
 			name: "when a prefix is owned two times, it is a wiring error, and the first owner stays",
 			validateFunc: func() {
-				//nolint:errcheck // it clears the errors of an earlier test
 				_ = wiring.Take()
 				settings.Own("zza", "zz again", 3)
 				s.EqualError(wiring.Take(), `settings: zz a start and zz again both own "zza"`)

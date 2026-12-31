@@ -35,7 +35,6 @@ func JournalNamespace(
 	ctx context.Context,
 	src source.Sources,
 ) []string {
-	//nolint:errcheck // a read that fails after the version keeps the version; with none, the read has no namespace
 	cg, _ := cgroup.Key.Collect(ctx, src, nil)
 	if cg == nil || cg.SystemdVersion < NamespaceSystemd {
 		return nil

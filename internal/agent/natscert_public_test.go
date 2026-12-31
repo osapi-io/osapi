@@ -113,6 +113,19 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			wantErr:  "and the agent trusts neither: the agent keeps the certificate that it trusts",
 		},
 		{
+			name:   "a file of the certificates that does not read changes nothing",
+			caFile: natsCAFile,
+			setup: func(_ *agent.Agent, priv pki.PrivateKey) {
+				s.Require().NoError(s.appFs.RemoveAll(natsCAFile))
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(
+						pki.CertRecord{Serial: 3, Name: "nats", Current: current},
+						priv,
+					), true, nil)
+			},
+			wantErr: "read the NATS certificates that the agent trusts: the agent keeps them: ",
+		},
+		{
 			name:   "a rotation that started again: the new next certificate replaces the old one",
 			caFile: natsCAFile,
 			setup: func(_ *agent.Agent, priv pki.PrivateKey) {

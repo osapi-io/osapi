@@ -87,7 +87,6 @@ func (r *runner) readPause(
 		return
 	}
 	var c control
-	//nolint:errcheck // a value that does not parse is not paused
 	_ = json.Unmarshal(entry.Value(), &c)
 	r.setPaused(c.Paused)
 }
@@ -125,14 +124,12 @@ func (r *runner) follow(
 			switch entry.Key() {
 			case keyControl + r.def.key() + controlPause:
 				var c control
-				//nolint:errcheck // a value that does not parse is not paused
 				_ = json.Unmarshal(entry.Value(), &c)
 				// A delete or a purge has no value: it resumes.
 				r.setPaused(c.Paused)
 			case keyControl + r.def.key() + controlRun:
 				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
 					var req runRequest
-					//nolint:errcheck // a request that does not parse runs each key
 					_ = json.Unmarshal(entry.Value(), &req)
 					r.runNow(req.Key)
 				}
@@ -427,7 +424,6 @@ func (m *Manager) Pause(
 	if paused && d.NoPause {
 		return fmt.Errorf("%w: %s", ErrNoPause, name)
 	}
-	//nolint:errcheck // a struct of a bool always marshals
 	data, _ := json.Marshal(control{Paused: paused})
 	if _, err := m.cfg.KV.KVPut(
 		ctx,
@@ -457,7 +453,6 @@ func (m *Manager) Run(
 	if err != nil {
 		return err
 	}
-	//nolint:errcheck // a struct of a string and a time always marshals
 	data, _ := json.Marshal(runRequest{Key: key, At: m.now().UTC()})
 	if _, err := m.cfg.KV.KVPut(
 		ctx,
@@ -515,7 +510,6 @@ func (m *Manager) status(
 			return Status{}, err
 		}
 		if entry != nil {
-			//nolint:errcheck // a status that does not parse is the zero status
 			_ = json.Unmarshal(entry.Value(), &st)
 		}
 	}
@@ -526,7 +520,6 @@ func (m *Manager) status(
 	st.Paused, st.NoPause = false, d.NoPause
 	if entry != nil && !d.NoPause {
 		var c control
-		//nolint:errcheck // a value that does not parse is not paused
 		_ = json.Unmarshal(entry.Value(), &c)
 		st.Paused = c.Paused
 	}

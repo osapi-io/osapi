@@ -56,7 +56,6 @@ func (s *CheckTestSuite) tree(
 		return vfs
 	}
 	fail := failfs.New(vfs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = fail.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
 		if fn == avfs.FnOpenFile && strings.HasSuffix(fp.Path, ".go") {
 			return errors.New("permission denied")

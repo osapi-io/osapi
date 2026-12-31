@@ -422,6 +422,21 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			wantLeftOut: "decode the facts: no JSON",
 		},
 		{
+			name: "when the fact of an extension does not decode, the entry leaves it out",
+			setupMock: func() {
+				s.collectExtension(map[string]string{collectorstest.File: "sda"})
+				agent.SetUnmarshalJSON(func(data []byte, v any) error {
+					if _, ok := v.(*any); ok {
+						return errors.New("no fact")
+					}
+
+					return json.Unmarshal(data, v)
+				})
+				s.expectFacts(nil)
+			},
+			wantLeftOut: "decode the fact: no fact",
+		},
+		{
 			name: "when gohai fails the last facts stay, in the cache and in the bucket",
 			setupMock: func() {
 				last := &types.Facts{Architecture: "arm64", CPUCount: 8}

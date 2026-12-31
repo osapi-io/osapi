@@ -272,7 +272,6 @@ func renameFails(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(osfs.NewWithNoIdm())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 		if fn == avfs.FnRename && strings.HasSuffix(p.NewPath, suffix) {
 			return errors.New("injected rename error")

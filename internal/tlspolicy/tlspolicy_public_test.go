@@ -87,7 +87,6 @@ func (s *TLSPolicyPublicTestSuite) handshake(
 		if err != nil {
 			return
 		}
-		//nolint:errcheck // the client reports the handshake
 		_ = c.(*tls.Conn).Handshake()
 		_ = c.Close()
 	}()
@@ -160,7 +159,7 @@ func (s *TLSPolicyPublicTestSuite) TestHandshake() {
 			name:     "when a client of crypto/tls connects, it gets TLS 1.3, AES-GCM and an approved group",
 			hardware: true,
 			client: func() *tls.Config {
-				return &tls.Config{InsecureSkipVerify: true} //nolint:gosec // test
+				return &tls.Config{InsecureSkipVerify: true}
 			},
 			validateFunc: func(cs tls.ConnectionState, err error) {
 				s.Require().NoError(err)
@@ -173,7 +172,7 @@ func (s *TLSPolicyPublicTestSuite) TestHandshake() {
 			name:     "when the CPU has no AES in hardware, the client gets TLS 1.2 with AES-GCM, not ChaCha20",
 			hardware: false,
 			client: func() *tls.Config {
-				return &tls.Config{InsecureSkipVerify: true} //nolint:gosec // test
+				return &tls.Config{InsecureSkipVerify: true}
 			},
 			validateFunc: func(cs tls.ConnectionState, err error) {
 				s.Require().NoError(err)
@@ -185,7 +184,7 @@ func (s *TLSPolicyPublicTestSuite) TestHandshake() {
 			name:     "when a client offers only X25519, it is refused",
 			hardware: true,
 			client: func() *tls.Config {
-				return &tls.Config{ //nolint:gosec // test
+				return &tls.Config{
 					InsecureSkipVerify: true,
 					CurvePreferences:   []tls.CurveID{tls.X25519},
 				}

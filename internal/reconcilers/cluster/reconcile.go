@@ -250,7 +250,6 @@ func BuildOf(
 	if err != nil {
 		return fail(err)
 	}
-	//nolint:errcheck // a close of a file that was only read loses nothing
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	sum := sha256.New()

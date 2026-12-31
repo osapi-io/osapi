@@ -54,7 +54,6 @@ type ServerPublicTestSuite struct {
 func (s *ServerPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
-	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -134,7 +133,7 @@ func (s *ServerPublicTestSuite) TestStart() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -153,7 +152,7 @@ func (s *ServerPublicTestSuite) TestStart() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/unknown", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -167,7 +166,6 @@ func (s *ServerPublicTestSuite) TestStart() {
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				s.Require().NoError(err)
 
-				//nolint:errcheck // the test is done with the listener
 				return l.Addr().(*net.TCPAddr).Port, func() { _ = l.Close() }
 			},
 			wantErr:      "metrics server: listen on 127.0.0.1:",
@@ -282,7 +280,6 @@ func (s *ServerPublicTestSuite) TestStart() {
 			s.Require().NoError(srv.Start())
 			s.Eventually(logged("metrics server started"), 2*time.Second, 10*time.Millisecond)
 			if tt.closeLn {
-				//nolint:errcheck // the row closes the listener under the server, and reads what the server logs
 				_ = ln.Close()
 			}
 			if tt.wantLog != "" {
@@ -325,12 +322,10 @@ func (s *ServerPublicTestSuite) TestStop() {
 			setup: func(_ *metrics.Server, port int) {
 				// Start a request that holds a connection open.
 				go func() {
-					//nolint:gosec
 					resp, err := http.Get(
 						fmt.Sprintf("http://127.0.0.1:%d/slow", port),
 					)
 					if err == nil {
-						//nolint:errcheck // a close of a body that was read has nothing to tell
 						_ = resp.Body.Close()
 					}
 				}()
@@ -392,7 +387,7 @@ func (s *ServerPublicTestSuite) TestComponentUpGauge() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -466,7 +461,7 @@ func (s *ServerPublicTestSuite) TestRegisterSubsystems() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -589,7 +584,7 @@ func (s *ServerPublicTestSuite) TestRegisterLimits() {
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 
-			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 			s.Require().NoError(err)
 			body, err := io.ReadAll(resp.Body)
 			s.Require().NoError(err)
@@ -678,7 +673,7 @@ func (s *ServerPublicTestSuite) TestRegisterCgroup() {
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 
-			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 			s.Require().NoError(err)
 			body, err := io.ReadAll(resp.Body)
 			s.Require().NoError(err)
@@ -696,7 +691,7 @@ func (s *ServerPublicTestSuite) TestRegisterHeartbeatAge() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -780,7 +775,7 @@ func (s *ServerPublicTestSuite) TestBehaviorMetricNames() {
 		srv.Stop(ctx)
 	}()
 
-	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 	s.Require().NoError(err)
 	defer func() { s.NoError(resp.Body.Close()) }()
 	body, err := io.ReadAll(resp.Body)

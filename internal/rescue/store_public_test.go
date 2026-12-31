@@ -399,7 +399,6 @@ func (s *StorePublicTestSuite) broker() (*privileged.Client, <-chan privileged.R
 			var req privileged.Request
 			if json.NewDecoder(conn).Decode(&req) == nil {
 				got <- req
-				//nolint:errcheck // a response that is lost fails the call of the test
 				_, _ = conn.Write([]byte("{}"))
 			}
 			_ = conn.Close()
@@ -625,7 +624,6 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			setup: func() *rescue.Store {
 				s.begun()
 				f := failfs.New(s.fs)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 					if fn == avfs.FnRename {
 						return &os.LinkError{Op: "rename", Err: fs.ErrPermission}
@@ -2376,7 +2374,6 @@ func (s *StorePublicTestSuite) TestAbort() {
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", tc.applyErr)
 				go func() {
-					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start }).
 						OnPlatform("debian").
 						RescueWhenDue(context.Background(), job, func() {})
@@ -2859,11 +2856,8 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/netplan", 0o755)
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/var/lib/osapi", 0o755)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", got)
@@ -2889,7 +2883,6 @@ func (s *StorePublicTestSuite) failFS() {
 func (s *StorePublicTestSuite) failFSOnly() {
 	s.fail = func(avfs.FnVFS, string) bool { return false }
 	f := failfs.New(memfs.New())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 		if s.fail(fn, p.Path) {
 			return fmt.Errorf("injected %v error", fn)

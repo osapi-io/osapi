@@ -57,7 +57,6 @@ func bytesOf(
 	memory uint64,
 ) (uint64, bool) {
 	if m := percentForm.FindStringSubmatch(s); m != nil {
-		//nolint:errcheck // the form matched a number
 		p, _ := strconv.ParseFloat(m[1], 64)
 
 		return uint64(float64(memory) * p / 100), true
@@ -66,7 +65,6 @@ func bytesOf(
 		return 0, false
 	}
 	shift := strings.Index("KMGT", s[len(s)-1:]) + 1
-	//nolint:errcheck // the form matched digits
 	n, _ := strconv.ParseUint(strings.TrimRight(s, "KMGT"), 10, 64)
 
 	return n << (10 * shift), true
@@ -182,7 +180,6 @@ func span(
 		if m == nil {
 			return 0, false
 		}
-		//nolint:errcheck // the form matched a number
 		n, _ := strconv.ParseFloat(m[1], 64)
 		total += n * spanUnits[m[3]]
 	}

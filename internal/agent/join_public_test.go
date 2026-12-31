@@ -81,12 +81,10 @@ func (s *JoinPublicTestSuite) controller(
 		w.Header().Set("Content-Type", "application/json")
 		if status != http.StatusOK {
 			w.WriteHeader(status)
-			//nolint:errcheck // a write that fails is the error of the client
 			_, _ = w.Write([]byte(`{"error":"join token has expired"}`))
 
 			return
 		}
-		//nolint:errcheck // a write that fails is the error of the client
 		_, _ = w.Write([]byte(`{"controller_public_key":"` + key + `"}`))
 	}))
 	s.T().Cleanup(srv.Close)
@@ -99,7 +97,6 @@ func joinString(
 	srv *httptest.Server,
 	fp string,
 ) string {
-	//nolint:errcheck // the URL of an httptest server parses
 	u, _ := url.Parse(srv.URL)
 	q := url.Values{"token": {"osapi_jt_t1.secret"}, "fp": {fp}}
 
@@ -126,7 +123,6 @@ func enrollWithJoin(
 		Join: join,
 		PKI:  config.AgentPKI{KeyDir: "/keys", JoinTimeout: append(timeout, "1m")[0]},
 	}}, slog.New(slog.DiscardHandler), nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nil)
-	//nolint:errcheck // the rows read what the enrollment wrote, also for one that fails
 	_ = agent.ExportHandlePKIEnrollment(context.Background(), a)
 
 	return a, fs
@@ -165,6 +161,15 @@ func (s *JoinPublicTestSuite) TestJoin() {
 			s.Equal(types.AgentPending, a.State())
 		},
 	)
+
+	s.Run("when the join timeout does not parse, it asks over NATS", func() {
+		srv := s.controller(good, http.StatusOK)
+
+		a, _ := enrollWithJoin(joinString(srv, fingerprint(srv)), "soon")
+
+		s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey(), "not enrolled")
+		s.Equal(types.AgentPending, a.State())
+	})
 
 	for _, tc := range []struct {
 		name string

@@ -215,7 +215,6 @@ func (p *specProxy) replay(
 	if raw == nil {
 		// A Response that the SDK made itself, such as Upload's answer for a
 		// file that the Object Store has: its data is the answer.
-		//nolint:errcheck // the data of a response of the SDK is JSON data, which marshals
 		raw, _ = json.Marshal(resp.Elem().FieldByName("Data").Interface())
 	}
 	trace, _ := resp.MethodByName("TraceID").Call(nil)[0].Interface().(string)
@@ -249,7 +248,6 @@ func writeSDKAnswer(
 		code, body := api.Answer()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(code)
-		//nolint:errcheck // a write that fails is the error of the client
 		_, _ = w.Write(body)
 
 		return
@@ -264,7 +262,6 @@ func writeSDKAnswer(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	//nolint:errcheck // a write that fails is the error of the client
 	_, _ = w.Write(resp.RawJSON())
 }
 
@@ -356,7 +353,6 @@ func setFile(
 	if err != nil {
 		return err
 	}
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(f)
 	if err != nil {

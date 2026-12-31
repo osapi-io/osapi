@@ -359,7 +359,6 @@ func (s *ScalePublicTestSuite) settle(
 // cpuTime is the CPU time that the process used, user and system.
 func cpuTime() time.Duration {
 	var ru syscall.Rusage
-	//nolint:errcheck // RUSAGE_SELF of a live process does not fail
 	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
 
 	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
@@ -463,7 +462,6 @@ func each(
 	fn func(head string, frames string),
 ) {
 	var b bytes.Buffer
-	//nolint:errcheck // a write to a buffer does not fail
 	_ = p.WriteTo(&b, 1)
 	var head string
 	var frames strings.Builder

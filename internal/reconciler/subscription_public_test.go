@@ -89,7 +89,6 @@ func (s *SubscriptionPublicTestSuite) echo(
 		sub, err := nc.Subscribe(context.Background(), subject,
 			func(ctx context.Context, msg *nats.Msg) {
 				// An assertion on this goroutine races the suite's T.
-				//nolint:errcheck // answers checks the answer that comes
 				_ = nc.Respond(ctx, msg, msg.Data)
 			})
 		subs <- sub

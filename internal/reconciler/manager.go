@@ -801,7 +801,6 @@ func (r *runner) reconcile(
 	_, known := r.known[key]
 	r.mu.Unlock()
 	var err error
-	//nolint:errcheck // End returns err, which the status has
 	defer func() { _ = opspan.End(span, err) }()
 	var res Result
 	res, err = r.handle(ctx, key)
@@ -872,7 +871,6 @@ func (r *runner) reconcile(
 	if r.m.local() {
 		return
 	}
-	//nolint:errcheck // a result of strings, a count and a time always marshals
 	data, _ := json.Marshal(out)
 	if _, werr := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
 		keyResult+r.def.key()+r.own()+"."+token(key), data); werr != nil {
@@ -926,7 +924,6 @@ func (r *runner) remember(
 	slot := r.slot
 	r.slot = (slot + 1) % r.m.keep
 	r.mu.Unlock()
-	//nolint:errcheck // a result of strings, a count and a time always marshals
 	data, _ := json.Marshal(res)
 	if _, err := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
 		fmt.Sprintf("%s%s%s.%03d", keyTimeline, r.def.key(), r.own(), slot), data); err != nil {
@@ -1042,7 +1039,6 @@ func (r *runner) writeStatus(
 		st.Queue = r.q.length()
 	}
 	r.mu.Unlock()
-	//nolint:errcheck // a status of strings, counts and times always marshals
 	data, _ := json.Marshal(st)
 	if _, err := r.m.cfg.KV.KVPut(
 		ctx,

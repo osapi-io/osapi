@@ -181,7 +181,6 @@ func (w *webhook) send(
 		return fmt.Errorf("post to %s: %w", w.destination, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	//nolint:errcheck // the answer is read only so that the connection is used again
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, answerLimit))
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("post to %s: the sink answered %s", w.destination, resp.Status)

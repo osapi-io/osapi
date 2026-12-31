@@ -95,7 +95,6 @@ func (s *syslog) send(
 	}
 	defer func() { _ = conn.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
-		//nolint:errcheck // a connection with no deadline fails at the write, or takes it
 		_ = conn.SetDeadline(deadline)
 	}
 	var out bytes.Buffer

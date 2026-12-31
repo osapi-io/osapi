@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -104,26 +105,31 @@ func collectFacts(
 	return gohaiFacts(ctx, gohai.WithCollectors(names...))
 }
 
-// factsIntervalOf is the facts interval s, a Go duration. The rule
-// positive_duration of agent.facts.interval, and of the config that the
-// controller writes, makes s a duration above zero.
-func factsIntervalOf(
+// configDuration is the Go duration s of the config key key, or zero when s
+// is empty: the default of the key.
+func configDuration(
+	key string,
 	s string,
-) time.Duration {
-	//nolint:errcheck // the rule of the key makes s a duration above zero
-	d, _ := time.ParseDuration(s)
+) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", key, err)
+	}
 
-	return d
+	return d, nil
 }
 
 // currentFactsInterval is the facts interval that the controller's config
 // set, or the file's. The caller holds lifecycleMu.
-func (a *Agent) currentFactsInterval() time.Duration {
+func (a *Agent) currentFactsInterval() (time.Duration, error) {
 	if a.factsInterval > 0 {
-		return a.factsInterval
+		return a.factsInterval, nil
 	}
 
-	return factsIntervalOf(a.fileFactsInterval)
+	return configDuration("agent.facts.interval", a.fileFactsInterval)
 }
 
 // collectFacts is one run of agent-facts: it collects the facts of the host,
@@ -136,7 +142,9 @@ func (a *Agent) collectFacts(
 	a.lifecycleMu.RLock()
 	defer a.lifecycleMu.RUnlock()
 
-	return a.currentFactsInterval(), err
+	d, ierr := a.currentFactsInterval()
+
+	return d, errors.Join(err, ierr)
 }
 
 // writeFacts collects the facts of the host, caches them and writes them to
@@ -238,15 +246,19 @@ func (a *Agent) extensionFacts(
 			incomplete = append(incomplete, a.leaveOutFact(ctx, name, statusTooLarge, fmt.Sprintf(
 				"the fact has %d bytes, over the limit of %d", len(raw), maxExtensionFact)))
 		case ok:
+			var v any
+			if derr := unmarshalJSON(raw, &v); derr != nil {
+				incomplete = append(incomplete,
+					a.leaveOutFact(ctx, name, gohai.StatusFailed, "decode the fact: "+derr.Error()))
+
+				continue
+			}
 			if f.Status[name] == gohai.StatusPartial {
 				incomplete = append(
 					incomplete,
 					incompleteFact(name, gohai.StatusPartial, f.Errors[name]),
 				)
 			}
-			var v any
-			//nolint:errcheck // raw is a part of the JSON that decoded above
-			_ = json.Unmarshal(raw, &v)
 			out[name] = v
 		}
 	}

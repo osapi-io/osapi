@@ -460,7 +460,6 @@ func (s *Store) Begin(
 		return fmt.Errorf("make the snapshot of %s: %w", c.JobID, err)
 	}
 	if err := s.writeJSON(filepath.Join(p, changeFile), c); err != nil {
-		//nolint:errcheck // best effort: the error of the write is returned
 		_ = s.fs.RemoveAll(p)
 
 		return err
@@ -468,7 +467,6 @@ func (s *Store) Begin(
 	out, err := s.runner(c.Behavior).RunPrivilegedCmd(ctx, "systemctl",
 		[]string{"start", Unit(c.JobID)})
 	if err != nil {
-		//nolint:errcheck // best effort: the error of the start is returned
 		_ = s.fs.RemoveAll(p)
 
 		return fmt.Errorf("start the rescue unit %s: %w", Unit(c.JobID), withOutput(err, out))
@@ -596,7 +594,6 @@ func (s *Store) DestroyCheckpoint(
 	if err != nil {
 		return false, err
 	}
-	//nolint:errcheck // a close of the connection to NetworkManager that fails changes nothing
 	defer func() { _ = closeFn() }()
 	if err := cps.Destroy(ctx, cp); err != nil {
 		return false, err
@@ -655,7 +652,6 @@ func (s *Store) keepCheckpoint(
 	if err != nil {
 		return err
 	}
-	//nolint:errcheck // a close of the connection to NetworkManager that fails changes nothing
 	defer func() { _ = closeFn() }()
 	timeout := max(c.RescueAt.Sub(s.now()), 0) + checkpointMargin
 	cp, err := cps.Create(ctx, s.interfaces(r, c), timeout)
@@ -687,7 +683,6 @@ func (s *Store) rollbackCheckpoint(
 	if err != nil {
 		return false, err
 	}
-	//nolint:errcheck // a close of the connection to NetworkManager that fails changes nothing
 	defer func() { _ = closeFn() }()
 	err = cps.Rollback(ctx, cp)
 	if errors.Is(err, networkmanager.ErrNoCheckpoint) {
@@ -793,7 +788,6 @@ func (s *Store) followers(
 		if !e.Type().IsRegular() || validJob(e.Name()) != nil {
 			continue
 		}
-		//nolint:errcheck // a result that does not read gives the follower no result: its job completes, as the change did
 		data, _ := s.fs.ReadFile(filepath.Join(p, followersDir, e.Name()))
 		out = append(out, Follower{Job: e.Name(), Result: data})
 	}
@@ -1011,7 +1005,6 @@ func (s *Store) Abort(
 		}
 	}
 	o := s.outcome(job)
-	//nolint:errcheck // the agent reports a record that stays, and removes it, at its next pass
 	_ = s.Forget(job)
 	if len(o.Errors) > 0 {
 		return fmt.Errorf("roll back: %s", strings.Join(o.Errors, "; "))
@@ -1159,7 +1152,6 @@ func (s *Store) Forget(
 	if err := s.fs.RemoveAll(s.path(job, rolledBackName)); err != nil {
 		return fmt.Errorf("remove the rescue of %s: %w", job, err)
 	}
-	//nolint:errcheck // a job that was not reported has no mark, and a mark that stays names a job that does not come again
 	_ = s.fs.Remove(s.path(job, reportedSuffix))
 
 	return nil
@@ -1406,7 +1398,6 @@ func (s *Store) prune() {
 			}
 		}
 		if !kept {
-			//nolint:errcheck // the next prune tries again
 			_ = s.fs.RemoveAll(filepath.Join(s.rescueRoot, job))
 		}
 	}
@@ -1420,7 +1411,6 @@ func (s *Store) writeRoot(
 	v any,
 ) error {
 	// A Change and an Outcome always marshal.
-	//nolint:errcheck // see above
 	data, _ := json.MarshalIndent(v, "", "  ")
 	if err := atomicfile.Write(ctx, s.fs, name, data, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
@@ -1447,7 +1437,6 @@ func (s *Store) readRegular(
 	if err != nil {
 		return nil, err
 	}
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
@@ -1544,7 +1533,6 @@ func (s *Store) keepBefore(
 		return fmt.Errorf("keep the config before the change: %w", err)
 	}
 	for _, e := range entries {
-		//nolint:errcheck // r.files is a constant pattern, which parses
 		if ok, _ := filepath.Match(r.files, e.Name()); !ok {
 			continue
 		}
@@ -1672,7 +1660,6 @@ func (s *Store) confine(
 		base == "." || base == ".." {
 		return fmt.Errorf("refuse %s: not a file directly in %s", path, r.configDir)
 	}
-	//nolint:errcheck // r.files is a constant pattern, which parses
 	if ok, _ := filepath.Match(r.files, base); !ok {
 		return fmt.Errorf("refuse %s: not a file that osapi writes (%s)", path, r.files)
 	}
@@ -1741,7 +1728,6 @@ func (s *Store) disarm(
 	run Runner,
 	job string,
 ) {
-	//nolint:errcheck // see above
 	_, _ = run.RunPrivilegedCmd(ctx, "systemctl", []string{"stop", Unit(job)})
 }
 
@@ -1750,7 +1736,6 @@ func (s *Store) writeJSON(
 	v any,
 ) error {
 	// A Change and an Outcome always marshal.
-	//nolint:errcheck // see above
 	data, _ := json.MarshalIndent(v, "", "  ")
 	if err := s.fs.WriteFile(name, data, 0o600); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
@@ -1857,7 +1842,6 @@ func (s *Store) Check(
 	if err := s.fs.MkdirAll(p, 0o700); err != nil {
 		return fmt.Errorf("make the check of %s: %w", job, err)
 	}
-	//nolint:errcheck // the next check of the job writes over a check that stays
 	defer func() { _ = s.fs.RemoveAll(p) }()
 	if err := s.writeJSON(filepath.Join(p, requestFile),
 		checkRequest{Behavior: behavior, Path: path, Content: content}); err != nil {
@@ -1937,7 +1921,6 @@ func (s *Store) RunCheck(
 	if err := s.fs.RemoveAll(tree); err != nil {
 		return fmt.Errorf("make the check tree: %w", err)
 	}
-	//nolint:errcheck // the next run removes a tree that stays, above
 	defer func() { _ = s.fs.RemoveAll(tree) }()
 	dst := filepath.Join(tree, r.configDir)
 	if err := s.fs.MkdirAll(dst, 0o700); err != nil {
@@ -2034,7 +2017,6 @@ func namesFile(
 	if dir != r.configDir && !strings.HasSuffix(dir, r.configDir) {
 		return false
 	}
-	//nolint:errcheck // r.files is a constant pattern, which parses
 	ok, _ := filepath.Match(r.files, filepath.Base(head))
 
 	return ok
@@ -2053,7 +2035,6 @@ func (s *Store) pruneChecks() {
 			continue
 		}
 		if _, err := s.fs.Lstat(s.path(job, checkSuffix)); err != nil {
-			//nolint:errcheck // the next prune tries again
 			_ = s.fs.RemoveAll(filepath.Join(CheckDir, e.Name()))
 		}
 	}
