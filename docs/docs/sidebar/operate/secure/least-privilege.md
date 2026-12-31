@@ -499,8 +499,10 @@ because the kernel refuses each access of a process whose domain the policy no
 longer has.
 
 `osapi dsl behavior validate` reports each rule of a call or a step that a
-policy cannot have, such as a write of a path with no SELinux label. To read a
-record of the policy of a call or a step, run
+policy cannot have, such as a write of a path with no SELinux label. It also
+reports each call or step that the module has no domain for, or the file of the
+profiles no profile for. A test runs the check over each behavior of the binary.
+To read a record of the policy of a call or a step, run
 `journalctl -k | grep -E 'osapi-(call|step)-'` or
 `ausearch -m AVC | grep -E 'osapi_(call|step)_'` as root.
 

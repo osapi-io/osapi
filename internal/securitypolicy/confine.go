@@ -594,3 +594,57 @@ func unitProblems(
 
 	return out
 }
+
+// Unconfined are the problems of the rule policy of the calls and the steps
+// of behaviors that a policy does not confine, each one time: module, the
+// SELinux module, has no type of the domain of each call and step of the
+// SELinux platforms, but of a call of a program with its own domain, and
+// profiles, the file of the AppArmor profiles, has no profile of each one of
+// Debian. Each names its behavior.
+func Unconfined(
+	behaviors []*behavior.Behavior,
+	module string,
+	profiles string,
+) []behavior.Problem {
+	var out []string
+	check := func(platforms []behavior.PlatformName, missing func(behavior.Confinement) string) {
+		for _, b := range behaviors {
+			for _, p := range platforms {
+				for _, c := range b.RootCallsOn(p) {
+					if m := missing(behavior.ConfinementOf(b.Name, c.Program)); m != "" {
+						out = appendNew(out, "call "+b.Name+" "+c.Program+" has no "+m)
+					}
+				}
+				for _, s := range b.StepsOn(p) {
+					if m := missing(behavior.StepConfinementOf(b.Name, s.Name)); m != "" {
+						out = appendNew(out, "step "+b.Name+" "+s.Name+" has no "+m)
+					}
+				}
+			}
+		}
+	}
+	check(selinuxPlatforms, func(c behavior.Confinement) string {
+		if c.Own || strings.Contains(module, "(type "+c.Domain+")\n") {
+			return ""
+		}
+
+		return "SELinux domain " + c.Domain
+	})
+	check(apparmorFamilies, func(c behavior.Confinement) string {
+		if strings.Contains(profiles, "profile "+c.Profile+" flags=(") {
+			return ""
+		}
+
+		return "AppArmor profile " + c.Profile
+	})
+	problems := make([]behavior.Problem, 0, len(out))
+	for _, m := range out {
+		problems = append(problems, behavior.Problem{
+			Rule:    behavior.RulePolicy,
+			Message: m + ": the policy confines each call and each step",
+			Fix:     behavior.Checks.Fix(behavior.RulePolicy),
+		})
+	}
+
+	return problems
+}

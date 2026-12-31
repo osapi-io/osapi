@@ -748,3 +748,78 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 		})
 	}
 }
+
+// TestUnconfined: the check fails a behavior whose call or step a policy
+// does not confine, and the policy of each registered behavior confines each
+// one.
+func (s *ConfinePublicTestSuite) TestUnconfined() {
+	render := func(behaviors []*behavior.Behavior) (string, string) {
+		module, err := securitypolicy.SELinux(behaviors, nil, streams)
+		s.Require().NoError(err)
+		profiles, err := securitypolicy.AppArmor(behaviors, nil, streams)
+		s.Require().NoError(err)
+
+		return module, profiles
+	}
+	tests := []struct {
+		name      string
+		behaviors []*behavior.Behavior
+		policy    func(module, profiles string) (string, string)
+		want      []string
+	}{
+		{
+			name:      "when the policy has each domain and profile, it confines each call and step",
+			behaviors: confined(),
+		},
+		{
+			name:      "when the policy of each registered behavior is checked, it confines each one",
+			behaviors: behavior.All(),
+		},
+		{
+			name:      "when the module has no domain of a step, the check names the step",
+			behaviors: confined()[4:5],
+			policy: func(module, profiles string) (string, string) {
+				return strings.ReplaceAll(module, "(type osapi_step_net_destroy_t)", ""), profiles
+			},
+			want: []string{
+				"step net destroy has no SELinux domain osapi_step_net_destroy_t: " +
+					"the policy confines each call and each step",
+			},
+		},
+		{
+			name:      "when the profiles have no profile of a call, the check names the call",
+			behaviors: confined()[3:4],
+			policy: func(module, profiles string) (string, string) {
+				return module, strings.ReplaceAll(profiles,
+					"profile osapi-call-svc-systemctl flags=", "")
+			},
+			want: []string{
+				"call svc systemctl has no AppArmor profile osapi-call-svc-systemctl: " +
+					"the policy confines each call and each step",
+			},
+		},
+		{
+			name: "when a call of a program with its own domain has no domain of osapi, it is " +
+				"confined",
+			behaviors: confined()[3:4],
+			policy: func(module, profiles string) (string, string) {
+				return strings.ReplaceAll(module, "osapi_call_svc_docker_t", ""), profiles
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			module, profiles := render(tc.behaviors)
+			if tc.policy != nil {
+				module, profiles = tc.policy(module, profiles)
+			}
+			var got []string
+			for _, p := range securitypolicy.Unconfined(tc.behaviors, module, profiles) {
+				s.Equal(behavior.RulePolicy, p.Rule)
+				got = append(got, p.Message)
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}

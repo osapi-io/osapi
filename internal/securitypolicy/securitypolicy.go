@@ -229,7 +229,8 @@ func AppArmor(
 // Problems are the rules of the model of behaviors, the collectors that
 // list gives and agent that the SELinux domain or the AppArmor profile
 // cannot have, such as a read that a gohai extension declares under a path
-// with no SELinux label. Each names its declaration and its target, so the
+// with no SELinux label, and each call and step that a policy does not
+// confine, Unconfined. Each names its declaration and its target, so the
 // author of an extension finds it before osapi install refuses the policy.
 // osapi dsl behavior validate prints them.
 func Problems(
@@ -263,7 +264,15 @@ func Problems(
 		}
 	}
 
-	return append(out, unitProblems(behaviors, agent, problem)...)
+	out = append(out, unitProblems(behaviors, agent, problem)...)
+	// A policy that does not render has its problems above.
+	module, serr := SELinux(behaviors, specs, agent)
+	profiles, aerr := AppArmor(behaviors, specs, agent)
+	if serr == nil && aerr == nil {
+		out = append(out, Unconfined(behaviors, module, profiles)...)
+	}
+
+	return out
 }
 
 // mountRules are the rules of the mount points of paths and of each
