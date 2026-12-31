@@ -386,7 +386,9 @@ func (s *ExtensionSuite) TestKinds() {
 				}
 				s.Len(requests, len(sampleModules))
 				for _, k := range kinds {
-					s.True(parts[k], "the requests of the sample have no part of the kind %s", k)
+					if !s.True(parts[k]) {
+						s.T().Logf("the requests of the sample have no part of the kind %s", k)
+					}
 				}
 			},
 		},
@@ -658,7 +660,9 @@ func (s *ExtensionSuite) TestKinds() {
 		called[tt.kind] = true
 	}
 	for _, k := range kinds {
-		s.True(called[k], "no row calls the part of the kind %s of the sample", k)
+		if !s.True(called[k]) {
+			s.T().Logf("no row calls the part of the kind %s of the sample", k)
+		}
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
