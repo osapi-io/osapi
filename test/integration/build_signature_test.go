@@ -144,6 +144,7 @@ func (s *AuthorizationSuite) fixtureSteps(
 // the build again. It runs against a fixture of its own, whose build keys
 // no other test reads.
 func (s *AuthorizationSuite) TestBuildSignature() {
+	skipWrite(s.T())
 	f := startFixture(s.T(), true)
 	signer, err := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleAdmin}, "build-sign@test", nil, nil)
@@ -193,6 +194,7 @@ func (s *AuthorizationSuite) TestBuildSignature() {
 // deny list, which a sign then obeys. The token that signs is not the
 // fixture's, so the admin that approves did not ask.
 func (s *AuthorizationSuite) TestExtensionDecisions() {
+	skipWrite(s.T())
 	f := startFixture(s.T(), true)
 	signer, err := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleAdmin}, "build-sign@test", nil, nil)
