@@ -41,7 +41,12 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 }
 
 // noop is a plan or an apply that changes nothing.
-func noop(context.Context, migration.Host) ([]migration.Change, error) { return nil, nil }
+func noop(
+	context.Context,
+	migration.Host,
+) ([]migration.Change, error) {
+	return nil, nil
+}
 
 // moveLog is the migration of the tests, which the package of the tests
 // registers, so it is of the module of osapi.
