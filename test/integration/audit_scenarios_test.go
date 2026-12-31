@@ -242,8 +242,9 @@ func auditWriteScenarios() []scenario {
 
 // auditSinkScenarios push the audit log of a fixture to its sinks: a syslog
 // sink, an OTLP sink and a webhook that take each entry, a syslog sink with a
-// filter, and one that is down. The webhook reads its key from the vault, where the first step puts
-// it: until then each delivery to it fails, and the sink tries again.
+// filter, and one that is down. The webhook reads its key from the vault,
+// where the first step puts it: until then each delivery to it fails, and
+// the sink tries again.
 func auditSinkScenarios() []scenario {
 	return []scenario{
 		{
