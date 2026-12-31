@@ -117,14 +117,6 @@ func keyDirOf(
 // signerComponent is the key directory of the signer, for keyDirOf.
 const signerComponent = "signer"
 
-// signerSocket is the socket of the signer of the server in dir, which a
-// process of the suite runs.
-func signerSocket(
-	dir string,
-) string {
-	return filepath.Join(dir, "signer.sock")
-}
-
 // signerEnv is where the signer of the server in dir keeps its keys and its
 // socket, and the user that it answers: the user of the suite, which runs
 // the controller too.
