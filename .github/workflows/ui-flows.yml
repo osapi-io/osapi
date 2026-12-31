@@ -1,0 +1,36 @@
+---
+name: UI Flows
+
+# The flow tests of the UI run in a browser against the controller and the
+# agent of the integration suite, on each pull request that changes the UI,
+# its hook or its recipe.
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "ui/**"
+      - "test/integration/ui_test.go"
+      - "justfile"
+      - ".github/workflows/ui-flows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  react-flows:
+    runs-on: ubuntu-latest
+    name: react-flows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          ui: "true"
+      - name: Chromium and its system packages
+        working-directory: ui
+        run: bunx playwright install --with-deps chromium
+      - name: react-flows
+        run: just react-flows

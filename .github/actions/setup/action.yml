@@ -14,8 +14,9 @@ inputs:
   ui:
     description: >-
       Install the packages of the UI, for the job of the UI checks, which lints,
-      type-checks and tests it. No job builds the UI: the Go code builds with
-      no built UI, and no Go test reads it. A release builds the UI in
+      type-checks and tests it, and for react-flows of ui-flows.yml. Only
+      react-flows builds the UI, which its controller serves. The other jobs
+      build the Go code with no built UI. A release builds the UI in
       goreleaser's before hook.
     default: "false"
 

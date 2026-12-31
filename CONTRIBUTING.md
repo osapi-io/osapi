@@ -1239,7 +1239,16 @@ is correct.
 just react-fmt-check   # Check UI formatting
 just react-fmt         # Auto-fix UI formatting
 just react-lint        # Run oxlint
+just react-flows       # Run the flow tests against a controller (Linux)
 ```
+
+The flow tests in `ui/flows` operate the UI in Chromium against a real
+controller. [Playwright] runs them. `test/integration/ui_test.go` starts the
+controller and the agent of the integration suite. It gives Playwright their
+URL, a token of the role admin, a token of the role read and the host of the
+agent. Its build tag `ui` keeps it out of each run of `runs.txt`. The agent runs
+only on Linux. The check `react-flows` of the UI Flows workflow runs the flow
+tests on each pull request that changes `ui/`.
 
 ## Documentation
 
@@ -1406,6 +1415,7 @@ Open a [Discussion] on GitHub.
 [nats cli]: https://github.com/nats-io/natscli
 [node.js]: https://nodejs.org
 [oxlint]: https://oxc.rs/docs/guide/usage/linter
+[playwright]: https://playwright.dev
 [prettier]: https://prettier.io
 [system-architecture]: docs/docs/sidebar/architecture/architecture.md
 [ui-architecture]: docs/docs/sidebar/architecture/ui.md
