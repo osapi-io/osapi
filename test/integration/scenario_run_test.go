@@ -532,10 +532,10 @@ func (r *run) command(
 		return runAgentCLI(keyDir, args...)
 	case onFixture:
 		if keyDir != "" {
-			return r.f.cliWith([]string{"OSAPI_AGENT_PKI_KEY_DIR=" + keyDir}, args...)
+			return r.f.cliWith([]string{"OSAPI_AGENT_PKI_KEY_DIR=" + keyDir}, in, args...)
 		}
 
-		return r.f.cli(args...)
+		return r.f.cliStdin(in, args...)
 	case onFixtureHost:
 		return runFixtureHost(r.bin, in, args...)
 	case onSuite:

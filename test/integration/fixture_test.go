@@ -442,8 +442,18 @@ func (p *fixtureProc) exited(
 func (f *fixtureServer) cli(
 	args ...string,
 ) (string, string, int) {
+	return f.cliStdin("", args...)
+}
+
+// cliStdin is cli with stdin as the command's standard input, which a secret
+// flag of - reads.
+func (f *fixtureServer) cliStdin(
+	stdin string,
+	args ...string,
+) (string, string, int) {
 	cmd := exec.Command(binaryPath, append([]string{"-f", f.cfg}, args...)...)
 	cmd.Env = f.env
+	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := runTimed(cmd)
@@ -515,13 +525,14 @@ func tail(
 // of one agent.
 func (f *fixtureServer) cliWith(
 	extra []string,
+	stdin string,
 	args ...string,
 ) (string, string, int) {
 	saved := f.env
 	f.env = append(append([]string{}, saved...), extra...)
 	defer func() { f.env = saved }()
 
-	return f.cli(args...)
+	return f.cliStdin(stdin, args...)
 }
 
 // writeConfig writes the suite's config into dir, and returns its path. The
