@@ -22,10 +22,12 @@ package migration_test
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"testing"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
@@ -100,10 +102,14 @@ func (s *MovePublicTestSuite) TestMove() {
 		From: oldKey, To: newKey, Owner: "osapi-signer", Group: "osapi-admin", Mode: 0o600,
 	}
 	tests := []struct {
-		name         string
-		files        map[string]string
-		file         migration.File
-		apply        bool
+		name  string
+		files map[string]string
+		file  migration.File
+		apply bool
+		// fail is the call of the file system that fails, on failPath or on
+		// each path when failPath is empty.
+		fail         avfs.FnVFS
+		failPath     string
 		validateFunc func(vfs avfs.VFS, got []migration.Change, err error)
 	}{
 		{
@@ -185,6 +191,71 @@ func (s *MovePublicTestSuite) TestMove() {
 				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
 			},
 		},
+		{
+			name:     "when the old file does not read it is an error",
+			files:    map[string]string{oldKey: "key"},
+			file:     file,
+			fail:     avfs.FnOpenFile,
+			failPath: oldKey,
+			validateFunc: func(_ avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "read "+oldKey+": injected")
+			},
+		},
+		{
+			name:     "when the new file does not read it is an error",
+			files:    map[string]string{oldKey: "key"},
+			file:     file,
+			fail:     avfs.FnOpenFile,
+			failPath: newKey,
+			validateFunc: func(_ avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "read "+newKey+": injected")
+			},
+		},
+		{
+			name:  "when the directory of the new file cannot be made it is an error",
+			files: map[string]string{oldKey: "key"},
+			file:  file,
+			apply: true,
+			fail:  avfs.FnMkdirAll,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "make the directory of "+newKey+": injected")
+				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
+			},
+		},
+		{
+			name:  "when the copy fails it is an error and keeps the old file",
+			files: map[string]string{oldKey: "key"},
+			file:  file,
+			apply: true,
+			fail:  avfs.FnRename,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "copy "+oldKey+" to "+newKey)
+				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
+			},
+		},
+		{
+			name:  "when the new file cannot get its owner it is an error and keeps the old file",
+			files: map[string]string{oldKey: "key"},
+			file:  file,
+			apply: true,
+			fail:  avfs.FnLchown,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "give "+newKey+" to osapi-signer:osapi-admin: injected")
+				s.files(vfs, map[string]string{oldKey: "key"})
+			},
+		},
+		{
+			name:     "when the old file cannot be removed it is an error",
+			files:    map[string]string{oldKey: "key"},
+			file:     file,
+			apply:    true,
+			fail:     avfs.FnRemove,
+			failPath: oldKey,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "remove "+oldKey+": injected")
+				s.files(vfs, map[string]string{oldKey: "key", newKey: "key"})
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -195,8 +266,34 @@ func (s *MovePublicTestSuite) TestMove() {
 			if tt.apply {
 				fn = apply
 			}
-			got, err := fn(context.Background(), migration.Host{FS: vfs})
+			got, err := fn(
+				context.Background(),
+				migration.Host{FS: s.failing(vfs, tt.fail, tt.failPath)},
+			)
 			tt.validateFunc(vfs, got, err)
 		})
 	}
+}
+
+// failing is vfs, where the call fn fails on path, or on each path when
+// path is empty. A zero fn fails nothing.
+func (s *MovePublicTestSuite) failing(
+	vfs avfs.VFS,
+	fn avfs.FnVFS,
+	path string,
+) avfs.VFS {
+	if fn == 0 {
+		return vfs
+	}
+	f := failfs.New(vfs)
+	s.Require().
+		NoError(f.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, p *failfs.FailParam) error {
+			if got == fn && (path == "" || p.Path == path) {
+				return errors.New("injected")
+			}
+
+			return nil
+		}))
+
+	return f
 }

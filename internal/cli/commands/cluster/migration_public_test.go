@@ -22,6 +22,8 @@ package cluster_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
@@ -38,6 +40,7 @@ var moveLog = migration.Define(5, "move-audit-log", "v0.7.0", "Move the audit lo
 func (s *MethodsPublicTestSuite) TestMigrationStatus() {
 	tests := []struct {
 		name         string
+		file         string
 		hosts        map[string]*fakeHost
 		validateFunc func(cluster.MigrationStatusOutput, error)
 	}{
@@ -100,6 +103,37 @@ func (s *MethodsPublicTestSuite) TestMigrationStatus() {
 				s.ErrorIs(err, errBoom)
 			},
 		},
+		{
+			name: "when a host leaves, it has no state",
+			file: leavingFile(""),
+			validateFunc: func(out cluster.MigrationStatusOutput, err error) {
+				s.Require().NoError(err)
+				s.Len(out.Hosts, 2)
+			},
+		},
+		{
+			name: "when the cluster file is not valid, it is the error",
+			file: "url: https://ops.example.com\n",
+			validateFunc: func(_ cluster.MigrationStatusOutput, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
+			name: "when the private key cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
+			validateFunc: func(_ cluster.MigrationStatusOutput, err error) {
+				s.ErrorContains(err, "read the private key")
+			},
+		},
+		{
+			name: "when a host has no sudo with no password, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"sudo -n true": {Code: 1},
+			}}},
+			validateFunc: func(_ cluster.MigrationStatusOutput, err error) {
+				s.ErrorContains(err, "the user of the file needs sudo with no password")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -108,7 +142,7 @@ func (s *MethodsPublicTestSuite) TestMigrationStatus() {
 			for addr, h := range tc.hosts {
 				hosts[addr] = h
 			}
-			d := s.deps(hosts, "")
+			d := s.deps(hosts, tc.file)
 			d.Migrations = func() []*migration.Migration { return []*migration.Migration{moveLog} }
 			out, err := cluster.MigrationStatus(s.T().Context(), d,
 				cluster.MigrationStatusInput{File: "/home/alice/cluster.yaml"})
@@ -118,8 +152,10 @@ func (s *MethodsPublicTestSuite) TestMigrationStatus() {
 }
 
 func (s *MethodsPublicTestSuite) TestMigrationGet() {
+	pending := cluster.MigrationGetInput{Name: "move-audit-log", AllowUnsigned: true}
 	tests := []struct {
 		name         string
+		file         string
 		in           cluster.MigrationGetInput
 		hosts        map[string]*fakeHost
 		validateFunc func(cluster.MigrationGetOutput, map[string]*fakeHost, error)
@@ -153,6 +189,130 @@ func (s *MethodsPublicTestSuite) TestMigrationGet() {
 					"osapi dsl migration list has each one: no-such")
 			},
 		},
+		{
+			name: "when the cluster splits NATS and the controller, each host plans with its " +
+				"flags",
+			file: strings.Replace(splitFile, "{address: 192.0.2.12, roles: [agent]}",
+				"{address: 192.0.2.12, roles: [agent], privileged: [sysctl]}", 1),
+			in: pending,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: planned(false)},
+				"192.0.2.11": {answers: planned(false)},
+				"192.0.2.12": {answers: planned(false)},
+			},
+			validateFunc: func(
+				_ cluster.MigrationGetOutput,
+				hosts map[string]*fakeHost,
+				err error,
+			) {
+				s.Require().NoError(err)
+				dry := "sudo -n /run/osapi-plan/osapi install --json --dry-run "
+				s.Contains(strings.Join(hosts["192.0.2.10"].got, "\n"), dry+"--nats --nats-url ")
+				s.Contains(strings.Join(hosts["192.0.2.11"].got, "\n"),
+					dry+"--controller --url https://ops.example.com --nats-url ")
+				s.Contains(slices.Collect(maps.Values(hosts["192.0.2.11"].stdin)), "{}")
+				s.Contains(strings.Join(hosts["192.0.2.12"].got, "\n"),
+					dry+"--agent --privileged install,sysctl")
+			},
+		},
+		{
+			name: "when a host leaves, it has no plan",
+			file: leavingFile(""),
+			in:   pending,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: planned(true)},
+				"192.0.2.11": {answers: planned(false)},
+			},
+			validateFunc: func(out cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(out.Hosts, 2)
+			},
+		},
+		{
+			name: "when the cluster file is not valid, it is the error",
+			file: "url: https://ops.example.com\n",
+			in:   pending,
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
+			name: "when the private key cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
+			in:   pending,
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key")
+			},
+		},
+		{
+			name: "when the release binary of a host does not match its checksum, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux s390x\n")},
+			}}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10, linux/s390x: ")
+			},
+		},
+		{
+			name: "when uname -sm does not answer, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(true), fail: map[string]error{"uname -sm": errBoom},
+			}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when sha256sum /usr/local/bin/osapi does not answer, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"sha256sum /usr/local/bin/osapi": errBoom},
+			}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when umask 077 does not answer, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(true), fail: map[string]error{"umask 077": errBoom},
+			}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when sha256sum /run/osapi-plan/osapi does not answer, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"sha256sum /run/osapi-plan/osapi": errBoom},
+			}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when /run/osapi-plan/osapi install does not answer, it is the error",
+			in:   pending,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"/run/osapi-plan/osapi install": errBoom},
+			}},
+			validateFunc: func(_ cluster.MigrationGetOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -161,7 +321,7 @@ func (s *MethodsPublicTestSuite) TestMigrationGet() {
 			for addr, h := range tc.hosts {
 				hosts[addr] = h
 			}
-			d := s.deps(hosts, "")
+			d := s.deps(hosts, tc.file)
 			d.Migrations = func() []*migration.Migration { return []*migration.Migration{moveLog} }
 			tc.in.File = "/home/alice/cluster.yaml"
 			out, err := cluster.MigrationGet(s.T().Context(), d, tc.in)

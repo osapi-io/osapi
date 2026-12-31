@@ -234,6 +234,11 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	keptEntry, err := json.Marshal([]audit.Entry{{Action: "install.migrate", Target: "kept-key"}})
 	s.Require().NoError(err)
 	s.Require().NoError(avfs.WriteFile(sends, "/var/lib/osapi/install.audit", keptEntry, 0o600))
+	// unread is a host whose kept entries do not parse, and nodir a host
+	// with no directory for them.
+	unread, nodir := memfs.New(), memfs.New()
+	s.Require().NoError(unread.MkdirAll("/var/lib/osapi", 0o755))
+	s.Require().NoError(avfs.WriteFile(unread, "/var/lib/osapi/install.audit", []byte("{"), 0o600))
 	tests := []struct {
 		name  string
 		host  hostOf
@@ -325,6 +330,52 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Equal("kept-key", entry.Target)
 				_, err = sends.Stat("/var/lib/osapi/install.audit")
 				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the kept entries do not parse, the install sends only the entry of its migration",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: unread},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate: 1,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("move-key", entry.Target)
+			},
+		},
+		{
+			name: "when the install cannot keep the entry of a migration, it still installs",
+			in:   installcmd.InstallInput{Agent: true},
+			host: hostOf{fs: nodir},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate:    1,
+			migrateErr: errors.New("NATS could not be reached"),
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				_, err = nodir.Stat("/var/lib/osapi/install.audit")
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the install has no file system, it keeps no entry",
+			in:   installcmd.InstallInput{Agent: true},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Migrations: []install.Migration{ranKey},
+				}, nil)
+			},
+			migrate:    1,
+			migrateErr: errors.New("NATS could not be reached"),
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
 			},
 		},
 		{

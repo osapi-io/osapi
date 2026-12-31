@@ -4479,7 +4479,8 @@ telemetry:
 			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
 				"/usr/local/bin/osapi install --json --url": {Stdout: []byte(`{"changed":true,` +
 					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
-					`"build":"v1.0.0","changes":["/a: move to /b"]}]}`)},
+					`"build":"v1.0.0","changes":["/a: move to /b"]},{"number":6,"name":"move-keys",` +
+					`"module":"m","state":"failed","build":"v1.0.0","why":"no disk"}]}`)},
 			}}},
 			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
 			edit: func(d *cluster.Deps) {
@@ -4494,6 +4495,8 @@ telemetry:
 				s.Contains(string(data), `"action":"install.migrate"`)
 				s.Contains(string(data), `"target":"move-audit-log"`)
 				s.Contains(string(data), "host=192.0.2.10 number=5 module=m build=v1.0.0 changes=1")
+				s.Contains(string(data), `"target":"move-keys"`)
+				s.Contains(string(data), "no disk")
 			},
 		},
 		{
@@ -4568,6 +4571,41 @@ telemetry:
 			}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "on 192.0.2.10, the plan of the install")
+			},
+		},
+		{
+			name:     "when a host of a dry run leaves, it is leaving and the run plans no install on it",
+			dryRun:   true,
+			unsigned: true,
+			file:     leavingFile(""),
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: planned(true)},
+				"192.0.2.11": {answers: planned(false)},
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 3)
+				s.Equal(cluster.HostLeaving, out.Hosts[2].State)
+				s.Equal("192.0.2.12", out.Hosts[2].Address)
+			},
+		},
+		{
+			name:   "when a dry run cannot reach a host, it is the error",
+			dryRun: true,
+			edit: func(d *cluster.Deps) {
+				d.Dial = func(
+					context.Context,
+					string,
+					string,
+					[]byte,
+					agent.Agent,
+					...sshexec.Hop,
+				) (cluster.Shell, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{

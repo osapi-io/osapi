@@ -44,8 +44,10 @@ func TestLedgerPublicTestSuite(t *testing.T) {
 func (s *LedgerPublicTestSuite) TestReadLedger() {
 	at := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
 	tests := []struct {
-		name         string
-		body         string
+		name string
+		body string
+		// dir is a ledger that is a directory, which does not read.
+		dir          bool
 		validateFunc func(got migration.Ledger, err error)
 	}{
 		{
@@ -105,12 +107,22 @@ func (s *LedgerPublicTestSuite) TestReadLedger() {
 				s.ErrorContains(err, "read the ledger of the migrations "+migration.LedgerFile)
 			},
 		},
+		{
+			name: "when the ledger does not read it is an error",
+			dir:  true,
+			validateFunc: func(_ migration.Ledger, err error) {
+				s.ErrorContains(err, "read the ledger of the migrations: ")
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			vfs := memfs.New()
 			s.Require().NoError(vfs.MkdirAll("/var/lib/osapi", 0o755))
+			if tt.dir {
+				s.Require().NoError(vfs.Mkdir(migration.LedgerFile, 0o755))
+			}
 			if tt.body != "" {
 				s.Require().
 					NoError(avfs.WriteFile(vfs, migration.LedgerFile, []byte(tt.body), 0o644))

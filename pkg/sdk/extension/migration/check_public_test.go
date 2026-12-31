@@ -150,6 +150,35 @@ func (s *CheckPublicTestSuite) TestProblems() {
 	}
 }
 
+func (s *CheckPublicTestSuite) TestFixOf() {
+	tests := []struct {
+		name         string
+		rule         string
+		validateFunc func(fix string)
+	}{
+		{
+			name: "when the rule is one of Rules it is its fix",
+			rule: migration.RuleNumber,
+			validateFunc: func(fix string) {
+				s.Equal(migration.Rules[0].Fix, fix)
+			},
+		},
+		{
+			name: "when the rule is not one of Rules it has no fix",
+			rule: "no-such-rule",
+			validateFunc: func(fix string) {
+				s.Empty(fix)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(migration.FixOf(tt.rule))
+		})
+	}
+}
+
 func (s *CheckPublicTestSuite) TearDownSubTest() {
 	migration.ResetReadBuildInfo()
 }

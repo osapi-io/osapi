@@ -30,6 +30,13 @@ func RegisterBy(
 	return register(m, by)
 }
 
+// FixOf is fixOf.
+func FixOf(
+	name string,
+) string {
+	return fixOf(name)
+}
+
 // SetReadBuildInfo replaces debug.ReadBuildInfo.
 func SetReadBuildInfo(
 	fn func() (*debug.BuildInfo, bool),
