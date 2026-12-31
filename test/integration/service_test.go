@@ -171,8 +171,11 @@ var serverProcesses []*exec.Cmd
 
 // startServer starts the suite's server: as a user that is not root, NATS,
 // the controller and the agent as three processes, or, as root, each
-// component under its real units with osapi install.
-func startServer() error {
+// component under its real units with osapi install. edits change the
+// configs of the units, as they change the suite's config.
+func startServer(
+	edits ...func(cfg map[string]any),
+) error {
 	if !serviceServer() {
 		components := []string{"nats", "controller", "agent"}
 		if natsCluster {
@@ -237,7 +240,7 @@ func startServer() error {
 	installed = true
 	installedAt = time.Now()
 	for _, file := range []string{install.NATSConfig, install.ControllerConfig} {
-		if err := writeServerConfig(file); err != nil {
+		if err := writeServerConfig(file, edits...); err != nil {
 			return err
 		}
 	}
@@ -289,6 +292,7 @@ func behaviorNames() ([]string, error) {
 // the file: it has only the suite's passwords.
 func writeServerConfig(
 	file string,
+	edits ...func(cfg map[string]any),
 ) error {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "test", "integration", "osapi.yaml"))
 	if err != nil {
@@ -326,6 +330,9 @@ func writeServerConfig(
 	// the config of the suite, which sets none of it.
 	controller["resources"] = map[string]any{
 		"near_percent": 1, "systemd": map[string]any{"MemoryHigh": "1G"},
+	}
+	for _, edit := range edits {
+		edit(cfg)
 	}
 	out, err := yaml.Marshal(cfg)
 	if err != nil {

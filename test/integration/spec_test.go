@@ -73,6 +73,25 @@ func startSpecProxy(
 	if err != nil {
 		return nil, 0, fmt.Errorf("load the full spec: %w", err)
 	}
+	// The run extensions calls the routes of the sample too, which the spec
+	// of each part with routes describes.
+	for _, file := range sample.specs {
+		part, err := loader.LoadFromFile(file)
+		if err != nil {
+			return nil, 0, fmt.Errorf("load the spec of %s: %w", file, err)
+		}
+		for path, item := range part.Paths.Map() {
+			doc.Paths.Set(path, item)
+		}
+		if part.Components == nil {
+			continue
+		}
+		addMissing(&doc.Components.Schemas, part.Components.Schemas)
+		addMissing(&doc.Components.Parameters, part.Components.Parameters)
+		addMissing(&doc.Components.Responses, part.Components.Responses)
+		addMissing(&doc.Components.RequestBodies, part.Components.RequestBodies)
+		addMissing(&doc.Components.SecuritySchemes, part.Components.SecuritySchemes)
+	}
 	// The spec names the server's paths, not this host and port.
 	doc.Servers = nil
 	router, err := legacy.NewRouter(doc)
@@ -234,4 +253,20 @@ func (p *specProxy) Violations() []string {
 	defer p.mu.Unlock()
 
 	return append([]string(nil), p.violations...)
+}
+
+// addMissing adds to *dst each entry of src whose name *dst does not have:
+// a component of the full spec, such as its error schema, stays.
+func addMissing[M ~map[string]V, V any](
+	dst *M,
+	src M,
+) {
+	if *dst == nil {
+		*dst = M{}
+	}
+	for name, v := range src {
+		if _, ok := (*dst)[name]; !ok {
+			(*dst)[name] = v
+		}
+	}
 }

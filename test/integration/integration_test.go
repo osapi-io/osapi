@@ -131,6 +131,12 @@ func runSuite(
 		fmt.Fprintf(os.Stderr, "build binary: %v\n", err)
 		return 1
 	}
+	if extensionsRun {
+		if err := buildSample(); err != nil {
+			fmt.Fprintf(os.Stderr, "build the sample of each kind of extension: %v\n", err)
+			return 1
+		}
+	}
 
 	configPath, err = filepath.Abs(filepath.Join(repoRoot(), "test", "integration", "osapi.yaml"))
 	if err != nil {
@@ -155,6 +161,9 @@ func runSuite(
 			return 1
 		}
 		edits = append(edits, edit)
+	}
+	if extensionsRun {
+		edits = append(edits, sampleConfig)
 	}
 
 	// The suite's own server keeps its vault key in its directory, so a
@@ -184,7 +193,7 @@ func runSuite(
 		clientName(),
 	)
 
-	err = startServer()
+	err = startServer(edits...)
 	defer func() {
 		if err := stopServers(); err != nil {
 			fmt.Fprintf(os.Stderr, "stop the server: %v\n", err)
