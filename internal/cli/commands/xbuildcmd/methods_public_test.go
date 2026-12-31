@@ -462,7 +462,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Len(b, 2)
 				s.Equal(b[0].args[3]+" "+extensions.PartsFlag([]types.ExtensionPart{raidPart}),
 					b[1].args[3])
-				s.Equal([]string{"-o", "/tmp/osapi", "."}, b[1].args[4:])
+				s.Equal([]string{"-trimpath", "-o", "/tmp/osapi", "."}, b[1].args[4:])
 				s.Contains(s.spans(), "xbuild.parts osapi.extension.count=1")
 			},
 		},
@@ -620,7 +620,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 		},
 		{
-			name: "when it builds, go build has the flags and the version of a release",
+			name: "when it builds, go build has the flags and the version of a release, and -trimpath",
 			with: []string{raid},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
@@ -628,6 +628,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0"}, b.env)
 				s.Equal("build", b.args[2])
 				s.Equal(version+"v1.4.0"+with, b.args[3])
+				s.Equal("-trimpath", b.args[4])
 			},
 		},
 		{

@@ -80,8 +80,8 @@ func RunBare(
 }
 
 // runner is the source.Runner that the builder of gohai runs the go command
-// with. It adds the flags of a release: env to each run, and ldflags to go
-// build. Each run is a span xbuild.go with its subcommand.
+// with. It adds the flags of a release: env to each run, and ldflags and
+// -trimpath to go build. Each run is a span xbuild.go with its subcommand.
 type runner struct {
 	run     func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
 	env     []string
@@ -109,7 +109,10 @@ func (r runner) Execute(
 		attribute.String("osapi.subcommand", sub))
 	defer func() { err = opspan.End(span, err) }()
 	if sub == "build" {
-		args = slices.Insert(slices.Clone(args), at+1, "-ldflags="+r.ldflags)
+		// -trimpath: the binary has no path of the work directory, which is
+		// a new temporary directory each run, so the same source builds the
+		// same binary.
+		args = slices.Insert(slices.Clone(args), at+1, "-ldflags="+r.ldflags, "-trimpath")
 	}
 
 	return r.run(ctx, r.env, name, args...)
