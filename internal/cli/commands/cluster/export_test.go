@@ -88,3 +88,6 @@ var Quote = quote
 
 // Plan is plan, the plan of a rollout for the hosts of a spec, for a test.
 var Plan = plan
+
+// SameSpec is sameSpec, whether the JSON of a spec is a spec, for a test.
+var SameSpec = sameSpec
