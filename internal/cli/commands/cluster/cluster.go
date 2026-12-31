@@ -137,7 +137,7 @@ var Group = command.Register(command.Define(
 		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s", Interval: "2s"}).
 		Fails("an --interval that is not a duration", ApplyInput{WaitTimeout: "5m", Interval: "often"}).
 		Fails("an --interval of no time", ApplyInput{WaitTimeout: "5m", Interval: "0s"}).
-		Audits(string(types.LocalActionClusterApply)).
+		Audits(string(types.LocalActionClusterApply), string(types.LocalActionInstallMigrate)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),

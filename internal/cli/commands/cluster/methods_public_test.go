@@ -61,6 +61,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/cli"
@@ -4497,6 +4498,27 @@ telemetry:
 				s.Contains(string(data), "host=192.0.2.10 number=5 module=m build=v1.0.0 changes=1")
 				s.Contains(string(data), `"target":"move-keys"`)
 				s.Contains(string(data), "no disk")
+			},
+		},
+		{
+			name: "when the install of a host runs a migration, the recorder gets its entry " +
+				"install.migrate after the entry cluster.apply",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"/usr/local/bin/osapi install --json --url": {Stdout: []byte(`{"changed":true,` +
+					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
+					`"build":"v1.0.0"}]}`)},
+			}}},
+			edit: func(d *cluster.Deps) {
+				w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+				gomock.InOrder(
+					w.EXPECT().Write(gomock.Any(), audittest.Action("cluster.apply")).Return(nil),
+					w.EXPECT().Write(gomock.Any(), audittest.Action("install.migrate")).Return(nil),
+				)
+				d.Audit = w.Write
+				d.Hostname = func() (string, error) { return "laptop", nil }
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
 			},
 		},
 		{
