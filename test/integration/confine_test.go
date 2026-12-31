@@ -41,7 +41,8 @@ import (
 // of a program with an SELinux domain of its own, such as dnf, keeps it. The
 // module holds the units of the SELinux families and the AppArmor file those
 // of Debian, on each host. The write examples of the behaviors run each call
-// and step in enforcing mode. The job of each VM fails on a denial of a
+// and step in enforcing mode, and a read of install runs its step plan, which
+// reads the files of the trust. The job of each VM fails on a denial of a
 // domain or a profile of osapi (.github/scripts/int-vm.sh), and the report of
 // verify names the example that ran when the policy recorded one.
 func (s *BehaviorSmokeSuite) TestConfinedCalls() {
@@ -127,6 +128,21 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 		s.Contains(string(out), "Permission denied")
 		_, serr := os.Stat(target)
 		s.True(os.IsNotExist(serr))
+	})
+	s.Run("the plan of install reads the files of the trust", func() {
+		if !serviceServer() {
+			s.T().Skip("needs NATS and the controller of the suite's own server on this host")
+		}
+		// The step plan reads the keys of the signer, the store of NATS and
+		// nats-auth, which each other broad domain denies.
+		b := behavior.Lookup("install")
+		s.Require().NotNil(b)
+		m := b.Method("get")
+		s.Require().NotNil(m)
+		in := install.GetInput{Components: []install.Part{install.NATS, install.Controller}}
+		for _, r := range s.results(commandLine(b, m, in)) {
+			s.Equal("ok", r["status"])
+		}
 	})
 }
 

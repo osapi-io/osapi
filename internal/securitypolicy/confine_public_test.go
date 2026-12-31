@@ -89,7 +89,8 @@ func confined() []*behavior.Behavior {
 			behavior.Privileged("signal", step).Needs("CAP_KILL").WritesNothing()),
 		probe("install",
 			behavior.Privileged("install", step).Writes("*").Runs(behavior.AnyProgram).
-				RootEquivalent()),
+				RootEquivalent(),
+			behavior.Privileged("plan", step).Runs(behavior.AnyProgram).WritesNothing()),
 	}
 }
 
@@ -123,6 +124,12 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 					Confinement: behavior.StepConfinementOf("install", "install"),
 					Owner:       "install", Step: "install", Kind: securitypolicy.Trust,
 					Writes: []string{"*"}, Runs: []string{"*"},
+				},
+				{
+					// The plan reads the files of the trust, and writes none.
+					Confinement: behavior.StepConfinementOf("install", "plan"),
+					Owner:       "install", Step: "plan", Kind: securitypolicy.TrustReader,
+					Runs: []string{"*"},
 				},
 				{
 					Confinement: behavior.StepConfinementOf("net", "destroy"),
@@ -426,6 +433,10 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 		Confinement: behavior.StepConfinementOf("install", "install"), Owner: "install",
 		Step: "install", Kind: securitypolicy.Trust, Writes: []string{"*"},
 	}
+	plan := securitypolicy.Unit{
+		Confinement: behavior.StepConfinementOf("install", "plan"), Owner: "install",
+		Step: "plan", Kind: securitypolicy.TrustReader, Runs: []string{"*"},
+	}
 	own := securitypolicy.Unit{
 		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
 		Kind: securitypolicy.Broad,
@@ -559,6 +570,23 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			},
 		},
 		{
+			name:   "SELinux: the domain of the plan of install is broad, and reads the secrets",
+			render: securitypolicy.SELinuxUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want: []string{
+				";; step install plan: trust reader",
+				"(typeattributeset osapi_broad_domain (osapi_step_install_plan_t))",
+				"(allow osapi_step_install_plan_t osapi_secret_file (dir (getattr open read " +
+					"search ioctl lock)))",
+				"(allow osapi_step_install_plan_t osapi_secret_file (file (getattr open read " +
+					"map ioctl lock execute execute_no_trans)))",
+			},
+			wantNot: []string{
+				"(optional osapi_step_install_plan_unconfined (typeattributeset " +
+					"unconfined_domain_type (osapi_step_install_plan_t)))",
+			},
+		},
+		{
 			name:   "SELinux: a call of a program with its own domain gets none",
 			render: securitypolicy.SELinuxUnit, unit: own,
 			rules: securitypolicy.UnitModel(own, streams),
@@ -655,6 +683,26 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				"  deny /etc/osapi/privileged{,/**} wl,",
 			},
 			wantNot: []string{"  /{,**} w,", "  /usr{,/**} w,"},
+		},
+		{
+			name: "AppArmor: the profile of the plan of install is broad, and denies only a " +
+				"write of the files of the trust",
+			render: securitypolicy.AppArmorUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want: []string{
+				"# step install plan: trust reader",
+				"profile osapi-step-install-plan flags=(attach_disconnected) {",
+				"  /{,**} mrlkix,",
+				"  deny /var/lib/osapi/agent/pki{,/**} wl,",
+				"  deny /var/lib/osapi/signer{,/**} wl,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+				"  deny /sys/kernel/security/{,**} w,",
+			},
+			wantNot: []string{
+				"  /{,**} w,",
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+			},
 		},
 		{
 			name:   "AppArmor: the trust profile is unconfined",

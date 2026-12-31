@@ -150,8 +150,9 @@ func SELinux(
 		b.WriteString(r)
 	}
 	b.WriteString("\n;; The files of the trust of osapi: only the trust domain writes them,\n")
-	b.WriteString(";; and only the agent, in its own keys. No domain of a unit reads a\n")
-	b.WriteString(";; secret, and no domain but the trust domain changes the policy.\n")
+	b.WriteString(";; and only the agent, in its own keys. No domain of a unit but the\n")
+	b.WriteString(";; trust domain and the plan of install reads a secret, and no domain\n")
+	b.WriteString(";; but the trust domain changes the policy.\n")
 	for _, l := range selinuxTrust(agent) {
 		b.WriteString(l + "\n")
 	}

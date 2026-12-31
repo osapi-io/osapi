@@ -1146,7 +1146,7 @@ profile osapi-step-image-remove flags=(attach_disconnected) {
 profile osapi-step-install-install flags=(unconfined) {
 }
 
-# step install plan: broad
+# step install plan: trust reader
 profile osapi-step-install-plan flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-install-plan//&unconfined,
@@ -1160,11 +1160,11 @@ profile osapi-step-install-plan flags=(attach_disconnected) {
   /{,**} mrlkix,
   /run/osapi/privileged{,/**} w,
   /tmp{,/**} w,
-  deny /var/lib/osapi/agent/pki{,/**} rwlk,
-  deny /var/lib/osapi/controller/pki{,/**} rwlk,
-  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
-  deny /var/lib/osapi/nats{,/**} rwlk,
-  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /var/lib/osapi/agent/pki{,/**} wl,
+  deny /var/lib/osapi/controller/pki{,/**} wl,
+  deny /var/lib/osapi/controller/nats-auth{,/**} wl,
+  deny /var/lib/osapi/nats{,/**} wl,
+  deny /var/lib/osapi/signer{,/**} wl,
   deny /etc/osapi/privileged{,/**} wl,
   deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
   deny /etc/apparmor.d/osapi-agent{,/**} wl,

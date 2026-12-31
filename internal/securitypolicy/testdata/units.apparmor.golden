@@ -106,6 +106,26 @@ profile osapi-call-svc-systemctl flags=(attach_disconnected) {
 profile osapi-step-install-install flags=(unconfined) {
 }
 
+# step install plan: trust reader
+profile osapi-step-install-plan flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-plan//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} wl,
+  deny /var/lib/osapi/signer{,/**} wl,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
 # step net destroy: narrow
 profile osapi-step-net-destroy flags=(attach_disconnected) {
   include <abstractions/base>
