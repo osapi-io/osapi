@@ -555,22 +555,33 @@ func (s *ExtensionSuite) TestKinds() {
 			args: func() []string {
 				return []string{"client", "reconciler", "get", "--name", "acme.tick", "--json"}
 			},
-			until: func(stdout string) bool { return statusOf(stdout) == "healthy" },
+			until: func(stdout string) bool {
+				status, err := statusOf(stdout)
+
+				return err == nil && status == "healthy"
+			},
 			validateFunc: func(stdout, stderr string, code int) {
 				s.T().Log(stderr)
 				s.Require().Zero(code)
-				s.Equal("healthy", statusOf(stdout))
+				status, err := statusOf(stdout)
+				s.Require().NoError(err)
+				s.Equal("healthy", status)
 			},
 		},
 		{
-			name:  "the sink of the type acme.relay writes the audit log to its file",
-			kind:  types.ExtensionSink,
-			args:  func() []string { return []string{"client", "audit", "sink", "list", "--json"} },
-			until: func(stdout string) bool { return sampleSinkOf(stdout).DeliveredAt != "" },
+			name: "the sink of the type acme.relay writes the audit log to its file",
+			kind: types.ExtensionSink,
+			args: func() []string { return []string{"client", "audit", "sink", "list", "--json"} },
+			until: func(stdout string) bool {
+				sink, err := sampleSinkOf(stdout)
+
+				return err == nil && sink.DeliveredAt != ""
+			},
 			validateFunc: func(stdout, stderr string, code int) {
 				s.T().Log(stderr)
 				s.Require().Zero(code)
-				sink := sampleSinkOf(stdout)
+				sink, err := sampleSinkOf(stdout)
+				s.Require().NoError(err)
 				s.Equal("acme.relay", sink.Type)
 				s.NotEmpty(sink.DeliveredAt)
 				data, err := os.ReadFile(sampleSinkFile())
@@ -690,17 +701,17 @@ func secretArgs(
 	}, more...)
 }
 
-// statusOf is the status of the reconciler of client reconciler get --json.
+// statusOf is the status of the reconciler of client reconciler get --json,
+// or the error of an answer that does not parse.
 func statusOf(
 	stdout string,
-) string {
+) (string, error) {
 	var r struct {
 		Status string `json:"status"`
 	}
-	// An answer that does not parse has no status.
-	_ = parseJSON(stdout, &r)
+	err := parseJSON(stdout, &r)
 
-	return r.Status
+	return r.Status, err
 }
 
 // sinkItem is the row of a sink of client audit sink list --json.
@@ -711,20 +722,21 @@ type sinkItem struct {
 }
 
 // sampleSinkOf is the row of the sink of the sample in the list of stdout,
-// or an empty row.
+// or an empty row, or the error of an answer that does not parse.
 func sampleSinkOf(
 	stdout string,
-) sinkItem {
+) (sinkItem, error) {
 	var list struct {
 		Items []sinkItem `json:"items"`
 	}
-	// An answer that does not parse has no row.
-	_ = parseJSON(stdout, &list)
+	if err := parseJSON(stdout, &list); err != nil {
+		return sinkItem{}, err
+	}
 	for _, it := range list.Items {
 		if it.Name == sampleSink {
-			return it
+			return it, nil
 		}
 	}
 
-	return sinkItem{}
+	return sinkItem{}, nil
 }
