@@ -105,10 +105,13 @@ in memory:
    `behaviors.managedfile.stale_after`.
 
 A stage and a copy each keep `behaviors.managedfile.free_disk` free on their
-disk. The agent refuses a file larger than `behaviors.managedfile.max_size`, and
-a file when `behaviors.managedfile.max_staged` staged files are there.
-`osapi config default get` gives the defaults. The root broker reads no config,
-so the `copy` step uses the defaults of `staging`, `free_disk` and `runtime`.
+disk. The agent gives the value to the `copy` step in its input. The agent
+refuses a file larger than `behaviors.managedfile.max_size`, and a file when
+`behaviors.managedfile.max_staged` staged files are there.
+`osapi config default get` gives the defaults. The root broker reads no config.
+Thus `staging` takes only its default, the directory that the broker names. The
+unit of the `copy` step runs for at most `agent.broker.runtime`, which the
+install gives the broker.
 
 The write is atomic. The agent writes the content to a temporary file next to
 the target, gives it the requested mode, and renames it over the target. Thus a

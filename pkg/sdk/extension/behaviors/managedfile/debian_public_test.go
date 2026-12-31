@@ -42,6 +42,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
@@ -79,6 +80,8 @@ func (s *DebianPublicTestSuite) SetupSubTest() {
 
 func (s *DebianPublicTestSuite) TearDownSubTest() {
 	managedfile.ResetMarshalJSON()
+	managedfile.ResetFreeSpace()
+	internalbehavior.Lookup(managedfile.Name).SetSettings(nil)
 	otel.SetTracerProvider(s.previous)
 }
 
@@ -310,6 +313,31 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
 				s.ErrorContains(err, "open the staged file")
 				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
+			},
+		},
+		{
+			name: "when the copy would keep less than free_disk of the settings, the step refuses it",
+			file: managedfile.File{Path: path, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				cfg := managedfile.Defaults
+				cfg.FreeDisk = 1 << 20
+				internalbehavior.Lookup(managedfile.Name).SetSettings(cfg)
+				managedfile.SetFreeSpace(
+					func(avfs.VFS, string) (uint64, error) { return 1 << 20, nil },
+				)
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				s.Require().NoError(fs.WriteFile(
+					managedfile.Defaults.Staging+"/"+stagedName, []byte("big\n"), 0o600))
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(fs avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorIs(err, managedfile.ErrStaging)
+				s.ErrorContains(err, "1048576 more free")
+				_, statErr := fs.Stat(path)
+				s.ErrorIs(statErr, os.ErrNotExist)
 			},
 		},
 		{

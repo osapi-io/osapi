@@ -31,7 +31,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
@@ -84,6 +83,9 @@ type CopyInput struct {
 	Mode  behavior.FileMode `json:"mode"`
 	Owner string            `json:"owner"`
 	Group string            `json:"group"`
+	// FreeDisk is the free disk, in bytes, that the copy keeps on the
+	// filesystem of Path: free_disk of the settings of the agent.
+	FreeDisk int64 `json:"free_disk"`
 }
 
 // RemoveInput is the input of the remove step.
@@ -170,13 +172,12 @@ func Copy(
 		Arg("mode", `[0-7]{4}`).
 		Arg("owner", namePattern).
 		Arg("group", namePattern).
+		Arg("free_disk", `[0-9]{1,19}`).
 		Writes(writes...).
 		// CAP_DAC_OVERRIDE also reads the staged file in the state
-		// directory of the agent.
-		Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER").
-		// The root broker reads no config, so the step has the default
-		// of runtime.
-		MaxRuntime(10 * time.Minute)
+		// directory of the agent. The step sets no MaxRuntime, so its unit
+		// runs for agent.broker.runtime, which the install gives the broker.
+		Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER")
 	if rootEquivalent {
 		step.RootEquivalent()
 	}
@@ -288,7 +289,7 @@ func CopyStep(
 	if err := h.FS.MkdirAll(filepath.Dir(in.Path), 0o755); err != nil {
 		return StepResult{}, fmt.Errorf("create directory: %w", err)
 	}
-	if err := keepsFree(h.FS, filepath.Dir(in.Path), in.Size, cfg.FreeDisk); err != nil {
+	if err := keepsFree(h.FS, filepath.Dir(in.Path), in.Size, in.FreeDisk); err != nil {
 		return StepResult{}, err
 	}
 	if err := atomicfile.Stream(ctx, h.FS, in.Path, in.Size, fs.FileMode(in.Mode).Perm(),

@@ -49,13 +49,12 @@ show the same.
 | [update](#method-update) | UpdateInput &#123; path\*, content, mode, owner, group, secret, metadata, object, content_type, object_sha256, staged, size, sha256 &#125; | Result &#123; path, changed &#125;                                                                                                                          |
 | [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                                           | Result &#123; path, changed &#125;                                                                                                                          |
 
-### Settings (6)
+### Settings (5)
 
 | KEY                               | AGENT FLAG                | TYPE   | DEFAULT                      |
 | --------------------------------- | ------------------------- | ------ | ---------------------------- |
 | behaviors.managedfile.staging     | --managedfile-staging     | string | /var/lib/osapi/agent/staging |
 | behaviors.managedfile.max_size    | --managedfile-max-size    | int    | 1073741824                   |
-| behaviors.managedfile.runtime     | --managedfile-runtime     | string | 10m                          |
 | behaviors.managedfile.free_disk   | --managedfile-free-disk   | int    | 268435456                    |
 | behaviors.managedfile.max_staged  | --managedfile-max-staged  | int    | 4                            |
 | behaviors.managedfile.stale_after | --managedfile-stale-after | string | 1h                           |

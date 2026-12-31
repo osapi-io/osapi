@@ -213,7 +213,7 @@ func (d *debian) change(
 	defer span.End()
 	changed, err := d.step(ctx, "copy", CopyInput{
 		Path: f.Path, Name: f.Staged.Name, Size: f.Staged.Size, SHA256: f.Staged.SHA256,
-		Mode: mode, Owner: f.Owner, Group: f.Group,
+		Mode: mode, Owner: f.Owner, Group: f.Group, FreeDisk: settings().FreeDisk,
 	})
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())

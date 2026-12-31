@@ -28,7 +28,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
@@ -101,7 +100,7 @@ func (s *StepsPublicTestSuite) TestStepsChecked() {
 func (s *StepsPublicTestSuite) TestCopy() {
 	in := managedfile.CopyInput{
 		Path: "/opt/app/big.bin", Name: "0123456789abcdef0123456789abcdef", Size: 70000,
-		SHA256: strings.Repeat("a", 64), Mode: 0o640,
+		SHA256: strings.Repeat("a", 64), Mode: 0o640, FreeDisk: 1024,
 	}
 	tests := []struct {
 		name           string
@@ -115,10 +114,11 @@ func (s *StepsPublicTestSuite) TestCopy() {
 				s.Require().NoError(step.Check(in))
 				s.Equal(map[string]string{
 					"path": in.Path, "name": in.Name, "size": "70000", "sha256": in.SHA256,
-					"mode": "0640", "owner": "", "group": "",
+					"mode": "0640", "owner": "", "group": "", "free_disk": "1024",
 				}, step.Record(in))
 				s.Equal([]string{"/opt/**"}, step.WritePaths)
-				s.Equal(10*time.Minute, step.Runtime)
+				// The unit of the step runs for agent.broker.runtime.
+				s.Zero(step.Runtime)
 				s.False(step.RootEq)
 			},
 		},
@@ -619,10 +619,10 @@ func (s *StepsPublicTestSuite) TestCopyStep() {
 			},
 		},
 		{
-			name:  "when the copy would keep less than free_disk free, it is refused",
-			in:    in,
+			name:  "when the copy would keep less than free_disk of the input free, it is refused",
+			in:    with(func(c *managedfile.CopyInput) { c.FreeDisk = 1 << 20 }),
 			setup: func(vfs avfs.VFS) { staged(vfs, content) },
-			free:  uint64(managedfile.Defaults.FreeDisk),
+			free:  1 << 20,
 			validateFunc: func(vfs avfs.VFS, _ managedfile.StepResult, err error) {
 				s.ErrorIs(err, managedfile.ErrStaging)
 				_, statErr := vfs.Stat(dest)
