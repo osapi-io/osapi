@@ -342,6 +342,21 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			},
 		},
 		{
+			name:     "when the flag has an empty value, it is not a cordon and the write stops",
+			useState: true,
+			setupMocks: func() {
+				gomock.InOrder(
+					exists(),
+					s.mockNATSClient.EXPECT().
+						KVGet(gomock.Any(), "state", "drain.m1").Return(entry(""), nil),
+				)
+			},
+			validateFunc: func(ours bool, err error) {
+				s.NoError(err)
+				s.False(ours)
+			},
+		},
+		{
 			name:     "when the flag goes between the write and the read, it writes the flag again",
 			useState: true,
 			setupMocks: func() {

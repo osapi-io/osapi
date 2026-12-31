@@ -122,27 +122,26 @@ func (c *Client) Cordon(
 	if c.stateBucket == "" {
 		return false, fmt.Errorf("agent state bucket not configured")
 	}
+	key := "drain." + machineID
 	for {
-		_, err := c.natsClient.KVCreate(
-			ctx,
-			c.stateBucket,
-			"drain."+machineID,
-			[]byte(job.CordonFlag),
-		)
+		_, err := c.natsClient.KVCreate(ctx, c.stateBucket, key, []byte(job.CordonFlag))
 		if err == nil {
 			return true, nil
 		}
 		if !errors.Is(err, jetstream.ErrKeyExists) {
 			return false, fmt.Errorf("cordon %s: %w", machineID, err)
 		}
-		flag, err := c.CheckDrainFlag(ctx, machineID)
+		// Read the key, not CheckDrainFlag: a flag with an empty value is
+		// there, and is not a cordon, so it does not loop.
+		entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			// The flag went between the create and the read: write it again.
+			continue
+		}
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("read the drain flag of %s: %w", machineID, err)
 		}
-		if flag != "" {
-			return flag == job.CordonFlag, nil
-		}
-		// The flag went between the create and the read: write it again.
+		return string(entry.Value()) == job.CordonFlag, nil
 	}
 }
 
