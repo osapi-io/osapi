@@ -136,8 +136,8 @@ func (s *StagePublicTestSuite) TestSpool() {
 			settings: func(c *managedfile.Settings) { c.MaxStaged = 1 },
 			setup: func(vfs avfs.VFS) {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o700))
-				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, "busy"), nil, 0o600))
-				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, "busy"), now, now))
+				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, newStaged), nil, 0o600))
+				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, newStaged), now, now))
 			},
 			validateFunc: func(_ avfs.VFS, _ *managedfile.Spool, err error) {
 				s.ErrorIs(err, managedfile.ErrStaging)
@@ -150,9 +150,9 @@ func (s *StagePublicTestSuite) TestSpool() {
 			settings: func(c *managedfile.Settings) { c.MaxStaged = 1 },
 			setup: func(vfs avfs.VFS) {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o700))
-				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, "old"), nil, 0o600))
+				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, oldStaged), nil, 0o600))
 				old := now.Add(-2 * time.Hour)
-				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, "old"), old, old))
+				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, oldStaged), old, old))
 			},
 			validateFunc: func(vfs avfs.VFS, sp *managedfile.Spool, err error) {
 				s.Require().NoError(err)
@@ -201,9 +201,9 @@ func (s *StagePublicTestSuite) TestSpool() {
 			fail:    avfs.FnRemove,
 			setup: func(vfs avfs.VFS) {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o700))
-				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, "old"), nil, 0o600))
+				s.Require().NoError(vfs.WriteFile(filepath.Join(dir, oldStaged), nil, 0o600))
 				old := now.Add(-2 * time.Hour)
-				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, "old"), old, old))
+				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, oldStaged), old, old))
 			},
 			validateFunc: func(_ avfs.VFS, _ *managedfile.Spool, err error) {
 				s.ErrorContains(err, "remove a stale staged file")
@@ -291,6 +291,12 @@ func (s *StagePublicTestSuite) TestSpool() {
 	}
 }
 
+// oldStaged and newStaged are the names of staged files of the rows.
+const (
+	oldStaged = "00000000000000000000000000000001"
+	newStaged = "00000000000000000000000000000002"
+)
+
 func (s *StagePublicTestSuite) TestSweep() {
 	dir := managedfile.Defaults.Staging
 	tests := []struct {
@@ -309,7 +315,7 @@ func (s *StagePublicTestSuite) TestSweep() {
 			name: "when a staged file is older than stale_after, it is removed, and a new one stays",
 			setup: func(vfs avfs.VFS) {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o700))
-				for name, at := range map[string]time.Time{"old": now.Add(-2 * time.Hour), "new": now} {
+				for name, at := range map[string]time.Time{oldStaged: now.Add(-2 * time.Hour), newStaged: now} {
 					s.Require().NoError(vfs.WriteFile(filepath.Join(dir, name), nil, 0o600))
 					s.Require().NoError(vfs.Chtimes(filepath.Join(dir, name), at, at))
 				}
@@ -319,7 +325,26 @@ func (s *StagePublicTestSuite) TestSweep() {
 				entries, readErr := vfs.ReadDir(dir)
 				s.Require().NoError(readErr)
 				s.Require().Len(entries, 1)
-				s.Equal("new", entries[0].Name())
+				s.Equal(newStaged, entries[0].Name())
+			},
+		},
+		{
+			name: "when an old entry of the staging directory is not a staged file, it stays",
+			setup: func(vfs avfs.VFS) {
+				old := now.Add(-2 * time.Hour)
+				for _, name := range []string{"notes.txt", "0000000000000000000000000000000A"} {
+					s.Require().NoError(vfs.MkdirAll(dir, 0o700))
+					s.Require().NoError(vfs.WriteFile(filepath.Join(dir, name), nil, 0o600))
+					s.Require().NoError(vfs.Chtimes(filepath.Join(dir, name), old, old))
+				}
+				s.Require().NoError(vfs.MkdirAll(filepath.Join(dir, newStaged), 0o700))
+				s.Require().NoError(vfs.Chtimes(filepath.Join(dir, newStaged), old, old))
+			},
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				entries, readErr := vfs.ReadDir(dir)
+				s.Require().NoError(readErr)
+				s.Len(entries, 3)
 			},
 		},
 		{

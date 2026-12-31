@@ -911,7 +911,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal(runtimeYAML, deployed[install.AgentConfig])
-				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m "+
+					"--managedfile-staging /var/lib/osapi/agent/staging\n")
 			},
 		},
 		{
@@ -924,7 +925,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in: install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
-				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m "+
+					"--managedfile-staging /var/lib/osapi/agent/staging\n")
 			},
 		},
 		{
@@ -3827,7 +3829,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 			in: install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "agent.broker.runtime of "+install.AgentConfig)
+				s.ErrorContains(err, "the settings of the broker of "+install.AgentConfig)
 			},
 		},
 		{

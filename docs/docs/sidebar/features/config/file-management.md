@@ -108,10 +108,17 @@ A stage and a copy each keep `behaviors.managedfile.free_disk` free on their
 disk. The agent gives the value to the `copy` step in its input. The agent
 refuses a file larger than `behaviors.managedfile.max_size`, and a file when
 `behaviors.managedfile.max_staged` staged files are there.
-`osapi config default get` gives the defaults. The root broker reads no config.
-Thus `staging` takes only its default, the directory that the broker names. The
-unit of the `copy` step runs for at most `agent.broker.runtime`, which the
-install gives the broker.
+`osapi config default get` gives the defaults. The unit of the `copy` step runs
+for at most `agent.broker.runtime`, which the install gives the broker.
+
+`staging` is a directory in `/var/lib/osapi/agent`, which the unit of the agent
+lets it write. To stage larger files, mount a larger disk there. The root broker
+reads no config. Thus the install writes `staging` into the unit of the broker,
+and the broker names the directory to the `copy` step. The agent does not start
+when the broker names a different directory. Then run `osapi install` again.
+
+When systemd stops the `copy` step at the end of its runtime, the step removes
+its temporary file, and the target keeps the file that it had.
 
 The write is atomic. The agent writes the content to a temporary file next to
 the target, gives it the requested mode, and renames it over the target. Thus a

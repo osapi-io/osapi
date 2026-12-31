@@ -188,6 +188,9 @@ func Copy(
 // stagedPattern is the name of a staged file.
 const stagedPattern = `[0-9a-f]{32}`
 
+// stagedName matches the whole name of a staged file.
+var stagedName = pattern.New("^" + stagedPattern + "$")
+
 // ErrSpecialMode is the error of a mode with a setuid, setgid or sticky
 // bit, which the write step never sets.
 var ErrSpecialMode = errors.New("the mode has a setuid, setgid or sticky bit")
@@ -273,7 +276,7 @@ func CopyStep(
 	if in.Mode&0o7000 != 0 {
 		return StepResult{}, fmt.Errorf("mode %o: %w", in.Mode, ErrSpecialMode)
 	}
-	if !pattern.New(stagedPattern).MatchString(in.Name) {
+	if !stagedName.MatchString(in.Name) {
 		return StepResult{}, fmt.Errorf("%q: %w", in.Name, ErrStaged)
 	}
 	cfg := settings()

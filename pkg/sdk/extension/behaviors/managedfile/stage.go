@@ -201,9 +201,10 @@ func Sweep(
 	return err
 }
 
-// sweep removes each file of the staging directory of cfg that is older
-// than its stale_after, and returns how many files stay. A directory that
-// is not there has no file.
+// sweep removes each staged file of the staging directory of cfg that is
+// older than its stale_after, and returns how many staged files stay. A
+// directory that is not there has no file. It keeps each other entry: an
+// admin names the directory, so it can hold files that are not staged.
 func sweep(
 	vfs avfs.VFS,
 	cfg Settings,
@@ -222,6 +223,9 @@ func sweep(
 	}
 	staged := 0
 	for _, e := range entries {
+		if !e.Type().IsRegular() || !stagedName.MatchString(e.Name()) {
+			continue
+		}
 		info, err := e.Info()
 		if err != nil || now.Sub(info.ModTime()) < stale {
 			staged++

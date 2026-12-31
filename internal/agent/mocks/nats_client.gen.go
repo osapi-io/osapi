@@ -238,11 +238,12 @@ func (m *MockBroker) EXPECT() *MockBrokerMockRecorder {
 }
 
 // Ping mocks base method.
-func (m *MockBroker) Ping(ctx context.Context) error {
+func (m *MockBroker) Ping(ctx context.Context) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Ping", ctx)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Ping indicates an expected call of Ping.

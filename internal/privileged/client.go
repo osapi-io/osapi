@@ -217,13 +217,14 @@ func stepTarget(
 }
 
 // Ping asks the broker whether it answers, with the declarations of the
-// agent.
+// agent, and returns the staging directory that the broker names to each
+// step.
 func (c *Client) Ping(
 	ctx context.Context,
-) error {
-	_, err := c.Do(ctx, Request{})
+) (string, error) {
+	resp, err := c.Do(ctx, Request{})
 
-	return err
+	return resp.Staging, err
 }
 
 // requesterOf is the behavior whose method runs in ctx, or b when none

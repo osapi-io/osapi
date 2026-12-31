@@ -43,6 +43,7 @@ import (
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 type PreflightPublicTestSuite struct {
@@ -106,6 +107,9 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 		enabled    []string
 		enabledErr error
 		pingErr    error
+		// staging is the staging directory that the broker names, or the
+		// one of the agent when it is empty.
+		staging string
 		// cache is a file of the cache of zypper, and label how preflight
 		// reads its SELinux label.
 		cache     bool
@@ -124,7 +128,17 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			wantOK:   true,
 			wantPass: []string{
 				"groups", "CapPrm", "CapEff", "CapAmb", "CapBnd",
-				"NoNewPrivs", "broker", "zypp",
+				"NoNewPrivs", "broker", "staging", "zypp",
+			},
+		},
+		{
+			name:     "when the broker names another staging directory, the start fails",
+			username: "osapi",
+			status:   clean,
+			staging:  "/var/lib/osapi/agent/large",
+			wantFatal: map[string]string{
+				"staging": `behaviors.managedfile.staging is "/var/lib/osapi/agent/staging", ` +
+					`and the root broker names "/var/lib/osapi/agent/large"`,
 			},
 		},
 		{
@@ -253,6 +267,7 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			pingErr:  errors.New("dial unix: no such file"),
 			wantOK:   true,
 			wantWarn: map[string]string{"broker": "each write that needs root fails"},
+			wantNone: []string{"staging"},
 		},
 	}
 
@@ -296,7 +311,11 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 				agent.SetFileLabel(tc.label)
 			}
 			broker := agentmocks.NewMockBroker(s.mockCtrl)
-			broker.EXPECT().Ping(gomock.Any()).Return(tc.pingErr)
+			staging := tc.staging
+			if staging == "" {
+				staging = managedfile.Staging()
+			}
+			broker.EXPECT().Ping(gomock.Any()).Return(staging, tc.pingErr)
 
 			results, ok := agent.RunPreflight(
 				context.Background(),

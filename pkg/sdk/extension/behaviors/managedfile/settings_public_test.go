@@ -21,16 +21,22 @@
 package managedfile_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 type SettingsPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *SettingsPublicTestSuite) TearDownSubTest() {
+	internalbehavior.Lookup(managedfile.Name).SetSettings(nil)
 }
 
 func (s *SettingsPublicTestSuite) TestStaging() {
@@ -40,15 +46,36 @@ func (s *SettingsPublicTestSuite) TestStaging() {
 		validateFunc func(err error)
 	}{
 		{
-			name:    "when the staging is the directory that the broker names, it is valid",
+			name:    "when the staging is the default, it is valid",
 			staging: managedfile.Defaults.Staging,
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
 		},
 		{
-			name:    "when the staging is another directory, it is refused",
+			name:    "when the staging is another directory in the state of the agent, it is valid",
+			staging: "/var/lib/osapi/agent/large",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:    "when the staging is out of the state of the agent, it is refused",
 			staging: "/srv/staging",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "Settings.Staging")
+			},
+		},
+		{
+			name:    "when the staging is the state of the agent itself, it is refused",
+			staging: "/var/lib/osapi/agent",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "Settings.Staging")
+			},
+		},
+		{
+			name:    "when the staging is not clean, it is refused",
+			staging: "/var/lib/osapi/agent/../agent/pki",
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "Settings.Staging")
 			},
@@ -61,6 +88,37 @@ func (s *SettingsPublicTestSuite) TestStaging() {
 			cfg.Staging = tc.staging
 
 			tc.validateFunc(validation.Instance().Struct(cfg))
+		})
+	}
+}
+
+func (s *SettingsPublicTestSuite) TestSetStaging() {
+	tests := []struct {
+		name         string
+		dir          string
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the broker names a directory in the state of the agent, the settings have it",
+			dir:  "/var/lib/osapi/agent/large",
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Equal("/var/lib/osapi/agent/large", managedfile.Staging())
+			},
+		},
+		{
+			name: "when the broker names a directory out of the state of the agent, it is refused",
+			dir:  "/srv/staging",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, `behaviors.managedfile.staging "/srv/staging"`)
+				s.Equal(managedfile.Defaults.Staging, managedfile.Staging())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(managedfile.SetStaging(context.Background(), tc.dir))
 		})
 	}
 }

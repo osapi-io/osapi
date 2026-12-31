@@ -924,6 +924,11 @@ func Packages() []PackageSpec {
 			Kind: "const",
 			Name: "Name",
 		}, {
+			Decl: "const StagingKey = \"behaviors.managedfile.staging\"",
+			Doc:  "StagingKey is the key of the staging directory. The agent reads it from its config. The root broker reads it from its flag, which the install writes into the unit of the broker, and names it to the copy step with the same flag.",
+			Kind: "const",
+			Name: "StagingKey",
+		}, {
 			Decl: "const Unapplied = \"osapi.unapplied\"",
 			Doc:  "Unapplied is the key of the metadata that marks a file whose write landed and whose next step did not finish, such as netplan apply or a reload of systemd. No caller writes it, so the record then differs from each write of the file: the next write of the same content changes the record and reports changed, and its caller runs the step again.",
 			Kind: "const",
@@ -984,10 +989,20 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "IDs",
 		}, {
+			Decl: "func SetStaging(ctx context.Context, dir string) error",
+			Doc:  "SetStaging makes dir the staging directory of the settings, in a process that reads no config: the root broker, which reads dir from its flag, and the copy step, which gets it from the broker. It refuses a dir that the validate tag of Staging refuses, with an error that names StagingKey.",
+			Kind: "func",
+			Name: "SetStaging",
+		}, {
 			Decl: "func Settle(ctx context.Context, state github.com/osapi-io/osapi/pkg/sdk/extension/behavior.FileState, bucket string, machineID string, path string, job string, confirmed bool, now time.Time) error",
 			Doc:  "Settle ends the pending change that job made to path. A confirmed change becomes the managed version: its content and metadata, or the file's removal. A change that is not confirmed is dropped, and the managed version stays as it was. A record with no pending change of job is left as it is. The times of the record are now, the time of the host's clock. The host's machine ID keys the record.",
 			Kind: "func",
 			Name: "Settle",
+		}, {
+			Decl: "func Staging() string",
+			Doc:  "Staging is the staging directory of the settings.",
+			Kind: "func",
+			Name: "Staging",
 		}, {
 			Decl: "func StateKey(machineID string, path string) string",
 			Doc:  "StateKey is where a file's State is kept: the host's machine ID, which a rename does not change, and the SHA-256 of the file's path, so a path's characters never reach the key.",
@@ -1084,8 +1099,8 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Update",
 		}, {
-			Decl: "type Settings struct {\n\t// Staging is the directory of the staged files, in the state of the\n\t// agent.\n\tStaging string `mapstructure:\"staging\" doc:\"The directory where the agent puts a file that is larger than 48 KiB, for the copy step to copy as root. The root broker reads no config and names this directory, so it takes only its default.\" validate:\"required,eq=/var/lib/osapi/agent/staging\"`\n\t// MaxSize is the largest file that a write takes, in bytes.\n\tMaxSize int64 `mapstructure:\"max_size\" doc:\"The largest file that the agent writes, in bytes.\" validate:\"min=1\"`\n\t// FreeDisk is the free disk, in bytes, that a staged file and a copy\n\t// must keep on their filesystem.\n\tFreeDisk int64 `mapstructure:\"free_disk\" doc:\"The free disk, in bytes, that the agent keeps when it stages a file, and that the copy step keeps when it copies one: the agent gives it to the step.\" validate:\"min=0\"`\n\t// MaxStaged is the most staged files at one time.\n\tMaxStaged int `mapstructure:\"max_staged\" doc:\"The most staged files at one time. A write that needs one more fails.\" validate:\"min=1\"`\n\t// StaleAfter is the age of a staged file that a write no longer uses.\n\tStaleAfter string `mapstructure:\"stale_after\" doc:\"The age (Go duration) after which the agent removes a staged file: when it starts, and before it stages a file.\" validate:\"required,positive_duration\"`\n}",
-			Doc:  "Settings is the configuration of managedfile, under behaviors.managedfile: the limits of a file that is larger than MaxContent, which goes through a staged file and the copy step (ADR 0067 of specs). The root broker reads no config. Thus the agent gives free_disk to the copy step in its input, the step reads the staging directory that the broker names, and the unit of the step runs for agent.broker.runtime, which the install gives the broker.",
+			Decl: "type Settings struct {\n\t// Staging is the directory of the staged files, in the state of the\n\t// agent, which the unit of the agent lets it write.\n\tStaging string `mapstructure:\"staging\" doc:\"The directory in /var/lib/osapi/agent where the agent puts a file that is larger than 48 KiB, for the copy step to copy as root. Mount a larger disk there to stage larger files. The install writes it into the unit of the root broker, which names it to the copy step, and the agent does not start when the broker names another directory.\" validate:\"required,clean_path,startswith=/var/lib/osapi/agent/\"`\n\t// MaxSize is the largest file that a write takes, in bytes.\n\tMaxSize int64 `mapstructure:\"max_size\" doc:\"The largest file that the agent writes, in bytes.\" validate:\"min=1\"`\n\t// FreeDisk is the free disk, in bytes, that a staged file and a copy\n\t// must keep on their filesystem.\n\tFreeDisk int64 `mapstructure:\"free_disk\" doc:\"The free disk, in bytes, that the agent keeps when it stages a file, and that the copy step keeps when it copies one: the agent gives it to the step.\" validate:\"min=0\"`\n\t// MaxStaged is the most staged files at one time.\n\tMaxStaged int `mapstructure:\"max_staged\" doc:\"The most staged files at one time. A write that needs one more fails.\" validate:\"min=1\"`\n\t// StaleAfter is the age of a staged file that a write no longer uses.\n\tStaleAfter string `mapstructure:\"stale_after\" doc:\"The age (Go duration) after which the agent removes a staged file: when it starts, and before it stages a file.\" validate:\"required,positive_duration\"`\n}",
+			Doc:  "Settings is the configuration of managedfile, under behaviors.managedfile: the limits of a file that is larger than MaxContent, which goes through a staged file and the copy step (ADR 0067 of specs). The root broker reads no config. Thus the agent gives free_disk to the copy step in its input, the broker names the staging directory to the step, and the unit of the step runs for agent.broker.runtime, which the install gives the broker.",
 			Kind: "type",
 			Name: "Settings",
 		}, {

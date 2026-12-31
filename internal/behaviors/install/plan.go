@@ -301,7 +301,7 @@ func (r *run) planAgent(
 		return err
 	}
 
-	runtime, err := brokerRuntime(r.l.agentConfigOf("", nil, tracing{}).body)
+	broker, err := brokerFlags(r.l.agentConfigOf("", nil, tracing{}).body)
 	if err != nil {
 		return err
 	}
@@ -315,7 +315,7 @@ func (r *run) planAgent(
 	}
 
 	return r.planService(ctx, agentUnit, cfg,
-		agentUnits(bin, internalbehavior.GroupsOf(names), runtime, ls.lines), ls)
+		agentUnits(bin, internalbehavior.GroupsOf(names), broker, ls.lines), ls)
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -684,7 +684,7 @@ func (r *run) remove(
 		units, files = controllerUnits("", false, nil), []string{ControllerConfig}
 		states = []string{ControllerDir, SignerDir}
 	case Agent:
-		units = agentUnits("", nil, "", nil)
+		units = agentUnits("", nil, nil, nil)
 		files = []string{AgentConfig, privileged.EnabledPath}
 		states = []string{
 			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),

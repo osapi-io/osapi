@@ -91,7 +91,17 @@ type Server struct {
 	// MaxRuntime: agent.broker.runtime, which the install gives the broker
 	// with --runtime.
 	Runtime time.Duration
+	// Staging is the staging directory of managedfile:
+	// behaviors.managedfile.staging, which the install gives the broker with
+	// StagingFlag. The broker names it to each step with StagingFlag, and to
+	// the agent in the answer to a ping, so the agent and the copy step use
+	// one directory (ADR 0067 of specs).
+	Staging string
 }
+
+// StagingFlag is the flag of behaviors.managedfile.staging, which the
+// install gives the broker and the broker gives each step.
+const StagingFlag = "--managedfile-staging"
 
 // errClosed is the cause of the end of a run whose agent closed the
 // connection.
@@ -263,10 +273,11 @@ func (s *Server) request(
 	}
 	if req.Requester == "" && req.Owner == "" && req.Call == nil && req.Step == "" &&
 		req.Args == nil && req.Stdin == "" && req.Input == nil {
-		// A ping: the agent checks that the broker answers.
+		// A ping: the agent checks that the broker answers, and that it
+		// names the staging directory of the agent.
 		entry.What = "ping"
 
-		return Response{}
+		return Response{Staging: s.Staging}
 	}
 	b := behavior.Lookup(req.Requester)
 	if b == nil {
@@ -363,10 +374,12 @@ func (s *Server) step(
 		return refuse("the method sends only an input that the Arg and Data of the step "+
 			"take; declare each field with .Arg or .Data on its behavior.Privileged", "%v", err)
 	}
+	argv := append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...)
+	if s.Staging != "" {
+		argv = append(argv, StagingFlag, s.Staging)
+	}
 	resp := s.run(ctx, b.Name, cmp.Or(g.Step.Runtime, s.Runtime),
-		g.From.StepUnit(g.Step),
-		append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...),
-		string(req.Input))
+		g.From.StepUnit(g.Step), argv, string(req.Input))
 	// The exit code of a step is the kind of its error; the exit code of a
 	// declared call is the program's own.
 	resp.Kind = kindOfExit(resp.Exit)

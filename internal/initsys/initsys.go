@@ -330,11 +330,12 @@ func BrokerSocket(
 // osapi agent privileged serve as root, with the connection as its
 // standard input and output, in a sandbox, in WorkSlice. It starts each call and step in
 // a transient unit of its own, which it asks systemd for on the private
-// socket of systemd. runtime is agent.broker.runtime: the broker reads no
-// config, so the unit gives it with --runtime.
+// socket of systemd. The broker reads no config, so the unit gives it
+// flags, the settings of the config of the agent that it needs, such as
+// --runtime for agent.broker.runtime.
 func BrokerService(
 	bin string,
-	runtime string,
+	flags []string,
 	header []string,
 ) []byte {
 	var b strings.Builder
@@ -345,7 +346,7 @@ func BrokerService(
 		"[Service]\nExecStart=%s\nStandardInput=socket\nStandardOutput=socket\n"+
 		"StandardError=journal\nRuntimeDirectory=osapi/privileged/%%i\n"+
 		"RuntimeDirectoryMode=0700\nSlice=%s\n%s",
-		execStart([]string{bin, "agent", "privileged", "serve", "--runtime", runtime}),
+		execStart(append([]string{bin, "agent", "privileged", "serve"}, flags...)),
 		WorkSlice, sandbox(brokerSandbox))
 
 	return []byte(b.String())
