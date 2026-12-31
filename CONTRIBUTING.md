@@ -1250,7 +1250,7 @@ the controller and the agent. `test/integration/ui_test.go` gives Playwright
 their URL, a token of the role admin, a token of the role read and the host of
 the agent. Its build tag `ui` keeps it out of each run of `runs.txt`. The agent
 runs only on Linux. The check `react-flows` of the UI Flows workflow runs the
-flow tests on each pull request that changes `ui/`.
+flow tests on each pull request that changes `ui/` or `test/integration/`.
 
 ## Documentation
 

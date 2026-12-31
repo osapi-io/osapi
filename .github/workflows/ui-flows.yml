@@ -3,13 +3,14 @@ name: UI Flows
 
 # The flow tests of the UI run in a browser against the controller and the
 # agent of the integration suite, on each pull request that changes the UI,
-# its hook or its recipe.
+# the integration suite, its setup or its recipe.
 on:
   pull_request:
     branches: [ "main" ]
     paths:
       - "ui/**"
-      - "test/integration/ui_test.go"
+      - "test/integration/**"
+      - ".github/actions/setup/**"
       - "justfile"
       - ".github/workflows/ui-flows.yml"
 

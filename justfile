@@ -638,12 +638,12 @@ react-unit:
 # integration suite, which serve the UI that the binary embeds, and runs
 # Playwright on ui/flows with their URL and their tokens. The agent runs on
 # Linux only. The UI Flows workflow runs it on each pull request that changes
-# ui/; it installs the system packages of Chromium first.
+# ui/ or test/integration/; it installs the system packages of Chromium first.
 [group('react')]
 react-flows:
     just react-build
     cd {{ react_dir }} && bunx playwright install chromium
-    go test -tags integration,ui -count=1 -timeout 10m -run TestUIFlowsSuite ./test/integration/
+    go test -v -tags integration,ui -count=1 -timeout 10m -run TestUIFlowsSuite ./test/integration/
 
 # Fail when the UI client that orval writes is not what is committed
 #
