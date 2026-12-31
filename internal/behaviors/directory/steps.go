@@ -458,8 +458,10 @@ func StatStep(
 	}
 	st := h.FS.ToSysStat(info)
 	// An account that the read does not find is shown by its ID.
-	//nolint:errcheck // see above
-	acc, _ := accounts(ctx, h)
+	acc, err := accounts(ctx, h)
+	if err != nil {
+		return Entry{}, err
+	}
 
 	return Entry{
 		Path:   in.Path,

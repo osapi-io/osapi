@@ -136,7 +136,11 @@ func (l *linux) Compare(
 		switch c {
 		case NATS:
 			dirs = natsDirs()
-			add(filepath.Join(natsAuth, accountJWT), r.accountState())
+			s, err := r.accountState()
+			if err != nil {
+				return Compared{}, err
+			}
+			add(filepath.Join(natsAuth, accountJWT), s)
 		case Controller:
 			dirs = controllerDirs()
 			for _, d := range natsDirs() {
@@ -182,18 +186,20 @@ func (l *linux) Compare(
 // accountState is the state of account.jwt of NATS: Same when its
 // signature has the permissions of the binary that runs, so NATS does not
 // sign it again.
-func (r *run) accountState() State {
+func (r *run) accountState() (State, error) {
 	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, accountJWT)); err != nil {
-		return Absent
+		return Absent, nil
 	}
-	//nolint:errcheck // NATS with no config gets a new one, which has the defaults
-	data, _ := r.l.fs.ReadFile(NATSConfig)
+	data, err := r.l.natsConfig()
+	if err != nil {
+		return Absent, err
+	}
 	c, err := config.Decode(data)
 	if err != nil || !natsauth.Current(r.l.fs, natsAuth, c.NATS.Server.Namespace, c.NATS) {
-		return Differs
+		return Differs, nil
 	}
 
-	return Same
+	return Same, nil
 }
 
 // credentialFiles are the copies of the credentials of NATS that the

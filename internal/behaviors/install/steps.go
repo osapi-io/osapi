@@ -287,7 +287,6 @@ func pairs[V any](
 func asJSON(
 	v any,
 ) string {
-	//nolint:errcheck // a value that YAML or JSON gave encodes
 	data, _ := json.Marshal(v)
 
 	return string(data)

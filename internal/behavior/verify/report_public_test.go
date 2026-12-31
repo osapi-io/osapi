@@ -211,10 +211,16 @@ func (s *ReportPublicTestSuite) TestRecordsScript() {
 
 func (s *ReportPublicTestSuite) TestParseRecords() {
 	tests := []struct {
-		name string
-		out  string
-		want []verify.Record
+		name    string
+		out     string
+		want    []verify.Record
+		wantErr string
 	}{
+		{
+			name:    "when the time of a record does not parse, the parse fails",
+			out:     "audit: type=1400 audit(99999999999999999999.000:1): too late\n",
+			wantErr: "value out of range",
+		},
 		{
 			name: "when a line has the time of a record since the start, it is a record without it",
 			out: "no record\n" +
@@ -229,7 +235,14 @@ func (s *ReportPublicTestSuite) TestParseRecords() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, verify.ParseRecords(tt.out, at(0)))
+			got, err := verify.ParseRecords(tt.out, at(0))
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tt.want, got)
 		})
 	}
 }

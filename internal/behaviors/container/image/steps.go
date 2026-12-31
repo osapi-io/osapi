@@ -120,8 +120,17 @@ func inspectStep(
 			in.Image, err, strings.TrimSpace(out))
 	}
 	id, size, _ := strings.Cut(strings.TrimSpace(out), " ")
-	//nolint:errcheck // a size that is not a number is 0
-	n, _ := strconv.ParseInt(size, 10, 64)
+	// An answer with no size, as of a host with no image, gives 0.
+	var n int64
+	if size != "" {
+		if n, err = strconv.ParseInt(size, 10, 64); err != nil {
+			return InspectResult{}, fmt.Errorf(
+				"docker image inspect %s: the size: %w",
+				in.Image,
+				err,
+			)
+		}
+	}
 
 	return InspectResult{ID: id, Size: n}, nil
 }

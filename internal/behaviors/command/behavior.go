@@ -21,8 +21,6 @@
 // Package command is the command behavior: run a program, or a command line
 // through /bin/sh -c, on the host, as root through the root broker. Both are
 // admin only, and run only on a host whose enabled list names command.
-//
-//nolint:goconst // the example data of the definition
 package command
 
 import (
@@ -30,6 +28,11 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exEcho = "echo"
+	exTrue = "true"
 )
 
 // Behavior is the command definition.
@@ -53,33 +56,33 @@ var Behavior = behavior.Register(behavior.Define(
 			"names command (osapi agent privileged enable --name command). "+
 			"Only the admin role may run it. The audit entry and the answer of job get "+
 			"and job list keep only the length and the SHA-256 of the JSON of the arguments.").
-		Example("Print a word", ExecInput{Command: "echo", Args: []string{"hello"}},
+		Example("Print a word", ExecInput{Command: exEcho, Args: []string{"hello"}},
 			Result{Stdout: "hello\n", Changed: true},
 			behavior.Prints("echo hello", "hello\n"),
-			behavior.Ran("echo", "hello"),
+			behavior.Ran(exEcho, "hello"),
 		).
 		Example("A program that exits non-zero", ExecInput{Command: "false"},
 			Result{ExitCode: 1, Changed: true},
 			behavior.Exits("false", 1),
 			behavior.Ran("false"),
 		).
-		Example("In a directory, for at most 5 seconds", ExecInput{Command: "true", Cwd: "/tmp", Timeout: 5},
+		Example("In a directory, for at most 5 seconds", ExecInput{Command: exTrue, Cwd: "/tmp", Timeout: 5},
 			Result{Changed: true},
-			behavior.Ran("true"),
+			behavior.Ran(exTrue),
 		).
 		Fails("No program", ExecInput{}, "required").
 		Fails("A program that is an option", ExecInput{Command: "-x"}, "startsnotwith").
-		Fails("A timeout above 300 seconds", ExecInput{Command: "true", Timeout: 301}, "max").
-		Fails("A negative timeout", ExecInput{Command: "true", Timeout: -1}, "min").
+		Fails("A timeout above 300 seconds", ExecInput{Command: exTrue, Timeout: 301}, "max").
+		Fails("A negative timeout", ExecInput{Command: exTrue, Timeout: -1}, "min").
 		Fails("A program whose JSON is over 4 KiB", ExecInput{Command: strings.Repeat("a", 4<<10)}, "jsonmax").
 
 		// Each < is 6 bytes of JSON: 10 KiB of them is 60 KiB.
 		Fails("An argument that refers to a fact that is a list",
-			ExecInput{Command: "echo", Args: []string{"@fact.interfaces"}}, "fact_refs").
+			ExecInput{Command: exEcho, Args: []string{"@fact.interfaces"}}, "fact_refs").
 		Fails("Arguments whose JSON is over 55 KiB",
-			ExecInput{Command: "echo", Args: []string{strings.Repeat("<", 10<<10)}}, "jsonmax").
+			ExecInput{Command: exEcho, Args: []string{strings.Repeat("<", 10<<10)}}, "jsonmax").
 		Fails("A directory whose JSON is over 4 KiB",
-			ExecInput{Command: "true", Cwd: "/" + strings.Repeat("a", 4<<10)}, "jsonmax"),
+			ExecInput{Command: exTrue, Cwd: "/" + strings.Repeat("a", 4<<10)}, "jsonmax"),
 	behavior.Action("shell", Shell).Shell().Always().
 		ReadsNothing("the output of the command line is its result, which the call answers; no read of the host shows a command that ran").
 		Describe("Run a command line through /bin/sh -c").
@@ -101,12 +104,12 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("No command line", ShellInput{}, "required").
 		Fails("A command line that is an option", ShellInput{Command: "-x"}, "startsnotwith").
-		Fails("A timeout above 300 seconds", ShellInput{Command: "true", Timeout: 301}, "max").
-		Fails("A negative timeout", ShellInput{Command: "true", Timeout: -1}, "min").
+		Fails("A timeout above 300 seconds", ShellInput{Command: exTrue, Timeout: 301}, "max").
+		Fails("A negative timeout", ShellInput{Command: exTrue, Timeout: -1}, "min").
 		Fails("A command line that refers to a fact that is a list",
 			ShellInput{Command: "echo @fact.routes"}, "fact_refs").
 		Fails("A command line whose JSON is over 55 KiB",
 			ShellInput{Command: strings.Repeat("<", 10<<10)}, "jsonmax").
 		Fails("A directory whose JSON is over 4 KiB",
-			ShellInput{Command: "true", Cwd: "/" + strings.Repeat("a", 4<<10)}, "jsonmax"),
+			ShellInput{Command: exTrue, Cwd: "/" + strings.Repeat("a", 4<<10)}, "jsonmax"),
 ))

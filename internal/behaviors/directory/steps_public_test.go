@@ -65,7 +65,6 @@ func failing(
 	fn avfs.FnVFS,
 ) *failfs.FailFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("disk error")
@@ -446,6 +445,22 @@ func (s *StepsPublicTestSuite) TestStatStep() {
 				s.Equal(directory.Entry{
 					Path: dir, Exists: true, Mode: "0755", Owner: "2000", Group: "2000",
 				}, e)
+			},
+		},
+		{
+			name: "when the accounts do not read, it is the error",
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
+				directory.SetCollectUsers(
+					func(context.Context, source.Sources) (*users.Info, error) {
+						return nil, errors.New("no passwd")
+					},
+				)
+				s.T().Cleanup(directory.ResetCollectUsers)
+			},
+			path: dir,
+			validateFunc: func(_ directory.Entry, err error) {
+				s.ErrorIs(err, directory.ErrNoAccount)
 			},
 		},
 		{

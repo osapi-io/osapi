@@ -21,8 +21,6 @@
 // Package image is the image behavior: the Docker images of the host. It
 // reads them through gohai's docker collector, and pulls and removes them
 // with the docker CLI, on each platform where docker answers.
-//
-//nolint:goconst // the example data of the definition
 package image
 
 import (
@@ -30,6 +28,11 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exAlpine = "alpine"
+	exTag    = "3.20"
 )
 
 // The examples' image. The integration test runs the write examples on a
@@ -69,7 +72,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"collector, which runs docker images: the agent is in no group that reaches docker. "+
 			"A host whose docker does not answer reports skipped.").
 		Example("A host with an image", ListInput{},
-			[]Entry{{ID: "91ef0af61f39", Repository: "alpine", Tag: "3.20", Size: "7.8MB"}},
+			[]Entry{{ID: "91ef0af61f39", Repository: exAlpine, Tag: exTag, Size: "7.8MB"}},
 			answers,
 			behavior.Prints(imagesCmd,
 				`{"ID":"91ef0af61f39","Repository":"alpine","Tag":"3.20","Size":"7.8MB"}`+"\n"),
@@ -84,7 +87,7 @@ var Behavior = behavior.Register(behavior.Define(
 			pulled,
 			behavior.Ran("osapi", "agent", "privileged", "run", "image", "pull"),
 			behavior.Ran("docker", "pull", "--", image),
-			behavior.Reads(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}),
+			behavior.Reads(ListInput{}, Entry{Repository: exAlpine, Tag: exTag}),
 		).
 		Fails("An image that is an option", PullInput{Image: "--all-tags"}, "image_ref").
 		Fails("No image", PullInput{}, "required").
@@ -99,10 +102,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(PullInput{Image: image}),
 			behavior.Ran("osapi", "agent", "privileged", "run", "image", "remove"),
 			behavior.Ran("docker", "rmi", "--", image),
-			behavior.ReadsNone(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}, "repository", "tag"),
+			behavior.ReadsNone(ListInput{}, Entry{Repository: exAlpine, Tag: exTag}, "repository", "tag"),
 		).
 		Example("An image that the host does not have", DeleteInput{Image: image}, Result{Image: image},
-			behavior.ReadsNone(ListInput{}, Entry{Repository: "alpine", Tag: "3.20"}, "repository", "tag"),
+			behavior.ReadsNone(ListInput{}, Entry{Repository: exAlpine, Tag: exTag}, "repository", "tag"),
 		).
 		Fails("An image that is an option", DeleteInput{Image: "-f"}, "image_ref").
 		Fails("An image longer than 512 characters",

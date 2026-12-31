@@ -25,8 +25,6 @@
 // development/behaviors.md): behavior.go is the definition, types.go the
 // input and output types, methods.go the methods, provider.go the interface
 // each platform implements, and gen/ what osapi generates from them.
-//
-//nolint:goconst // the example data of the definition
 package sysctl
 
 import (
@@ -39,6 +37,17 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exForward    = "net.ipv4.ip_forward"
+	exPingGroup  = "net.ipv4.ping_group_range"
+	exBridgeNF   = "net.bridge.bridge-nf-call-iptables"
+	exSwappiness = "vm.swappiness"
+	exBadKey     = "vm.swappiness;reboot"
+	exKeyValue   = "vm.swappiness=1"
+	exForward6   = "net.ipv6.conf.all.forwarding"
+	exRPFilter   = "net.ipv4.conf.all.rp_filter"
 )
 
 // keyRE matches rescue.SysctlKey, the keys that the rescue also sets back.
@@ -151,40 +160,40 @@ var Behavior = behavior.Register(behavior.Define(
 			"Then the list shows the value that osapi wrote.").
 		Example("Every parameter, and which osapi manages", ListInput{}, []Entry{
 			{Key: "kernel.panic", Value: "0"},
-			{Key: "net.ipv4.ip_forward", Value: "1", Managed: true},
-			{Key: "net.ipv4.ping_group_range", Value: "0 2147483647"},
+			{Key: exForward, Value: "1", Managed: true},
+			{Key: exPingGroup, Value: "0 2147483647"},
 		}, kernel()...).
 		Example("A managed parameter the kernel does not have right now",
 			ListInput{}, []Entry{
-				{Key: "net.bridge.bridge-nf-call-iptables", Value: "1", Managed: true},
+				{Key: exBridgeNF, Value: "1", Managed: true},
 			},
-			behavior.After(CreateInput{Key: "net.bridge.bridge-nf-call-iptables", Value: "1"}),
+			behavior.After(CreateInput{Key: exBridgeNF, Value: "1"}),
 		),
 	behavior.Read("get", Get).Key("key").
 		Describe("Get a kernel parameter's current value, and whether osapi manages it").
-		Example("A parameter osapi manages", GetInput{Key: "vm.swappiness"},
-			Entry{Key: "vm.swappiness", Value: "10", Managed: true},
-			behavior.After(CreateInput{Key: "vm.swappiness", Value: "10"}),
-			behavior.Exists(proc("vm.swappiness"), "10\n"),
+		Example("A parameter osapi manages", GetInput{Key: exSwappiness},
+			Entry{Key: exSwappiness, Value: "10", Managed: true},
+			behavior.After(CreateInput{Key: exSwappiness, Value: "10"}),
+			behavior.Exists(proc(exSwappiness), "10\n"),
 		).
-		Example("A parameter osapi does not manage", GetInput{Key: "vm.swappiness"},
-			Entry{Key: "vm.swappiness", Value: "60"},
-			behavior.Exists(proc("vm.swappiness"), "60\n"),
+		Example("A parameter osapi does not manage", GetInput{Key: exSwappiness},
+			Entry{Key: exSwappiness, Value: "60"},
+			behavior.Exists(proc(exSwappiness), "60\n"),
 		).
-		Example("A value of several fields", GetInput{Key: "net.ipv4.ping_group_range"},
-			Entry{Key: "net.ipv4.ping_group_range", Value: "0 2147483647"},
-			behavior.Exists(proc("net.ipv4.ping_group_range"), "0\t2147483647\n"),
+		Example("A value of several fields", GetInput{Key: exPingGroup},
+			Entry{Key: exPingGroup, Value: "0 2147483647"},
+			behavior.Exists(proc(exPingGroup), "0\t2147483647\n"),
 		).
 		Example("A managed parameter the kernel does not have right now",
-			GetInput{Key: "net.bridge.bridge-nf-call-iptables"},
-			Entry{Key: "net.bridge.bridge-nf-call-iptables", Value: "1", Managed: true},
-			behavior.After(CreateInput{Key: "net.bridge.bridge-nf-call-iptables", Value: "1"}),
+			GetInput{Key: exBridgeNF},
+			Entry{Key: exBridgeNF, Value: "1", Managed: true},
+			behavior.After(CreateInput{Key: exBridgeNF, Value: "1"}),
 		).
 		Fails("A parameter the kernel does not have", GetInput{Key: "vm.nosuch"}, "not found").
 		Fails("No key", GetInput{}, "key must not be empty").
-		Fails("A key that is not a parameter name", GetInput{Key: "vm.swappiness;reboot"},
+		Fails("A key that is not a parameter name", GetInput{Key: exBadKey},
 			"invalid sysctl key").
-		Fails("A key holding a value", GetInput{Key: "vm.swappiness=1"}, "invalid sysctl key"),
+		Fails("A key holding a value", GetInput{Key: exKeyValue}, "invalid sysctl key"),
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Manage a kernel parameter and apply it").
 		Explain("Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, "+
@@ -202,19 +211,19 @@ var Behavior = behavior.Register(behavior.Define(
 			"If the kernel has a different value, for example after a failed apply, "+
 			"it applies the value again.").
 		Example("Turn on IP forwarding",
-			CreateInput{Key: "net.ipv4.ip_forward", Value: "1"},
-			MutationResult{Key: "net.ipv4.ip_forward", Changed: true},
-			behavior.Wrote(conf("net.ipv4.ip_forward"), "net.ipv4.ip_forward = 1\n"),
+			CreateInput{Key: exForward, Value: "1"},
+			MutationResult{Key: exForward, Changed: true},
+			behavior.Wrote(conf(exForward), "net.ipv4.ip_forward = 1\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.ip_forward=1"),
-			behavior.Reads(GetInput{Key: "net.ipv4.ip_forward"}, Entry{Key: "net.ipv4.ip_forward", Value: "1", Managed: true}),
+			behavior.Reads(GetInput{Key: exForward}, Entry{Key: exForward, Value: "1", Managed: true}),
 		).
 		Example("A network parameter that can cut the host off",
-			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1"},
-			MutationResult{Key: "net.ipv6.conf.all.forwarding", Changed: true},
-			behavior.Wrote(conf("net.ipv6.conf.all.forwarding"), "net.ipv6.conf.all.forwarding = 1\n"),
+			CreateInput{Key: exForward6, Value: "1"},
+			MutationResult{Key: exForward6, Changed: true},
+			behavior.Wrote(conf(exForward6), "net.ipv6.conf.all.forwarding = 1\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv6.conf.all.forwarding=1"),
-			behavior.Reads(GetInput{Key: "net.ipv6.conf.all.forwarding"},
-				Entry{Key: "net.ipv6.conf.all.forwarding", Value: "1", Managed: true}),
+			behavior.Reads(GetInput{Key: exForward6},
+				Entry{Key: exForward6, Value: "1", Managed: true}),
 		).
 		Fails("No key", CreateInput{Value: "1"}, "key must not be empty").
 		Fails("A key that is not a parameter name",
@@ -223,16 +232,16 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Key: "-w", Value: "1"}, "invalid sysctl key").
 		Fails("A key that would be a hidden file",
 			CreateInput{Key: ".hidden", Value: "1"}, "invalid sysctl key").
-		Fails("No value", CreateInput{Key: "vm.swappiness"}, "value must not be empty").
+		Fails("No value", CreateInput{Key: exSwappiness}, "value must not be empty").
 		Fails("A value on two lines",
-			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value").
+			CreateInput{Key: exSwappiness, Value: "10\nkernel.panic = 0"}, "sysctl_value").
 		Fails("A parameter that makes the kernel run a program as root",
 			CreateInput{Key: coreDumpPattern, Value: "core"},
 			"sysctl_settable").
 		Fails("A key over 128 characters",
 			CreateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A value that sysctl does not set, such as a path",
-			CreateInput{Key: "vm.swappiness", Value: "/bin/sh"}, "sysctl_value"),
+			CreateInput{Key: exSwappiness, Value: "/bin/sh"}, "sysctl_value"),
 	behavior.Write("update", Update).AdminOnly().Key("key").
 		Describe("Set a kernel parameter, manage it, and apply it").
 		Explain("The same as create, addressed by the parameter: osapi manages the parameter "+
@@ -240,43 +249,43 @@ var Behavior = behavior.Register(behavior.Define(
 			"reports changed: false. A parameter that the kernel does not have, and that "+
 			"osapi does not manage, is not found: create it.").
 		Example("Lower swappiness",
-			UpdateInput{Key: "vm.swappiness", Value: "10"},
-			MutationResult{Key: "vm.swappiness", Changed: true},
-			behavior.After(CreateInput{Key: "vm.swappiness", Value: "60"}),
-			behavior.Wrote(conf("vm.swappiness"), "vm.swappiness = 10\n"),
+			UpdateInput{Key: exSwappiness, Value: "10"},
+			MutationResult{Key: exSwappiness, Changed: true},
+			behavior.After(CreateInput{Key: exSwappiness, Value: "60"}),
+			behavior.Wrote(conf(exSwappiness), "vm.swappiness = 10\n"),
 			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
-			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
+			behavior.Reads(GetInput{Key: exSwappiness}, Entry{Key: exSwappiness, Value: "10", Managed: true}),
 		).
 		Example("A parameter osapi did not manage",
-			UpdateInput{Key: "vm.swappiness", Value: "10"},
-			MutationResult{Key: "vm.swappiness", Changed: true},
-			behavior.Exists(proc("vm.swappiness"), "60\n"),
-			behavior.ExistsAfter("sysctl -e -w vm.swappiness=10", proc("vm.swappiness"), "10\n"),
-			behavior.Wrote(conf("vm.swappiness"), BeforePrefix+"60\nvm.swappiness = 10\n"),
+			UpdateInput{Key: exSwappiness, Value: "10"},
+			MutationResult{Key: exSwappiness, Changed: true},
+			behavior.Exists(proc(exSwappiness), "60\n"),
+			behavior.ExistsAfter("sysctl -e -w vm.swappiness=10", proc(exSwappiness), "10\n"),
+			behavior.Wrote(conf(exSwappiness), BeforePrefix+"60\nvm.swappiness = 10\n"),
 			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
-			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
+			behavior.Reads(GetInput{Key: exSwappiness}, Entry{Key: exSwappiness, Value: "10", Managed: true}),
 		).
 		Example("A network parameter that can cut the host off",
-			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "2"},
-			MutationResult{Key: "net.ipv4.conf.all.rp_filter", Changed: true},
-			behavior.After(CreateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1"}),
-			behavior.Wrote(conf("net.ipv4.conf.all.rp_filter"), "net.ipv4.conf.all.rp_filter = 2\n"),
+			UpdateInput{Key: exRPFilter, Value: "2"},
+			MutationResult{Key: exRPFilter, Changed: true},
+			behavior.After(CreateInput{Key: exRPFilter, Value: "1"}),
+			behavior.Wrote(conf(exRPFilter), "net.ipv4.conf.all.rp_filter = 2\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.conf.all.rp_filter=2"),
-			behavior.Reads(GetInput{Key: "net.ipv4.conf.all.rp_filter"},
-				Entry{Key: "net.ipv4.conf.all.rp_filter", Value: "2", Managed: true}),
+			behavior.Reads(GetInput{Key: exRPFilter},
+				Entry{Key: exRPFilter, Value: "2", Managed: true}),
 		).
 		Fails("No key", UpdateInput{Value: "10"}, "key must not be empty").
 		Fails("A key that is not a parameter name",
-			UpdateInput{Key: "vm.swappiness;reboot", Value: "1"}, "invalid sysctl key").
+			UpdateInput{Key: exBadKey, Value: "1"}, "invalid sysctl key").
 		Fails("A key holding a value",
-			UpdateInput{Key: "vm.swappiness=1", Value: "1"}, "invalid sysctl key").
-		Fails("No value", UpdateInput{Key: "vm.swappiness"}, "value must not be empty").
+			UpdateInput{Key: exKeyValue, Value: "1"}, "invalid sysctl key").
+		Fails("No value", UpdateInput{Key: exSwappiness}, "value must not be empty").
 		Fails("A key over 128 characters",
 			UpdateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A parameter that makes the kernel run a program as root",
 			UpdateInput{Key: coreDumpPattern, Value: "core"}, "sysctl_settable").
 		Fails("A value on two lines",
-			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value"),
+			UpdateInput{Key: exSwappiness, Value: "10\nkernel.panic = 0"}, "sysctl_value"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").
 		Describe("Stop the management of a kernel parameter").
 		Explain("Sets the parameter back to the value on the # Before: line of the file that "+
@@ -285,27 +294,27 @@ var Behavior = behavior.Register(behavior.Define(
 			"back nothing, and the reload sets the value of that file. Without a # Before: "+
 			"line, the parameter keeps its current value until the next reboot. "+
 			"A delete of a parameter that osapi does not manage reports changed: false.").
-		Example("Remove a parameter", DeleteInput{Key: "vm.swappiness"},
-			MutationResult{Key: "vm.swappiness", Changed: true},
-			behavior.After(CreateInput{Key: "vm.swappiness", Value: "10"}),
-			behavior.Removed(conf("vm.swappiness")),
+		Example("Remove a parameter", DeleteInput{Key: exSwappiness},
+			MutationResult{Key: exSwappiness, Changed: true},
+			behavior.After(CreateInput{Key: exSwappiness, Value: "10"}),
+			behavior.Removed(conf(exSwappiness)),
 			behavior.Ran("sysctl", "--system"),
-			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness"}, "key", "managed"),
+			behavior.Reads(GetInput{Key: exSwappiness}, Entry{Key: exSwappiness}, "key", "managed"),
 		).
-		Example("A parameter osapi does not manage", DeleteInput{Key: "vm.swappiness"},
-			MutationResult{Key: "vm.swappiness"},
-			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness"}, "key", "managed"),
+		Example("A parameter osapi does not manage", DeleteInput{Key: exSwappiness},
+			MutationResult{Key: exSwappiness},
+			behavior.Reads(GetInput{Key: exSwappiness}, Entry{Key: exSwappiness}, "key", "managed"),
 		).
-		Example("A parameter osapi already stopped managing", DeleteInput{Key: "vm.swappiness"},
-			MutationResult{Key: "vm.swappiness"},
-			behavior.After(CreateInput{Key: "vm.swappiness", Value: "10"}),
-			behavior.After(DeleteInput{Key: "vm.swappiness"}),
-			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness"}, "key", "managed"),
+		Example("A parameter osapi already stopped managing", DeleteInput{Key: exSwappiness},
+			MutationResult{Key: exSwappiness},
+			behavior.After(CreateInput{Key: exSwappiness, Value: "10"}),
+			behavior.After(DeleteInput{Key: exSwappiness}),
+			behavior.Reads(GetInput{Key: exSwappiness}, Entry{Key: exSwappiness}, "key", "managed"),
 		).
 		Fails("No key", DeleteInput{}, "key must not be empty").
-		Fails("A key that is not a parameter name", DeleteInput{Key: "vm.swappiness;reboot"},
+		Fails("A key that is not a parameter name", DeleteInput{Key: exBadKey},
 			"invalid sysctl key").
-		Fails("A key holding a value", DeleteInput{Key: "vm.swappiness=1"}, "invalid sysctl key"),
+		Fails("A key holding a value", DeleteInput{Key: exKeyValue}, "invalid sysctl key"),
 ))
 
 // conf is the file a parameter is written to under the default directory,
@@ -329,8 +338,8 @@ func proc(
 func kernel() []behavior.ExampleOption {
 	return []behavior.ExampleOption{
 		behavior.Exists(proc("kernel.panic"), "0\n"),
-		behavior.Exists(proc("net.ipv4.ip_forward"), "1\n"),
-		behavior.Exists(proc("net.ipv4.ping_group_range"), "0\t2147483647\n"),
-		behavior.After(CreateInput{Key: "net.ipv4.ip_forward", Value: "1"}),
+		behavior.Exists(proc(exForward), "1\n"),
+		behavior.Exists(proc(exPingGroup), "0\t2147483647\n"),
+		behavior.After(CreateInput{Key: exForward, Value: "1"}),
 	}
 }

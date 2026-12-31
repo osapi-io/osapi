@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -1117,6 +1118,17 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			},
 		},
 		{
+			name: "when the want of a read back does not encode, it fails",
+			ex: readBack(behavior.ReadBack{
+				Input: delIn{Key: "k"}, Want: struct{ Ratio float64 }{Ratio: math.NaN()},
+			}),
+			answers: written(),
+			validateFunc: func(f *verify.Finding, _ []string) {
+				s.Require().Len(f.Problems, 1)
+				s.Contains(f.Problems[0], "the want of the read: json: unsupported value: NaN")
+			},
+		},
+		{
 			name: "when no read takes the input of a read back, it fails",
 			ex: behavior.Example{
 				Doc:       "An item",
@@ -1723,7 +1735,6 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // SetFailFunc of failfs always gives nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("no space")

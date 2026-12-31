@@ -35,7 +35,6 @@ type RefPublicTestSuite struct {
 
 func (s *RefPublicTestSuite) SetupTest() {
 	behavior.Reset()
-	//nolint:errcheck // it clears the mistakes of an earlier test
 	_ = wiring.Take()
 }
 

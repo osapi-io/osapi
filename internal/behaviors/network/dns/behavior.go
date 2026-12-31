@@ -20,8 +20,6 @@
 
 // Package dns is the dns behavior: the DNS resolvers of each interface of
 // the host.
-//
-//nolint:goconst // the example data of the definition
 package dns
 
 import (
@@ -32,6 +30,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exOsapi0   = "osapi0"
+	exSearch   = "corp.example"
+	exBadIface = "osapi0;reboot"
+	exServer   = "9.9.9.9"
 )
 
 // resolvedRunning is the runtime directory of systemd-resolved. gohai runs
@@ -46,7 +51,7 @@ var linuxHost = []behavior.ExampleOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
 	// The profile of osapi0 that osapi made, on NetworkManager.
 	behavior.Exists(
-		netconfig.KeyfileOf("osapi0"),
+		netconfig.KeyfileOf(exOsapi0),
 		osapi0Keyfile,
 	),
 	resolvedRunning,
@@ -66,14 +71,14 @@ var (
 // osapi0Keyfile its keyfile with that part.
 var (
 	osapi0Dummy   = &netconfig.Config{Type: "dummy", Addresses: []string{"198.51.100.5/24"}}
-	osapi0Keyfile = netconfig.DummyKeyfile("osapi0", osapi0Dummy, nil, nil)
+	osapi0Keyfile = netconfig.DummyKeyfile(exOsapi0, osapi0Dummy, nil, nil)
 )
 
 // nmWrites is what a write of the profile of osapi0 runs with
 // NetworkManager.
 var nmWrites = []behavior.ExampleOption{
 	onLinux,
-	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf(exOsapi0)),
 	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 }
 
@@ -96,7 +101,7 @@ var nmHost = []behavior.ExampleOption{
 		"nmcli -t -f GENERAL.DEVICE,IP4.DNS,IP6.DNS,IP4.DOMAIN,IP6.DOMAIN device show",
 		nmLinks,
 	),
-	behavior.Exists(netconfig.KeyfileOf("osapi0"), osapi0Keyfile),
+	behavior.Exists(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile),
 }
 
 // osapi0File and osapi0YAML are the netplan file that sets osapi0's resolvers.
@@ -150,7 +155,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"or nmcli on a host with NetworkManager and no systemd-resolved, "+
 			"with resolv.conf on a host that has no resolvers per interface, "+
 			"such as a container.").
-		Example("An interface with servers and a domain", GetInput{InterfaceName: "osapi0"},
+		Example("An interface with servers and a domain", GetInput{InterfaceName: exOsapi0},
 			Entry{Servers: []string{"1.1.1.1", "8.8.8.8"}, SearchDomains: []string{"example.com"}},
 			append(
 				[]behavior.ExampleOption{
@@ -159,15 +164,15 @@ var Behavior = behavior.Register(behavior.Define(
 				},
 				linuxHost...)...,
 		).
-		Example("A container with no resolvers per interface", GetInput{InterfaceName: "osapi0"},
+		Example("A container with no resolvers per interface", GetInput{InterfaceName: exOsapi0},
 			Entry{Servers: []string{"192.0.2.2"}, SearchDomains: []string{"svc.local"}},
 			behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 			behavior.Exists("/etc/resolv.conf", "nameserver 192.0.2.2\nsearch svc.local\n"),
 			behavior.Live("interface_name", behavior.FactInterface),
 		).
 		Example("An interface on a host with NetworkManager and no systemd-resolved",
-			GetInput{InterfaceName: "osapi0"},
-			Entry{Servers: []string{"192.0.2.53"}, SearchDomains: []string{"corp.example"}},
+			GetInput{InterfaceName: exOsapi0},
+			Entry{Servers: []string{"192.0.2.53"}, SearchDomains: []string{exSearch}},
 			append(slices.Clone(nmHost),
 				behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 				behavior.NotLive("it reads the servers that the fake host gives each link"),
@@ -175,7 +180,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("An interface the host does not have", GetInput{InterfaceName: "eth9"}, "not found",
 			linuxHost...).
-		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
+		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: exBadIface},
 			"interface_name"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").
 		Describe("Set the DNS resolvers of an interface").
@@ -191,8 +196,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"no DNS of a family that the profile does not configure: a server of that family is refused, "+
 			"and the search domains go on IPv6 when IPv4 has no config. In a container it "+
 			"reports skipped.").
-		Example("Set the servers of an interface", UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}},
-			Result{InterfaceName: "osapi0", Changed: true},
+		Example("Set the servers of an interface", UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				append([]behavior.ExampleOption{
 					onDebian,
@@ -201,16 +206,16 @@ var Behavior = behavior.Register(behavior.Define(
 					behavior.Ran("netplan", "generate"),
 					behavior.Ran("netplan", "apply"),
 				}, linuxHost...),
-				behavior.Reads(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}),
+				behavior.Reads(GetInput{InterfaceName: exOsapi0}, Entry{Servers: []string{exServer}}),
 			)...,
 		).
 		Example("Set the search domains, and keep the servers",
 			UpdateInput{
-				InterfaceName: "osapi0",
-				SearchDomains: []string{"corp.example"},
+				InterfaceName: exOsapi0,
+				SearchDomains: []string{exSearch},
 				OverrideDHCP:  true,
 			},
-			Result{InterfaceName: "osapi0", Changed: true},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				append([]behavior.ExampleOption{
 					onDebian,
@@ -227,12 +232,12 @@ var Behavior = behavior.Register(behavior.Define(
 					behavior.Ran("netplan", "generate"),
 					behavior.Ran("netplan", "apply"),
 				}, linuxHost...),
-				behavior.Reads(GetInput{InterfaceName: "osapi0"}, Entry{SearchDomains: []string{"corp.example"}}),
+				behavior.Reads(GetInput{InterfaceName: exOsapi0}, Entry{SearchDomains: []string{exSearch}}),
 			)...,
 		).
 		Example("An interface with no resolvers yet, with DHCP's dropped",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, OverrideDHCP: true},
-			Result{InterfaceName: "osapi0", Changed: true},
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}, OverrideDHCP: true},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			onDebian,
 			behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
 			resolvedRunning,
@@ -244,17 +249,17 @@ var Behavior = behavior.Register(behavior.Define(
 				"      dhcp4-overrides:\n        use-dns: false\n      dhcp6-overrides:\n        use-dns: false\n"),
 			behavior.Ran("netplan", "generate"),
 			behavior.Ran("netplan", "apply"),
-			behavior.Reads(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}),
+			behavior.Reads(GetInput{InterfaceName: exOsapi0}, Entry{Servers: []string{exServer}}),
 		).
 		Example("Set the servers of an interface, in its profile of NetworkManager",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}},
-			Result{InterfaceName: "osapi0", Changed: true},
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				append(slices.Clone(linuxHost), nmWrites...),
 				behavior.Wrote(
-					netconfig.KeyfileOf("osapi0"),
-					netconfig.DummyKeyfile("osapi0", osapi0Dummy,
-						&netconfig.DNS{Servers: []string{"9.9.9.9"}}, nil),
+					netconfig.KeyfileOf(exOsapi0),
+					netconfig.DummyKeyfile(exOsapi0, osapi0Dummy,
+						&netconfig.DNS{Servers: []string{exServer}}, nil),
 				),
 				behavior.NoReadBack("NetworkManager gives systemd-resolved no server of a dummy, "+
 					"as on Fedora, so dns get there finds none"),
@@ -262,33 +267,33 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface",
 			UpdateInput{
-				InterfaceName: "osapi0",
-				SearchDomains: []string{"corp.example"},
+				InterfaceName: exOsapi0,
+				SearchDomains: []string{exSearch},
 				OverrideDHCP:  true,
 			},
-			Result{InterfaceName: "osapi0", Changed: true},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				append(slices.Clone(nmHost), nmWrites...),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), netconfig.DummyKeyfile("osapi0", osapi0Dummy,
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), netconfig.DummyKeyfile(exOsapi0, osapi0Dummy,
 					&netconfig.DNS{
 						Servers: []string{
 							"192.0.2.53",
 						},
-						SearchDomains: []string{"corp.example"},
+						SearchDomains: []string{exSearch},
 						OverrideDHCP:  true,
 					}, nil)),
 				behavior.NotLive("it keeps the servers that the fake host gives the link"),
 			)...,
 		).
-		Fails("No servers and no search domains", UpdateInput{InterfaceName: "osapi0"},
+		Fails("No servers and no search domains", UpdateInput{InterfaceName: exOsapi0},
 			"(rule required_without)").
 		Fails("An empty list of servers and an empty list of search domains",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{}, SearchDomains: []string{}},
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{}, SearchDomains: []string{}},
 			"servers").
 		Fails("An interface the host does not have, to keep the servers of",
 			UpdateInput{
 				InterfaceName: "eth9",
-				SearchDomains: []string{"corp.example"},
+				SearchDomains: []string{exSearch},
 			}, "not found",
 			append([]behavior.ExampleOption{
 				behavior.Prints(
@@ -297,39 +302,39 @@ var Behavior = behavior.Register(behavior.Define(
 				),
 			}, linuxHost...)...).
 		Fails("A server that is not an IP address",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{"one.one"}}, "ip").
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{"one.one"}}, "ip").
 		Fails("A search domain that is not a host name",
 			UpdateInput{
-				InterfaceName: "osapi0",
+				InterfaceName: exOsapi0,
 				SearchDomains: []string{"bad domain"},
 			}, "hostname").
 		Fails("More than 16 servers",
 			UpdateInput{
-				InterfaceName: "osapi0",
+				InterfaceName: exOsapi0,
 				Servers:       strings.Split(strings.Repeat("1.1.1.1 ", 17), " ")[:17],
 			},
 			"servers").
 		Fails("More than 16 search domains",
 			UpdateInput{
-				InterfaceName: "osapi0",
+				InterfaceName: exOsapi0,
 				SearchDomains: strings.Split(strings.Repeat("a.b ", 17), " ")[:17],
 			},
 			"search_domains").
 		Fails("An interface name that is not alphanumeric",
 			UpdateInput{
-				InterfaceName: "osapi0;reboot",
-				Servers:       []string{"9.9.9.9"},
+				InterfaceName: exBadIface,
+				Servers:       []string{exServer},
 			}, "interface_name").
 		Fails("An interface name that is the name of a routes file",
 			UpdateInput{
 				InterfaceName: "osapi0-routes",
-				Servers:       []string{"9.9.9.9"},
+				Servers:       []string{exServer},
 			}, "(rule interface_name)").
 		Fails("A rescue delay that is not a duration",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "soon"},
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}, RescueAfter: "soon"},
 			"rescue_after").
 		Fails("A rescue delay under 15s",
-			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
+			UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}, RescueAfter: "5s"},
 			"(rule rescue_after)"),
 	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
 		Describe("Drop the DNS resolvers osapi set on an interface").
@@ -337,35 +342,35 @@ var Behavior = behavior.Register(behavior.Define(
 			"with NetworkManager, drops the resolvers from the profile of osapi of the interface, "+
 			"and removes the profile when it has no other part. An interface osapi set nothing on "+
 			"does not change.").
-		Example("An interface osapi set", DeleteInput{InterfaceName: "osapi0"},
-			Result{InterfaceName: "osapi0", Changed: true},
+		Example("An interface osapi set", DeleteInput{InterfaceName: exOsapi0},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				slices.Clone(linuxHost),
 				onDebian,
-				behavior.After(UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}}),
+				behavior.After(UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}}),
 				behavior.Prints("netplan status --format json", `{"osapi0":{"type":"ethernet","id":"osapi0"}}`),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
-				behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
+				behavior.ReadsNone(GetInput{InterfaceName: exOsapi0}, Entry{Servers: []string{exServer}}, "servers"),
 			)...,
 		).
-		Example("An interface osapi set, in its profile of NetworkManager", DeleteInput{InterfaceName: "osapi0"},
-			Result{InterfaceName: "osapi0", Changed: true},
+		Example("An interface osapi set, in its profile of NetworkManager", DeleteInput{InterfaceName: exOsapi0},
+			Result{InterfaceName: exOsapi0, Changed: true},
 			append(
 				append(slices.Clone(linuxHost), nmWrites...),
-				behavior.After(UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}}),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile),
-				behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
+				behavior.After(UpdateInput{InterfaceName: exOsapi0, Servers: []string{exServer}}),
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile),
+				behavior.ReadsNone(GetInput{InterfaceName: exOsapi0}, Entry{Servers: []string{exServer}}, "servers"),
 			)...,
 		).
-		Example("An interface osapi set nothing on", DeleteInput{InterfaceName: "osapi0"},
-			Result{InterfaceName: "osapi0"},
-			behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
+		Example("An interface osapi set nothing on", DeleteInput{InterfaceName: exOsapi0},
+			Result{InterfaceName: exOsapi0},
+			behavior.ReadsNone(GetInput{InterfaceName: exOsapi0}, Entry{Servers: []string{exServer}}, "servers"),
 		).
-		Fails("An interface name that is not alphanumeric", DeleteInput{InterfaceName: "osapi0;reboot"},
+		Fails("An interface name that is not alphanumeric", DeleteInput{InterfaceName: exBadIface},
 			"interface_name").
 		Fails("A rescue delay that is not a duration",
-			DeleteInput{InterfaceName: "osapi0", RescueAfter: "soon"}, "rescue_after").
+			DeleteInput{InterfaceName: exOsapi0, RescueAfter: "soon"}, "rescue_after").
 		Fails("A rescue delay under 15s",
-			DeleteInput{InterfaceName: "osapi0", RescueAfter: "5s"}, "(rule rescue_after)"),
+			DeleteInput{InterfaceName: exOsapi0, RescueAfter: "5s"}, "(rule rescue_after)"),
 ))

@@ -636,8 +636,9 @@ func rows(
 	var outputs []map[string]any
 	if m.Out.Kind() == reflect.Slice {
 		// An output that is not a list of objects is one row, as below.
-		//nolint:errcheck // see above
-		_ = json.Unmarshal(out, &outputs)
+		if err := json.Unmarshal(out, &outputs); err != nil {
+			outputs = nil
+		}
 	} else {
 		var one map[string]any
 		if err := json.Unmarshal(out, &one); err == nil && one != nil {
@@ -674,7 +675,6 @@ func body(
 		results = []map[string]any{}
 	}
 	// Rows that came from JSON always marshal.
-	//nolint:errcheck // see above
 	data, _ := json.Marshal(map[string]any{"job_id": "job-1", "results": results})
 
 	return string(data)

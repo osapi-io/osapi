@@ -20,8 +20,6 @@
 
 // Package packages is the package behavior: the packages installed on the
 // host.
-//
-//nolint:goconst // the example data of the definition
 package packages
 
 import (
@@ -30,6 +28,14 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exCurl    = "curl"
+	exRpm     = "rpm"
+	exTree    = "tree"
+	exOption  = "-oAPT::Get=x"
+	exVersion = "2.2.1-1.fc42"
 )
 
 // The queries gohai runs for the installed packages, as the fake host sees
@@ -41,7 +47,7 @@ const (
 
 // curl is the package of the examples.
 var curl = Installed{
-	Name: "curl", Version: "8.5.0-2ubuntu10", Architecture: "amd64", Manager: "dpkg",
+	Name: exCurl, Version: "8.5.0-2ubuntu10", Architecture: "amd64", Manager: "dpkg",
 	Description: "command line tool for transferring data with URL syntax", Size: 512000,
 }
 
@@ -133,7 +139,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// the host.
 	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
-	behavior.RunsIfPresent("rpm"),
+	behavior.RunsIfPresent(exRpm),
 	behavior.Validator("removable_package", removable,
 		func(t behavior.Target) {
 			t.Describe("osapi does not remove a package that the host needs for its services or " +
@@ -152,14 +158,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(dpkg, installed+"tree\t2.1.1-2\tamd64\tdeinstall\tdisplays an indented directory tree\t100\n"),
 		).
 		Example("A Fedora host", ListInput{}, []Installed{{
-			Name: "curl", Version: "8.6.0-7.fc40", Architecture: archX86, Manager: "rpm",
+			Name: exCurl, Version: "8.6.0-7.fc40", Architecture: archX86, Manager: exRpm,
 			Description: "A utility for getting files from remote servers", Size: 790000,
 		}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\tA utility for getting files from remote servers\t790000\n"),
 		).
 		Example("A SUSE host", ListInput{}, []Installed{{
-			Name: "curl", Version: "8.14.1-160000.9.1", Architecture: archARM, Manager: "rpm",
+			Name: exCurl, Version: "8.14.1-160000.9.1", Architecture: archARM, Manager: exRpm,
 			Description: "A Tool for Transferring Data from URLs", Size: 450000,
 		}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
@@ -169,33 +175,33 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get one installed package").
 		Explain("Reads one package from the same list. A package that is not "+
 			"installed is not found.").
-		Example("An installed package", GetInput{Name: "curl"}, curl,
+		Example("An installed package", GetInput{Name: exCurl}, curl,
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.Prints(dpkg, installed),
 		).
-		Example("An installed RPM", GetInput{Name: "curl"},
+		Example("An installed RPM", GetInput{Name: exCurl},
 			Installed{
-				Name:         "curl",
+				Name:         exCurl,
 				Version:      "8.6.0-7.fc40",
 				Architecture: archX86,
-				Manager:      "rpm",
+				Manager:      exRpm,
 			},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\n"),
 		).
-		Example("An installed RPM on SUSE", GetInput{Name: "curl"},
+		Example("An installed RPM on SUSE", GetInput{Name: exCurl},
 			Installed{
-				Name:         "curl",
+				Name:         exCurl,
 				Version:      "8.14.1-160000.9.1",
 				Architecture: archARM,
-				Manager:      "rpm",
+				Manager:      exRpm,
 			},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.Prints(rpm, "curl\t8.14.1-160000.9.1\taarch64\n"),
 		).
-		Fails("A package that is not installed", GetInput{Name: "tree"}, "not found",
+		Fails("A package that is not installed", GetInput{Name: exTree}, "not found",
 			behavior.NotLive("the suite installs tree on a live host, for the package examples")).
-		Fails("A name that is an option", GetInput{Name: "-oAPT::Get=x"}, "not a valid package name").
+		Fails("A name that is an option", GetInput{Name: exOption}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
@@ -219,36 +225,36 @@ var Behavior = behavior.Register(behavior.Define(
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
 		// needs it.
-		Example("Install a package", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archAMD64, NewVersion: "2.1.1-2",
+		Example("Install a package", CreateInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archAMD64, NewVersion: "2.1.1-2",
 			}}},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.Ran("apt-get", "install", "-y", "-o", "DPkg::Lock::Timeout=300",
-				"--allow-downgrades", "--", "tree"),
-			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
+				"--allow-downgrades", "--", exTree),
+			behavior.Reads(GetInput{Name: exTree}, Installed{Name: exTree}),
 		).
-		Example("Install a package on SUSE", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archARM, NewVersion: "2.2.1-1.fc42",
+		Example("Install a package on SUSE", CreateInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archARM, NewVersion: exVersion,
 			}}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
 			behavior.Ran("zypper", "--non-interactive", "install", "--oldpackage", "--name", "--",
-				"tree"),
-			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
+				exTree),
+			behavior.Reads(GetInput{Name: exTree}, Installed{Name: exTree}),
 		).
-		Example("Install a package on the RHEL family", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archARM, NewVersion: "2.2.1-1.fc42",
+		Example("Install a package on the RHEL family", CreateInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archARM, NewVersion: exVersion,
 			}}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
-			behavior.Ran("dnf", "-y", "install", "tree"),
-			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
+			behavior.Ran("dnf", "-y", "install", exTree),
+			behavior.Reads(GetInput{Name: exTree}, Installed{Name: exTree}),
 		).
-		Fails("A name that is an option", CreateInput{Name: "-oAPT::Get=x"}, "not a valid package name").
+		Fails("A name that is an option", CreateInput{Name: exOption}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			CreateInput{Name: strings.Repeat("a", 256)}, "not a valid package name").
 		Fails("A name that only a package of another name provides", CreateInput{Name: "awk"},
@@ -257,15 +263,15 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- awk",
 				dpkg, "mawk\t1.3.4-2\tamd64\tinstalled\tpattern scanning and text processing language\t100\n"),
 			behavior.NotLive("it installs a package on the runner")).
-		Fails("Another process holds the lock of zypper", CreateInput{Name: "tree"}, "zypper is busy",
+		Fails("Another process holds the lock of zypper", CreateInput{Name: exTree}, "zypper is busy",
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.Exits("zypper --non-interactive install --oldpackage --name -- tree", 7),
 			behavior.NotLive("no other process holds the lock on the runner")).
-		Fails("A version that is an option", CreateInput{Name: "tree", Version: "-x"},
+		Fails("A version that is an option", CreateInput{Name: exTree, Version: "-x"},
 			"not a valid package version").
 		Fails("A version longer than 255 characters",
 			CreateInput{
-				Name:    "tree",
+				Name:    exTree,
 				Version: strings.Repeat("1", 256),
 			}, "not a valid package version"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
@@ -279,42 +285,42 @@ var Behavior = behavior.Register(behavior.Define(
 			"the host needs for its services or its network is refused: "+
 			strings.Join(kept, ", ")+". packages is each package that the removal changed, "+
 			"its dependencies too, as for an install.").
-		Example("Remove a package", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archAMD64, OldVersion: "2.1.1-2",
+		Example("Remove a package", DeleteInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archAMD64, OldVersion: "2.1.1-2",
 			}}},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.PrintsAfter("apt-get remove -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, ""),
-			behavior.After(CreateInput{Name: "tree"}),
-			behavior.Ran("apt-get", "remove", "-y", "-o", "DPkg::Lock::Timeout=300", "--", "tree"),
-			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+			behavior.After(CreateInput{Name: exTree}),
+			behavior.Ran("apt-get", "remove", "-y", "-o", "DPkg::Lock::Timeout=300", "--", exTree),
+			behavior.ReadsNone(GetInput{Name: exTree}, Installed{Name: exTree}, "name"),
 		).
-		Example("Remove a package on SUSE", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archARM, OldVersion: "2.2.1-1.fc42",
+		Example("Remove a package on SUSE", DeleteInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archARM, OldVersion: exVersion,
 			}}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
 			behavior.PrintsAfter("zypper --non-interactive remove -- tree", rpm, ""),
-			behavior.After(CreateInput{Name: "tree"}),
-			behavior.Ran("zypper", "--non-interactive", "remove", "--", "tree"),
-			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+			behavior.After(CreateInput{Name: exTree}),
+			behavior.Ran("zypper", "--non-interactive", "remove", "--", exTree),
+			behavior.ReadsNone(GetInput{Name: exTree}, Installed{Name: exTree}, "name"),
 		).
-		Example("Remove a package on the RHEL family", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true, Packages: []Change{{
-				Name: "tree", Architecture: archARM, OldVersion: "2.2.1-1.fc42",
+		Example("Remove a package on the RHEL family", DeleteInput{Name: exTree},
+			Result{Name: exTree, Changed: true, Packages: []Change{{
+				Name: exTree, Architecture: archARM, OldVersion: exVersion,
 			}}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
 			behavior.PrintsAfter("dnf -y remove tree", rpm, ""),
-			behavior.After(CreateInput{Name: "tree"}),
-			behavior.Ran("dnf", "-y", "remove", "tree"),
-			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+			behavior.After(CreateInput{Name: exTree}),
+			behavior.Ran("dnf", "-y", "remove", exTree),
+			behavior.ReadsNone(GetInput{Name: exTree}, Installed{Name: exTree}, "name"),
 		).
-		Example("A package that is not installed", DeleteInput{Name: "tree"},
-			Result{Name: "tree"},
-			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
+		Example("A package that is not installed", DeleteInput{Name: exTree},
+			Result{Name: exTree},
+			behavior.ReadsNone(GetInput{Name: exTree}, Installed{Name: exTree}, "name"),
 		).
 		Fails("The network config of Ubuntu", DeleteInput{Name: "netplan.io"},
 			"(rule removable_package)").
@@ -323,7 +329,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("NetworkManager on the Debian family, with its architecture",
 			DeleteInput{Name: "network-manager:arm64"}, "(rule removable_package)").
 		Fails("The service manager", DeleteInput{Name: "systemd"}, "(rule removable_package)").
-		Fails("A name that is an option", DeleteInput{Name: "-oAPT::Get=x"}, "not a valid package name").
+		Fails("A name that is an option", DeleteInput{Name: exOption}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			DeleteInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 ))

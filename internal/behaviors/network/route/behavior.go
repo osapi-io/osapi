@@ -19,8 +19,6 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package route is the route behavior: the routes of an interface.
-//
-//nolint:goconst // the example data of the definition
 package route
 
 import (
@@ -31,6 +29,18 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exGateway  = "192.0.2.1"
+	exEth0     = "eth0"
+	exInet     = "inet"
+	exDest     = "203.0.113.0/24"
+	exOsapi0   = "osapi0"
+	exGateway2 = "198.51.100.1"
+	exGateway6 = "2001:db8::1"
+	exBadIface = "eth0;reboot"
+	exGateway3 = "198.51.100.2"
 )
 
 // The host of the Linux examples: eth0 has a DHCP default route, the route
@@ -51,24 +61,24 @@ var linuxHost = []behavior.ExampleOption{
 var eth0Routes = []Entry{
 	{
 		Destination: "default",
-		Gateway:     "192.0.2.1",
-		Interface:   "eth0",
-		Family:      "inet",
+		Gateway:     exGateway,
+		Interface:   exEth0,
+		Family:      exInet,
 		Metric:      100,
 		Proto:       "dhcp",
 	},
 	{
 		Destination: "192.0.2.0/24",
-		Interface:   "eth0",
-		Family:      "inet",
+		Interface:   exEth0,
+		Family:      exInet,
 		Proto:       "kernel",
 		Scope:       "link",
 	},
 	{
-		Destination: "203.0.113.0/24",
+		Destination: exDest,
 		Gateway:     "192.0.2.254",
-		Interface:   "eth0",
-		Family:      "inet",
+		Interface:   exEth0,
+		Family:      exInet,
 		Metric:      50,
 		Proto:       "static",
 	},
@@ -86,11 +96,11 @@ const (
 
 // v4 and v6 are two routes of osapi0.
 var (
-	v4 = CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "198.51.100.1"}
+	v4 = CreateInput{Name: exOsapi0, Destination: exDest, Via: exGateway2}
 	v6 = CreateInput{
-		Name:        "osapi0",
+		Name:        exOsapi0,
 		Destination: "2001:db8:1::/48",
-		Via:         "2001:db8::1",
+		Via:         exGateway6,
 		Metric:      200,
 	}
 )
@@ -110,7 +120,7 @@ var osapi0Dummy = &netconfig.Config{Type: "dummy", Addresses: []string{"198.51.1
 func osapi0Keyfile(
 	routes ...netconfig.Route,
 ) string {
-	return netconfig.DummyKeyfile("osapi0", osapi0Dummy, nil, routes)
+	return netconfig.DummyKeyfile(exOsapi0, osapi0Dummy, nil, routes)
 }
 
 // osapi0Host is a host with osapi0, which netplan does not manage, so
@@ -123,7 +133,7 @@ var osapi0Host = []behavior.ExampleOption{
 	behavior.Prints("ip -o addr show", "3: osapi0    inet 198.51.100.5/24 scope global osapi0\n"+
 		"3: osapi0    inet6 2001:db8::5/64 scope global\n"),
 	behavior.Prints("netplan status --format json", `{"lo":{"type":"ethernet"}}`),
-	behavior.Exists(netconfig.KeyfileOf("osapi0"), osapi0Keyfile()),
+	behavior.Exists(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile()),
 }
 
 // enp0s1Address is the address of enp0s1, whose network has the gateway of v4.
@@ -148,7 +158,7 @@ func nmWrites(
 ) []behavior.ExampleOption {
 	return append(append(slices.Clone(osapi0Host),
 		onLinux,
-		behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+		behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf(exOsapi0)),
 		behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 	), more...)
 }
@@ -184,7 +194,7 @@ func refuse(
 		{"A gateway that is not an address", func(r *Route) { r.Via = "gateway" }, "via"},
 		{"A metric below 0", func(r *Route) { r.Metric = -1 }, "metric"},
 		{"A metric over 4294967295", func(r *Route) { r.Metric = 4294967296 }, "metric"},
-		{"A name that is not an interface name", func(r *Route) { r.Name = "eth0;reboot" }, "name"},
+		{"A name that is not an interface name", func(r *Route) { r.Name = exBadIface }, "name"},
 		{"A name that is the name of a DNS file", func(r *Route) { r.Name = "dns-osapi0" }, "(rule interface_name)"},
 		{"A rescue delay that is not a duration", func(r *Route) { r.RescueAfter = "soon" }, "rescue_after"},
 	} {
@@ -243,7 +253,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"route. proto says where a route came from, such as dhcp, "+
 			"kernel or static. An interface with no routes has none; one the host does not "+
 			"have is not found.").
-		Example("An interface with routes", ListInput{Name: "eth0"}, eth0Routes,
+		Example("An interface with routes", ListInput{Name: exEth0}, eth0Routes,
 			append(slices.Clone(linuxHost), behavior.Live("name", behavior.FactInterface))...).
 		Example("An interface with no routes", ListInput{Name: "eth1"}, []Entry{},
 			append(
@@ -254,7 +264,7 @@ var Behavior = behavior.Register(behavior.Define(
 			)...).
 		Fails("An interface the host does not have", ListInput{Name: "eth9"}, "not found",
 			linuxHost...).
-		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "name"),
+		Fails("A name that is not an interface name", ListInput{Name: exBadIface}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().
 		Describe("Add a static route to an interface").
 		Explain("Adds the route to the interface's netplan file, such as "+
@@ -268,46 +278,46 @@ var Behavior = behavior.Register(behavior.Define(
 			"not found. An interface that a match defines, such as cloud-init's all for "+
 			"en*, is refused, because the route would go on each interface the match "+
 			"takes. On the families with NetworkManager, the route goes in the profile of "+
-			"osapi of the interface, such as osapi-osapi0 in "+netconfig.KeyfileOf("osapi0")+
+			"osapi of the interface, such as osapi-osapi0 in "+netconfig.KeyfileOf(exOsapi0)+
 			" for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it "+
 			"reports skipped.").
 		Example("A route", v4, Result{Destination: v4.Destination, Changed: true},
 			writes(
 				behavior.Wrote(osapi0File, routesHead+v4YAML),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
+				behavior.Reads(ListInput{Name: exOsapi0}, Entry{Destination: exDest, Gateway: exGateway2}),
 			)...,
 		).
 		Example("A second route, with a metric", v6, Result{Destination: v6.Destination, Changed: true},
 			writes(
 				behavior.After(v4),
 				behavior.Wrote(osapi0File, routesHead+v4YAML+v6YAML),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "2001:db8:1::/48", Gateway: "2001:db8::1", Metric: 200}),
+				behavior.Reads(ListInput{Name: exOsapi0}, Entry{Destination: "2001:db8:1::/48", Gateway: exGateway6, Metric: 200}),
 			)...,
 		).
 		Example("A route, in the profile of NetworkManager", v4, Result{Destination: v4.Destination, Changed: true},
 			nmWrites(
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(v4Route)),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile(v4Route)),
+				behavior.Reads(ListInput{Name: exOsapi0}, Entry{Destination: exDest, Gateway: exGateway2}),
 			)...,
 		).
 		Example("A route osapi already has", v4, Result{Destination: v4.Destination},
 			append(
 				slices.Clone(osapi0Host),
 				behavior.After(v4),
-				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
+				behavior.Reads(ListInput{Name: exOsapi0}, Entry{Destination: exDest, Gateway: exGateway2}),
 			)...,
 		).
 		Fails("A default route",
-			CreateInput{Name: "osapi0", Destination: "0.0.0.0/0", Via: "198.51.100.1"},
+			CreateInput{Name: exOsapi0, Destination: "0.0.0.0/0", Via: exGateway2},
 			"(rule not_default_route)").
 		Fails("A gateway of the other family",
-			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "2001:db8::1"},
+			CreateInput{Name: exOsapi0, Destination: exDest, Via: exGateway6},
 			"not an address of the family", osapi0Host...).
 		Fails("A gateway that the interface cannot reach",
-			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "192.0.2.1"},
+			CreateInput{Name: exOsapi0, Destination: exDest, Via: exGateway},
 			"osapi0 cannot reach the gateway 192.0.2.1", osapi0Host...).
 		Fails("Another route to a destination osapi has",
-			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "198.51.100.2"},
+			CreateInput{Name: exOsapi0, Destination: exDest, Via: exGateway3},
 			"update changes it", append(slices.Clone(osapi0Host), behavior.After(v4))...).
 		Fails("An interface in a match that takes other interfaces",
 			CreateInput{
@@ -341,9 +351,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"A destination osapi has no route to is not found: create adds it.").
 		Example("A new gateway and metric",
 			UpdateInput{
-				Name:        "osapi0",
-				Destination: "203.0.113.0/24",
-				Via:         "198.51.100.2",
+				Name:        exOsapi0,
+				Destination: exDest,
+				Via:         exGateway3,
 				Metric:      10,
 			},
 			Result{Destination: v4.Destination, Changed: true},
@@ -352,38 +362,38 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.Wrote(osapi0File, routesHead+
 					"        - to: 203.0.113.0/24\n          via: 198.51.100.2\n          metric: 10\n"),
 				behavior.Reads(
-					ListInput{Name: "osapi0"},
-					Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.2", Metric: 10},
+					ListInput{Name: exOsapi0},
+					Entry{Destination: exDest, Gateway: exGateway3, Metric: 10},
 				),
 			)...,
 		).
 		Example("A new gateway, in the profile of NetworkManager",
 			UpdateInput{
-				Name:        "osapi0",
-				Destination: "203.0.113.0/24",
-				Via:         "198.51.100.2",
+				Name:        exOsapi0,
+				Destination: exDest,
+				Via:         exGateway3,
 				Metric:      10,
 			},
 			Result{Destination: v4.Destination, Changed: true},
 			nmWrites(
 				behavior.After(v4),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Route{
-					Destination: "203.0.113.0/24", Via: "198.51.100.2", Metric: 10,
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile(netconfig.Route{
+					Destination: exDest, Via: exGateway3, Metric: 10,
 				})),
 				behavior.Reads(
-					ListInput{Name: "osapi0"},
-					Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.2", Metric: 10},
+					ListInput{Name: exOsapi0},
+					Entry{Destination: exDest, Gateway: exGateway3, Metric: 10},
 				),
 			)...,
 		).
 		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
 		Fails("A gateway that the interface cannot reach",
-			UpdateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "192.0.2.1"},
+			UpdateInput{Name: exOsapi0, Destination: exDest, Via: exGateway},
 			"osapi0 cannot reach the gateway 192.0.2.1",
 			append(slices.Clone(osapi0Host), behavior.After(v4))...).
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "(rule rescue_after)").
 		Fails("A default route",
-			UpdateInput{Name: "osapi0", Destination: "::/0", Via: "2001:db8::1"},
+			UpdateInput{Name: exOsapi0, Destination: "::/0", Via: exGateway6},
 			"(rule not_default_route)"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).AdminOnly().
@@ -391,16 +401,16 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Drops the route from the interface's netplan file, or from its profile of "+
 			"NetworkManager, and applies what is left; the last route removes the netplan "+
 			"file. A route osapi does not have does not change.").
-		Example("One of two routes", DeleteInput{Name: "osapi0", Destination: v4.Destination},
+		Example("One of two routes", DeleteInput{Name: exOsapi0, Destination: v4.Destination},
 			Result{Destination: v4.Destination, Changed: true},
 			writes(
 				behavior.After(v4),
 				behavior.After(v6),
 				behavior.Wrote(osapi0File, routesHead+v6YAML),
-				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
+				behavior.ReadsNone(ListInput{Name: exOsapi0}, Entry{Destination: exDest}, "destination"),
 			)...,
 		).
-		Example("The last route", DeleteInput{Name: "osapi0", Destination: v4.Destination},
+		Example("The last route", DeleteInput{Name: exOsapi0, Destination: v4.Destination},
 			Result{Destination: v4.Destination, Changed: true},
 			append(
 				slices.Clone(osapi0Host),
@@ -408,36 +418,36 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(v4),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
-				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
+				behavior.ReadsNone(ListInput{Name: exOsapi0}, Entry{Destination: exDest}, "destination"),
 			)...,
 		).
 		Example("One of two routes, in the profile of NetworkManager",
-			DeleteInput{Name: "osapi0", Destination: v4.Destination},
+			DeleteInput{Name: exOsapi0, Destination: v4.Destination},
 			Result{Destination: v4.Destination, Changed: true},
 			nmWrites(
 				behavior.After(v4),
 				behavior.After(v6),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(v6Route)),
-				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile(v6Route)),
+				behavior.ReadsNone(ListInput{Name: exOsapi0}, Entry{Destination: exDest}, "destination"),
 			)...,
 		).
-		Example("A route osapi does not have", DeleteInput{Name: "osapi0", Destination: v4.Destination},
+		Example("A route osapi does not have", DeleteInput{Name: exOsapi0, Destination: v4.Destination},
 			Result{Destination: v4.Destination},
-			behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
+			behavior.ReadsNone(ListInput{Name: exOsapi0}, Entry{Destination: exDest}, "destination"),
 		).
-		Fails("A destination that is not CIDR", DeleteInput{Name: "osapi0", Destination: "192.0.2.0"},
+		Fails("A destination that is not CIDR", DeleteInput{Name: exOsapi0, Destination: "192.0.2.0"},
 			"destination").
-		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot", Destination: v4.Destination},
+		Fails("A name that is not an interface name", DeleteInput{Name: exBadIface, Destination: v4.Destination},
 			"name").
 		Fails("A rescue delay that is not a duration",
 			DeleteInput{
-				Name:        "osapi0",
+				Name:        exOsapi0,
 				Destination: v4.Destination,
 				RescueAfter: "soon",
 			}, "rescue_after").
 		Fails("A rescue delay under 15s",
 			DeleteInput{
-				Name:        "osapi0",
+				Name:        exOsapi0,
 				Destination: v4.Destination,
 				RescueAfter: "5s",
 			}, "(rule rescue_after)"),

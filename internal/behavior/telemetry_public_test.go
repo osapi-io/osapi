@@ -23,6 +23,7 @@ package behavior_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"reflect"
 	"strings"
@@ -32,6 +33,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -237,7 +240,6 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.SetupTest()
-			//nolint:errcheck // the row checks the spans and the metrics, of a call that succeeds or fails
 			_, _ = b.Method(tc.method).
 				Invoke(context.Background(), testProvider{}, json.RawMessage(tc.input))
 			tc.validateFunc(s.spans.Ended(), s.metrics())
@@ -392,6 +394,9 @@ func (s *TelemetryPublicTestSuite) TestSetMeterProvider() {
 		name string
 		// set is how the provider of the row reaches the behaviors.
 		set func(*sdkmetric.MeterProvider)
+		// wantErr is what the error handler of OpenTelemetry gets, when the
+		// instruments fail.
+		wantErr string
 	}{
 		{
 			name: "when a provider is set, a call records its metric there",
@@ -408,19 +413,61 @@ func (s *TelemetryPublicTestSuite) TestSetMeterProvider() {
 				behavior.ResetInstruments()
 			},
 		},
+		{
+			name: "when the instruments fail, the error handler of OpenTelemetry gets the error",
+			set: func(*sdkmetric.MeterProvider) {
+				behavior.SetMeterProvider(failingMeterProvider{})
+			},
+			wantErr: "the instruments of the behaviors: no instrument",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			var handled []string
+			old := otel.GetErrorHandler()
+			s.T().Cleanup(func() { otel.SetErrorHandler(old) })
+			otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+				handled = append(handled, err.Error())
+			}))
 			s.reader = sdkmetric.NewManualReader()
 			tc.set(sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)))
 
 			_, err := top().Method("get").Invoke(context.Background(), testProvider{}, nil)
 
 			s.Require().NoError(err)
+			if tc.wantErr != "" {
+				s.Contains(strings.Join(handled, "\n"), tc.wantErr)
+
+				return
+			}
 			s.Equal(int64(1), s.metrics()[instruments.BehaviorCalls.Name])
 		})
 	}
+}
+
+// failingMeterProvider gives a meter whose instruments fail.
+type failingMeterProvider struct{ noop.MeterProvider }
+
+func (failingMeterProvider) Meter(string, ...metric.MeterOption) metric.Meter {
+	return failingMeter{}
+}
+
+// failingMeter makes no instrument.
+type failingMeter struct{ noop.Meter }
+
+func (failingMeter) Int64Counter(
+	string,
+	...metric.Int64CounterOption,
+) (metric.Int64Counter, error) {
+	return noop.Int64Counter{}, errors.New("no instrument")
+}
+
+func (failingMeter) Float64Histogram(
+	string,
+	...metric.Float64HistogramOption,
+) (metric.Float64Histogram, error) {
+	return noop.Float64Histogram{}, errors.New("no instrument")
 }
 
 func (s *TelemetryPublicTestSuite) TestInputAttributes() {

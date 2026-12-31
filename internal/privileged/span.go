@@ -33,16 +33,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// startSpan opens a span for one request to the broker, named for what it
-// runs: privileged.ping, privileged.call or privileged.step. Its attributes
+// spanOf is the name and the attributes of the span of one request to the
+// broker, named for what it runs: privileged.ping, privileged.call or privileged.step. Its attributes
 // name the behaviors, the step, and the index and the program of the call,
 // with the SELinux domain of its unit when the policy confines it. The
 // arguments and the input stay out of the span, because they can hold a
 // secret.
-func (c *Client) startSpan(
-	ctx context.Context,
+func (c *Client) spanOf(
 	req Request,
-) (context.Context, trace.Span) {
+) (string, []attribute.KeyValue) {
 	name := "privileged.ping"
 	attrs := []attribute.KeyValue{
 		attribute.String("osapi.privileged.requester", req.Requester),
@@ -69,8 +68,7 @@ func (c *Client) startSpan(
 				behavior.StepConfinementOf(req.Owner, req.Step).Domain))
 	}
 
-	//nolint:spancheck // it returns the span, and its caller ends it
-	return otel.Tracer("osapi-privileged").Start(ctx, name, trace.WithAttributes(attrs...))
+	return name, attrs
 }
 
 // traceparent is the W3C Trace Context of the span in ctx, or "" when ctx
@@ -116,9 +114,9 @@ func brokerSpans(
 	serve.End(trace.WithTimestamp(responded))
 }
 
-// endSpan records the exit code of the response, and marks the span as
-// failed when the request failed, and ends it.
-func endSpan(
+// recordSpan records the exit code of the response, and marks the span as
+// failed when the request failed.
+func recordSpan(
 	span trace.Span,
 	resp Response,
 	err error,
@@ -127,5 +125,4 @@ func endSpan(
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 	}
-	span.End()
 }

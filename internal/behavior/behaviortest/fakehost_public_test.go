@@ -81,7 +81,6 @@ func (p probe) run(
 
 		return info.Path, nil
 	case "shadow":
-		//nolint:errcheck // the read is what the row checks, not its result
 		_, _ = p.h.FS.ReadFile("/etc/shadow")
 
 		return "", nil
@@ -137,6 +136,7 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 		// declared, when set, are the packages of the collectors of gohai
 		// that declare what they read that only root can read.
 		declared []string
+		listErr  error
 		wantErr  string
 	}{
 		{
@@ -206,6 +206,13 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 			wantErr:  "reads /etc/shadow as the agent, which only root can read",
 		},
 		{
+			name:     "when the collectors of gohai do not list, the read says so",
+			in:       probeIn{Op: "users"},
+			declared: []string{},
+			listErr:  errors.New("no gohai"),
+			wantErr:  "reads /etc/shadow, and the collectors of gohai do not list: no gohai",
+		},
+		{
 			name: "when a key is not there, the read says so",
 			in:   probeIn{Op: "missing"},
 			want: "missing=true",
@@ -215,7 +222,7 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.declared != nil {
-				behaviortest.SetPrivilegedCollectors(tc.declared)
+				behaviortest.SetPrivilegedCollectors(tc.declared, tc.listErr)
 			}
 			b := behavior.Define("probe", "Reaches the fake host", behavior.Node,
 				behavior.Platform("debian", func(h host.Host) (probe, error) {
@@ -318,7 +325,6 @@ func save(
 	if in.Text == "fail" {
 		return "", errors.New("the step failed")
 	}
-	//nolint:errcheck // the write below returns the error
 	_ = h.FS.MkdirAll("/etc", 0o755)
 
 	return in.Text, atomicfile.Write(ctx, h.FS, "/etc/esc", []byte(in.Text), 0o644)
@@ -331,7 +337,6 @@ func peek(
 	h host.Host,
 	in saveIn,
 ) (string, error) {
-	//nolint:errcheck // the read is what the row checks, not its result
 	_, _ = h.FS.ReadFile("/etc/shadow")
 
 	return in.Text, nil

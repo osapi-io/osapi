@@ -20,8 +20,6 @@
 
 // Package ntp is the ntp behavior: the NTP servers that chrony uses, and
 // its sync status.
-//
-//nolint:goconst // the example data of the definition
 package ntp
 
 import (
@@ -29,6 +27,11 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exServer = "time.cloudflare.com"
+	exPool   = "0.pool.ntp.org"
 )
 
 // serverPattern is an NTP server as chrony's server directive takes it: a
@@ -152,8 +155,8 @@ var Behavior = behavior.Register(behavior.Define(
 				Synchronized:  true,
 				Stratum:       3,
 				Offset:        "+0.000003422s",
-				CurrentSource: "time.cloudflare.com",
-				Servers:       []string{"time.cloudflare.com", "0.pool.ntp.org"},
+				CurrentSource: exServer,
+				Servers:       []string{exServer, exPool},
 			},
 			behavior.Prints("chronyc tracking", tracking),
 			behavior.Prints("chronyc -c sources", sources),
@@ -178,14 +181,14 @@ var Behavior = behavior.Register(behavior.Define(
 			"keeps its mode, its owner and its SELinux label, and the line stays after a "+
 			"delete. A file that has the same servers does not change, and reports "+
 			"changed: false.").
-		Example("Set two servers", CreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}},
+		Example("Set two servers", CreateInput{Servers: []string{exPool, "1.pool.ntp.org"}},
 			Result{Changed: true},
 			onDebian,
 			behavior.Wrote(debSourcesFile, "server 0.pool.ntp.org iburst\nserver 1.pool.ntp.org iburst\n"),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
 		).
-		Example("Set a server on SUSE", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+		Example("Set a server on SUSE", CreateInput{Servers: []string{exPool}},
 			Result{Changed: true},
 			append(onSUSE,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
@@ -195,7 +198,7 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Example("Set a server on the RHEL family, whose stock config gets the confdir line",
-			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			CreateInput{Servers: []string{exPool}},
 			Result{Changed: true},
 			append(onStockRHEL,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
@@ -206,7 +209,7 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Example("Set a server on the RHEL family, whose config reads "+confDir+" already",
-			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			CreateInput{Servers: []string{exPool}},
 			Result{Changed: true},
 			append(onRHEL,
 				behavior.Wrote(confFile, "server 0.pool.ntp.org iburst\n"),
@@ -216,21 +219,21 @@ var Behavior = behavior.Register(behavior.Define(
 				ntpReadBack,
 			)...,
 		).
-		Example("The servers that the host has", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+		Example("The servers that the host has", CreateInput{Servers: []string{exPool}},
 			Result{},
 			onDebian,
-			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+			behavior.After(CreateInput{Servers: []string{exPool}}),
 			ntpReadBack,
 		).
 		Fails("A config of SUSE in /usr that reads no directory",
-			CreateInput{Servers: []string{"0.pool.ntp.org"}},
+			CreateInput{Servers: []string{exPool}},
 			"/usr/etc/chrony.conf does not read /etc/chrony.d, and osapi does not change a config under /usr",
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.Exists("/usr/etc/chrony.conf", "pool 2.opensuse.pool.ntp.org iburst\n")).
-		Fails("A host with no chrony config", CreateInput{Servers: []string{"0.pool.ntp.org"}},
+		Fails("A host with no chrony config", CreateInput{Servers: []string{exPool}},
 			"the host has no chrony config", behavior.OnPlatform(behavior.PlatformLinux)).
 		Fails("A chrony config that the agent cannot read",
-			CreateInput{Servers: []string{"0.pool.ntp.org"}}, "read /etc/chrony.conf",
+			CreateInput{Servers: []string{exPool}}, "read /etc/chrony.conf",
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Exists("/etc/chrony.conf/x", "")).
 		Fails("No servers", CreateInput{}, "required").
@@ -244,41 +247,41 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("The same as create, for servers that osapi set already. It fails with "+
 			"not found when osapi set none. The servers that the file has already "+
 			"report changed: false.").
-		Example("Replace the servers", UpdateInput{Servers: []string{"time.cloudflare.com"}},
+		Example("Replace the servers", UpdateInput{Servers: []string{exServer}},
 			Result{Changed: true},
 			onDebian,
-			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+			behavior.After(CreateInput{Servers: []string{exPool}}),
 			behavior.Wrote(debSourcesFile, "server time.cloudflare.com iburst\n"),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
 		).
-		Example("Replace the servers on SUSE", UpdateInput{Servers: []string{"time.cloudflare.com"}},
+		Example("Replace the servers on SUSE", UpdateInput{Servers: []string{exServer}},
 			Result{Changed: true},
 			append(onSUSE,
-				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.After(CreateInput{Servers: []string{exPool}}),
 				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
 				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
 		).
-		Example("Replace the servers on the RHEL family", UpdateInput{Servers: []string{"time.cloudflare.com"}},
+		Example("Replace the servers on the RHEL family", UpdateInput{Servers: []string{exServer}},
 			Result{Changed: true},
 			append(onRHEL,
-				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.After(CreateInput{Servers: []string{exPool}}),
 				behavior.Wrote(confFile, "server time.cloudflare.com iburst\n"),
 				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
 				ntpReadBack,
 			)...,
 		).
-		Example("The servers that the file has", UpdateInput{Servers: []string{"0.pool.ntp.org"}},
+		Example("The servers that the file has", UpdateInput{Servers: []string{exPool}},
 			Result{},
 			onDebian,
-			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+			behavior.After(CreateInput{Servers: []string{exPool}}),
 			ntpReadBack,
 		).
-		Fails("When osapi set no servers", UpdateInput{Servers: []string{"0.pool.ntp.org"}},
+		Fails("When osapi set no servers", UpdateInput{Servers: []string{exPool}},
 			"osapi manages no servers").
 		Fails("No servers", UpdateInput{}, "required").
 		Fails("An empty list of servers", UpdateInput{Servers: []string{}}, "min").
@@ -293,14 +296,14 @@ var Behavior = behavior.Register(behavior.Define(
 			"other sources. When osapi set no servers, it reports changed: false.").
 		Example("Remove the servers", DeleteInput{}, Result{Changed: true},
 			onDebian,
-			behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+			behavior.After(CreateInput{Servers: []string{exPool}}),
 			behavior.Removed(debSourcesFile),
 			behavior.Ran("chronyc", "reload", "sources"),
 			ntpReadBack,
 		).
 		Example("Remove the servers on SUSE", DeleteInput{}, Result{Changed: true},
 			append(onSUSE,
-				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.After(CreateInput{Servers: []string{exPool}}),
 				behavior.Removed(confFile),
 				behavior.Ran(resetFailed[0], resetFailed[1:]...),
 				behavior.Ran(restart[0], restart[1:]...),
@@ -310,7 +313,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Remove the servers on the RHEL family, and keep the confdir line",
 			DeleteInput{}, Result{Changed: true},
 			append(onStockRHEL,
-				behavior.After(CreateInput{Servers: []string{"0.pool.ntp.org"}}),
+				behavior.After(CreateInput{Servers: []string{exPool}}),
 				behavior.Removed(confFile),
 				behavior.Wrote(chronyConf, stockRHEL+confdirLines),
 				behavior.Ran(resetFailed[0], resetFailed[1:]...),
@@ -327,7 +330,7 @@ var Behavior = behavior.Register(behavior.Define(
 func make17() []string {
 	out := make([]string, 17)
 	for i := range out {
-		out[i] = "0.pool.ntp.org"
+		out[i] = exPool
 	}
 
 	return out

@@ -236,7 +236,6 @@ func (d *linux) deploy(
 	}
 	meta := map[string]string{metaObject: s.object, metaSchedule: s.schedule, metaUser: s.user}
 	if s.limits != (types.Limits{}) {
-		//nolint:errcheck,errchkjson // a struct of strings and ints always marshals
 		b, _ := json.Marshal(s.limits)
 		meta[metaLimits] = string(b)
 	}

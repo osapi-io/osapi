@@ -258,7 +258,10 @@ func (l *linux) Install(
 	// NATS and the controller in one call and the agent in a second. The
 	// run writes the sums only at its end, so a run that failed before it
 	// still restarts each component the next time.
-	sums := l.sums()
+	sums, err := l.sums()
+	if err != nil {
+		return r.result, err
+	}
 	newBinary := map[Part]bool{}
 	for _, c := range in.Components {
 		newBinary[c] = sums[c] != sum
@@ -400,11 +403,24 @@ func checkTrust(
 
 // sums are the sums of the binary of each component from the last install,
 // in BinarySum. A host with no install has none.
-func (l *linux) sums() map[Part]string {
-	//nolint:errcheck // with no sums that read, each binary is new, and the install writes them again
-	data, _ := l.fs.ReadFile(BinarySum)
+func (l *linux) sums() (map[Part]string, error) {
+	data, err := l.fs.ReadFile(BinarySum)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
 
-	return Sums(data)
+	return Sums(data), err
+}
+
+// natsConfig is the config of NATS on the host. NATS with no config gets a
+// new one, which has the defaults: a host with none gives no data.
+func (l *linux) natsConfig() ([]byte, error) {
+	data, err := l.fs.ReadFile(NATSConfig)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	return data, err
 }
 
 // Sums are the sums of the binary of each component from the last install,
@@ -645,10 +661,13 @@ func (r *run) controller(
 		creds = true
 		cert, err = r.remoteCredentials(ctx, in.NATSAuth.Reveal())
 	}
+	var nats map[string]any
+	if err == nil {
+		nats, err = decode(r.configs[NATSConfig])
+	}
 	if err != nil {
 		return err
 	}
-	nats := decode(r.configs[NATSConfig])
 	fresh := controllerConfig(creds, in.URL, nats, in.tracing())
 	if in.NATSURL != "" {
 		fresh = remoteNATS(fresh, in.NATSURL, cert)
@@ -790,7 +809,11 @@ func remoteNATS(
 	if cert {
 		tls["ca_file"] = natsCAFile
 	}
-	out := decode(f.body)
+	out, err := decode(f.body)
+	if err != nil {
+		// A config that is not a YAML map stays as it is.
+		return f
+	}
 	setKey(out, []string{cmdController, cmdNATS, "urls"}, []any{url})
 	setKey(out, []string{cmdController, cmdNATS, "tls"}, tls)
 	setKey(out, strings.Split(joinURLs, "."), []any{url})
@@ -931,7 +954,11 @@ func (l *linux) managed(
 	if problems := clusterspec.KeyProblems(clusterspec.HostRole(c), keys); len(problems) > 0 {
 		return f, fmt.Errorf("%w: %s", ErrConfig, strings.Join(problems, "; "))
 	}
-	out, have := decode(f.body), map[string]any{}
+	out, err := decode(f.body)
+	if err != nil {
+		return f, fmt.Errorf("%w: %s: %w", ErrConfig, f.path, err)
+	}
+	have := map[string]any{}
 	data, err := l.fs.ReadFile(f.path)
 	switch {
 	case err == nil:
@@ -1014,14 +1041,14 @@ func (l *linux) agentConfigOf(
 	t tracing,
 ) fileItem {
 	f := agentConfig(join, labels, t)
-	data, err := l.fs.ReadFile(AgentConfig)
+	fresh, err := decode(f.body)
+	data, readErr := l.fs.ReadFile(AgentConfig)
 	have := map[string]any{}
-	if err != nil || yaml.Unmarshal(data, &have) != nil {
+	if err != nil || readErr != nil || yaml.Unmarshal(data, &have) != nil {
 		// The write reads it again: it keeps the new config for a host with
 		// none, and the config that the host has, and gives each other error.
 		return f
 	}
-	fresh := decode(f.body)
 	f.body, f.config = data, false
 	for _, path := range owned {
 		if v := valueAt(fresh, path); !reflect.DeepEqual(valueAt(have, path), v) {
@@ -1045,13 +1072,15 @@ func withKeys[V any](
 	if len(keys) == 0 {
 		return f
 	}
-	cfg := decode(f.body)
-	if data, err := l.fs.ReadFile(f.path); err == nil && f.config {
+	cfg, err := decode(f.body)
+	if data, readErr := l.fs.ReadFile(f.path); readErr == nil && f.config {
 		have := map[string]any{}
-		if yaml.Unmarshal(data, &have) != nil {
-			return f
+		if err = yaml.Unmarshal(data, &have); err == nil {
+			cfg, f.body, f.config = have, data, false
 		}
-		cfg, f.body, f.config = have, data, false
+	}
+	if err != nil {
+		return f
 	}
 	for _, name := range slices.Sorted(maps.Keys(keys)) {
 		path := strings.Split(name, ".")

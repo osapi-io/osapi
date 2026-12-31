@@ -591,7 +591,6 @@ func setKey(
 func encode(
 	cfg map[string]any,
 ) []byte {
-	//nolint:errcheck // a map of the install, or one that YAML parsed, marshals with no error
 	body, _ := yaml.Marshal(cfg)
 
 	return append([]byte("# "+header[0]+"\n"), body...)
@@ -611,15 +610,15 @@ func brokerRuntime(
 	return c.Agent.Broker.Runtime, nil
 }
 
-// decode is the map of body, a config that encode wrote.
+// decode is the map of body, a config that encode wrote, and the error of
+// a body that is not a YAML map.
 func decode(
 	body []byte,
-) map[string]any {
+) (map[string]any, error) {
 	out := map[string]any{}
-	//nolint:errcheck // what encode wrote parses with no error
-	_ = yaml.Unmarshal(body, &out)
+	err := yaml.Unmarshal(body, &out)
 
-	return out
+	return out, err
 }
 
 // natsUnits is the unit of NATS, with the lines of limits. A start of it

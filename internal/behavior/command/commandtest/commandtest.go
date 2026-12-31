@@ -93,7 +93,7 @@ func SentWith(
 		JSON:  new(atomic.Bool).Load,
 		Error: func(error) {},
 	}))
-	reset(root)
+	require.NoError(t, reset(root))
 	root.SetIn(strings.NewReader(stdin))
 	root.SetArgs(args)
 	require.NoError(t, root.Execute())
@@ -107,14 +107,14 @@ func SentWith(
 // the values of the example before.
 func reset(
 	cmd *cobra.Command,
-) {
+) error {
+	var errs []error
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		if !f.Changed {
 			return
 		}
 		if list, ok := f.Value.(pflag.SliceValue); ok {
-			//nolint:errcheck // a slice flag takes an empty list with no error
-			_ = list.Replace(nil)
+			errs = append(errs, list.Replace(nil))
 		} else if f.Value.Type() == "stringToString" {
 			// A map flag adds each Set to what it holds, and has no Replace:
 			// give the flag a new, empty value.
@@ -122,12 +122,13 @@ func reset(
 			fresh.StringToString(f.Name, nil, "")
 			f.Value = fresh.Lookup(f.Name).Value
 		} else {
-			//nolint:errcheck // a flag takes its own default with no error
-			_ = f.Value.Set(f.DefValue)
+			errs = append(errs, f.Value.Set(f.DefValue))
 		}
 		f.Changed = false
 	})
 	for _, c := range cmd.Commands() {
-		reset(c)
+		errs = append(errs, reset(c))
 	}
+
+	return errors.Join(errs...)
 }

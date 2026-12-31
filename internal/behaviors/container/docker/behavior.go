@@ -21,8 +21,6 @@
 // Package docker is the docker behavior: the Docker containers of the host.
 // It reads them through gohai's docker collector, and changes them with the
 // docker CLI, on each platform where docker answers.
-//
-//nolint:goconst // the example data of the definition
 package docker
 
 import (
@@ -31,6 +29,11 @@ import (
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exSleep   = "sleep"
+	exNothere = "nothere"
 )
 
 // The examples' container. The integration test runs the write examples on
@@ -107,34 +110,34 @@ func limited(
 var (
 	answers = behavior.Prints(versionCmd, "29.1.3\n")
 	details = behavior.Prints(inspectCmd, inspected)
-	running = behavior.Prints(psCmd, ps("running", "Up 2 minutes"))
+	running = behavior.Prints(psCmd, ps(stateRunning, "Up 2 minutes"))
 	made    = behavior.Prints(createCmd, id+"\n")
 	created = behavior.PrintsAfter(createCmd, psCmd, ps("created", "Created"))
-	started = behavior.PrintsAfter("docker start osapitest", psCmd, ps("running", "Up 1 second"))
+	started = behavior.PrintsAfter("docker start osapitest", psCmd, ps(stateRunning, "Up 1 second"))
 	stopped = behavior.PrintsAfter(
 		"docker stop -t 1 osapitest",
 		psCmd,
 		ps("exited", "Exited (143) 1 second ago"),
 	)
 	removed  = behavior.PrintsAfter("docker rm -f osapitest", psCmd, "")
-	toCreate = CreateInput{Name: name, Image: image, Command: []string{"sleep", "300"}}
+	toCreate = CreateInput{Name: name, Image: image, Command: []string{exSleep, "300"}}
 	toLimit  = CreateInput{
 		Name:    name,
 		Image:   image,
-		Command: []string{"sleep", "300"},
+		Command: []string{exSleep, "300"},
 		Limits:  workloadLimits,
 	}
 	toRun = CreateInput{
 		Name:      name,
 		Image:     image,
-		Command:   []string{"sleep", "300"},
+		Command:   []string{exSleep, "300"},
 		AutoStart: true,
 	}
 )
 
 // web is the container that the read examples list.
 var web = Entry{
-	ID: id, Name: name, Image: image, State: "running", Summary: "Up 2 minutes",
+	ID: id, Name: name, Image: image, State: stateRunning, Summary: "Up 2 minutes",
 	Created: "2026-11-22T10:00:00Z", Ports: []string{"0.0.0.0:8080->80/tcp"},
 	Mounts:   []string{"/srv/data:/data:ro"},
 	Networks: []string{"bridge 198.51.100.2 via 198.51.100.1"},
@@ -184,7 +187,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A container", GetInput{Name: name}, web, answers, running, details,
 			behavior.NotLive("the container is the one that the docker write examples make, "+
 				"and their reads back read it")).
-		Fails("A container that the host does not have", GetInput{Name: "nothere"}, "not found").
+		Fails("A container that the host does not have", GetInput{Name: exNothere}, "not found").
 		Fails("A name that is an option", GetInput{Name: "-f"}, "container_id").
 		Fails("A name longer than 255 characters", GetInput{Name: strings.Repeat("a", 256)}, "max"),
 	behavior.Write("create", Create).
@@ -202,7 +205,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Create a container", toCreate, Result{Name: name, ID: id, Changed: true},
 			answers, made, created, details,
 			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "create"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Image: "alpine:3.20"}),
+			behavior.Reads(GetInput{Name: name}, Entry{Name: name, Image: "alpine:3.20"}),
 		).
 		Example("A container with resource limits, which docker inspect shows",
 			toLimit, Result{Name: name, ID: id, Changed: true, Limits: workloadLimits},
@@ -211,12 +214,12 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.PrintsAfter(limitedCmd, psCmd, ps("created", "Created")),
 			behavior.Prints(inspectCmd, inspectedLimited),
 			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "create"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: workloadLimits}),
+			behavior.Reads(GetInput{Name: name}, Entry{Name: name, Limits: workloadLimits}),
 		).
 		Example("A container that the host has", toCreate, Result{Name: name, ID: id},
 			answers, made, created, details,
 			behavior.After(toCreate),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Image: "alpine:3.20"}),
+			behavior.Reads(GetInput{Name: name}, Entry{Name: name, Image: "alpine:3.20"}),
 		).
 		Fails("A name that is an option", CreateInput{Name: "-f", Image: image}, "container_id").
 		Fails("No image", CreateInput{Name: name}, "required").
@@ -266,11 +269,11 @@ var Behavior = behavior.Register(behavior.Define(
 			answers, made, created, removed, details,
 			behavior.After(toCreate),
 			behavior.Ran("docker", "rm", "-f", name),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
+			behavior.ReadsNone(GetInput{Name: name}, Entry{Name: name}, "name"),
 		).
 		Example("A container that the host does not have", DeleteInput{Name: name},
 			Result{Name: name}, answers,
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
+			behavior.ReadsNone(GetInput{Name: name}, Entry{Name: name}, "name"),
 		).
 		Fails("A name that is an option", DeleteInput{Name: "-f"}, "container_id").
 		Fails("A name longer than 255 characters", DeleteInput{Name: strings.Repeat("a", 256)}, "max"),
@@ -282,14 +285,14 @@ var Behavior = behavior.Register(behavior.Define(
 			answers, made, created, started, details,
 			behavior.After(toCreate),
 			behavior.Ran("docker", "start", name),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", State: "running"}),
+			behavior.Reads(GetInput{Name: name}, Entry{Name: name, State: stateRunning}),
 		).
 		Example("A container that runs already", StartInput{Name: name}, Result{Name: name},
 			answers, made, created, started, details,
 			behavior.After(toRun),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", State: "running"}),
+			behavior.Reads(GetInput{Name: name}, Entry{Name: name, State: stateRunning}),
 		).
-		Fails("A container that the host does not have", StartInput{Name: "nothere"}, "not found").
+		Fails("A container that the host does not have", StartInput{Name: exNothere}, "not found").
 		Fails("A name that is an option", StartInput{Name: "-f"}, "container_id").
 		Fails("A name longer than 255 characters", StartInput{Name: strings.Repeat("a", 256)}, "max"),
 	behavior.Action("stop", Stop).AdminOnly().Key("name").
@@ -301,14 +304,14 @@ var Behavior = behavior.Register(behavior.Define(
 			answers, made, created, started, stopped, details,
 			behavior.After(toRun),
 			behavior.Ran("docker", "stop", "-t", "1", name),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", State: "running"}, "name", "state"),
+			behavior.ReadsNone(GetInput{Name: name}, Entry{Name: name, State: stateRunning}, "name", "state"),
 		).
 		Example("A container that does not run", StopInput{Name: name, Timeout: 1}, Result{Name: name},
 			answers, made, created, details,
 			behavior.After(toCreate),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", State: "running"}, "name", "state"),
+			behavior.ReadsNone(GetInput{Name: name}, Entry{Name: name, State: stateRunning}, "name", "state"),
 		).
-		Fails("A container that the host does not have", StopInput{Name: "nothere"}, "not found").
+		Fails("A container that the host does not have", StopInput{Name: exNothere}, "not found").
 		Fails("A name that is an option", StopInput{Name: "-f"}, "container_id").
 		Fails("A name longer than 255 characters", StopInput{Name: strings.Repeat("a", 256)}, "max").
 		Fails("A timeout longer than 300 seconds", StopInput{Name: name, Timeout: 301}, "max").

@@ -27,7 +27,6 @@ import (
 	"go/token"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -56,8 +55,10 @@ func directCalls(
 		return nil
 	}
 
-	//nolint:errcheck // the pattern is constant, which parses
-	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		return []string{fmt.Sprintf("read %s: %v", dir, err)}
+	}
 	fset := token.NewFileSet()
 	var problems []string
 	for _, name := range files {
@@ -71,8 +72,7 @@ func directCalls(
 		}
 		imports := map[string]string{}
 		for _, imp := range f.Imports {
-			//nolint:errcheck // the parser gives a quoted import path
-			p, _ := strconv.Unquote(imp.Path.Value)
+			p := strings.Trim(imp.Path.Value, "\"`")
 			local := path.Base(p)
 			if imp.Name != nil {
 				local = imp.Name.Name

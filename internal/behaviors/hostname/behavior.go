@@ -20,8 +20,6 @@
 
 // Package hostname is the hostname behavior: the name of the host, and
 // setting it.
-//
-//nolint:goconst // the example data of the definition
 package hostname
 
 import (
@@ -29,6 +27,11 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exWeb1 = "web-01"
+	exWeb2 = "web-02"
 )
 
 // Behavior is the hostname definition.
@@ -47,7 +50,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get the hostname of the host").
 		Explain("Reads the host's name as the hostname command prints it. It makes no "+
 			"DNS lookup.").
-		Example("A host named web-01", GetInput{}, Entry{Name: "web-01"},
+		Example("A host named web-01", GetInput{}, Entry{Name: exWeb1},
 			behavior.Prints("hostname", "web-01\n"),
 			behavior.Prints("hostname -s", "web-01\n"),
 		),
@@ -64,20 +67,20 @@ var Behavior = behavior.Register(behavior.Define(
 		// Each example names its host with After, as a live host can run it:
 		// the integration test runs these on CI's runner and puts its name
 		// back. Prints and PrintsAfter are the fake host's hostname.
-		Example("Rename a host", UpdateInput{Name: "web-02"},
-			Result{Name: "web-02", Changed: true},
+		Example("Rename a host", UpdateInput{Name: exWeb2},
+			Result{Name: exWeb2, Changed: true},
 			append(
-				named("web-01"),
+				named(exWeb1),
 				behavior.PrintsAfter("hostnamectl set-hostname web-02", "hostname", "web-02\n"),
 				behavior.PrintsAfter("hostnamectl set-hostname web-02", "hostname -s", "web-02\n"),
-				behavior.Ran("hostnamectl", "set-hostname", "web-02"),
-				behavior.Reads(GetInput{}, Entry{Name: "web-02"}),
+				behavior.Ran("hostnamectl", "set-hostname", exWeb2),
+				behavior.Reads(GetInput{}, Entry{Name: exWeb2}),
 			)...,
 		).
-		Example("A host that already has the name", UpdateInput{Name: "web-01"},
-			Result{Name: "web-01"},
-			append(named("web-01"),
-				behavior.Reads(GetInput{}, Entry{Name: "web-01"}),
+		Example("A host that already has the name", UpdateInput{Name: exWeb1},
+			Result{Name: exWeb1},
+			append(named(exWeb1),
+				behavior.Reads(GetInput{}, Entry{Name: exWeb1}),
 			)...,
 		).
 		Fails("A name that is not a hostname", UpdateInput{Name: "web 01;reboot"},

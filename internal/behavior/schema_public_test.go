@@ -48,11 +48,11 @@ type nested struct {
 }
 
 type everything struct {
-	Plain     string            `doc:"no json tag"`
-	Named     string            `doc:"test"        json:"named,omitempty"`
-	Commaonly string            `doc:"test"        json:",omitempty"`
-	Skipped   string            `                  json:"-"`
-	unexport  string            //nolint:unused
+	Plain     string `doc:"no json tag"`
+	Named     string `doc:"test"        json:"named,omitempty"`
+	Commaonly string `doc:"test"        json:",omitempty"`
+	Skipped   string `                  json:"-"`
+	unexport  string
 	Flag      bool              `doc:"test"        json:"flag"`
 	Count     int               `doc:"test"        json:"count"           validate:"min=1,max=10"`
 	Ratio     float64           `doc:"test"        json:"ratio"           validate:"min=0.5"`
@@ -158,7 +158,7 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 		},
 		{
 			name: "when every supported kind and tag is used",
-			t:    reflect.TypeFor[*everything](),
+			t:    reflect.TypeOf(&everything{unexport: "left out"}),
 			validateFunc: func(sch *behavior.Schema) {
 				assert.Equal(s.T(), "object", sch.Type)
 				assert.Equal(s.T(), []string{

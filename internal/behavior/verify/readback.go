@@ -51,7 +51,12 @@ func (r Runner) readBack(
 			continue
 		}
 		c := CommandLine(on, read, r.Target, rb.Input)
-		want := readBackWant(rb)
+		want, err := readBackWant(rb)
+		if err != nil {
+			f.fail("%s: the want of the read: %v", c, err)
+
+			continue
+		}
 		var problem string
 		for deadline := time.Now().Add(r.wait(15 * time.Second)); ; r.pause() {
 			problem = r.readBackProblem(ctx, c, rb, want)
@@ -110,14 +115,15 @@ func (r Runner) readBackProblem(
 // JSON decodes them: the fields that rb names, or each that is not zero.
 func readBackWant(
 	rb behavior.ReadBack,
-) map[string]any {
-	// The want of a read back is JSON data, which marshals and unmarshals
-	// again.
-	//nolint:errcheck // see above
-	raw, _ := json.Marshal(rb.Want)
+) (map[string]any, error) {
+	raw, err := json.Marshal(rb.Want)
 	var all map[string]any
-	//nolint:errcheck // see above
-	_ = json.Unmarshal(raw, &all)
+	if err == nil {
+		err = json.Unmarshal(raw, &all)
+	}
+	if err != nil {
+		return nil, err
+	}
 	names := rb.Fields
 	if len(names) == 0 {
 		v := reflect.ValueOf(rb.Want)
@@ -132,7 +138,7 @@ func readBackWant(
 		want[n] = all[n]
 	}
 
-	return want
+	return want, nil
 }
 
 // rowHas reports whether row has each field of want, compared as JSON: a

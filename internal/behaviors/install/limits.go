@@ -241,7 +241,6 @@ func (r *run) verify(
 		if err := atomicfile.Write(ctx, r.l.fs, path, f.body, 0o600); err != nil {
 			return fmt.Errorf("verify the units: %w", err)
 		}
-		//nolint:errcheck // a copy that stays is no error of the install
 		defer func() { _ = atomicfile.Remove(ctx, r.l.fs, path) }()
 		args = append(args, path)
 	}
@@ -272,7 +271,6 @@ func (r *run) readback(
 		if c == Agent {
 			read = append(read, r.show(ctx, initsys.WorkSlice, ls.broker)...)
 		}
-		//nolint:errcheck // a list of texts marshals with no error
 		data, _ := json.Marshal(read)
 		if err := atomicfile.Write(ctx, r.l.fs, limitFiles[c], data, 0o644); err != nil {
 			return opspan.End(span, fmt.Errorf("write %s: %w", limitFiles[c], err))

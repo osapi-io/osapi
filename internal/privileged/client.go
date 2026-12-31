@@ -31,6 +31,9 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
@@ -243,8 +246,10 @@ func (c *Client) Do(
 	ctx context.Context,
 	req Request,
 ) (resp Response, err error) {
-	ctx, span := c.startSpan(ctx, req)
-	defer func() { endSpan(span, resp, err) }()
+	name, attrs := c.spanOf(req)
+	ctx, span := otel.Tracer("osapi-privileged").Start(ctx, name, trace.WithAttributes(attrs...))
+	defer span.End()
+	defer func() { recordSpan(span, resp, err) }()
 	req.JobID, req.RequestedBy = behavior.JobOf(ctx)
 	req.Traceparent = traceparent(ctx)
 	resp, err = c.do(ctx, req)
@@ -267,7 +272,6 @@ func (c *Client) do(
 	}
 	defer func() { _ = conn.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
-		//nolint:errcheck // SetDeadline fails only on a closed conn, and this one just opened
 		_ = conn.SetDeadline(deadline)
 	}
 	// One line of JSON. The connection stays open until the response:

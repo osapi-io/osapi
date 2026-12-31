@@ -70,7 +70,6 @@ func managedStateJSON(
 		},
 	}
 
-	//nolint:errcheck // a State marshals with no error
 	b, _ := json.Marshal(state)
 
 	return b

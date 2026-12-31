@@ -22,6 +22,7 @@ package verify
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"slices"
@@ -268,18 +269,18 @@ func RecordsScript(
 func ParseRecords(
 	out string,
 	since time.Time,
-) []Record {
+) ([]Record, error) {
 	var records []Record
 	for _, line := range strings.Split(out, "\n") {
 		m := auditTime.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
-		// auditTime matches only digits.
-		//nolint:errcheck // see above
-		sec, _ := strconv.ParseInt(m[1], 10, 64)
-		//nolint:errcheck // see above
-		ms, _ := strconv.ParseInt(m[2], 10, 64)
+		sec, secErr := strconv.ParseInt(m[1], 10, 64)
+		ms, msErr := strconv.ParseInt(m[2], 10, 64)
+		if err := errors.Join(secErr, msErr); err != nil {
+			return nil, fmt.Errorf("the time of the record %q: %w", line, err)
+		}
 		at := time.Unix(sec, ms*int64(time.Millisecond))
 		if at.Before(since) {
 			continue
@@ -290,7 +291,7 @@ func ParseRecords(
 			Record{At: at, Text: strings.TrimSpace(auditTime.ReplaceAllString(line, ""))})
 	}
 
-	return records
+	return records, nil
 }
 
 // RootCommand is the command line that runs script as root, and from where:
@@ -339,9 +340,9 @@ func Records(
 	ctx, span := opspan.Start(ctx, "osapi-cli", "behavior.verify.records",
 		attribute.String("osapi.records.from", from))
 	out, err := output(ctx, argv)
-	records := ParseRecords(string(out), since)
+	records, parseErr := ParseRecords(string(out), since)
+	err = errors.Join(err, parseErr)
 	span.SetAttributes(attribute.Int("osapi.records.count", len(records)))
-	//nolint:errcheck // the answer says why the read failed
 	_ = opspan.End(span, err)
 	if err != nil {
 		return nil, fmt.Sprintf("%s failed: %v", from, err)

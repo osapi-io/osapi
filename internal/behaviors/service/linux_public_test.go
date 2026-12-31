@@ -178,6 +178,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		name         string
 		noFiles      bool
 		noObjects    bool
+		settle       string
 		validateFunc func(service.Provider, error)
 	}{
 		{
@@ -210,6 +211,13 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},
 		},
+		{
+			name:   "when the settle of the settings is not a duration, it is the error",
+			settle: "soon",
+			validateFunc: func(_ service.Provider, err error) {
+				s.ErrorContains(err, "the settle of the settings")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -217,6 +225,8 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 			required := map[string]any{}
 			if !tc.noFiles {
 				required[managedfile.Behavior.Name()] = s.files
+			}
+			if !tc.noFiles && tc.settle == "" {
 				s.files.EXPECT().Read(gomock.Any(), unitPath).
 					Return(managedfile.Record{}, managedfile.ErrNotManaged)
 			}
@@ -227,6 +237,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 				Provider(internalbehavior.PlatformLinux, behavior.Host{
 					FS:       s.fs,
 					Exec:     s.exec,
+					Settings: service.Settings{Settle: tc.settle},
 					Required: required,
 				})
 			sp, _ := p.(service.Provider)

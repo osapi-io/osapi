@@ -137,7 +137,6 @@ func readLabel(
 	if err != nil {
 		return nil, fmt.Errorf("open %q: %w", path, err)
 	}
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	label, err := readLabelOf(f)
 	if err != nil {
@@ -247,9 +246,7 @@ func write(
 	}
 
 	cleanup := func() {
-		//nolint:errcheck // best effort: the error of the write is returned
 		_ = tmp.Close()
-		//nolint:errcheck // best effort: the error of the write is returned
 		_ = vfs.Remove(tmpPath)
 	}
 
@@ -286,14 +283,12 @@ func write(
 	}
 
 	if err := tmp.Close(); err != nil {
-		//nolint:errcheck // best effort: the error of the close is returned
 		_ = vfs.Remove(tmpPath)
 
 		return fmt.Errorf("close temp file %q: %w", tmpPath, err)
 	}
 
 	if err := vfs.Rename(tmpPath, path); err != nil {
-		//nolint:errcheck // best effort: the error of the rename is returned
 		_ = vfs.Remove(tmpPath)
 
 		return fmt.Errorf("rename %q to %q: %w", tmpPath, path, err)
@@ -328,7 +323,6 @@ func syncDir(
 	}
 
 	if err := d.Sync(); err != nil {
-		//nolint:errcheck // best effort: the error of the sync is returned
 		_ = d.Close()
 
 		return fmt.Errorf("sync directory %q: %w", dir, err)

@@ -307,9 +307,7 @@ const target = "/etc/app/app.conf"
 // withFile is a file system that has target.
 func withFile() avfs.VFS {
 	vfs := memfs.New()
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
-	//nolint:errcheck // memfs writes a file with no error
 	_ = vfs.WriteFile(target, []byte("x"), 0o644)
 
 	return vfs
@@ -548,10 +546,8 @@ func failfsFailing(
 	failing avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
 
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,
@@ -593,10 +589,8 @@ func failfsWhen(
 	fails func(avfs.FnVFS, *failfs.FailParam) bool,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
 
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,
@@ -619,12 +613,9 @@ func failingWith(
 	path string,
 ) avfs.VFS {
 	base := memfs.New()
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = base.MkdirAll("/etc/app", 0o755)
-	//nolint:errcheck // memfs writes a file with no error
 	_ = base.WriteFile(path, []byte("x\n"), 0o644)
 	vfs := failfs.New(base)
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

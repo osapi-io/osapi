@@ -91,6 +91,7 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 		wantDir directory.Dir
 		changed bool
 		err     error
+		wantErr string
 		want    directory.Result
 	}{
 		{
@@ -112,14 +113,26 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			wantDir: directory.Dir{Path: p, Mode: 0o755},
 			err:     errors.New("permission denied"),
 		},
+		{
+			name:    "when the mode is not octal",
+			in:      directory.UpdateInput{Path: p, Mode: "9"},
+			wantErr: "the mode 9",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.mock.EXPECT().Set(gomock.Any(), tc.wantDir).Return(tc.changed, tc.err)
+			if tc.wantErr == "" {
+				s.mock.EXPECT().Set(gomock.Any(), tc.wantDir).Return(tc.changed, tc.err)
+			}
 
 			got, err := directory.Update(context.Background(), s.mock, tc.in)
 
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
 			if tc.err != nil {
 				s.ErrorIs(err, tc.err)
 

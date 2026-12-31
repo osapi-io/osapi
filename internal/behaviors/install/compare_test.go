@@ -185,6 +185,19 @@ func (s *CompareTestSuite) TestCompareStep() {
 				s.Error(err)
 			},
 		},
+		{
+			name:     "when the config of NATS does not read, it is the error",
+			platform: behavior.PlatformLinux,
+			in:       CompareStepInput{Components: []string{"nats"}},
+			setup: func(fs avfs.VFS) {
+				s.trustHost(fs, true)
+				// A directory in place of the config does not read.
+				s.Require().NoError(fs.MkdirAll(NATSConfig, 0o755))
+			},
+			validateFunc: func(_ Compared, err error) {
+				s.Error(err)
+			},
+		},
 	}
 
 	for _, tc := range tests {

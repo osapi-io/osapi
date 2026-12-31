@@ -172,7 +172,7 @@ func checkFd(
 		modeOf(uint32(st.Mode)),
 		uint64(st.Nlink),
 		dirOK,
-	) //nolint:unconvert // its type differs by platform
+	)
 }
 
 // modeOf is the fs.FileMode of the mode of stat(2).
@@ -211,7 +211,6 @@ func openHost(
 		return nil, err
 	}
 	// A regular file does not block; the file of Go is a plain one.
-	//nolint:errcheck // the fd stays usable: a regular file does not block
 	_ = unix.SetNonblock(fd, false)
 
 	return os.NewFile(uintptr(fd), p), nil
@@ -251,19 +250,16 @@ func fchmod(
 	return unix.Fchmod(fd, bits)
 }
 
-// isDirFd reports whether fd is a directory. A stat that fails leaves the
-// mode zero, which is not a directory: the walk stats fd before, so it
-// does not fail here.
+// isDirFd reports whether fd is a directory, and the error of its stat.
 func isDirFd(
 	fd int,
-) bool {
+) (bool, error) {
 	var st unix.Stat_t
-	//nolint:errcheck // a stat that fails is not a directory
-	_ = fstat(fd, &st)
+	err := fstat(fd, &st)
 
 	return uint32(
 		st.Mode,
-	)&unix.S_IFMT == unix.S_IFDIR //nolint:unconvert // its type differs by platform
+	)&unix.S_IFMT == unix.S_IFDIR, err
 }
 
 // fchown sets the owner of fd.
@@ -343,7 +339,7 @@ func renameHost(
 		modeOf(uint32(st.Mode)),
 		uint64(st.Nlink),
 		false,
-	); err != nil { //nolint:unconvert // its type differs by platform
+	); err != nil {
 		return err
 	}
 	newfd, newname, err := parentAt(newpath)
@@ -396,7 +392,6 @@ func readDirHost(
 	if err != nil {
 		return nil, err
 	}
-	//nolint:errcheck // the fd stays usable: a directory does not block
 	_ = unix.SetNonblock(fd, false)
 	f := os.NewFile(uintptr(fd), p)
 	defer func() { _ = f.Close() }()

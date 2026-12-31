@@ -101,7 +101,6 @@ func (s *ClientPublicTestSuite) SetupTest() {
 			if err != nil {
 				return
 			}
-			//nolint:errcheck // the test ends the server, which then returns
 			_ = srv.Serve(context.Background(), conn, uint32(os.Getuid()))
 			_ = conn.Close()
 		}

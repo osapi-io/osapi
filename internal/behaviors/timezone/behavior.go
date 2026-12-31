@@ -19,8 +19,6 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package timezone is the timezone behavior: the timezone of the host.
-//
-//nolint:goconst // the example data of the definition
 package timezone
 
 import (
@@ -28,6 +26,11 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exUTC  = "UTC"
+	exZone = "America/New_York"
 )
 
 // Behavior is the timezone of the host. gohai reads it, and timedatectl
@@ -43,7 +46,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get the timezone of the host").
 		Explain("Reads the IANA name of the timezone and its offset from UTC now: the "+
 			"zone that /etc/localtime links to, or /etc/timezone.").
-		Example("A host on UTC", GetInput{}, Entry{Timezone: "UTC", UTCOffset: "+00:00"},
+		Example("A host on UTC", GetInput{}, Entry{Timezone: exUTC, UTCOffset: "+00:00"},
 			behavior.Exists("/etc/timezone", "UTC\n"),
 		).
 		// Fedora, openSUSE and Debian 13 have no /etc/timezone: the link
@@ -59,23 +62,23 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Set the timezone of the host").
 		Explain("Sets the timezone with timedatectl set-timezone. A host that already "+
 			"has the timezone, as gohai reads it, does not change and reports changed: false.").
-		Example("Set a new timezone", UpdateInput{Timezone: "America/New_York"},
-			Result{Timezone: "America/New_York", Changed: true},
+		Example("Set a new timezone", UpdateInput{Timezone: exZone},
+			Result{Timezone: exZone, Changed: true},
 			behavior.Exists("/etc/timezone", "UTC\n"),
 			behavior.ExistsAfter("timedatectl set-timezone America/New_York", "/etc/timezone",
 				"America/New_York\n"),
-			behavior.Ran("timedatectl", "set-timezone", "America/New_York"),
-			behavior.Reads(GetInput{}, Entry{Timezone: "America/New_York"}),
+			behavior.Ran("timedatectl", "set-timezone", exZone),
+			behavior.Reads(GetInput{}, Entry{Timezone: exZone}),
 		).
 		// After sets the timezone first, as a live host can run it: the
 		// integration test runs these on CI's runner and puts its timezone
 		// back.
-		Example("A host that already has the timezone", UpdateInput{Timezone: "UTC"},
-			Result{Timezone: "UTC"},
+		Example("A host that already has the timezone", UpdateInput{Timezone: exUTC},
+			Result{Timezone: exUTC},
 			behavior.Exists("/etc/timezone", "America/New_York\n"),
 			behavior.ExistsAfter("timedatectl set-timezone UTC", "/etc/timezone", "UTC\n"),
-			behavior.After(UpdateInput{Timezone: "UTC"}),
-			behavior.Reads(GetInput{}, Entry{Timezone: "UTC"}),
+			behavior.After(UpdateInput{Timezone: exUTC}),
+			behavior.Reads(GetInput{}, Entry{Timezone: exUTC}),
 		).
 		Fails("A name that is not a timezone", UpdateInput{Timezone: "../../etc/passwd"},
 			"not a valid timezone name").

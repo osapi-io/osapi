@@ -20,8 +20,6 @@
 
 // Package service is the service behavior: the systemd services of the
 // host.
-//
-//nolint:goconst // the example data of the definition
 package service
 
 import (
@@ -32,6 +30,19 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exSSH     = "ssh"
+	exRunning = "running"
+	exApp     = "app"
+	exUnit    = "app.service"
+	exSpaced  = "a b"
+	exSocket  = "app.socket"
+	exTimer   = "app.timer"
+	exAgent   = "agent"
+	exNow     = "--now"
+	exStatic  = "static"
 )
 
 // booted is a host that systemd booted: gohai runs systemctl only when
@@ -88,26 +99,26 @@ const (
 
 // ssh is the service of the examples that osapi did not deploy.
 var ssh = Entry{
-	Name: "ssh", Kind: "service", State: "running", Enabled: true,
+	Name: exSSH, Kind: kindService, State: exRunning, Enabled: true,
 	Description: "OpenBSD Secure Shell server",
 }
 
 // appEntry is the service that the examples deploy, as a read gives it: by
 // the name it was deployed with, and managed.
 var appEntry = Entry{
-	Name:        "app",
-	Kind:        "service",
+	Name:        exApp,
+	Kind:        kindService,
 	State:       "dead",
 	Description: "Example app",
 	Managed:     true,
-	Behavior:    "service",
+	Behavior:    Name,
 }
 
 // stored and deployed are the unit file of the examples: uploaded, then
 // deployed with create, so osapi keeps a record of it.
 var (
-	stored   = behavior.Stored("app.service", unitText, types.ContentRaw)
-	deployed = behavior.After(CreateInput{Name: "app", Object: "app.service"})
+	stored   = behavior.Stored(exUnit, unitText, types.ContentRaw)
+	deployed = behavior.After(CreateInput{Name: exApp, Object: exUnit})
 )
 
 // agentUnit is a unit file with the prefix that osapi did not deploy: the
@@ -118,12 +129,12 @@ var agentUnit = behavior.Exists("/etc/systemd/system/osapi-agent.service", unitT
 // after each action: start and restart leave it running, stop leaves it not
 // running, enable and disable set whether it starts at boot.
 var actionReadBack = map[string]behavior.ExampleOption{
-	"start":   behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", State: "running"}),
-	"restart": behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", State: "running"}),
-	"stop": behavior.ReadsNone(GetInput{Name: "app"}, Entry{Name: "app", State: "running"},
+	"start":   behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, State: exRunning}),
+	"restart": behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, State: exRunning}),
+	"stop": behavior.ReadsNone(GetInput{Name: exApp}, Entry{Name: exApp, State: exRunning},
 		"name", "state"),
-	"enable":  behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Enabled: true}),
-	"disable": behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app"}, "name", "enabled"),
+	"enable":  behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Enabled: true}),
+	"disable": behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp}, "name", "enabled"),
 }
 
 // unitPaths are the unit files that osapi writes.
@@ -170,7 +181,7 @@ var instanceArg = behavior.Arg(
 // file upload. A unit file with the prefix that osapi did not write, such as
 // the agent's own osapi-agent.service, is not osapi's to change.
 var Behavior = behavior.Register(behavior.Define(
-	"service", "The systemd services of the host",
+	Name, "The systemd services of the host",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(types.AreaServices),
@@ -191,7 +202,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// equivalent.
 	behavior.Root("systemctl", "daemon-reload").Named("daemon-reload").RootEquivalent().
 		WritesNothing(),
-	behavior.Root("systemctl", "disable", "--now", unitArg).Named("disable").RootEquivalent().
+	behavior.Root("systemctl", "disable", exNow, unitArg).Named("disable").RootEquivalent().
 		WritesNothing(),
 	behavior.Root("systemctl",
 		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
@@ -218,7 +229,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A host with two services", ListInput{},
 			[]Entry{
 				ssh,
-				{Name: "osapi-app", Kind: "service", State: "dead", Description: "Example app"},
+				{Name: "osapi-app", Kind: kindService, State: "dead", Description: "Example app"},
 			},
 			booted,
 			behavior.Prints(units, sshUnit+appDead),
@@ -231,7 +242,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"with, such as app, as its writes take it, or by its unit's name, osapi-app. "+
 			"A service that systemd has not loaded is in the list too, with the state dead "+
 			"and its description. A service that the host does not have is not found.").
-		Example("A running service", GetInput{Name: "ssh"}, ssh,
+		Example("A running service", GetInput{Name: exSSH}, ssh,
 			behavior.Live("name", behavior.FactSSHService),
 			booted,
 			behavior.Prints(units, sshUnit),
@@ -244,7 +255,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(files, sshFile),
 		).
 		Example("A service that osapi deployed, by the name it was deployed with",
-			GetInput{Name: "app"}, appEntry,
+			GetInput{Name: exApp}, appEntry,
 			stored, deployed,
 			booted,
 			behavior.Prints(units, appDead),
@@ -257,7 +268,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 		).
-		Example("A service that systemd has not loaded", GetInput{Name: "app"}, appEntry,
+		Example("A service that systemd has not loaded", GetInput{Name: exApp}, appEntry,
 			stored, deployed,
 			booted,
 			behavior.Prints(units, ""),
@@ -267,7 +278,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A socket unit, by its name with .socket", GetInput{Name: "ssh.socket"},
 			Entry{
-				Name: "ssh", Kind: "socket", State: "listening",
+				Name: exSSH, Kind: "socket", State: "listening",
 				Description: "OpenBSD Secure Shell server socket",
 			},
 			booted,
@@ -276,7 +287,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.NotLive("the lab VMs and the runner of CI have no ssh.socket unit"),
 		).
 		Fails("A service that the host does not have", GetInput{Name: "nosuch"}, "not found").
-		Fails("A name with a space", GetInput{Name: "a b"}, "name"),
+		Fails("A name with a space", GetInput{Name: exSpaced}, "name"),
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Deploy a service").
 		Explain("Gets the object from the object store, or takes the content of the "+
@@ -292,96 +303,96 @@ var Behavior = behavior.Register(behavior.Define(
 			"osapi-agent.service, is refused. A unit file "+
 			"that already has the content does not change. The service does not start: "+
 			"start and enable are their own actions.").
-		Example("Deploy a unit file", CreateInput{Name: "app", Object: "app.service"},
-			Result{Name: "app", Changed: true},
-			behavior.Stored("app.service", unitText, types.ContentRaw),
+		Example("Deploy a unit file", CreateInput{Name: exApp, Object: exUnit},
+			Result{Name: exApp, Changed: true},
+			behavior.Stored(exUnit, unitText, types.ContentRaw),
 			behavior.Wrote(appPath, unitText),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+			behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}),
 		).
-		Example("A unit file that has the content", CreateInput{Name: "app", Object: "app.service"},
-			Result{Name: "app"},
-			behavior.Stored("app.service", unitText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
-			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+		Example("A unit file that has the content", CreateInput{Name: exApp, Object: exUnit},
+			Result{Name: exApp},
+			behavior.Stored(exUnit, unitText, types.ContentRaw),
+			behavior.After(CreateInput{Name: exApp, Object: exUnit}),
+			behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}),
 		).
 		Example("Deploy a unit file from content, with no object",
-			CreateInput{Name: "app", Content: unitText},
-			Result{Name: "app", Changed: true},
+			CreateInput{Name: exApp, Content: unitText},
+			Result{Name: exApp, Changed: true},
 			behavior.Wrote(appPath, unitText),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+			behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}),
 		).
 		Example("Deploy a socket unit from content",
-			CreateInput{Name: "app.socket", Content: socketText},
-			Result{Name: "app.socket", Changed: true},
+			CreateInput{Name: exSocket, Content: socketText},
+			Result{Name: exSocket, Changed: true},
 			behavior.Wrote(socketPath, socketText),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app.socket"},
-				Entry{Name: "app", Kind: "socket", Managed: true}),
+			behavior.Reads(GetInput{Name: exSocket},
+				Entry{Name: exApp, Kind: "socket", Managed: true}),
 		).
 		Example("Deploy a timer unit from content",
-			CreateInput{Name: "app.timer", Content: timerText},
-			Result{Name: "app.timer", Changed: true},
+			CreateInput{Name: exTimer, Content: timerText},
+			Result{Name: exTimer, Changed: true},
 			behavior.Wrote(timerPath, timerText),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app.timer"},
-				Entry{Name: "app", Kind: "timer", Managed: true}),
+			behavior.Reads(GetInput{Name: exTimer},
+				Entry{Name: exApp, Kind: "timer", Managed: true}),
 		).
 		Example("A unit file with resource limits, which the reads show",
-			CreateInput{Name: "app", Content: limitedText},
-			Result{Name: "app", Changed: true},
+			CreateInput{Name: exApp, Content: limitedText},
+			Result{Name: exApp, Changed: true},
 			behavior.Wrote(appPath, limitedText),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app"}, Entry{
-				Name: "app", Managed: true, Limits: types.Limits{Memory: "512M", Tasks: 64},
+			behavior.Reads(GetInput{Name: exApp}, Entry{
+				Name: exApp, Managed: true, Limits: types.Limits{Memory: "512M", Tasks: 64},
 			}),
 		).
 		Fails("A unit file in osapi.slice, where only the units of osapi run",
-			CreateInput{Name: "app", Content: slicedText}, "no_osapi_slice").
+			CreateInput{Name: exApp, Content: slicedText}, "no_osapi_slice").
 		Fails("A unit file in a slice whose name starts with osapi-",
 			CreateInput{
-				Name:    "app",
+				Name:    exApp,
 				Content: strings.Replace(slicedText, "osapi.slice", "osapi-work.slice", 1),
 			}, "no_osapi_slice").
 		Fails("A unit file with the specifier %p in Slice=, which is osapi-app.slice",
 			CreateInput{
-				Name:    "app",
+				Name:    exApp,
 				Content: strings.Replace(slicedText, "osapi.slice", "%p.slice", 1),
 			}, "no_osapi_slice").
 		Fails("A unit file with the specifier %N in Slice=, which is osapi-app.slice",
 			CreateInput{
-				Name:    "app",
+				Name:    exApp,
 				Content: strings.Replace(slicedText, "osapi.slice", "%N.slice", 1),
 			}, "no_osapi_slice").
 		Fails("A unit file that continues Slice= on the next line, with osapi.slice",
 			CreateInput{
-				Name:    "app",
+				Name:    exApp,
 				Content: strings.Replace(slicedText, "Slice=", "Slice=\\\n", 1),
 			}, "no_osapi_slice").
 		Fails("A unit file that continues the key Slice on the next line, with osapi.slice",
 			CreateInput{
-				Name:    "app",
+				Name:    exApp,
 				Content: strings.Replace(slicedText, "Slice=", "Slice\\\n=", 1),
 			}, "no_osapi_slice").
 		Fails("An object in osapi.slice, which the host refuses",
-			CreateInput{Name: "app", Object: "sliced.service"}, "no_osapi_slice",
+			CreateInput{Name: exApp, Object: "sliced.service"}, "no_osapi_slice",
 			behavior.Stored("sliced.service", slicedText, types.ContentRaw)).
-		Fails("An object the store does not have", CreateInput{Name: "app", Object: "nosuch"}, "not found").
+		Fails("An object the store does not have", CreateInput{Name: exApp, Object: "nosuch"}, "not found").
 		Fails("An object and content",
-			CreateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
+			CreateInput{Name: exApp, Object: exUnit, Content: unitText}, "excluded_with").
 		Fails("Content over 1 MiB",
-			CreateInput{Name: "app", Content: strings.Repeat("a", 1048577)}, "max").
+			CreateInput{Name: exApp, Content: strings.Repeat("a", 1048577)}, "max").
 		Fails("A unit file that osapi did not deploy",
-			CreateInput{Name: "agent", Object: "app.service"},
+			CreateInput{Name: exAgent, Object: exUnit},
 			"osapi did not deploy it", stored, agentUnit).
 		Fails("A name over 240 characters",
-			CreateInput{Name: long, Object: "app.service"}, "max").
-		Fails("No object", CreateInput{Name: "app"}, "object").
+			CreateInput{Name: long, Object: exUnit}, "max").
+		Fails("No object", CreateInput{Name: exApp}, "object").
 		Fails("An object name over 255 characters",
-			CreateInput{Name: "app", Object: strings.Repeat("a", 256)}, "object").
-		Fails("A name with a space", CreateInput{Name: "a b", Object: "app.service"}, "name").
-		Fails("A name that is an option", CreateInput{Name: "--now", Object: "app.service"},
+			CreateInput{Name: exApp, Object: strings.Repeat("a", 256)}, "object").
+		Fails("A name with a space", CreateInput{Name: exSpaced, Object: exUnit}, "name").
+		Fails("A name that is an option", CreateInput{Name: exNow, Object: exUnit},
 			"not a valid service name"),
 	behavior.Write("update", Update).AdminOnly().Key("name").
 		Describe("Deploy a new unit file for a service").
@@ -389,86 +400,86 @@ var Behavior = behavior.Register(behavior.Define(
 			"service that osapi deployed, "+
 			"then reloads systemd when the file changed. A service that osapi did not "+
 			"deploy is not found.").
-		Example("A new unit file", UpdateInput{Name: "app", Object: "app-v2.service"},
-			Result{Name: "app", Changed: true},
+		Example("A new unit file", UpdateInput{Name: exApp, Object: "app-v2.service"},
+			Result{Name: exApp, Changed: true},
 			stored,
 			deployed,
 			behavior.Stored("app-v2.service", unitText+"Restart=always\n", types.ContentRaw),
 			behavior.Wrote(appPath, unitText+"Restart=always\n"),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+			behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}),
 		).
 		Example("A new unit file from content, with no object",
-			UpdateInput{Name: "app", Content: unitText + "Restart=always\n"},
-			Result{Name: "app", Changed: true},
+			UpdateInput{Name: exApp, Content: unitText + "Restart=always\n"},
+			Result{Name: exApp, Changed: true},
 			stored,
 			deployed,
 			behavior.Wrote(appPath, unitText+"Restart=always\n"),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}),
+			behavior.Reads(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}),
 		).
-		Fails("A service that osapi did not deploy", UpdateInput{Name: "ssh", Object: "app.service"}, "not found").
+		Fails("A service that osapi did not deploy", UpdateInput{Name: exSSH, Object: exUnit}, "not found").
 		Fails("A unit file that osapi did not deploy",
-			UpdateInput{Name: "agent", Object: "app.service"},
+			UpdateInput{Name: exAgent, Object: exUnit},
 			"not found", stored, agentUnit).
 		Fails("A unit file in osapi.slice, where only the units of osapi run",
-			UpdateInput{Name: "app", Content: slicedText}, "no_osapi_slice").
-		Fails("No object", UpdateInput{Name: "app"}, "object").
+			UpdateInput{Name: exApp, Content: slicedText}, "no_osapi_slice").
+		Fails("No object", UpdateInput{Name: exApp}, "object").
 		Fails("An object name over 255 characters",
-			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "object").
+			UpdateInput{Name: exApp, Object: strings.Repeat("a", 256)}, "object").
 		Fails("An object and content",
-			UpdateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
+			UpdateInput{Name: exApp, Object: exUnit, Content: unitText}, "excluded_with").
 		Fails("Content over 1 MiB",
-			UpdateInput{Name: "app", Content: strings.Repeat("a", 1048577)}, "max").
-		Fails("A name with a space", UpdateInput{Name: "a b", Object: "app.service"}, "name").
-		Fails("A name over 240 characters", UpdateInput{Name: long, Object: "app.service"}, "max").
-		Fails("A name that is an option", UpdateInput{Name: "--now", Object: "app.service"},
+			UpdateInput{Name: exApp, Content: strings.Repeat("a", 1048577)}, "max").
+		Fails("A name with a space", UpdateInput{Name: exSpaced, Object: exUnit}, "name").
+		Fails("A name over 240 characters", UpdateInput{Name: long, Object: exUnit}, "max").
+		Fails("A name that is an option", UpdateInput{Name: exNow, Object: exUnit},
 			"not a valid service name"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		Describe("Remove a service that osapi deployed").
 		Explain("Stops and disables the service, removes its unit file and reloads "+
 			"systemd. A service with no unit file does not change.").
-		Example("Remove a service", DeleteInput{Name: "app"},
-			Result{Name: "app", Changed: true},
-			behavior.Stored("app.service", unitText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "app", Object: "app.service"}),
+		Example("Remove a service", DeleteInput{Name: exApp},
+			Result{Name: exApp, Changed: true},
+			behavior.Stored(exUnit, unitText, types.ContentRaw),
+			behavior.After(CreateInput{Name: exApp, Object: exUnit}),
 			behavior.Links("/etc/systemd/system/multi-user.target.wants/osapi-app.service", appPath),
 			behavior.Removed(appPath),
-			behavior.Ran("systemctl", "disable", "--now", "osapi-app.service"),
+			behavior.Ran("systemctl", "disable", exNow, "osapi-app.service"),
 			behavior.Ran("systemctl", "daemon-reload"),
-			behavior.ReadsNone(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}, "name", "managed"),
+			behavior.ReadsNone(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}, "name", "managed"),
 		).
-		Example("A service that osapi did not deploy", DeleteInput{Name: "app"},
-			Result{Name: "app"},
-			behavior.ReadsNone(GetInput{Name: "app"}, Entry{Name: "app", Managed: true}, "name", "managed"),
+		Example("A service that osapi did not deploy", DeleteInput{Name: exApp},
+			Result{Name: exApp},
+			behavior.ReadsNone(GetInput{Name: exApp}, Entry{Name: exApp, Managed: true}, "name", "managed"),
 		).
-		Example("A unit file that osapi did not deploy", DeleteInput{Name: "agent"},
-			Result{Name: "agent"},
+		Example("A unit file that osapi did not deploy", DeleteInput{Name: exAgent},
+			Result{Name: exAgent},
 			agentUnit,
-			behavior.ReadsNone(GetInput{Name: "agent"}, Entry{Name: "agent", Managed: true}, "name", "managed"),
+			behavior.ReadsNone(GetInput{Name: exAgent}, Entry{Name: exAgent, Managed: true}, "name", "managed"),
 		).
-		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
+		Fails("A name with a space", DeleteInput{Name: exSpaced}, "name").
 		Fails("A name over 240 characters", DeleteInput{Name: long}, "max").
-		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid service name"),
+		Fails("A name that is an option", DeleteInput{Name: exNow}, "not a valid service name"),
 	action(
 		"start",
 		Start,
 		"Start a service that osapi deployed",
 		"Starts the service. A service that runs does not change. "+watch,
 		StartInput{
-			Name: "app",
+			Name: exApp,
 		},
 		appDead,
 		appOff,
 		appUp,
 		appOff,
-		StartInput{Name: "ssh"},
-		StartInput{Name: "agent"},
-		StartInput{Name: "a b"},
-		StartInput{Name: "--now"},
+		StartInput{Name: exSSH},
+		StartInput{Name: exAgent},
+		StartInput{Name: exSpaced},
+		StartInput{Name: exNow},
 		StartInput{Name: long},
 	).
-		Fails("A service that does not stay up", StartInput{Name: "app"},
+		Fails("A service that does not stay up", StartInput{Name: exApp},
 			"osapi-app.service did not stay up: it is failed; the newest lines of its journal:\n"+
 				"app: starting\napp: cannot open /etc/app.conf",
 			stored, deployed,
@@ -485,16 +496,16 @@ var Behavior = behavior.Register(behavior.Define(
 		"Stop a service that osapi deployed",
 		"Stops the service. A service that does not run does not change.",
 		StopInput{
-			Name: "app",
+			Name: exApp,
 		},
 		appUp,
 		appOff,
 		appDead,
 		appOff,
-		StopInput{Name: "ssh"},
-		StopInput{Name: "agent"},
-		StopInput{Name: "a b"},
-		StopInput{Name: "--now"},
+		StopInput{Name: exSSH},
+		StopInput{Name: exAgent},
+		StopInput{Name: exSpaced},
+		StopInput{Name: exNow},
 		StopInput{Name: long},
 	),
 	action(
@@ -503,16 +514,16 @@ var Behavior = behavior.Register(behavior.Define(
 		"Restart a service that osapi deployed",
 		"Restarts the service. It always changes the host. "+watch,
 		RestartInput{
-			Name: "app",
+			Name: exApp,
 		},
 		appUp,
 		appOn,
 		appUp,
 		appOn,
-		RestartInput{Name: "ssh"},
-		RestartInput{Name: "agent"},
-		RestartInput{Name: "a b"},
-		RestartInput{Name: "--now"},
+		RestartInput{Name: exSSH},
+		RestartInput{Name: exAgent},
+		RestartInput{Name: exSpaced},
+		RestartInput{Name: exNow},
 		RestartInput{Name: long},
 	),
 	action(
@@ -522,27 +533,27 @@ var Behavior = behavior.Register(behavior.Define(
 		"Enables the service. A service that is enabled does not change, and nor does a unit "+
 			"with no [Install] section, which systemd calls static: it cannot start at boot.",
 		EnableInput{
-			Name: "app",
+			Name: exApp,
 		},
 		appDead,
 		appOff,
 		appDead,
 		appOn,
-		EnableInput{Name: "ssh"},
-		EnableInput{Name: "agent"},
-		EnableInput{Name: "a b"},
-		EnableInput{Name: "--now"},
+		EnableInput{Name: exSSH},
+		EnableInput{Name: exAgent},
+		EnableInput{Name: exSpaced},
+		EnableInput{Name: exNow},
 		EnableInput{Name: long},
 	).
-		Example("A unit with no [Install] section", EnableInput{Name: "static"},
-			Result{Name: "static"},
+		Example("A unit with no [Install] section", EnableInput{Name: exStatic},
+			Result{Name: exStatic},
 			behavior.Stored("static.service", staticText, types.ContentRaw),
-			behavior.After(CreateInput{Name: "static", Object: "static.service"}),
+			behavior.After(CreateInput{Name: exStatic, Object: "static.service"}),
 			booted,
 			behavior.Prints(units, "osapi-static.service loaded inactive dead Example static\n"),
 			behavior.Prints(files, "osapi-static.service static -\n"),
 			behavior.Ran("systemctl", "enable", "osapi-static.service"),
-			behavior.Reads(GetInput{Name: "static"}, Entry{Name: "static", Managed: true}, "name", "enabled", "managed"),
+			behavior.Reads(GetInput{Name: exStatic}, Entry{Name: exStatic, Managed: true}, "name", "enabled", "managed"),
 		),
 	action(
 		"disable",
@@ -550,16 +561,16 @@ var Behavior = behavior.Register(behavior.Define(
 		"Make a service that osapi deployed not start at boot",
 		"Disables the service. A service that is not enabled does not change.",
 		DisableInput{
-			Name: "app",
+			Name: exApp,
 		},
 		appDead,
 		appOn,
 		appDead,
 		appOff,
-		DisableInput{Name: "ssh"},
-		DisableInput{Name: "agent"},
-		DisableInput{Name: "a b"},
-		DisableInput{Name: "--now"},
+		DisableInput{Name: exSSH},
+		DisableInput{Name: exAgent},
+		DisableInput{Name: exSpaced},
+		DisableInput{Name: exNow},
 		DisableInput{Name: long},
 	),
 ))
@@ -596,9 +607,9 @@ func action[In any](
 	host := []behavior.ExampleOption{stored, deployed}
 	switch name {
 	case "stop":
-		host = append(host, behavior.After(StartInput{Name: "app"}))
+		host = append(host, behavior.After(StartInput{Name: exApp}))
 	case "disable":
-		host = append(host, behavior.After(EnableInput{Name: "app"}))
+		host = append(host, behavior.After(EnableInput{Name: exApp}))
 	}
 	host = append(host,
 		booted,
@@ -613,7 +624,7 @@ func action[In any](
 		Describe(describe).
 		Explain(explain+" A service that osapi did not deploy is not found.").
 		Example(strings.ToUpper(name[:1])+name[1:]+" the service", in,
-			Result{Name: "app", Changed: true},
+			Result{Name: exApp, Changed: true},
 			host...,
 		).
 		Fails("A service that osapi did not deploy", missing, "not found").

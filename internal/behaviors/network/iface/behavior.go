@@ -20,8 +20,6 @@
 
 // Package iface is the interface behavior: the network interfaces of the
 // host.
-//
-//nolint:goconst // the example data of the definition
 package iface
 
 import (
@@ -33,6 +31,14 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exOsapi0   = "osapi0"
+	exDummy    = "dummy"
+	exAddr     = "198.51.100.5/24"
+	exBadIface = "eth0;reboot"
+	exAddr2    = "198.51.100.6/24"
 )
 
 // macPattern is a MAC address as netplan's macaddress takes it: six octets
@@ -86,9 +92,9 @@ const (
 
 // osapi0Static is a dummy interface with a static address.
 var osapi0Static = CreateInput{
-	Name:      "osapi0",
-	Type:      "dummy",
-	Addresses: []string{"198.51.100.5/24"},
+	Name:      exOsapi0,
+	Type:      exDummy,
+	Addresses: []string{exAddr},
 }
 
 // osapi0Host is a host with the link of osapi0, which netplan status does
@@ -111,7 +117,7 @@ var (
 // NetworkManager.
 var nmWrites = []behavior.ExampleOption{
 	onLinux,
-	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf(exOsapi0)),
 	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 }
 
@@ -119,7 +125,7 @@ var nmWrites = []behavior.ExampleOption{
 func osapi0Keyfile(
 	config netconfig.Config,
 ) string {
-	return netconfig.DummyKeyfile("osapi0", &config, nil, nil)
+	return netconfig.DummyKeyfile(exOsapi0, &config, nil, nil)
 }
 
 // writes is what a write of osapi0's config runs, on a host that does not
@@ -161,13 +167,13 @@ func refuse(
 		{"An MTU below 68", Config{MTU: 10}, "mtu"},
 		{"An MTU above 9000", Config{MTU: 9001}, "mtu"},
 		{"A MAC address netplan does not take", Config{MACAddress: "0000.5e00.5301"}, "mac_address"},
-		{"A name that is not an interface name", Config{Name: "eth0;reboot"}, "name"},
+		{"A name that is not an interface name", Config{Name: exBadIface}, "name"},
 		{"A name that is the name of a DNS file", Config{Name: "dns-osapi0"}, "(rule interface_name)"},
 		{"A name that is the name of a routes file", Config{Name: "osapi0-routes"}, "(rule interface_name)"},
 		{"A type osapi does not know", Config{Type: "vlan"}, "type"},
 	} {
 		if r.in.Name == "" {
-			r.in.Name = "osapi0"
+			r.in.Name = exOsapi0
 		}
 		m = m.Fails(r.doc, as(r.in), r.field)
 	}
@@ -229,7 +235,7 @@ var Behavior = behavior.Register(behavior.Define(
 			append(slices.Clone(linuxHost), behavior.Live("name", behavior.FactInterface))...).
 		Fails("An interface the host does not have", GetInput{Name: "eth9"}, "not found",
 			linuxHost...).
-		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "name").
+		Fails("A name that is not an interface name", GetInput{Name: exBadIface}, "name").
 		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
 		Describe("Configure a network interface").
@@ -244,25 +250,25 @@ var Behavior = behavior.Register(behavior.Define(
 			"interface that a match defines, such as cloud-init's all for en*, is refused, "+
 			"because the config would change each interface the match takes, now and later. "+
 			"On the families with NetworkManager, the config goes in a profile of osapi of the "+
-			"interface, such as osapi-osapi0 in "+netconfig.KeyfileOf("osapi0")+" for osapi0, "+
+			"interface, such as osapi-osapi0 in "+netconfig.KeyfileOf(exOsapi0)+" for osapi0, "+
 			"which nmcli connection load reads and nmcli connection up activates: "+
 			"NetworkManager makes a dummy. A bridge, a bond and a VLAN keep the settings of "+
 			"their kind. A profile of another type, or a port, is refused. "+
 			"An interface osapi already configures does not change: update replaces its "+
 			"config. In a container it reports skipped.").
 		Example("A dummy interface with a static address", osapi0Static,
-			Result{Name: "osapi0", Changed: true},
+			Result{Name: exOsapi0, Changed: true},
 			append(
 				append([]behavior.ExampleOption{behavior.Wrote(osapi0File, osapi0YAML)}, writes...),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
+				behavior.Reads(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, Addresses: []string{exAddr}}),
 			)...,
 		).
 		Example("Each setting",
 			CreateInput{
-				Name: "osapi0", Type: "dummy", DHCP6: true, Addresses: []string{"2001:db8::5/64"},
+				Name: exOsapi0, Type: exDummy, DHCP6: true, Addresses: []string{"2001:db8::5/64"},
 				MTU: 9000, MACAddress: "52:54:00:aa:bb:cc",
 			},
-			Result{Name: "osapi0", Changed: true},
+			Result{Name: exOsapi0, Changed: true},
 			append(
 				append([]behavior.ExampleOption{
 					behavior.Wrote(osapi0File, "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n"+
@@ -270,17 +276,17 @@ var Behavior = behavior.Register(behavior.Define(
 						"      addresses:\n        - 2001:db8::5/64\n"+
 						"      mtu: 9000\n      macaddress: 52:54:00:aa:bb:cc\n"),
 				}, writes...),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", MTU: 9000, MAC: "52:54:00:aa:bb:cc"}),
+				behavior.Reads(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, MTU: 9000, MAC: "52:54:00:aa:bb:cc"}),
 			)...,
 		).
 		Example("A dummy interface with a static address, which NetworkManager makes", osapi0Static,
-			Result{Name: "osapi0", Changed: true},
+			Result{Name: exOsapi0, Changed: true},
 			append(
 				slices.Clone(nmWrites),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Config{
-					Type: "dummy", Addresses: []string{"198.51.100.5/24"},
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile(netconfig.Config{
+					Type: exDummy, Addresses: []string{exAddr},
 				})),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
+				behavior.Reads(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, Addresses: []string{exAddr}}),
 			)...,
 		).
 		Example("An interface the host has",
@@ -291,11 +297,11 @@ var Behavior = behavior.Register(behavior.Define(
 					"network:\n  version: 2\n  ethernets:\n    eth1:\n"+
 						"      dhcp4: true\n      dhcp6: false\n      wakeonlan: true\n"),
 			}, eth1Host...)...).
-		Example("An interface osapi already configures", osapi0Static, Result{Name: "osapi0"},
+		Example("An interface osapi already configures", osapi0Static, Result{Name: exOsapi0},
 			append(
 				slices.Clone(osapi0Host),
 				behavior.After(osapi0Static),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
+				behavior.Reads(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, Addresses: []string{exAddr}}),
 			)...,
 		).
 		Fails("An interface in a match that takes other interfaces",
@@ -313,7 +319,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("An interface the host does not have", CreateInput{Name: "eth9", DHCP4: true}, "not found",
 			osapi0Host...).
-		Fails("A rescue delay under 15s", CreateInput{Name: "osapi0", DHCP4: true, RescueAfter: "5s"},
+		Fails("A rescue delay under 15s", CreateInput{Name: exOsapi0, DHCP4: true, RescueAfter: "5s"},
 			"(rule rescue_after)"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
@@ -324,34 +330,34 @@ var Behavior = behavior.Register(behavior.Define(
 			"stays a dummy. On the families with NetworkManager, writes the config part of "+
 			"the profile of osapi of the interface, and loads and activates it. An interface "+
 			"osapi does not configure is not found: create configures it.").
-		Example("Move an interface to DHCP", UpdateInput{Name: "osapi0", Type: "dummy", DHCP4: true},
-			Result{Name: "osapi0", Changed: true},
+		Example("Move an interface to DHCP", UpdateInput{Name: exOsapi0, Type: exDummy, DHCP4: true},
+			Result{Name: exOsapi0, Changed: true},
 			append(
 				slices.Clone(writes),
 				behavior.After(osapi0Static),
 				behavior.Wrote(osapi0File, "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n"+
 					"      dhcp4: true\n      dhcp6: false\n"),
-				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
+				behavior.ReadsNone(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, Addresses: []string{exAddr}}),
 			)...,
 		).
 
 		// A dummy gets no lease: NetworkManager fails the activation of DHCP
 		// there, so the example of NetworkManager changes the address.
 		Example("Change the address of an interface, in its profile of NetworkManager",
-			UpdateInput{Name: "osapi0", Type: "dummy", Addresses: []string{"198.51.100.6/24"}},
-			Result{Name: "osapi0", Changed: true},
+			UpdateInput{Name: exOsapi0, Type: exDummy, Addresses: []string{exAddr2}},
+			Result{Name: exOsapi0, Changed: true},
 			append(
 				slices.Clone(nmWrites),
 				behavior.After(osapi0Static),
-				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Config{
-					Type: "dummy", Addresses: []string{"198.51.100.6/24"},
+				behavior.Wrote(netconfig.KeyfileOf(exOsapi0), osapi0Keyfile(netconfig.Config{
+					Type: exDummy, Addresses: []string{exAddr2},
 				})),
-				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.6/24"}}),
+				behavior.Reads(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0, Addresses: []string{exAddr2}}),
 			)...,
 		).
-		Fails("An interface osapi does not configure", UpdateInput{Name: "osapi0", DHCP4: true},
+		Fails("An interface osapi does not configure", UpdateInput{Name: exOsapi0, DHCP4: true},
 			"not found").
-		Fails("A rescue delay over 10m", UpdateInput{Name: "osapi0", DHCP4: true, RescueAfter: "11m"},
+		Fails("A rescue delay over 10m", UpdateInput{Name: exOsapi0, DHCP4: true, RescueAfter: "11m"},
 			"(rule rescue_after)"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
@@ -362,33 +368,33 @@ var Behavior = behavior.Register(behavior.Define(
 			"profile of osapi of the interface. A profile with no other part goes, and "+
 			"NetworkManager removes the dummy that it made. An interface osapi does not "+
 			"configure does not change.").
-		Example("A dummy interface osapi configures", DeleteInput{Name: "osapi0"},
-			Result{Name: "osapi0", Changed: true},
+		Example("A dummy interface osapi configures", DeleteInput{Name: exOsapi0},
+			Result{Name: exOsapi0, Changed: true},
 			append(slices.Clone(osapi0Host),
 				onDebian,
 				behavior.After(osapi0Static),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
-				behavior.Ran("ip", "link", "delete", "osapi0"),
-				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
+				behavior.Ran("ip", "link", "delete", exOsapi0),
+				behavior.ReadsNone(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0}, "name"),
 			)...,
 		).
 		Example("A dummy interface osapi configures, in its profile of NetworkManager",
-			DeleteInput{Name: "osapi0"},
-			Result{Name: "osapi0", Changed: true},
+			DeleteInput{Name: exOsapi0},
+			Result{Name: exOsapi0, Changed: true},
 			onLinux,
 			behavior.After(osapi0Static),
-			behavior.Removed(netconfig.KeyfileOf("osapi0")),
-			behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
-			behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
+			behavior.Removed(netconfig.KeyfileOf(exOsapi0)),
+			behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf(exOsapi0)),
+			behavior.ReadsNone(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0}, "name"),
 		).
-		Example("An interface osapi does not configure", DeleteInput{Name: "osapi0"},
-			Result{Name: "osapi0"},
-			behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
+		Example("An interface osapi does not configure", DeleteInput{Name: exOsapi0},
+			Result{Name: exOsapi0},
+			behavior.ReadsNone(GetInput{Name: exOsapi0}, Entry{Name: exOsapi0}, "name"),
 		).
-		Fails("A name that is not an interface name", DeleteInput{Name: "eth0;reboot"}, "name").
-		Fails("A rescue delay that is not a duration", DeleteInput{Name: "osapi0", RescueAfter: "soon"},
+		Fails("A name that is not an interface name", DeleteInput{Name: exBadIface}, "name").
+		Fails("A rescue delay that is not a duration", DeleteInput{Name: exOsapi0, RescueAfter: "soon"},
 			"rescue_after").
-		Fails("A rescue delay under 15s", DeleteInput{Name: "osapi0", RescueAfter: "5s"},
+		Fails("A rescue delay under 15s", DeleteInput{Name: exOsapi0, RescueAfter: "5s"},
 			"(rule rescue_after)"),
 ))

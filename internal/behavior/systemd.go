@@ -197,7 +197,6 @@ func MatchWrite(
 	}
 	if dir, ok := strings.CutSuffix(pattern, "/**"); ok {
 		for q := p; ; q = path.Dir(q) {
-			//nolint:errcheck // a bad pattern matches nothing
 			if ok, _ := path.Match(dir, q); ok {
 				return true
 			}
@@ -206,7 +205,6 @@ func MatchWrite(
 			}
 		}
 	}
-	//nolint:errcheck // a bad pattern matches nothing
 	ok, _ := path.Match(pattern, p)
 
 	return ok
@@ -379,7 +377,6 @@ func declares(
 ) bool {
 	for _, list := range lists {
 		for _, d := range list {
-			//nolint:errcheck // a pattern that does not parse declares nothing: the path stays hidden
 			if ok, _ := path.Match(d, p); ok || d == "*" || d == p ||
 				strings.HasPrefix(d, p+"/") {
 				return true

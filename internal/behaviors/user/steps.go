@@ -254,11 +254,11 @@ func addStep(
 		args = append(args, "-u", in.UID)
 	}
 	if in.GID != "" {
-		// The pattern of gid permits only digits, at most 10, so Atoi
-		// cannot fail.
-		//nolint:errcheck // see above
-		gid, _ := strconv.Atoi(in.GID)
-		if err := group.CheckGID(info, gid); err != nil {
+		gid, err := strconv.Atoi(in.GID)
+		if err == nil {
+			err = group.CheckGID(info, gid)
+		}
+		if err != nil {
 			return struct{}{}, err
 		}
 		args = append(args, "-g", in.GID)

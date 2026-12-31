@@ -22,6 +22,7 @@ package verify_test
 
 import (
 	"context"
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -154,6 +155,17 @@ func (s *CleanupPublicTestSuite) TestDelete() {
 				s.Empty(f.Problems)
 				s.Len(rows, 1)
 				s.Equal([]string{deleteLine}, calls)
+			},
+		},
+		{
+			name:  "when the input does not encode, the finding says so and nothing runs",
+			del:   reflect.TypeFor[optIn](),
+			input: struct{ Ratio float64 }{Ratio: math.NaN()},
+			validateFunc: func(rows []map[string]any, f *verify.Finding, calls []string) {
+				s.Nil(rows)
+				s.Empty(calls)
+				s.Require().Len(f.Problems, 1)
+				s.Contains(f.Problems[0], "unsupported value: NaN")
 			},
 		},
 		{
