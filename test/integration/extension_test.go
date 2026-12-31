@@ -23,7 +23,6 @@
 package integration_test
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -292,25 +291,6 @@ func (s *ExtensionSuite) TearDownSuite() {
 	}
 }
 
-// call runs args with the binary of the suite, or, for plain, with the
-// binary of go build and the environment of xbuild, for a build of the
-// sample.
-func (s *ExtensionSuite) call(
-	plain bool,
-	stdin string,
-	args []string,
-) (string, string, int) {
-	if !plain {
-		return runCLIStdin(stdin, args...)
-	}
-	cmd := exec.Command(sample.plain, append([]string{"-f", configPath}, args...)...)
-	cmd.Env = append(clientEnv(), sample.env...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-
-	return exitOf(runTimed(cmd), &stdout, &stderr)
-}
-
 // nodeResults is the answer of a method of a behavior on each host.
 type nodeResults struct {
 	Results []struct {
@@ -331,10 +311,12 @@ func (s *ExtensionSuite) TestKinds() {
 		// kind is the kind of the part that the row calls, or "" for the
 		// build and its approval.
 		kind types.ExtensionKind
-		// plain runs the command with the binary of go build, for xbuild.
-		plain bool
-		args  func() []string
-		stdin string
+		// xbuild runs the command with the environment of osapi xbuild, for a
+		// build of the sample. The binary of the suite runs it: the config
+		// has the sink and the vault of the sample, which only it knows.
+		xbuild bool
+		args   func() []string
+		stdin  string
 		// until runs the command again until it holds, or two minutes pass:
 		// a reconciler, a sink and the facts of the agent run on their own
 		// time.
@@ -362,9 +344,9 @@ func (s *ExtensionSuite) TestKinds() {
 			},
 		},
 		{
-			name:  "a sign of the build of the sample waits for an approval of each module",
-			plain: true,
-			args:  func() []string { return append(sampleBuild(signed), "--sign") },
+			name:   "a sign of the build of the sample waits for an approval of each module",
+			xbuild: true,
+			args:   func() []string { return append(sampleBuild(signed), "--sign") },
 			validateFunc: func(_, stderr string, code int) {
 				s.NotZero(code)
 				for _, mod := range sampleModules {
@@ -444,13 +426,16 @@ func (s *ExtensionSuite) TestKinds() {
 			},
 		},
 		{
-			name:  "the controller signs a build of the approved modules",
-			plain: true,
-			args:  func() []string { return append(sampleBuild(signed), "--sign") },
+			name:   "the controller signs a build of the approved modules",
+			xbuild: true,
+			args:   func() []string { return append(sampleBuild(signed), "--sign") },
 			validateFunc: func(_, stderr string, code int) {
 				s.T().Log(stderr)
 				s.Require().Zero(code)
 				s.FileExists(signed + ".sig")
+				// The same source builds the same binary: the signature
+				// covers the binary of the run too.
+				s.Equal(fileSHA(binaryPath), fileSHA(signed))
 			},
 		},
 		{
@@ -682,7 +667,11 @@ func (s *ExtensionSuite) TestKinds() {
 			var stdout, stderr string
 			var code int
 			waitFor(2*time.Minute, func() bool {
-				stdout, stderr, code = s.call(tt.plain, tt.stdin, tt.args())
+				var env []string
+				if tt.xbuild {
+					env = sample.env
+				}
+				stdout, stderr, code = runCLIEnv(tt.stdin, env, tt.args()...)
 
 				return tt.until == nil || code == 0 && tt.until(stdout)
 			})
