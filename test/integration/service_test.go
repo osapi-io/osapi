@@ -455,15 +455,11 @@ func stopServers() error {
 			left = append(left, p)
 		}
 	}
-	units, err := exec.Command("systemctl", "list-unit-files", "--no-legend", "osapi*").Output()
+	units, err := exec.Command("systemctl", "list-unit-files", "--no-legend").Output()
 	if err != nil {
-		return fmt.Errorf("list the units of osapi: %w", err)
+		return fmt.Errorf("list the unit files: %w", err)
 	}
-	for _, line := range strings.Split(strings.TrimSpace(string(units)), "\n") {
-		if unit, _, _ := strings.Cut(line, " "); unit != "" {
-			left = append(left, unit)
-		}
-	}
+	left = append(left, osapiUnits(string(units))...)
 	if len(left) > 0 {
 		return fmt.Errorf("osapi uninstall --purge left %s", strings.Join(left, " "))
 	}
