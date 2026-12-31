@@ -342,7 +342,12 @@ func run(
 	if err != nil {
 		return reconciler.Result{}, clusterspec.HostRunning, err
 	}
-	res, err := update(ctx, d, r, spec, i, *agent)
+	track := func(ctx context.Context, step clusterspec.HostStep) error {
+		return mark(ctx, d, revision, r.Key, clusterspec.HostRun{
+			Step: step, From: agent.AgentVersion, To: spec.Version, Started: now().UTC(),
+		})
+	}
+	res, err := update(ctx, d, r, spec, i, *agent, track)
 	if err != nil {
 		if endErr := end(
 			ctx,
@@ -385,7 +390,12 @@ func end(
 		if p.Hosts == nil {
 			p.Hosts = map[string]clusterspec.HostEnd{}
 		}
-		p.Hosts[machineID] = clusterspec.HostEnd{State: state, Error: message, At: now().UTC()}
+		run := p.Runs[machineID]
+		delete(p.Runs, machineID)
+		p.Hosts[machineID] = clusterspec.HostEnd{
+			State: state, Error: message, At: now().UTC(),
+			From: run.From, To: run.To, Started: run.Started,
+		}
 		ended, stopped, done = true, !was && p.Stopped(), p.Done()
 		// The end of the last host of a batch ends the batch.
 		batchEnded = p.Ended(p.BatchOf(machineID))
@@ -414,6 +424,34 @@ func end(
 	}
 
 	return errors.Join(errs...)
+}
+
+// mark writes run as the run of the host machineID in the record of the
+// rollout at revision, with the start of its first step. A host with an end,
+// or of another revision, gets no run.
+func mark(
+	ctx context.Context,
+	d Deps,
+	revision uint64,
+	machineID string,
+	run clusterspec.HostRun,
+) error {
+	_, err := d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
+		if _, ok := p.Hosts[machineID]; ok || p.Revision != revision {
+			return false, nil
+		}
+		if was, ok := p.Runs[machineID]; ok {
+			run.Started = was.Started
+		}
+		if p.Runs == nil {
+			p.Runs = map[string]clusterspec.HostRun{}
+		}
+		p.Runs[machineID] = run
+
+		return true, nil
+	})
+
+	return err
 }
 
 // write writes the audit entry of action on target with summary, as the

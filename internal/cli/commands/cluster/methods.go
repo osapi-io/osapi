@@ -221,7 +221,17 @@ func Apply(
 			continue
 		}
 		sh := shells[h.Address]
-		live.Host(h.Address, cli.PhaseRunning, "")
+		// The install restarts NATS and the controller of the host at once:
+		// each agent loses its connection, and each request the API.
+		var restarts []string
+		for _, r := range []Role{RoleNATS, RoleController} {
+			if h.has(r) {
+				restarts = append(restarts, string(r))
+			}
+		}
+		live.HostAt(h.Address, cli.HostView{
+			State: cli.PhaseRunning, Restarts: strings.Join(restarts, ","),
+		})
 		state, err := apply(ctx, f, st, h, sh, controller, auth)
 		if err != nil {
 			return out, err

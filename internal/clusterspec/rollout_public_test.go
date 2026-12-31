@@ -86,7 +86,10 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 		p.Batches[0].Started = at
 		p.Hosts[hostA] = clusterspec.HostEnd{State: clusterspec.HostDone, At: at}
 	}
-	names := map[string]string{hostA: "web-01"}
+	agents := map[string]clusterspec.Agent{
+		hostA: {Hostname: "web-01"}, hostB: {Hostname: "web-02", RunningJobs: new(2)},
+		hostC: {Hostname: "web-03", RunningJobs: new(1)},
+	}
 	tests := []struct {
 		name         string
 		spec         clusterspec.Spec
@@ -194,6 +197,36 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 			},
 		},
 		{
+			name: "when hosts upgrade, each has its step, its versions and its start, " +
+				"and a drained one the jobs of its agent",
+			spec: planned(),
+			progress: progress(func(p *clusterspec.Progress) {
+				canary(p)
+				p.Hosts[hostA] = clusterspec.HostEnd{
+					State: clusterspec.HostDone, At: at.Add(3 * time.Minute),
+					From: "0.2.0", To: "0.3.0", Started: at.Add(time.Minute),
+				}
+				p.Batches[1].Started = at.Add(5 * time.Minute)
+				p.Runs = map[string]clusterspec.HostRun{
+					hostB: {Step: clusterspec.StepQuiet, From: "0.2.0", To: "0.3.0", Started: at},
+					hostC: {Step: clusterspec.StepRestart, From: "0.2.0", To: "0.3.0", Started: at},
+				}
+			}),
+			validateFunc: func(st clusterspec.Status) {
+				s.Equal(at.Add(3*time.Minute), st.Batches[0].Ended)
+				s.Equal("0.2.0", st.Batches[0].Hosts[0].From)
+				s.Equal(at.Add(time.Minute), st.Batches[0].Hosts[0].Started)
+				s.Zero(st.Batches[1].Ended)
+				b, c := st.Batches[1].Hosts[0], st.Batches[1].Hosts[1]
+				s.Equal(clusterspec.HostRunning, b.State)
+				s.Equal(clusterspec.StepQuiet, b.Step)
+				s.Equal(new(2), b.Jobs)
+				s.Equal("0.3.0", b.To)
+				s.Equal(clusterspec.StepRestart, c.Step)
+				s.Nil(c.Jobs)
+			},
+		},
+		{
 			name: "when an admin denied a gate, the rollout stopped",
 			spec: planned(),
 			progress: progress(func(p *clusterspec.Progress) {
@@ -211,7 +244,7 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(clusterspec.StatusOf(tc.spec, 7, tc.progress, names))
+			tc.validateFunc(clusterspec.StatusOf(tc.spec, 7, tc.progress, agents))
 		})
 	}
 }

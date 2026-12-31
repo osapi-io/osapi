@@ -257,6 +257,44 @@ type Progress struct {
 	// Hosts are the ends of the hosts, by machine ID. A host with no end is
 	// not in it.
 	Hosts map[string]HostEnd `json:"hosts,omitempty"`
+	// Runs are the upgrades of the hosts that run, by machine ID: its step,
+	// its versions and its start. The end of a host takes its run.
+	Runs map[string]HostRun `json:"runs,omitempty"`
+}
+
+// HostRun is the upgrade of a host of the plan while it runs: its step, the
+// version of osapi of its agent before, the version of the spec, and when it
+// started.
+type HostRun struct {
+	Step    HostStep  `json:"step"`
+	From    string    `json:"from,omitempty"`
+	To      string    `json:"to,omitempty"`
+	Started time.Time `json:"started"`
+}
+
+// HostStep is the step of the upgrade of a host that runs.
+type HostStep string
+
+// The steps of the upgrade of a host.
+const (
+	// StepQuiet is a host that the reconciler drained: it waits for the jobs
+	// that run on it.
+	StepQuiet HostStep = "quiet"
+	// StepSent is a host whose install update is sent.
+	StepSent HostStep = "sent"
+	// StepRestart is a host whose install update answered: its agent restarts,
+	// and the reconciler waits for the new process to be Ready.
+	StepRestart HostStep = "restart"
+)
+
+// Values are the steps of the upgrade of a host.
+func (HostStep) Values() []HostStep {
+	return []HostStep{StepQuiet, StepSent, StepRestart}
+}
+
+// Valid reports whether s is a step of the upgrade of a host.
+func (s HostStep) Valid() bool {
+	return slices.Contains(s.Values(), s)
 }
 
 // BatchProgress is the record of one batch: its hosts, as the plan has them,
@@ -285,6 +323,10 @@ type HostEnd struct {
 	State HostState `json:"state"`
 	Error string    `json:"error,omitempty"`
 	At    time.Time `json:"at"`
+	// From, To and Started are of the run of the host, when it had one.
+	From    string    `json:"from,omitempty"`
+	To      string    `json:"to,omitempty"`
+	Started time.Time `json:"started,omitzero"`
 }
 
 // HostState is the state of a host of a rollout.
@@ -414,9 +456,10 @@ type Status struct {
 type BatchStatus struct {
 	_ struct{} `schema:"ClusterBatchStatus"`
 
-	Number  int          `json:"number"           doc:"The number of the batch, from 1."                           example:"2"`
-	State   BatchState   `json:"state"            doc:"The state of the batch: waiting, pending, running or done." example:"pending" render:"status"`
-	Started time.Time    `json:"started,omitzero" doc:"When the batch started. Absent before."                                                       none:"not yet"`
+	Number  int          `json:"number"           doc:"The number of the batch, from 1."                            example:"2"`
+	State   BatchState   `json:"state"            doc:"The state of the batch: waiting, pending, running or done."  example:"pending" render:"status"`
+	Started time.Time    `json:"started,omitzero" doc:"When the batch started. Absent before."                                                        none:"not yet"`
+	Ended   time.Time    `json:"ended,omitzero"   doc:"When the last host of the batch got its end. Absent before."                                   none:"not yet" label:"Ended"`
 	Gates   []GateStatus `json:"gates,omitempty"  doc:"The gates that open the batch."`
 	Hosts   []HostStatus `json:"hosts"            doc:"The hosts of the batch, in the order of the plan."`
 }
@@ -438,10 +481,15 @@ type GateStatus struct {
 type HostStatus struct {
 	_ struct{} `schema:"ClusterHostStatus"`
 
-	MachineID string    `json:"machine_id"         doc:"The machine ID of the agent of the host."                                               example:"d530664edc1c431eb5ef1e9dfd6617a5" label:"Machine ID" table:"-"`
-	Address   string    `json:"address"            doc:"The address of the host in the spec."                                                   example:"192.0.2.11"`
-	Hostname  string    `json:"hostname,omitempty" doc:"The hostname of the agent of the host, from the registry. Absent when it is not there." example:"web-01"                                                        none:"-"`
-	State     HostState `json:"state"              doc:"The state of the host: waiting, running, done, failed or held."                         example:"done"                                                                   render:"status"`
+	MachineID string    `json:"machine_id"         doc:"The machine ID of the agent of the host."                                                                                                                             example:"d530664edc1c431eb5ef1e9dfd6617a5" label:"Machine ID" table:"-"`
+	Address   string    `json:"address"            doc:"The address of the host in the spec."                                                                                                                                 example:"192.0.2.11"`
+	Hostname  string    `json:"hostname,omitempty" doc:"The hostname of the agent of the host, from the registry. Absent when it is not there."                                                                               example:"web-01"                                                        none:"-"`
+	State     HostState `json:"state"              doc:"The state of the host: waiting, running, done, failed or held."                                                                                                       example:"done"                                                                         render:"status"`
 	Error     string    `json:"error,omitempty"    doc:"Why the update of the host failed, or why it is held."`
-	At        time.Time `json:"at,omitzero"        doc:"When the host got its end."                                                                                                        label:"Ended"`
+	At        time.Time `json:"at,omitzero"        doc:"When the host got its end."                                                                                                                                                                                      label:"Ended"`
+	Step      HostStep  `json:"step,omitempty"     doc:"The step of the upgrade of a host that runs: quiet, the drain that waits for the jobs that run on it; sent, the install update; restart, the wait for the new agent." example:"quiet"                                                         none:"-"`
+	From      string    `json:"from,omitempty"     doc:"The version of osapi of the agent of the host when its upgrade started."                                                                                              example:"0.2.0"                                                         none:"-"`
+	To        string    `json:"to,omitempty"       doc:"The version of osapi of the spec that the upgrade installs."                                                                                                          example:"0.3.0"                                                         none:"-"`
+	Started   time.Time `json:"started,omitzero"   doc:"When the upgrade of the host started. Absent before."                                                                                                                                                                                         none:"not yet"`
+	Jobs      *int      `json:"jobs,omitempty"     doc:"The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them."                                                        example:"2"                                                             none:"-"`
 }

@@ -231,13 +231,14 @@ A `string`, one of `waiting`, `pending`, `running`, `done`.
 
 ### ClusterBatchStatus
 
-| Field     | Type                  | Description                                       |
-| --------- | --------------------- | ------------------------------------------------- |
-| `Gates`   | `[]ClusterGateStatus` | The gates that open the batch.                    |
-| `Hosts`   | `[]ClusterHostStatus` | The hosts of the batch, in the order of the plan. |
-| `Number`  | `int`                 | The number of the batch, from 1.                  |
-| `Started` | `time.Time`           | When the batch started. Absent before.            |
-| `State`   | `BatchState`          |                                                   |
+| Field     | Type                  | Description                                                 |
+| --------- | --------------------- | ----------------------------------------------------------- |
+| `Ended`   | `time.Time`           | When the last host of the batch got its end. Absent before. |
+| `Gates`   | `[]ClusterGateStatus` | The gates that open the batch.                              |
+| `Hosts`   | `[]ClusterHostStatus` | The hosts of the batch, in the order of the plan.           |
+| `Number`  | `int`                 | The number of the batch, from 1.                            |
+| `Started` | `time.Time`           | When the batch started. Absent before.                      |
+| `State`   | `BatchState`          |                                                             |
 
 ### ClusterBinary
 
@@ -300,14 +301,19 @@ A `string`, one of `waiting`, `pending`, `running`, `done`.
 
 ### ClusterHostStatus
 
-| Field       | Type        | Description                                                                            |
-| ----------- | ----------- | -------------------------------------------------------------------------------------- |
-| `Address`   | `string`    | The address of the host in the spec.                                                   |
-| `At`        | `time.Time` | When the host got its end.                                                             |
-| `Error`     | `string`    | Why the update of the host failed, or why it is held.                                  |
-| `Hostname`  | `string`    | The hostname of the agent of the host, from the registry. Absent when it is not there. |
-| `MachineID` | `string`    | The machine ID of the agent of the host.                                               |
-| `State`     | `HostState` |                                                                                        |
+| Field       | Type        | Description                                                                                                   |
+| ----------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `Address`   | `string`    | The address of the host in the spec.                                                                          |
+| `At`        | `time.Time` | When the host got its end.                                                                                    |
+| `Error`     | `string`    | Why the update of the host failed, or why it is held.                                                         |
+| `From`      | `string`    | The version of osapi of the agent of the host when its upgrade started.                                       |
+| `Hostname`  | `string`    | The hostname of the agent of the host, from the registry. Absent when it is not there.                        |
+| `Jobs`      | `int`       | The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. |
+| `MachineID` | `string`    | The machine ID of the agent of the host.                                                                      |
+| `Started`   | `time.Time` | When the upgrade of the host started. Absent before.                                                          |
+| `State`     | `HostState` |                                                                                                               |
+| `Step`      | `HostStep`  |                                                                                                               |
+| `To`        | `string`    | The version of osapi of the spec that the upgrade installs.                                                   |
 
 ### ClusterRollout
 
@@ -362,6 +368,10 @@ A `string`, one of `nats`, `controller`, `agent`.
 ### HostState
 
 A `string`, one of `waiting`, `running`, `done`, `failed`, `held`.
+
+### HostStep
+
+A `string`, one of `quiet`, `sent`, `restart`.
 
 ### Platform
 

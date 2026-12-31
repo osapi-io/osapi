@@ -174,6 +174,27 @@ func (s *RolloutPublicTestSuite) TestRollout() {
 			},
 		},
 		{
+			name: "when a host waits for the jobs of its agent, it has their count from the registry",
+			setup: func() {
+				p := pending(0)
+				p.Batches[0].Started = time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+				p.Runs = map[string]clusterspec.HostRun{
+					canaryID: {Step: clusterspec.StepQuiet, From: "0.2.0", To: "0.3.0"},
+				}
+				s.store.EXPECT().Get(gomock.Any()).Return(planned(), uint64(7), nil)
+				s.store.EXPECT().Progress(gomock.Any()).Return(p, uint64(2), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{MachineID: canaryID, Hostname: "web-01", RunningJobs: new(3)},
+				}, nil)
+			},
+			validateFunc: func(st clusterspec.Status, err error) {
+				s.Require().NoError(err)
+				h := st.Batches[0].Hosts[0]
+				s.Equal(clusterspec.StepQuiet, h.Step)
+				s.Equal(new(3), h.Jobs)
+			},
+		},
+		{
 			name: "when the spec has no plan, the state is none, and it reads no agent",
 			setup: func() {
 				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)

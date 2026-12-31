@@ -213,10 +213,13 @@ rollout:
 
 1. Check the file with `osapi cluster validate --file osapi-cluster.yaml`.
 1. Run `osapi cluster apply --file osapi-cluster.yaml`. While it runs, it shows
-   each phase, the count of the hosts in each state, the batch and its gate. The
-   hosts of the plan are `planned`, and the run ends when the rollout waits at
-   its first gate. `next` of the output is the command that the rollout waits
-   for.
+   each phase, the count of the hosts in each state, the batch, its time and its
+   gate. Each host that upgrades shows its versions, its step and its time: the
+   drain that waits for its jobs, with their count, the install update, and the
+   wait for the new agent. The install of the hosts of NATS and of the
+   controller shows that it restarts them at once. The hosts of the plan are
+   `planned`, and the run ends when the rollout waits at its first gate. `next`
+   of the output is the command that the rollout waits for.
 1. Read the rollout with `osapi client cluster rollout get`, or open Fleet >
    Rollout in the UI.
 1. In a second terminal, run `osapi cluster status --watch`. It shows the same

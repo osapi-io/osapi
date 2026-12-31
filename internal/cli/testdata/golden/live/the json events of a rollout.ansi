@@ -6,7 +6,7 @@
 {"event":"host","time":"2026-12-30T09:00:06Z","phase":"connect","host":"192.0.2.12","state":"connected"}
 {"event":"phase","time":"2026-12-30T09:00:07Z","phase":"connect","state":"done"}
 {"event":"phase","time":"2026-12-30T09:00:08Z","phase":"install","state":"running","hosts":3}
-{"event":"host","time":"2026-12-30T09:00:09Z","phase":"install","host":"192.0.2.10","state":"running"}
+{"event":"host","time":"2026-12-30T09:00:09Z","phase":"install","host":"192.0.2.10","state":"running","restarts":"nats,controller"}
 {"event":"host","time":"2026-12-30T09:00:10Z","phase":"install","host":"192.0.2.10","state":"updated"}
 {"event":"host","time":"2026-12-30T09:00:11Z","phase":"install","host":"192.0.2.11","state":"planned"}
 {"event":"host","time":"2026-12-30T09:00:12Z","phase":"install","host":"192.0.2.12","state":"planned"}
@@ -14,12 +14,15 @@
 {"event":"phase","time":"2026-12-30T09:00:14Z","phase":"spec","state":"running"}
 {"event":"phase","time":"2026-12-30T09:00:15Z","phase":"spec","state":"done"}
 {"event":"phase","time":"2026-12-30T09:00:16Z","phase":"wait","state":"running","hosts":3}
-{"event":"rollout","time":"2026-12-30T09:00:17Z","phase":"wait","state":"running","batch":1,"batches":3}
+{"event":"rollout","time":"2026-12-30T09:00:17Z","phase":"wait","state":"running","batch":1,"batches":3,"started":"2026-12-30T09:00:10Z"}
 {"event":"host","time":"2026-12-30T09:00:18Z","phase":"wait","host":"192.0.2.10","state":"waiting"}
 {"event":"host","time":"2026-12-30T09:00:19Z","phase":"wait","host":"192.0.2.11","state":"waiting"}
 {"event":"host","time":"2026-12-30T09:00:20Z","phase":"wait","host":"192.0.2.12","state":"waiting"}
 {"event":"host","time":"2026-12-30T09:00:21Z","phase":"wait","host":"192.0.2.10","state":"done"}
-{"event":"host","time":"2026-12-30T09:00:22Z","phase":"wait","host":"192.0.2.11","state":"failed","error":"install update exited 1: the unit did not start"}
-{"event":"host","time":"2026-12-30T09:00:23Z","phase":"wait","host":"192.0.2.12","state":"held","error":"the registry had no admitted agent for it one minute after its batch started"}
-{"event":"rollout","time":"2026-12-30T09:00:24Z","phase":"wait","state":"waiting","batch":2,"batches":3,"gate":"7-2"}
-{"event":"phase","time":"2026-12-30T09:00:25Z","phase":"wait","state":"done"}
+{"event":"host","time":"2026-12-30T09:00:22Z","phase":"wait","host":"192.0.2.11","state":"running","from":"0.2.0","to":"0.3.0","step":"quiet","jobs":2,"started":"2026-12-30T09:00:10Z"}
+{"event":"host","time":"2026-12-30T09:00:23Z","phase":"wait","host":"192.0.2.11","state":"running","from":"0.2.0","to":"0.3.0","step":"sent","started":"2026-12-30T09:00:10Z"}
+{"event":"host","time":"2026-12-30T09:00:24Z","phase":"wait","host":"192.0.2.11","state":"running","from":"0.2.0","to":"0.3.0","step":"restart","started":"2026-12-30T09:00:10Z"}
+{"event":"host","time":"2026-12-30T09:00:25Z","phase":"wait","host":"192.0.2.11","state":"failed","error":"install update exited 1: the unit did not start","from":"0.2.0","to":"0.3.0","started":"2026-12-30T09:00:10Z","ended":"2026-12-30T09:01:40Z"}
+{"event":"host","time":"2026-12-30T09:00:26Z","phase":"wait","host":"192.0.2.12","state":"held","error":"the registry had no admitted agent for it one minute after its batch started"}
+{"event":"rollout","time":"2026-12-30T09:00:27Z","phase":"wait","state":"waiting","batch":2,"batches":3,"gate":"7-2"}
+{"event":"phase","time":"2026-12-30T09:00:28Z","phase":"wait","state":"done"}

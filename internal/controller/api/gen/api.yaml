@@ -17279,6 +17279,10 @@ components:
       type: object
     ClusterBatchStatus:
       properties:
+        ended:
+          description: When the last host of the batch got its end. Absent before.
+          format: date-time
+          type: string
         gates:
           description: The gates that open the batch.
           items:
@@ -17466,16 +17470,34 @@ components:
         error:
           description: Why the update of the host failed, or why it is held.
           type: string
+        from:
+          description: The version of osapi of the agent of the host when its upgrade started.
+          example: 0.2.0
+          type: string
         hostname:
           description: The hostname of the agent of the host, from the registry. Absent when it is not there.
           example: web-01
           type: string
+        jobs:
+          description: The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them.
+          example: 2
+          type: integer
         machine_id:
           description: The machine ID of the agent of the host.
           example: d530664edc1c431eb5ef1e9dfd6617a5
           type: string
+        started:
+          description: When the upgrade of the host started. Absent before.
+          format: date-time
+          type: string
         state:
           $ref: '#/components/schemas/HostState'
+        step:
+          $ref: '#/components/schemas/HostStep'
+        to:
+          description: The version of osapi of the spec that the upgrade installs.
+          example: 0.3.0
+          type: string
       required:
         - machine_id
         - address
@@ -17638,6 +17660,12 @@ components:
         - done
         - failed
         - held
+      type: string
+    HostStep:
+      enum:
+        - quiet
+        - sent
+        - restart
       type: string
     Platform:
       enum:

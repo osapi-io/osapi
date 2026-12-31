@@ -220,8 +220,9 @@ func (s *RolloutPublicTestSuite) online(
 	id string,
 	err error,
 ) {
+	// The agent has the binary of the spec: the update is no upgrade.
 	s.agents.EXPECT().GetAgent(gomock.Any(), id).
-		Return(&job.AgentInfo{Verified: true, Architecture: "x86_64"}, nil)
+		Return(&job.AgentInfo{Verified: true, Architecture: "x86_64", BinarySHA256: "a1"}, nil)
 	s.install.EXPECT().Update(gomock.Any(), gomock.Any(), id, gomock.Any()).
 		DoAndReturn(func(
 			_ context.Context, _ reconciler.Request, _ string, in install.UpdateInput,
@@ -541,6 +542,97 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.ErrorContains(err, "no NATS")
 				s.NotErrorIs(err, reconciler.ErrEnded)
 				s.Empty(s.stored.Hosts)
+			},
+		},
+		{
+			name: "when a host of the plan upgrades, the record has its step, " +
+				"and its end has its versions and its start",
+			key: canaryID,
+			setup: func() {
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock)
+				}))
+				old := &job.AgentInfo{
+					Verified: true, Architecture: "x86_64", AgentVersion: "0.2.0",
+					StartedAt: s.clock.Add(-time.Hour),
+				}
+				reads := 0
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).
+					DoAndReturn(func(context.Context, string) (*job.AgentInfo, error) {
+						reads++
+						if reads == 1 {
+							return old, nil
+						}
+
+						return &job.AgentInfo{
+							Verified:     true,
+							AgentVersion: "0.3.0",
+							StartedAt:    s.clock,
+						}, nil
+					}).AnyTimes()
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), canaryID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						s.Equal(clusterspec.HostRun{
+							Step:    clusterspec.StepSent,
+							From:    "0.2.0",
+							To:      "0.3.0",
+							Started: s.clock,
+						}, s.stored.Runs[canaryID])
+
+						return reconciler.Fixed{Results: []map[string]any{
+							{
+								"hostname":  "web-01",
+								"status":    "ok",
+								"restarted": []any{"osapi-agent"},
+							},
+						}}, nil
+					})
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.stored.Runs)
+				end := s.stored.Hosts[canaryID]
+				s.Equal(clusterspec.HostDone, end.State)
+				s.Equal("0.2.0", end.From)
+				s.Equal("0.3.0", end.To)
+				s.Equal(s.clock, end.Started)
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
+			},
+		},
+		{
+			name: "when another holder ended the host in its upgrade, the next step writes no run",
+			key:  canaryID,
+			setup: func() {
+				cluster.SetRestartWait(20*time.Millisecond, time.Millisecond)
+				s.T().Cleanup(cluster.ResetRestartWait)
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock)
+				}))
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).Return(&job.AgentInfo{
+					Verified: true, Architecture: "x86_64", AgentVersion: "0.2.0",
+				}, nil).AnyTimes()
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), canaryID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						s.stored.Hosts = map[string]clusterspec.HostEnd{
+							canaryID: {State: clusterspec.HostFailed, Error: "boom"},
+						}
+
+						return reconciler.Fixed{Results: []map[string]any{
+							{
+								"hostname":  "web-01",
+								"status":    "ok",
+								"restarted": []any{"osapi-agent"},
+							},
+						}}, nil
+					})
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again")
+				s.Equal(clusterspec.StepSent, s.stored.Runs[canaryID].Step)
 			},
 		},
 		{

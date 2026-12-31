@@ -1,0 +1,5 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 1 host
+wait: a-host-with-a-long-name.fleet.example.com running, waits for the new agent
+wait: done

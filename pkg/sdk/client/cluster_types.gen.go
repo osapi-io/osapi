@@ -27,6 +27,9 @@ type ClusterBatch struct {
 
 // ClusterBatchStatus is the ClusterBatchStatus of the spec.
 type ClusterBatchStatus struct {
+	// When the last host of the batch got its end. Absent before.
+	Ended time.Time `json:"ended,omitzero"`
+
 	// The gates that open the batch.
 	Gates []ClusterGateStatus `json:"gates,omitempty"`
 
@@ -140,15 +143,31 @@ type ClusterHostStatus struct {
 	// Why the update of the host failed, or why it is held.
 	Error string `json:"error,omitempty"`
 
+	// The version of osapi of the agent of the host when its upgrade started.
+	From string `json:"from,omitempty"`
+
 	// The hostname of the agent of the host, from the registry. Absent when it is
 	// not there.
 	Hostname string `json:"hostname,omitempty"`
 
+	// The count of the jobs that run on the agent of the host, from the registry,
+	// while its upgrade waits for them.
+	Jobs int `json:"jobs,omitempty"`
+
 	// The machine ID of the agent of the host.
 	MachineID string `json:"machine_id"`
 
+	// When the upgrade of the host started. Absent before.
+	Started time.Time `json:"started,omitzero"`
+
 	// State is the property state.
 	State HostState `json:"state"`
+
+	// Step is the property step.
+	Step HostStep `json:"step,omitzero"`
+
+	// The version of osapi of the spec that the upgrade installs.
+	To string `json:"to,omitempty"`
 }
 
 // ClusterRollout is the ClusterRollout of the spec.
@@ -267,6 +286,16 @@ const (
 	HostStateDone    HostState = "done"
 	HostStateFailed  HostState = "failed"
 	HostStateHeld    HostState = "held"
+)
+
+// HostStep is the HostStep of the spec.
+type HostStep string
+
+// The values of HostStep.
+const (
+	HostStepQuiet   HostStep = "quiet"
+	HostStepSent    HostStep = "sent"
+	HostStepRestart HostStep = "restart"
 )
 
 // Platform is the Platform of the spec.

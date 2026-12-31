@@ -125,7 +125,7 @@ func fix(
 		return reconciler.Result{}, err
 	}
 
-	return update(ctx, d, r, spec, i, *agent)
+	return update(ctx, d, r, spec, i, *agent, nil)
 }
 
 // offline reports whether a read of the registry, agent and err, found no
@@ -143,7 +143,10 @@ func offline(
 // jobs that run to end. The agent takes the install update in its cordon, as
 // a job of the system, and the cordon ends when the new agent is Ready. An update that
 // replaces the binary counts in cluster_upgrades_total, and each of its
-// errors has the reason where it stopped.
+// errors has the reason where it stopped. track, or nil, records each step of
+// the upgrade: the record of a rollout has the step of each host that runs.
+// A step is for the view of the upgrade only: one that does not write stops
+// nothing, and its span has the error.
 func update(
 	ctx context.Context,
 	d Deps,
@@ -151,17 +154,26 @@ func update(
 	spec clusterspec.Spec,
 	i int,
 	agent job.AgentInfo,
+	track func(ctx context.Context, step clusterspec.HostStep) error,
 ) (res reconciler.Result, err error) {
 	if d.Build.newer(spec) {
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
 	in := Input(spec, spec.Hosts[i], agent)
-	if replaces(in, agent) {
+	upgrade := replaces(in, agent)
+	step := func(s clusterspec.HostStep) {
+		if upgrade && track != nil {
+			//nolint:errcheck // the span of the write of the record has its error
+			_ = track(ctx, s)
+		}
+	}
+	if upgrade {
 		began := now()
 		defer func() { d.Metrics.upgraded(ctx, agent.AgentVersion, spec.Version, now().Sub(began), err) }()
 	}
 	ours := false
-	if replaces(in, agent) && agent.RunningJobs != nil && d.Cordon != nil {
+	if upgrade && agent.RunningJobs != nil && d.Cordon != nil {
+		step(clusterspec.StepQuiet)
 		ours, err = quiet(ctx, d, r.Key, spec.Version)
 		defer func() {
 			if ours {
@@ -172,11 +184,13 @@ func update(
 			return res, at(reasonQuiet, err)
 		}
 	}
+	step(clusterspec.StepSent)
 	fixed, err := d.Install.Update(ctx, r, r.Key, in)
 	if err != nil {
 		return res, at(reasonInstall, err)
 	}
 	if restartsAgent(fixed) {
+		step(clusterspec.StepRestart)
 		if err := started(ctx, d.Agents, r.Key, agent.StartedAt); err != nil {
 			return res, at(reasonRestart, err)
 		}
