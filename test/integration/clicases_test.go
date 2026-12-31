@@ -24,13 +24,18 @@ package integration_test
 // cli_test.go, runs the cases against a live controller.
 
 import (
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/cmd"
 	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
@@ -38,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // cliCase is one CLI command from its definition: its words, its examples
@@ -56,6 +62,95 @@ type cliCase struct {
 	// noCheck is why no read shows the result of the examples, as NoCheck
 	// says it.
 	noCheck string
+	// output is the type of the output of the method, which the --json
+	// output of a read has, or nil.
+	output reflect.Type
+}
+
+// groupPrefix is the words of the commands of g: with client before them
+// for the group of an endpoint, whose commands call the API.
+func groupPrefix(
+	g clicommand.Group,
+	api bool,
+) []string {
+	prefix := g.CommandPath()
+	if api {
+		prefix = append([]string{"client"}, prefix...)
+	}
+
+	return prefix
+}
+
+// commandPath is the words of c, a command of a group with prefix.
+func commandPath(
+	prefix []string,
+	c clicommand.Command,
+) string {
+	words := append([]string{}, prefix...)
+	// A sub-path that is the command's name is one word, as the command
+	// generator makes it.
+	if sub := c.SubPath(); sub != "" && sub != c.CommandName() {
+		words = append(words, strings.Fields(strings.ReplaceAll(sub, "/", " "))...)
+	}
+
+	return strings.Join(append(words, c.CommandName()), " ")
+}
+
+// behaviorCommands are the commands of the served behaviors, whose methods
+// TestEachMethodRunsOnEachPlatform covers.
+func behaviorCommands() map[string]bool {
+	out := map[string]bool{}
+	for _, b := range behavior.All() {
+		g := behavior.GroupOf(b)
+		if g == nil {
+			continue
+		}
+		for _, c := range g.Commands() {
+			out[commandPath(groupPrefix(g, true), c)] = true
+		}
+	}
+
+	return out
+}
+
+// treeCommands are the words of each command of the tree of root that
+// runs, hidden ones too, but help and completion, which cobra adds.
+func treeCommands(
+	root *cobra.Command,
+) []string {
+	var out []string
+	var walk func(c *cobra.Command, words []string)
+	walk = func(c *cobra.Command, words []string) {
+		if c.Runnable() && len(words) > 0 {
+			out = append(out, strings.Join(words, " "))
+		}
+		for _, sub := range c.Commands() {
+			if sub.Name() != "help" && sub.Name() != "completion" {
+				walk(sub, append(append([]string{}, words...), sub.Name()))
+			}
+		}
+	}
+	walk(root, nil)
+
+	return out
+}
+
+// treeCases are the commands of the tree of cmd that no endpoint group, no
+// local group and no behavior defines, with the checks that run each.
+var treeCases = map[string][]by{
+	// gohai's own collector command, which reads the build, not a host.
+	"agent collector get":      {goTests("test/integration", "TestCollectors")},
+	"agent collector list":     {goTests("test/integration", "TestCollectors")},
+	"agent collector spec get": {goTests("test/integration", "TestCollectors")},
+	"agent collector validate": {goTests("test/integration", "TestCollectors")},
+	// The root broker: systemd starts serve for each connection to its
+	// socket, and serve runs each privileged step with run, as each write of
+	// the run server does.
+	"agent privileged serve": {goTests("test/integration", "TestWrites"), inRun("server")},
+	"agent privileged run":   {goTests("test/integration", "TestWrites"), inRun("server")},
+	// The unit of the signer runs it as root before each start, and the
+	// install of the run server starts the signer.
+	"controller signer adopt": {inRun("server")},
 }
 
 // writes reports whether the command changes what a later read shows: an
@@ -69,32 +164,24 @@ func (c cliCase) writes() bool {
 func cliCases() []cliCase {
 	var out []cliCase
 	add := func(g clicommand.Group, api bool) {
-		prefix := g.CommandPath()
-		if api {
-			prefix = append([]string{"client"}, prefix...)
-		}
+		prefix := groupPrefix(g, api)
 		for _, c := range g.Commands() {
-			words := append([]string{}, prefix...)
-			// A sub-path that is the command's name is one word, as the
-			// command generator makes it.
-			if sub := c.SubPath(); sub != "" && sub != c.CommandName() {
-				words = append(words, strings.Fields(strings.ReplaceAll(sub, "/", " "))...)
-			}
-			words = append(words, c.CommandName())
 			cc := cliCase{
-				path: strings.Join(words, " "), group: strings.Join(prefix, " "),
+				path: commandPath(prefix, c), group: strings.Join(prefix, " "),
 				name: c.CommandName(), api: api,
 			}
 			cc.examples = c.Examples()
 			switch m := c.(type) {
 			case *endpoint.Method:
 				cc.verb = m.HTTPMethod()
+				cc.output = m.Output()
 				cc.noCheck = m.Unchecked()
 				for _, r := range m.Refusals() {
 					cc.refusals = append(cc.refusals, r.Input)
 				}
 			case *clicommand.LocalMethod:
 				cc.process = m.IsProcess()
+				cc.output = m.Output()
 				cc.noCheck = m.Unchecked()
 				for _, r := range m.Refusals() {
 					cc.refusals = append(cc.refusals, r.Input)
@@ -127,7 +214,7 @@ type cliPolicy struct {
 	// recipe of the justfile. The gate requires one of them of each skip, so
 	// a new skip is a choice with a record (osapi-io/osapi#1535).
 	issue     string
-	elsewhere string
+	elsewhere []by
 	// host is a command that reads or writes the files of a component on
 	// its host: it runs against the suite's own server, not a deployment
 	// such as the lab, whose files are not where the suite runs.
@@ -165,61 +252,79 @@ const (
 	skipPrivileged = "writes the enabled list of the root broker, which only root writes: the " +
 		"install of the host sets the list, and a change to it changes what each other " +
 		"test can do"
-	// joinSuite runs the admission commands and the processes against a
-	// fixture server of its own.
-	joinSuite = "the join scenario in scenarios_test.go, against the fixture of fixture_test.go"
-	// pkiScenario makes an agent's keys in a new directory, and refuses a
-	// second create.
-	pkiScenario = "the pki scenario in scenarios_test.go, against a fixture"
-	// pendingSuite changes the netplan config of the host, and each unit of
-	// the rescue and the check runs in it.
-	pendingSuite = "the pending scenarios in pending_scenarios_test.go"
-	// serverSuite installs and removes the services of the suite's server,
-	// and the agent service scenario installs an agent.
-	serverSuite = "startServer and stopServers in service_test.go, ServiceUsersSuite, and the " +
-		"agent service scenario in scenarios_test.go"
-	// privilegedTests write the enabled list in a directory of their own,
-	// and, as root on the CI runner, the real list in a run of their own.
-	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged, and " +
-		"TestPrivileged in privileged_test.go, which the step Privileged of go-int.yml runs"
-	// clusterTests run cluster apply and reset against fake hosts, and the
-	// connection of sshexec against an SSH server in the process.
-	clusterTests = "the unit tests of internal/cli/commands/cluster and internal/sshexec"
 	skipApproval = "reads or decides on an entry of the approval list, which only a sign of a " +
 		"build with the module of an extension writes: the example names a request that the " +
 		"suite does not have"
-	// extensionDecisions makes the requests of the approval list over raw
-	// HTTP, decides on them, and changes the deny list, on a fixture of its
-	// own, whose lists no other test reads.
-	extensionDecisions = "TestExtensionDecisions in build_signature_test.go, which signs " +
-		"builds with modules over raw HTTP against a fixture of its own"
-	// buildSignature signs a build over raw HTTP, reads its signature, and
-	// makes a key after a revocation, on a fixture of its own.
-	buildSignature = "TestBuildSignature in build_signature_test.go, which signs a build over " +
-		"raw HTTP against a fixture of its own"
 	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
 		"a host that has only an agent has: the spec of the suite's own server has one host, " +
 		"with each role"
 	skipDeadLetter = "reads a dead letter by its sequence, which only a job that NATS gives up " +
 		"on makes: the examples of the suite make none"
-	// deadLetterScenario makes a dead letter, and reads it by its sequence
-	// while the store has its job and after the job is gone.
-	deadLetterScenario = "the scenario \"a job that its agent never acks becomes a dead letter, " +
-		"which retry runs again\" in scenarios_test.go"
 	skipClusterStatus = "its --watch waits for each host of the Cluster spec, and the Cluster " +
 		"reconciler of the suite's own server is paused after the example of cluster update"
+)
+
+// rolloutScenario is the scenario of a spec with no rollout, whose steps
+// refuse each decision and read the status.
+const rolloutScenario = "a spec with no rollout has no gate to decide and nothing to resume"
+
+// The checks that run a skipped command in place of the suite.
+var (
+	// joinSuite runs the admission commands and the processes against a
+	// fixture server of its own.
+	joinSuite = []by{inScenario(scenarioKinds["join"])}
+	// pkiScenario makes the keys of a controller in a new directory, and
+	// refuses a second create.
+	pkiScenario = []by{
+		inScenario("the keys and certificates of a controller, from its host and from the API"),
+	}
+	// pendingSuite changes the netplan config of the host, and the rescue
+	// rolls back the change that cuts the agent off.
+	pendingSuite = []by{inScenario("a netplan change that cuts NATS is rolled back by the rescue")}
+	// serverSuite installs and removes the services of the suite's server,
+	// and the agent service scenario installs an agent.
+	serverSuite = []by{
+		inRun("server"), goTests("test/integration", "TestServiceUsersSuite"),
+		inScenario(scenarioKinds["install"]),
+	}
+	// privilegedTests write the enabled list in a directory of their own,
+	// and, as root on the CI runner, the real list in a run of their own.
+	privilegedTests = []by{
+		goTests("internal/cli/commands/agentprivileged", "TestMethodsPublicTestSuite"),
+		goTests("test/integration", "TestPrivileged"), inRun("privileged"),
+	}
+	// clusterTests run cluster apply and reset against fake hosts, and the
+	// connection of sshexec against an SSH server in the process.
+	clusterTests = []by{
+		goTests("internal/cli/commands/cluster", "TestMethodsPublicTestSuite"),
+		goTests("internal/sshexec", "TestSSHExecPublicTestSuite"),
+	}
+	// extensionDecisions makes the requests of the approval list over raw
+	// HTTP, decides on them, and changes the deny list, on a fixture of its
+	// own, whose lists no other test reads.
+	extensionDecisions = []by{goTests("test/integration", "TestExtensionDecisions")}
+	// buildSignature signs a build over raw HTTP, reads its signature, and
+	// makes a key after a revocation, on a fixture of its own.
+	buildSignature = []by{goTests("test/integration", "TestBuildSignature")}
+	// deadLetterScenario makes a dead letter, and reads it by its sequence
+	// while the store has its job and after the job is gone.
+	deadLetterScenario = []by{inScenario(
+		"a job that its agent never acks becomes a dead letter, which retry runs again")}
 	// statusTests read the state once and watch it against the spec of the
 	// suite, and the unit tests watch a rollout through its gate.
-	statusTests = "the status steps of the rollout scenario in rollout_scenarios_test.go, and " +
-		"TestStatus of internal/cli/commands/cluster"
+	statusTests = []by{
+		inScenario(rolloutScenario), goTests("internal/cli/commands/cluster", "TestStatus"),
+	}
 	// rolloutTests run the decisions through the routes and the handlers, and
-	// the gates, the batches and the budget in the Cluster reconciler.
-	rolloutTests = "TestRoutes, TestDecide and TestResume of internal/controller/endpoints/cluster, " +
-		"TestReconcile of internal/reconcilers/cluster, and the refusals of the rollout scenario " +
-		"in rollout_scenarios_test.go"
+	// the gates, the batches and the budget in the Cluster reconciler, and the
+	// rollout scenario refuses each decision.
+	rolloutTests = []by{
+		goTests("internal/controller/endpoints/cluster", "TestRoutes", "TestDecide", "TestResume"),
+		goTests("internal/reconcilers/cluster", "TestReconcile"), inScenario(rolloutScenario),
+	}
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
-	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
-		"and reconciler-scaffold-check"
+	scaffoldChecks = []by{recipes("behavior-scaffold-check", "endpoint-scaffold-check",
+		"command-scaffold-check", "reconciler-scaffold-check")}
 )
 
 // cliPolicies are the commands whose examples do not run as their kind.
@@ -251,12 +356,13 @@ var cliPolicies = map[string]cliPolicy{
 	"dsl behavior verify": {
 		skip: "runs each write example of a behavior on the agent of the host that runs it, " +
 			"which the hub of the lab does not have",
-		elsewhere: "BehaviorSmokeSuite, which runs the same runner of internal/behavior/verify " +
-			"on each behavior, and prints the same report",
+		// BehaviorSmokeSuite runs the same runner of internal/behavior/verify
+		// on each behavior, and prints the same report.
+		elsewhere: []by{goTests("test/integration", "TestBehaviorSmokeSuite")},
 	},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
-		elsewhere: "just docs-gen-check and cli-docs-gen-check",
+		elsewhere: []by{recipes("docs-gen-check", "cli-docs-gen-check")},
 	},
 	"client extension disable":      {skip: skipDenyList, elsewhere: extensionDecisions},
 	"client extension enable":       {skip: skipDenyList, elsewhere: extensionDecisions},
@@ -268,18 +374,23 @@ var cliPolicies = map[string]cliPolicy{
 	"extension generate": {
 		skip: "runs the generators in an extension module, with the go command, and the " +
 			"suite runs in a temporary directory that is no module",
-		elsewhere: "just extension-generate-check, on the sample module of " +
-			"internal/cli/commands/extensioncmd/testdata",
+		// On the sample module of internal/cli/commands/extensioncmd/testdata.
+		elsewhere: []by{recipes("extension-generate-check")},
 	},
 	"extension create": {
 		skip: "writes a module and runs the go command, and the build of the suite is a " +
 			"development build, which create refuses without --osapi-path",
-		elsewhere: "just extension-generate-check, which creates a module of each kind, and " +
-			"the unit tests of internal/cli/commands/extensioncmd",
+		// The recipe creates a module of each kind.
+		elsewhere: []by{
+			recipes("extension-generate-check"),
+			goTests("internal/cli/commands/extensioncmd", "TestCreatePublicTestSuite"),
+		},
 	},
 	"extension get": {
-		skip:      "reads a part of an extension, and the build of the suite has no extension",
-		elsewhere: "the unit tests of internal/cli/commands/extensioncmd",
+		skip: "reads a part of an extension, and the build of the suite has no extension",
+		elsewhere: []by{
+			goTests("internal/cli/commands/extensioncmd", "TestMethodsPublicTestSuite"),
+		},
 	},
 	"client build key create": {
 		skip: "makes a key only when the controller has no key that signs, and the " +
@@ -296,7 +407,9 @@ var cliPolicies = map[string]cliPolicy{
 		skip: "builds a binary with the go command and fetches the modules of its --with, " +
 			"and the build of the suite is a development build, which xbuild refuses " +
 			"without a checkout of osapi",
-		elsewhere: "the unit tests of internal/cli/commands/xbuildcmd, with a fake go command",
+		// With a fake go command.
+		elsewhere: []by{goTests("internal/cli/commands/xbuildcmd", "TestMethodsPublicTestSuite",
+			"TestRunnerPublicTestSuite")},
 	},
 	"pki key create": {
 		skip: "makes a key on the host, and refuses one that is there: the suite's server made " +
@@ -353,6 +466,120 @@ var undoes = map[string]undo{
 	"client agent config update": {args: []string{"client", "agent", "config", "update"}},
 }
 
+// requiredFields are the JSON names of the fields of t, a struct, that its
+// JSON always has: each exported field whose tag has no omitempty and no
+// omitzero, with those of an embedded struct with no name.
+func requiredFields(
+	t reflect.Type,
+) []string {
+	var out []string
+	for i := range t.NumField() {
+		f := t.Field(i)
+		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+		ft := f.Type
+		for ft.Kind() == reflect.Pointer {
+			ft = ft.Elem()
+		}
+		switch {
+		case name == "-" && opts == "":
+			continue
+		case f.Anonymous && name == "" && ft.Kind() == reflect.Struct:
+			out = append(out, requiredFields(ft)...)
+
+			continue
+		case !f.IsExported() || slices.ContainsFunc(strings.Split(opts, ","), func(o string) bool {
+			return o == "omitempty" || o == "omitzero"
+		}):
+			continue
+		case name == "":
+			name = f.Name
+		}
+		out = append(out, name)
+	}
+
+	return out
+}
+
+// outputMisses is what doc, the first document of the --json output of a
+// read, lacks of out, the type of the output of its method: each field of
+// a struct that its JSON always has, or the kind of the document, such as
+// an object, not null.
+func outputMisses(
+	out reflect.Type,
+	doc any,
+) []string {
+	for out.Kind() == reflect.Pointer {
+		out = out.Elem()
+	}
+	var misses []string
+	switch out.Kind() {
+	case reflect.Struct:
+		m, ok := doc.(map[string]any)
+		if !ok {
+			return []string{fmt.Sprintf("an object, not %T", doc)}
+		}
+		for _, name := range requiredFields(out) {
+			if _, ok := m[name]; !ok {
+				misses = append(misses, name)
+			}
+		}
+	case reflect.Map:
+		if _, ok := doc.(map[string]any); !ok {
+			misses = append(misses, fmt.Sprintf("an object, not %T", doc))
+		}
+	case reflect.Slice, reflect.Array:
+		if _, ok := doc.([]any); !ok {
+			misses = append(misses, fmt.Sprintf("an array, not %T", doc))
+		}
+	}
+
+	return misses
+}
+
+// invocationErrors are cobra's errors of words that do not parse, such as
+// an unknown flag: a refusal that fails with one fails for its words, not
+// for its input.
+var invocationErrors = []string{
+	"unknown command", "unknown flag", "unknown shorthand flag", "accepts ", "requires ",
+	"flag needs an argument", "invalid argument",
+}
+
+// refusalProblem is why a refusal that exited with code and wrote stderr,
+// with --json, did not fail for its input, or "": a usage error, exit 2,
+// that is not an error of its words, or a refusal of the API,
+// invalid_request, of an input that the CLI does not check, such as a path
+// parameter. The reasons and the exit are those of the error document of
+// the CLI, as a program reads them.
+func refusalProblem(
+	code int,
+	stderr string,
+) string {
+	var doc struct {
+		Error  string `json:"error"`
+		Reason string `json:"reason"`
+	}
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &doc); err != nil {
+		return "no JSON error document, as when the words do not parse: " + clip(stderr)
+	}
+	switch {
+	case doc.Reason == "usage_error" && code != 2:
+		return fmt.Sprintf("a usage error that exited %d: %s", code, doc.Error)
+	case doc.Reason == "usage_error":
+		for _, p := range invocationErrors {
+			if strings.HasPrefix(doc.Error, p) {
+				return "an error of the words of the refusal: " + doc.Error
+			}
+		}
+
+		return ""
+	case doc.Reason == string(types.ReasonInvalidRequest):
+		return ""
+	}
+
+	return "the reason " + doc.Reason + " is not a refusal of the input: " + doc.Error
+}
+
 // issueRef is an issue as a skip names it, such as osapi-io/osapi#1536.
 var issueRef = regexp.MustCompile(`^osapi-io/[a-z0-9.-]+#[0-9]+$`)
 
@@ -392,7 +619,7 @@ func (s *CLICasesTestSuite) TestEachCommandHasACase() {
 			s.T().
 				Logf("%s: a skip names the open issue that makes it run, as osapi-io/<repo>#<n>, "+
 					"or the check that runs it elsewhere", path)
-			s.True(issueRef.MatchString(p.issue) || p.elsewhere != "")
+			s.True(issueRef.MatchString(p.issue) || len(p.elsewhere) > 0)
 		}
 	}
 }
@@ -441,12 +668,150 @@ func (s *CLICasesTestSuite) eachWriteIsChecked(
 	}
 }
 
+// TestOutputMisses tells what the --json output of a read lacks of the
+// output of its method.
+func (s *CLICasesTestSuite) TestOutputMisses() {
+	type inner struct {
+		Count int `json:"count"`
+	}
+	type out struct {
+		_ struct{} `schema:"Out"`
+		inner
+		Items  []string `             json:"items"`
+		Next   string   `             json:"next,omitempty"`
+		At     string   `             json:"at,omitzero"`
+		Hidden string   `             json:"-"`
+		Plain  string
+	}
+	tests := []struct {
+		name string
+		out  reflect.Type
+		doc  any
+		want []string
+	}{
+		{
+			name: "an object with each field that the JSON always has",
+			out:  reflect.TypeFor[out](),
+			doc:  map[string]any{"count": 1.0, "items": nil, "Plain": ""},
+		},
+		{
+			name: "an object that lacks a field, and a field of the embedded struct",
+			out:  reflect.TypeFor[*out](),
+			doc:  map[string]any{"Plain": ""},
+			want: []string{"count", "items"},
+		},
+		{
+			name: "null for a struct",
+			out:  reflect.TypeFor[out](),
+			want: []string{"an object, not <nil>"},
+		},
+		{
+			name: "an object for a list",
+			out:  reflect.TypeFor[[]out](),
+			doc:  map[string]any{},
+			want: []string{"an array, not map[string]interface {}"},
+		},
+		{name: "an array for a list", out: reflect.TypeFor[[]out](), doc: []any{}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, outputMisses(tc.out, tc.doc))
+		})
+	}
+}
+
+// TestRefusalProblem tells a refusal of the input from a failure for
+// another reason.
+func (s *CLICasesTestSuite) TestRefusalProblem() {
+	tests := []struct {
+		name   string
+		code   int
+		stderr string
+		want   string
+	}{
+		{
+			name:   "a usage error of a rule of the input",
+			code:   2,
+			stderr: `{"error":"--name: is required","reason":"usage_error"}`,
+		},
+		{
+			name: "a refusal of the API, after a line of a log",
+			code: 1,
+			stderr: "a warning\n" +
+				`{"error":"id: must be a UUID","reason":"invalid_request","status":400}`,
+		},
+		{
+			name:   "an unknown flag",
+			code:   2,
+			stderr: `{"error":"unknown flag: --nmae","reason":"usage_error"}`,
+			want:   "an error of the words of the refusal: unknown flag: --nmae",
+		},
+		{
+			name:   "a usage error that exits 1",
+			code:   1,
+			stderr: `{"error":"--name: is required","reason":"usage_error"}`,
+			want:   "a usage error that exited 1: --name: is required",
+		},
+		{
+			name:   "an error of the API that is not a refusal",
+			code:   1,
+			stderr: `{"error":"no such job","reason":"not_found","status":404}`,
+			want:   "the reason not_found is not a refusal of the input: no such job",
+		},
+		{
+			name:   "text, not a JSON document",
+			code:   2,
+			stderr: "Error: unknown flag: --nmae",
+			want: "no JSON error document, as when the words do not parse: " +
+				"Error: unknown flag: --nmae",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, refusalProblem(tc.code, tc.stderr))
+		})
+	}
+}
+
 func (s *CLICasesTestSuite) TestRefusalsAreInputs() {
 	for _, c := range cliCases() {
 		for _, r := range c.refusals {
 			s.T().Logf("%s: a refusal is an input", c.path)
 			s.Equal(reflect.Struct, reflect.TypeOf(r).Kind())
 		}
+	}
+}
+
+// TestEachCommandOfTheTreeHasACase is the gate of the CLI from the tree of
+// cmd, so a command that no definition has is counted too: each command
+// that runs is a case of cliCases, a command of a behavior, or an entry of
+// treeCases.
+func (s *CLICasesTestSuite) TestEachCommandOfTheTreeHasACase() {
+	defined := behaviorCommands()
+	for _, c := range cliCases() {
+		defined[c.path] = true
+	}
+	tree := map[string]bool{}
+	for _, path := range treeCommands(cmd.Root()) {
+		tree[path] = true
+		_, cased := treeCases[path]
+		s.T().Logf("%s: no definition has it: add it to treeCases with the check that runs it",
+			path)
+		s.True(defined[path] || cased)
+		s.T().Logf("treeCases names %s, which a definition has", path)
+		s.False(defined[path] && cased)
+	}
+	for path := range defined {
+		s.T().Logf("%s is a definition that the tree does not have", path)
+		s.True(tree[path])
+	}
+	for path, checks := range treeCases {
+		s.T().Logf("treeCases names %s, which the tree does not have", path)
+		s.True(tree[path])
+		s.T().Logf("%s: name the check that runs it", path)
+		s.NotEmpty(checks)
 	}
 }
 

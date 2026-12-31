@@ -91,10 +91,11 @@ func deployment() bool {
 }
 
 // TestRefusals runs each input of each Fails of each command through the
-// binary: it must fail, and not for a reason other than its input. A refusal
-// that the CLI does not catch, such as a path parameter, reaches the API: it
-// goes to the controller, not through the spec proxy, which fails the suite
-// for each request that breaks the spec.
+// binary, with --json: it must fail, and for its input, as refusalProblem
+// tells from its error document, not for its connection or its words. A
+// refusal that the CLI does not catch, such as a path parameter, reaches
+// the API: it goes to the controller, not through the spec proxy, which
+// fails the suite for each request that breaks the spec.
 func (s *CommandSmokeSuite) TestRefusals() {
 	count := 0
 	for _, c := range cliCases() {
@@ -102,16 +103,98 @@ func (s *CommandSmokeSuite) TestRefusals() {
 			count++
 			s.Run(fmt.Sprintf("%s %d", c.path, i+1), func() {
 				args := append(strings.Fields(c.path), refusalArgs(r)...)
+				if !slices.Contains(args, "--json") {
+					args = append(args, "--json")
+				}
 				stdout, stderr, code := runDirect(s.fx.dir, command.Stdin(r), args...)
 				s.T().Logf("%s: a refusal succeeded: %s", clip(strings.Join(args, " ")), stdout)
 				s.NotZero(code)
 				s.T().
 					Logf("%s: it failed for its connection, not its input", clip(strings.Join(args, " ")))
 				s.NotRegexp(connectionError, stderr)
+				s.T().Logf("%s: it did not fail for its input", clip(strings.Join(args, " ")))
+				s.Empty(refusalProblem(code, stderr))
 			})
 		}
 	}
 	s.NotZero(count)
+}
+
+// TestCollectors runs the commands of gohai's collectors, which the agent
+// has from gohai and no definition of osapi has. Each reads the build, not
+// a host.
+func (s *CommandSmokeSuite) TestCollectors() {
+	tests := []struct {
+		name         string
+		args         []string
+		code         int
+		validateFunc func(doc map[string]any)
+	}{
+		{
+			name: "list gives each collector of the build",
+			args: []string{"agent", "collector", "list"},
+			validateFunc: func(doc map[string]any) {
+				items, _ := doc["items"].([]any)
+				names := map[string]bool{}
+				for _, it := range items {
+					if m, ok := it.(map[string]any); ok {
+						names[fmt.Sprint(m["name"])] = true
+					}
+				}
+				s.True(names["services"])
+				s.True(names["cgroup"])
+			},
+		},
+		{
+			name: "get gives the collector by its name",
+			args: []string{"agent", "collector", "get", "--name", "services"},
+			validateFunc: func(doc map[string]any) {
+				s.Equal("services", doc["name"])
+				s.Equal("software", doc["category"])
+			},
+		},
+		{
+			name: "get refuses a collector that the build does not have",
+			args: []string{"agent", "collector", "get", "--name", "nosuch"},
+			code: 1,
+			validateFunc: func(doc map[string]any) {
+				s.Contains(doc["error"], `no collector named "nosuch"`)
+			},
+		},
+		{
+			name: "spec get gives the kinds of the contract",
+			args: []string{"agent", "collector", "spec", "get"},
+			validateFunc: func(doc map[string]any) {
+				kinds, _ := doc["kinds"].([]any)
+				s.Require().NotEmpty(kinds)
+				first, _ := kinds[0].(map[string]any)
+				s.Equal("contract", first["kind"])
+			},
+		},
+		{
+			name: "validate finds each collector of the build valid",
+			args: []string{"agent", "collector", "validate"},
+			validateFunc: func(doc map[string]any) {
+				s.Equal(true, doc["valid"])
+				s.NotZero(doc["collectors"])
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			stdout, stderr, code := runDirect(s.fx.dir, "", append(tc.args, "--json")...)
+			s.T().Logf("%s: %s%s", strings.Join(tc.args, " "), stderr, stdout)
+			s.Require().Equal(tc.code, code)
+			out := stdout
+			if tc.code != 0 {
+				out = stderr
+			}
+			var doc map[string]any
+			s.Require().NoError(json.Unmarshal([]byte(out), &doc))
+			tc.validateFunc(doc)
+		})
+	}
 }
 
 // TestExamples runs each example of each command whose policy lets it run
@@ -166,6 +249,22 @@ func (s *CommandSmokeSuite) TestExamples() {
 				var out any
 				if slices.Contains(args, "--json") {
 					s.True(jsonDocuments(stdout, &out))
+				}
+				// A read checks its result: its --json output has the
+				// fields of the output of its method. An example of a
+				// table runs again with --json for it.
+				if !c.writes() && c.output != nil {
+					doc := out
+					if !slices.Contains(args, "--json") {
+						jsonOut, jsonErr, jsonCode := runRetried(s.fx.dir, stdin, p.env,
+							append(args, "--json")...)
+						s.T().Logf("%s --json: %s", strings.Join(args, " "), jsonErr)
+						s.Require().Zero(jsonCode)
+						s.True(jsonDocuments(jsonOut, &doc))
+					}
+					s.T().
+						Logf("%s: its --json output lacks of %v", strings.Join(args, " "), c.output)
+					s.Empty(outputMisses(c.output, doc))
 				}
 				s.fx.after(c)
 				for _, rb := range e.Checks {

@@ -661,6 +661,8 @@ label. It tests the systems that the lab has:
   13, Fedora 44 and openSUSE Leap 16.0, from pinned cloud images. AppArmor is on
   in the first two, and SELinux enforces in the other two. `just int` of
   osapi-lab runs the same run against the VMs of the lab.
+- The job `scenarios` reads the logs of the jobs that run the suite, and fails a
+  scenario that passed in none.
 
 After the suite, each `vm` job prints the denials of SELinux or AppArmor. The
 job fails on a denial that names a type of the SELinux module of osapi, such as
@@ -787,13 +789,17 @@ fact in each field that `behavior.Live` marks. It runs each refusal that names
 only an input, which must fail on the live target too. `CommandSmokeSuite` runs
 each other command, of an endpoint group or a local group:
 
-- Each input of a `Fails` must fail. It runs always, because it changes nothing.
-  A refusal that the CLI does not catch goes to the controller, not through the
-  spec proxy.
-- Each `Example` must succeed, and its `--json` must print JSON. The suite puts
-  its own thing in place of the value that an example names: the target agent
-  for `web-01`, a job that it runs for a job ID, a file or a secret with a name
-  of its own. It removes each one at the end, and undoes a drain and a config
+- Each input of a `Fails` must fail for its input. It runs always, because it
+  changes nothing. With `--json`, its error is a usage error with exit 2 that is
+  not an error of its words, such as an unknown flag, or a refusal of the API,
+  `invalid_request`. A refusal that the CLI does not catch goes to the
+  controller, not through the spec proxy.
+- Each `Example` must succeed, and its `--json` must print JSON. The `--json`
+  output of a read has each field that the output of its method always has: an
+  example of a table runs again with `--json` for it. The suite puts its own
+  thing in place of the value that an example names: the target agent for
+  `web-01`, a job that it runs for a job ID, a file or a secret with a name of
+  its own. It removes each one at the end, and undoes a drain and a config
   update of the agent.
 - Each `.Check` after an example is a read that shows what the example changed.
   After a read, it shows a field of the answer, such as the state of the agent.
@@ -803,10 +809,13 @@ each other command, of an endpoint group or a local group:
 
 `cliPolicies` in `test/integration/clicases_test.go` has the commands that do
 not run as their kind: a process, a command that changes an admission or writes
-a checkout, each with its reason, and a command that reads the files of a
-component on its host (`host`). An API read runs always. An API write, or a
-local command that the policy marks as a write, runs with
-`OSAPI_INTEGRATION_WRITES=1`.
+a checkout, each with its reason and the checks that run it in place of the
+suite, and a command that reads the files of a component on its host (`host`).
+An API read runs always. An API write, or a local command that the policy marks
+as a write, runs with `OSAPI_INTEGRATION_WRITES=1`.
+`TestEachCommandOfTheTreeHasACase` walks the tree of `cmd`: each command that
+runs is a definition, a command of a behavior, or an entry of `treeCases`, such
+as the collector commands of gohai.
 
 A fixture server (`startFixture` in `test/integration/fixture_test.go`) is a
 second NATS server and controller of the suite's own, with its own ports, store
@@ -926,8 +935,13 @@ tag. It fails for:
 - an operation of the spec that no command and no behavior sends, and that
   `routeCases` does not have with the test that sends it;
 - a method of a behavior whose provider of a platform no VM of the `vm` job gets
-  with an example;
-- a scenario that no run of CI runs.
+  with an example, and that `methodCases` does not have for that platform;
+- a scenario that no run of CI runs, and, in the job `scenarios` of the
+  workflow, a scenario that passes in the log of no job, as by a `skipIf` that
+  each host matches, but the scenarios of `scenarioWaits`;
+- a check that a case names and that is not there: each case names its checks as
+  values, `goTests`, `inScenario`, `inRun` and `recipes`, and the gate finds
+  each test, scenario, run and recipe.
 
 These variables change what the suite does:
 

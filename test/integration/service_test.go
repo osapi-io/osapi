@@ -328,6 +328,13 @@ func writeServerConfig(
 	server["url"] = fmt.Sprintf("tls://localhost:%d", natsPort)
 	controller["pki"] = mergeMap(controller["pki"],
 		map[string]any{"key_dir": install.ControllerKeyDir})
+	// The unit of the controller gets a MemoryHigh that its RSS is more than
+	// 1 percent of, so the host has the condition LimitsNear, which the
+	// scenario of the limit conditions reads. The processes of a fixture read
+	// the config of the suite, which sets none of it.
+	controller["resources"] = map[string]any{
+		"near_percent": 1, "systemd": map[string]any{"MemoryHigh": "1G"},
+	}
 	out, err := yaml.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
