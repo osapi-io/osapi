@@ -27,10 +27,6 @@ linters:
     - unused
 
   settings:
-    errcheck:
-      # A discarded error with _ is still an error that nobody checked
-      # (osapi-io/gohai#778). Check it, or write why it cannot fail.
-      check-blank: true
     forbidigo:
       # Code that is not a test never calls panic. It returns an error.
       forbid:

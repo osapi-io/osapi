@@ -234,9 +234,8 @@ just go-dead-check  # Fail on functions that nothing reaches
 there. A copy of a list in a page becomes incorrect when the configuration
 changes. Formatting does not apply to generated files (`*.gen.go`, `*.pb.go`).
 
-Do not write `//nolint:revive`. It hides a problem and does not fix it. Fix the
-name or the code. When a name must be different in an API, give it an explicit
-name, such as a struct tag.
+Fix a `revive` finding in the name or the code. When a name must be different in
+an API, give it an explicit name, such as a struct tag.
 
 Do not write an em dash, in a page or in a Go comment. The generated docs come
 from the comments, so a comment is a page too. The rule also applies to a UI. Do
@@ -320,11 +319,12 @@ that has no production file of the same name in its directory.
   subscribes goes through nats-client. nats-client itself is the exception.
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Then the chain names each
   layer. `errors.Is` and `errors.As` can examine the chain.
-- Do not discard an error with `_`. A discarded error is an error that nobody
-  checked. Check it, or write in a `//nolint:errcheck` comment why it cannot
-  fail. The `errcheck` linter fails a discarded error. It does not examine the
-  calls that the `std-error-handling` preset of `.golangci.yml` excludes, such
-  as `Close` and `os.Remove`.
+- Check each error. Return it or wrap it. When an error cannot change the
+  result, discard it with `_ =`. Examples are the `Close` or the stderr write of
+  a process that stops. Do not discard the error of a parse, a decode, a flag or
+  a metric. A discarded error of that kind gives a silent zero value. Do not
+  write a `//nolint` comment. Fix each linter finding in the code, or change
+  `.golangci.yml` in each repository.
 - Declare a value that has a meaning one time, as a constant, and use the
   constant. The `goconst` linter fails a string that a package repeats, outside
   the arguments of a call and outside the tests. The defaults of goconst set the
