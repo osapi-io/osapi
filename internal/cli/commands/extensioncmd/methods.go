@@ -222,14 +222,15 @@ func groupPowers(
 
 // migrationPowers are what the migration m of an extension declares: the
 // files that it reads and writes and the units that it stops, with the
-// capabilities, the domain and the profile of its unit.
+// capabilities, the domain and the profile of its unit. Writes are the
+// writes of its unit, so they include each file of Reads.
 func migrationPowers(
 	m *migration.Migration,
 ) types.ExtensionPowers {
 	c := securitypolicy.MigrationConfinement(m.Name)
 
 	return sortedPowers(types.ExtensionPowers{
-		ReadsFiles: m.Reads, Writes: m.Writes, Stops: m.Stops,
+		ReadsFiles: m.Reads, Writes: securitypolicy.MigrationWrites(m), Stops: m.Stops,
 		Capabilities: securitypolicy.MigrationCaps(),
 		Confined:     []string{"migrate: " + c.Domain + ", " + c.Profile},
 	})

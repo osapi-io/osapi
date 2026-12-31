@@ -714,7 +714,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the extension is a migration, it has its files, its units and its own domain",
+			name: "when the extension is a migration, it writes the files that it reads, as its unit does",
 			in:   "acme.move-store",
 			validateFunc: func(out extensioncmd.GetOutput, err error) {
 				s.Require().NoError(err)
@@ -722,7 +722,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.True(out.Privileged)
 				s.Equal(types.ExtensionPowers{
 					ReadsFiles:   []string{"/var/lib/acme/old.db"},
-					Writes:       []string{"/var/lib/acme/*"},
+					Writes:       []string{"/var/lib/acme/*", "/var/lib/acme/old.db"},
 					Stops:        []string{"osapi-controller"},
 					Capabilities: []string{"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER"},
 					Confined: []string{

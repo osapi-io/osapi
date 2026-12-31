@@ -261,6 +261,15 @@ func MigrationCaps() []string {
 	return slices.Clone(migrationCaps)
 }
 
+// MigrationWrites are the paths that the unit of the migration m writes:
+// Writes, and Reads, because a move removes the old file that it reads. The
+// domain, the unit and the approval all use them.
+func MigrationWrites(
+	m *migration.Migration,
+) []string {
+	return slices.Concat(m.Reads, m.Writes)
+}
+
 // migrationUnits are the units of the migrations of the extensions of the
 // build, each in a domain of its own that writes only what it declares. A
 // migration of osapi runs in the trust domain of the install.
@@ -274,10 +283,9 @@ func migrationUnits() []Unit {
 			Confinement: MigrationConfinement(m.Name),
 			Owner:       m.Name,
 			Program:     MigrationProgram,
-			Kind:        kindOf(false, slices.Concat(m.Reads, m.Writes), nil, nil),
-			// A move removes the old file that the migration reads.
-			Writes: slices.Concat(m.Reads, m.Writes),
-			Caps:   MigrationCaps(),
+			Kind:        kindOf(false, MigrationWrites(m), nil, nil),
+			Writes:      MigrationWrites(m),
+			Caps:        MigrationCaps(),
 		})
 	}
 

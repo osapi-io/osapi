@@ -288,7 +288,7 @@ func (r *run) confined(
 			return nil, fmt.Errorf("make the directory %s of the migration: %w", d, err)
 		}
 	}
-	for _, d := range writeDirs(slices.Concat(m.Reads, m.Writes)) {
+	for _, d := range writeDirs(securitypolicy.MigrationWrites(m)) {
 		args = append(args, "--property=ReadWritePaths=-"+d)
 	}
 	if securitypolicy.Mode(ctx, r.l.fs) != securitypolicy.Absent {
@@ -312,8 +312,7 @@ func (r *run) confined(
 
 // writeDirs are the directories that the unit of a migration writes, for
 // patterns, the paths that it declares: the directory of each path, before
-// its first pattern character. A move removes the old file that it reads,
-// so the directory of each path of Reads is one too.
+// its first pattern character.
 func writeDirs(
 	patterns []string,
 ) []string {
