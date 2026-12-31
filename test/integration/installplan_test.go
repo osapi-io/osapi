@@ -110,7 +110,7 @@ func (s *InstallPlanSuite) TestDryRun() {
 			if tt.migrations {
 				s.NotNil(out.Migrations)
 				for _, m := range out.Migrations {
-					s.Contains([]string{"ran", "pending", "failed"}, m.State, m.Name)
+					s.Contains([]string{"ran", "pending", "failed"}, m.State)
 				}
 			}
 		})

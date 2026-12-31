@@ -4511,12 +4511,12 @@ telemetry:
 				s.Equal([]string{"service create nats"}, out.Hosts[0].Changes)
 				s.Equal("move-audit-log", out.Hosts[0].Migrations[0].Name)
 				s.Equal(cluster.HostUnchanged, out.Hosts[1].State)
-				for addr, h := range hosts {
+				for _, h := range hosts {
 					got := strings.Join(h.got, "\n")
-					s.Contains(got, "sudo -n rm -rf /run/osapi-plan", addr)
-					s.Contains(got, "mkdir -m 0700 /run/osapi-plan", addr)
-					s.NotContains(got, "/usr/local/bin/osapi install --json", addr)
-					s.NotContains(got, "/usr/local/bin/osapi.new", addr)
+					s.Contains(got, "sudo -n rm -rf /run/osapi-plan")
+					s.Contains(got, "mkdir -m 0700 /run/osapi-plan")
+					s.NotContains(got, "/usr/local/bin/osapi install --json")
+					s.NotContains(got, "/usr/local/bin/osapi.new")
 				}
 				s.Contains(
 					hosts["192.0.2.10"].got,

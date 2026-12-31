@@ -87,9 +87,9 @@ func (s *ModulePublicTestSuite) TestModuleOf() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer migration.SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
+			migration.SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
 				return tt.info, tt.info != nil
-			})()
+			})
 			if tt.order == nil {
 				s.Equal(tt.want, migration.ModuleOf(tt.pkg))
 
@@ -107,4 +107,8 @@ func (s *ModulePublicTestSuite) TestModuleOf() {
 			s.Equal([]string{"move-store", "acme.move-store", "zeta.move"}, got)
 		})
 	}
+}
+
+func (s *ModulePublicTestSuite) TearDownSubTest() {
+	migration.ResetReadBuildInfo()
 }

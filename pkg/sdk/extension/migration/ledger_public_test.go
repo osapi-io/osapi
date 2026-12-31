@@ -111,7 +111,7 @@ func (s *LedgerPublicTestSuite) TestReadLedger() {
 			s.Require().NoError(err)
 			s.Equal(tt.want, got)
 			for name, done := range tt.wantDone {
-				s.Equal(done, got.Done(name), name)
+				s.Equal(done, got.Done(name))
 			}
 			last, ok := got.Last("move-store")
 			s.Equal(tt.wantLast != "", ok)

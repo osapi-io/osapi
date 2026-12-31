@@ -107,7 +107,7 @@ func (s *MigrationDSLSuite) TestCommands() {
 			stdout, stderr, code := s.osapi(tt.args...)
 			out := map[string]any{}
 			if code == 0 {
-				s.Require().NoError(json.Unmarshal([]byte(stdout), &out), stdout)
+				s.Require().NoError(json.Unmarshal([]byte(stdout), &out))
 			}
 			tt.validateFunc(code, out, stderr)
 		})

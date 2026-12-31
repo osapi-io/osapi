@@ -225,12 +225,11 @@ func NATSUnit(
 var ValidRemoteFiles = validRemoteFiles
 
 // SetMigrations replaces the migrations of the build with ms, and the
-// version of the build with v0.4.0, and gives the restore. A migration of ms
-// with no package is of osapi.
+// version of the build with v0.4.0. A migration of ms with no package is of
+// osapi.
 func SetMigrations(
 	ms []*migration.Migration,
-) func() {
-	oldMigrations, oldBuild := migrations, buildVersion
+) {
 	// A migration with no package is of osapi, as one of the migrations
 	// package is.
 	for _, m := range ms {
@@ -239,9 +238,28 @@ func SetMigrations(
 		}
 	}
 	migrations = func() []*migration.Migration { return ms }
-	buildVersion = func() string { return "v0.4.0" }
+	SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
+		return &debug.BuildInfo{Main: debug.Module{Version: "v0.4.0"}}, true
+	})
+}
 
-	return func() { migrations, buildVersion = oldMigrations, oldBuild }
+// ResetMigrations puts back what SetMigrations replaced.
+func ResetMigrations() {
+	migrations = migration.All
+	ResetReadBuildInfo()
+}
+
+// SetReadBuildInfo replaces debug.ReadBuildInfo, which gives the version of
+// the build.
+func SetReadBuildInfo(
+	fn func() (*debug.BuildInfo, bool),
+) {
+	readBuildInfo = fn
+}
+
+// ResetReadBuildInfo puts back what SetReadBuildInfo replaced.
+func ResetReadBuildInfo() {
+	readBuildInfo = debug.ReadBuildInfo
 }
 
 // BuildVersion is the version of the build that runs, as a row of the

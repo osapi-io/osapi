@@ -119,11 +119,11 @@ func (s *CheckPublicTestSuite) TestProblems() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer migration.SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
+			migration.SetReadBuildInfo(func() (*debug.BuildInfo, bool) {
 				return &debug.BuildInfo{
 					Deps: []*debug.Module{{Path: "github.com/acme/osapi-store"}},
 				}, true
-			})()
+			})
 			ms := tt.ms()
 			for _, m := range ms {
 				defer migration.Unregister(m.Name)
@@ -137,4 +137,8 @@ func (s *CheckPublicTestSuite) TestProblems() {
 			s.Equal(tt.want, rules)
 		})
 	}
+}
+
+func (s *CheckPublicTestSuite) TearDownSubTest() {
+	migration.ResetReadBuildInfo()
 }

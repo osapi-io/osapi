@@ -30,12 +30,14 @@ func RegisterBy(
 	return register(m, by)
 }
 
-// SetReadBuildInfo replaces debug.ReadBuildInfo, and gives the restore.
+// SetReadBuildInfo replaces debug.ReadBuildInfo.
 func SetReadBuildInfo(
 	fn func() (*debug.BuildInfo, bool),
-) func() {
-	old := readBuildInfo
+) {
 	readBuildInfo = fn
+}
 
-	return func() { readBuildInfo = old }
+// ResetReadBuildInfo puts back what SetReadBuildInfo replaced.
+func ResetReadBuildInfo() {
+	readBuildInfo = debug.ReadBuildInfo
 }

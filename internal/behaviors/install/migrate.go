@@ -81,10 +81,13 @@ func carries(
 // migrations are the migrations of the build, which a test replaces.
 var migrations = migration.All
 
+// readBuildInfo is debug.ReadBuildInfo, which a test replaces.
+var readBuildInfo = debug.ReadBuildInfo
+
 // buildVersion is the version of the build that runs, as a row of the
 // ledger names it.
-var buildVersion = func() string {
-	info, _ := debug.ReadBuildInfo()
+func buildVersion() string {
+	info, _ := readBuildInfo()
 
 	return cmp.Or(info, &debug.BuildInfo{}).Main.Version
 }

@@ -158,7 +158,7 @@ func (s *MovePublicTestSuite) TestMove() {
 			for path, body := range tt.wantFiles {
 				b, err := avfs.ReadFile(vfs, path)
 				if body == "" {
-					s.ErrorIs(err, fs.ErrNotExist, path)
+					s.ErrorIs(err, fs.ErrNotExist)
 
 					continue
 				}

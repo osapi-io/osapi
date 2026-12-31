@@ -3039,7 +3039,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				// No span has the content of the file that the migration moved.
 				for _, sp := range spans {
 					for _, a := range sp.Attributes() {
-						s.NotContains(a.Value.String(), "secret-key-bytes", sp.Name())
+						s.NotContains(a.Value.String(), "secret-key-bytes")
 					}
 				}
 			},
@@ -3297,7 +3297,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			// Each row sees only what its own install deployed.
 			clear(deployed)
 			if tc.migrations != nil {
-				defer install.SetMigrations(tc.migrations)()
+				install.SetMigrations(tc.migrations)
 			}
 			install.SetWaitFor(0)
 			if tc.policy != nil {
@@ -4257,7 +4257,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	for _, tc := range slices.Concat(tests, fails, migrated) {
 		s.Run(tc.name, func() {
 			if tc.migrations != nil {
-				defer install.SetMigrations(tc.migrations)()
+				install.SetMigrations(tc.migrations)
 			}
 			if tc.policy != nil {
 				install.SetPolicyText(tc.policy)
@@ -4717,6 +4717,7 @@ func (s *LinuxPublicTestSuite) TestValidRemoteFiles() {
 
 func (s *LinuxPublicTestSuite) TearDownSubTest() {
 	install.ResetHostFacts()
+	install.ResetMigrations()
 	install.ResetExecutable()
 	install.ResetPolicyText()
 	install.ResetReadFile()

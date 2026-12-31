@@ -110,7 +110,7 @@ func (s *StatusPublicTestSuite) TestStatusOf() {
 			}
 			s.Equal(tt.want, states)
 			for i, why := range tt.wantWhy {
-				s.Equal(why, got[i].Why, i)
+				s.Equal(why, got[i].Why)
 			}
 			for i := range tt.wantTime {
 				s.Equal(at, *got[i].Time)
