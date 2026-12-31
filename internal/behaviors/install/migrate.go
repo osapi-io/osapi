@@ -35,6 +35,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	// The migrations of osapi register themselves, so the install runs them.
 	_ "github.com/osapi-io/osapi/internal/behaviors/install/migrations"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
@@ -311,17 +312,14 @@ func (r *run) confined(
 }
 
 // writeDirs are the directories that the unit of a migration writes, for
-// patterns, the paths that it declares: the directory of each path, before
-// its first pattern character.
+// patterns, the paths that it declares: the WriteDir of each, as the unit
+// of a call has, so "*" is the root.
 func writeDirs(
 	patterns []string,
 ) []string {
 	var out []string
 	for _, p := range patterns {
-		if i := strings.IndexAny(p, "*?["); i >= 0 {
-			p = p[:i]
-		}
-		if d := filepath.Dir(p); !slices.Contains(out, d) {
+		if d := internalbehavior.WriteDir(p); !slices.Contains(out, d) {
 			out = append(out, d)
 		}
 	}

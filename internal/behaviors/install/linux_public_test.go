@@ -3022,6 +3022,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		migration.Reads("/var/lib/acme/old.db"), migration.Writes("/var/lib/acme/store/*"))
 	acmeFS := memfs.New()
 	acmeStore.By = "github.com/acme/osapi-store/migrations"
+	acmeAll := migration.Define(1, "acme.move-all", "v1.2.0", "Move each file", nil, nil,
+		migration.Writes("*"))
+	acmeAll.By = acmeStore.By
 	tests = append(tests,
 		updateRow{
 			name: "when a migration is pending, it stops its unit, moves the file, writes the " +
@@ -3221,6 +3224,19 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					run)
 				s.Equal([]string{"/var/lib/acme/old.db: move to /var/lib/acme/store/db"},
 					r.Migrations[0].Changes)
+			},
+		},
+		updateRow{
+			name: "when a migration of an extension writes each path, its unit can write " +
+				"from the root, an absolute path that systemd takes",
+			migrations: []*migration.Migration{acmeAll},
+			host:       host{files: natsReady, ping: "0 2147483647", unitOut: "[]"},
+			in:         install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				unit := strings.Join(*got, "\n")
+				s.Contains(unit, "--property=ReadWritePaths=-/ ")
+				s.NotContains(unit, "--property=ReadWritePaths=-. ")
 			},
 		},
 		updateRow{
