@@ -1346,7 +1346,7 @@ Use [Conventional Commits] with the 50/72 rule:
 - **Body.** Wrap it at 72 characters. Put a blank line between the subject and
   the body.
 - **Format.** `type(scope): description`.
-- **Types.** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
+- **Types.** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `ci`,
   `chore`.
 - Tell what changed and why, not how.
 
