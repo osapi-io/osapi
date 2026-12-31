@@ -289,10 +289,6 @@ type write struct {
 	file        io.Reader
 }
 
-// maxTemplate is the most bytes of a template: the limit of inline content,
-// because the check of a template reads the whole template.
-const maxTemplate = 1 << 20
-
 // unchanged is whether the stored file has the SHA-256 of the query.
 func (w write) unchanged(
 	existing *jetstream.ObjectInfo,
@@ -340,7 +336,7 @@ func (w write) store(
 ) (UploadResponse, error) {
 	limit := d.MaxUpload
 	if w.kind() == types.ContentTemplate {
-		limit = min(limit, maxTemplate)
+		limit = min(limit, types.MaxTemplate)
 	}
 	b := newBody(w.file, limit, w.sha256)
 	var r io.Reader = b

@@ -67,15 +67,11 @@ func newLinux(
 	}, nil
 }
 
-// maxTemplate is the longest template, in bytes: the limit of inline
-// content, because the check of a template reads it whole.
-const maxTemplate = 1 << 20
-
 // ErrTemplateSize is the error of a template that is longer than
-// maxTemplate.
+// types.MaxTemplate.
 var ErrTemplateSize = fmt.Errorf(
 	"a template is at most %d bytes: %w",
-	maxTemplate,
+	types.MaxTemplate,
 	behavior.ErrInvalid,
 )
 
@@ -146,8 +142,9 @@ func (l *linux) Deploy(
 }
 
 // fill writes the content of src to spool: as it is, or rendered with vars
-// when it is a template, which is at most maxTemplate bytes. It returns the SHA-256
-// of src, the checksum of the object that the record keeps.
+// when it is a template, which is at most types.MaxTemplate bytes. It
+// returns the SHA-256 of src, the checksum of the object that the record
+// keeps.
 func (l *linux) fill(
 	spool *managedfile.Spool,
 	src io.Reader,
@@ -161,11 +158,11 @@ func (l *linux) fill(
 
 		return spool.SHA256(), nil
 	}
-	text, err := io.ReadAll(io.LimitReader(src, maxTemplate+1))
+	text, err := io.ReadAll(io.LimitReader(src, types.MaxTemplate+1))
 	if err != nil {
 		return "", fmt.Errorf("read the template: %w", err)
 	}
-	if len(text) > maxTemplate {
+	if len(text) > types.MaxTemplate {
 		return "", ErrTemplateSize
 	}
 	if err := behavior.RenderTo(spool, string(text), behavior.TemplateData{

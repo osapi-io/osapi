@@ -35,6 +35,10 @@ const (
 	ContentTemplate ContentType = "template"
 )
 
+// MaxTemplate is the most bytes of a template: the limit of inline content,
+// because the check of a template reads the whole template.
+const MaxTemplate = 1 << 20
+
 // Values are each content type.
 func (ContentType) Values() []ContentType {
 	return []ContentType{ContentRaw, ContentTemplate}
