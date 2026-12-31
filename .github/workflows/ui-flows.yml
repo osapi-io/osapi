@@ -27,9 +27,12 @@ jobs:
     name: react-flows
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The build cache of the generated job of go.yml, which main saves,
+      # has the packages that the binary of the flows needs.
       - uses: ./.github/actions/setup
         with:
           ui: "true"
+          go-cache: generated
       - name: Chromium and its system packages
         working-directory: ui
         run: bunx playwright install --with-deps chromium

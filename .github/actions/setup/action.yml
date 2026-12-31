@@ -20,10 +20,12 @@ inputs:
       goreleaser's before hook.
     default: "false"
 
-outputs:
-  go-cache-key:
-    description: The key of the shared Go cache, for the cache job that saves it.
-    value: ${{ steps.go-cache.outputs.key }}
+  go-cache:
+    description: >-
+      The name of the Go build cache of the job, such as unit-0. The job
+      restores the newest cache of that name, and the save action saves it
+      again. Empty restores only the modules.
+    default: ""
 
 runs:
   using: composite
@@ -36,31 +38,64 @@ runs:
         fips=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
         [ -n "$fips" ]
         echo "GOFIPS140=$fips" >> "$GITHUB_ENV"
+    # go test reuses the result of a test only when each file of the module
+    # that the test opened has the same size and mtime. A checkout gives each
+    # file the time of the checkout, so give each file a time from its
+    # content, and each directory one time.
+    - name: Give each file a time from its content
+      shell: bash
+      run: |
+        git ls-files -s -z | perl -0ne '
+          chomp;
+          my ($meta, $path) = split /\t/, $_, 2;
+          my $t = 946684800 + hex(substr((split / /, $meta)[1], 0, 7));
+          utime $t, $t, $path;
+          $dir{$path} = 1 while $path =~ s{/[^/]*$}{};
+          END { utime 946684800, 946684800, ".", keys %dir }'
+    # The modules, keyed on go.sum. The lint job of go.yml saves them on main
+    # when the key is new. They are restored before setup-go, which puts the
+    # module of GOFIPS140 in the module cache.
+    - name: Restore the modules
+      id: mod
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+        restore-keys: go-mod-${{ runner.os }}-
+    # The build cache of the job: the compiled packages and the test results
+    # of its last save on main. The save action keeps only the entries that
+    # the job used, so a cache holds what its job needs and nothing more.
+    - name: Restore the build cache
+      id: build
+      if: inputs.go-cache != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: go-build-${{ inputs.go-cache }}-${{ runner.os }}-${{ github.sha }}
+        restore-keys: go-build-${{ inputs.go-cache }}-${{ runner.os }}-
+    # go marks an entry as used when it reads it and the entry is older than
+    # one hour. Make each entry two hours old, so that each entry that the
+    # job reads is marked, and the save action finds the rest.
+    - name: Make each entry of the build cache old
+      shell: bash
+      env:
+        MOD_HIT: ${{ steps.mod.outputs.cache-hit }}
+        BUILD_HIT: ${{ steps.build.outputs.cache-hit }}
+      run: |
+        mkdir -p ~/.cache/go-build
+        find ~/.cache/go-build -type f -exec touch -d '2 hours ago' {} +
+        touch ~/.cache/go-build.mark
+        {
+          echo "GO_MOD_HIT=$MOD_HIT"
+          echo "GO_BUILD_HIT=$BUILD_HIT"
+        } >> "$GITHUB_ENV"
     - name: Set up Go
       uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:
         go-version-file: go.mod
-        # setup-go keys its cache on go.sum alone and saves it only on a miss,
-        # so it was saved once and stayed cold. The shared cache below
-        # replaces it.
+        # setup-go keys its cache on go.sum alone. The caches above replace
+        # it.
         cache: false
-    # One Go cache for every job: the modules and the compiled packages,
-    # keyed on go.sum and the week. The cache job of go.yml saves it on main
-    # when the key is new; every job restores the newest one.
-    - name: The key of the Go cache
-      id: go-cache
-      shell: bash
-      run: echo "key=go-${{ runner.os }}-${{ hashFiles('go.sum') }}-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-    - name: Restore the Go cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ~/.cache/go-build
-          ~/go/pkg/mod
-        key: ${{ steps.go-cache.outputs.key }}
-        restore-keys: |
-          go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
-          go-${{ runner.os }}-
     - name: Set up Node.js
       if: inputs.js == 'true'
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
