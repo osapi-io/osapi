@@ -301,7 +301,9 @@ func New(
 		}
 		r.sinks = append(r.sinks, s)
 	}
-	r.instruments()
+	if err := r.instruments(); err != nil {
+		return nil, fmt.Errorf("the metrics of the audit sinks: %w", err)
+	}
 
 	return r, nil
 }
@@ -408,12 +410,14 @@ func (r *Runner) secret(
 // histogram of the time of a try, and the gauges of the backlog, from the
 // consumer of each sink, and of the last delivery, from its status, which
 // read NATS at each collection. Each has the name and the type of the sink,
-// and nothing of an entry.
-func (r *Runner) instruments() {
+// and nothing of an entry. An instrument that the meter does not make is
+// the error.
+func (r *Runner) instruments() error {
 	meter := r.opts.Meter
 	if meter == nil {
 		meter = noop.NewMeterProvider().Meter(tracerName)
 	}
+	var errs []error
 	for _, c := range []struct {
 		to *metric.Int64Counter
 		i  instruments.Instrument
@@ -424,18 +428,21 @@ func (r *Runner) instruments() {
 		{&r.batches, instruments.AuditSinkBatches},
 		{&r.retries, instruments.AuditSinkRetries},
 	} {
-		*c.to, _ = meter.Int64Counter(
+		var err error
+		*c.to, err = meter.Int64Counter(
 			c.i.Name,
 			metric.WithDescription(c.i.Doc),
 			metric.WithUnit(c.i.Unit),
 		)
+		errs = append(errs, err)
 	}
-	r.delivery, _ = meter.Float64Histogram(
+	var herr, berr, lerr error
+	r.delivery, herr = meter.Float64Histogram(
 		instruments.AuditSinkDelivery.Name,
 		metric.WithDescription(instruments.AuditSinkDelivery.Doc),
 		metric.WithUnit(instruments.AuditSinkDelivery.Unit),
 	)
-	_, _ = meter.Int64ObservableGauge(
+	_, berr = meter.Int64ObservableGauge(
 		instruments.AuditSinkBacklog.Name,
 		metric.WithDescription(instruments.AuditSinkBacklog.Doc),
 		metric.WithInt64Callback(func(ctx context.Context, o metric.Int64Observer) error {
@@ -453,7 +460,7 @@ func (r *Runner) instruments() {
 			return nil
 		}),
 	)
-	_, _ = meter.Float64ObservableGauge(
+	_, lerr = meter.Float64ObservableGauge(
 		instruments.AuditSinkLastDelivery.Name,
 		metric.WithDescription(instruments.AuditSinkLastDelivery.Doc),
 		metric.WithUnit(instruments.AuditSinkLastDelivery.Unit),
@@ -469,6 +476,8 @@ func (r *Runner) instruments() {
 			return nil
 		}),
 	)
+
+	return errors.Join(append(errs, herr, berr, lerr)...)
 }
 
 // labels are the labels of a value of s: its name and its type.

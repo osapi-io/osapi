@@ -54,6 +54,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/sinks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -85,6 +86,15 @@ var users = map[string][]string{
 
 func TestSinksPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SinksPublicTestSuite))
+}
+
+// entriesName is the name of the instrument of the entries, which a row
+// replaces.
+var entriesName = instruments.AuditSinkEntries.Name
+
+// TearDownSubTest puts back the name of the instrument of the entries.
+func (s *SinksPublicTestSuite) TearDownSubTest() {
+	instruments.AuditSinkEntries.Name = entriesName
 }
 
 // SetupSubTest starts the NATS server of a row.
@@ -279,9 +289,12 @@ func counting(
 
 func (s *SinksPublicTestSuite) TestNew() {
 	tests := []struct {
-		name    string
-		c       config.ControllerAudit
-		wantErr string
+		name string
+		c    config.ControllerAudit
+		// badInstrument gives the instrument of the entries a name that a
+		// meter does not make.
+		badInstrument bool
+		wantErr       string
 	}{
 		{
 			name: "when each sink is valid the runner is made",
@@ -370,13 +383,24 @@ func (s *SinksPublicTestSuite) TestNew() {
 			}),
 			wantErr: "the audit sink logs:",
 		},
+		{
+			name:          "when the meter does not make an instrument the runner is not made",
+			c:             settings(),
+			badInstrument: true,
+			wantErr:       "the metrics of the audit sinks:",
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			_, err := sinks.New(sinks.Options{
+			opts := sinks.Options{
 				Logger: slog.New(slog.DiscardHandler), NATS: s.nc, Config: tt.c,
-			})
+			}
+			if tt.badInstrument {
+				instruments.AuditSinkEntries.Name = "a bad name"
+				opts.Meter = sdkmetric.NewMeterProvider().Meter("osapi")
+			}
+			_, err := sinks.New(opts)
 			if tt.wantErr == "" {
 				s.NoError(err)
 

@@ -51,6 +51,18 @@ type ServerPublicTestSuite struct {
 	suite.Suite
 }
 
+// The names of the instruments that a row replaces.
+var (
+	componentUpName = instruments.ComponentUp.Name
+	subsystemUpName = instruments.SubsystemUp.Name
+)
+
+// TearDownSubTest puts back the names of the instruments.
+func (s *ServerPublicTestSuite) TearDownSubTest() {
+	instruments.ComponentUp.Name = componentUpName
+	instruments.SubsystemUp.Name = subsystemUpName
+}
+
 func (s *ServerPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
@@ -114,6 +126,23 @@ func (s *ServerPublicTestSuite) TestNew() {
 			tc.validateFunc(srv)
 		})
 	}
+
+	instrumentErrorTests := []struct {
+		name string
+	}{
+		{name: "when the meter does not make the gauge of the component, it is the error"},
+	}
+
+	for _, tc := range instrumentErrorTests {
+		s.Run(tc.name, func() {
+			instruments.ComponentUp.Name = "a bad name"
+
+			srv, err := metrics.New("127.0.0.1", s.getFreePort(), slog.Default())
+
+			s.ErrorContains(err, "metrics server: the instrument a bad name:")
+			s.Nil(srv)
+		})
+	}
 }
 
 func (s *ServerPublicTestSuite) TestStart() {
@@ -122,7 +151,9 @@ func (s *ServerPublicTestSuite) TestStart() {
 		name    string
 		// listen returns the port to serve on and a function releasing
 		// anything the row held open.
-		listen       func() (int, func())
+		listen func() (int, func())
+		// register, when set, registers instruments on the server.
+		register     func(*metrics.Server)
 		validateFunc func(port int)
 	}{
 		{
@@ -171,6 +202,18 @@ func (s *ServerPublicTestSuite) TestStart() {
 			wantErr:      "metrics server: listen on 127.0.0.1:",
 			validateFunc: func(_ int) {},
 		},
+		{
+			name: "an instrument that a Register method did not make is the error of Start",
+			listen: func() (int, func()) {
+				return s.getFreePort(), func() {}
+			},
+			register: func(srv *metrics.Server) {
+				instruments.SubsystemUp.Name = "a bad name"
+				srv.RegisterSubsystems(nil)
+			},
+			wantErr:      "metrics server: the instruments:",
+			validateFunc: func(_ int) {},
+		},
 	}
 
 	for _, tc := range tests {
@@ -182,6 +225,9 @@ func (s *ServerPublicTestSuite) TestStart() {
 
 			s.Require().NoError(err)
 			s.Require().NotNil(srv)
+			if tc.register != nil {
+				tc.register(srv)
+			}
 			if tc.wantErr != "" {
 				s.ErrorContains(srv.Start(), tc.wantErr)
 
