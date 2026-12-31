@@ -1616,27 +1616,6 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/vault",
 		Synopsis: "Package vault is the kit of a vault type: a backend that keeps the secrets of the fleet, such as HashiCorp Vault, a cloud secrets manager or 1Password.",
 	}, {
-		Doc:  "Package extensiontest is the test kit of the extension kit of the SDK.\nCheck runs each example and each refusal of a behavior on a fake host, with\nthe provider of each platform, and fails the test with each problem. A\nbuilt-in behavior of osapi and the behavior of an extension use the same\nchecks:\n\n\tfunc TestBehavior(t *testing.T) {\n\t\textensiontest.Check(t, hello.Behavior)\n\t}\n\nThe fake host has a filesystem in memory and records each program that a\nprovider runs. Each example gives it what the host has before the example,\nand says what the example changes. A provider that does more than its\nexamples say, or less, fails.\n\nIt is a package of its own, as net/http/httptest is, so that a binary does\nnot link the code of the tests.",
-		Name: "extensiontest",
-		Names: []NameSpec{{
-			Decl: "func Check(t testing.TB, b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior)",
-			Doc:  "Check fails t with each problem of b, as Problems finds them. First it resolves each behavior that a behavior names with Lookup, as the start of osapi does, and stops at a name that no package registers. It also reads the Go files of the directory of the test, which is the package of b, and fails a direct call of a method of a behavior that b requires.",
-			Kind: "func",
-			Name: "Check",
-		}, {
-			Decl: "func Problems(b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior) []string",
-			Doc:  "Problems are the problems of b, each as a sentence, after the names that Lookup gives resolve, or the error of a name that no package registers: each rule of the definition that b breaks, as osapi dsl behavior validate finds it, then each example and each refusal that does not hold on the fake host, on each platform of b.",
-			Kind: "func",
-			Name: "Problems",
-		}, {
-			Decl: "func ReadsThroughRunCmd(m *github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks.MockExec)",
-			Doc:  "ReadsThroughRunCmd makes each RunReadCmd of m answer what RunCmd of m answers. A provider that reads a fact with gohai, through h.Sources(), runs RunReadCmd. Thus a test that sets only the RunCmd of each program tests the read too.",
-			Kind: "func",
-			Name: "ReadsThroughRunCmd",
-		}},
-		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest",
-		Synopsis: "Package extensiontest is the test kit of the extension kit of the SDK.",
-	}, {
 		Doc:  "Package migration is the kit of a migration of a release: a numbered step\nthat moves a state of a host, such as a file of a component, from where\none build keeps it to where the next build keeps it. osapi install runs\neach pending migration one time, in order, as root, before it starts the\nservices. A migration goes forward only, and does nothing when its work is\ndone.\n\nThe migrations of osapi and the migrations of an extension are written\nwith this package in the same way:\n\n\tvar plan, apply = migration.Move(migration.File{\n\t\tFrom: \"/var/lib/osapi/audit.log\", To: \"/var/lib/osapi/audit/audit.log\",\n\t\tOwner: \"osapi-controller\", Group: \"osapi-controller\", Mode: 0o600,\n\t})\n\n\tvar Migration = migration.Register(migration.Define(\n\t\t5, \"move-audit-log\", \"v0.7.0\",\n\t\t\"Move the audit log of the controller to its own directory\",\n\t\tplan, apply,\n\t\tmigration.Stops(\"osapi-controller\"),\n\t\tmigration.Reads(\"/var/lib/osapi/audit.log\"),\n\t\tmigration.Writes(\"/var/lib/osapi/audit/*\"),\n\t))\n\nThe number gives the order of a migration in its Go module, and a number\nis never used again: Retire keeps the number and the name of a migration\nthat a change deleted. The name of a migration of osapi has no dot. The\nname of a migration of an extension is <vendor>.<name>. plan tells what\nthe migration changes on the host, and changes nothing. apply makes the\nchange. migrationtest.Run runs plan, apply and apply again, and fails\nwhen the second apply changes something.",
 		Name: "migration",
 		Names: []NameSpec{{
@@ -1907,6 +1886,27 @@ func Packages() []PackageSpec {
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/migration",
 		Synopsis: "Package migration is the kit of a migration of a release: a numbered step that moves a state of a host, such as a file of a component, from where one build keeps it to where the next build keeps it.",
+	}, {
+		Doc:  "Package extensiontest is the test kit of the extension kit of the SDK.\nCheck runs each example and each refusal of a behavior on a fake host, with\nthe provider of each platform, and fails the test with each problem. A\nbuilt-in behavior of osapi and the behavior of an extension use the same\nchecks:\n\n\tfunc TestBehavior(t *testing.T) {\n\t\textensiontest.Check(t, hello.Behavior)\n\t}\n\nThe fake host has a filesystem in memory and records each program that a\nprovider runs. Each example gives it what the host has before the example,\nand says what the example changes. A provider that does more than its\nexamples say, or less, fails.\n\nIt is a package of its own, as net/http/httptest is, so that a binary does\nnot link the code of the tests.",
+		Name: "extensiontest",
+		Names: []NameSpec{{
+			Decl: "func Check(t testing.TB, b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior)",
+			Doc:  "Check fails t with each problem of b, as Problems finds them. First it resolves each behavior that a behavior names with Lookup, as the start of osapi does, and stops at a name that no package registers. It also reads the Go files of the directory of the test, which is the package of b, and fails a direct call of a method of a behavior that b requires.",
+			Kind: "func",
+			Name: "Check",
+		}, {
+			Decl: "func Problems(b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior) []string",
+			Doc:  "Problems are the problems of b, each as a sentence, after the names that Lookup gives resolve, or the error of a name that no package registers: each rule of the definition that b breaks, as osapi dsl behavior validate finds it, then each example and each refusal that does not hold on the fake host, on each platform of b.",
+			Kind: "func",
+			Name: "Problems",
+		}, {
+			Decl: "func ReadsThroughRunCmd(m *github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks.MockExec)",
+			Doc:  "ReadsThroughRunCmd makes each RunReadCmd of m answer what RunCmd of m answers. A provider that reads a fact with gohai, through h.Sources(), runs RunReadCmd. Thus a test that sets only the RunCmd of each program tests the read too.",
+			Kind: "func",
+			Name: "ReadsThroughRunCmd",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest",
+		Synopsis: "Package extensiontest is the test kit of the extension kit of the SDK.",
 	}, {
 		Doc:  "Package migrationtest is the test helper of a migration: Run runs its\nplan, its apply and its apply again on a host, and Check holds the\nmigrations of a package to the rules of osapi dsl migration validate.",
 		Name: "migrationtest",

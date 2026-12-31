@@ -15249,6 +15249,7 @@ components:
         - reconciler
         - sink
         - vault
+        - migration
       type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.
@@ -15992,7 +15993,7 @@ components:
         - items
       type: object
     LocalAction:
-      description: LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local.
+      description: LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran.
       enum:
         - cluster.apply
         - cluster.reset
@@ -16297,6 +16298,15 @@ components:
             validate: max=64,dive,max=512
         sends_audit_log:
           description: Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        stops:
+          description: The units that its migration stops before it moves their state, such as osapi-controller. A unit does not start while the migration is pending.
           items:
             maxLength: 512
             type: string

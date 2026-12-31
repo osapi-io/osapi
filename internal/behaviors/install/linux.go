@@ -182,6 +182,9 @@ type run struct {
 	// compared is the state of each file of the trust of a plan, by its
 	// path; nil in compare, which reads them.
 	compared map[string]State
+	// policyLoaded is whether the run loaded the policy of the build, which
+	// has the domain of each migration of an extension.
+	policyLoaded bool
 }
 
 // The methods of the behaviors that a step of the install names, as each
@@ -243,7 +246,7 @@ func (l *linux) Install(
 	}
 	// Each pending migration runs before the services start, as root on the
 	// host, outside the mounts of each unit.
-	if err := r.migrate(ctx); err != nil {
+	if err := r.migrate(ctx, in.Binary); err != nil {
 		return r.result, err
 	}
 	sum, err := l.binarySum(in.Binary)

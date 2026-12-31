@@ -237,15 +237,15 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### AuditLocalInput
 
-| Field          | Type          | Description                                                                                                                                          |
-| -------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Action`       | `LocalAction` | LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local. |
-| `ID`           | `string`      | The ID of the entry, which the run made. An ID that the audit log has is not written again.                                                          |
-| `ResponseCode` | `int`         | The result of the run: 200, or 500 for a run that failed.                                                                                            |
-| `Summary`      | `string`      | The machine that ran the command, the version of osapi, the hosts, and the error of a run that failed.                                               |
-| `Target`       | `string`      | The URL of the cluster.                                                                                                                              |
-| `Timestamp`    | `time.Time`   | When the run made the change.                                                                                                                        |
-| `User`         | `string`      | The user of the operating system that ran the command.                                                                                               |
+| Field          | Type          | Description                                                                                                                                                                                            |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Action`       | `LocalAction` | LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran. |
+| `ID`           | `string`      | The ID of the entry, which the run made. An ID that the audit log has is not written again.                                                                                                            |
+| `ResponseCode` | `int`         | The result of the run: 200, or 500 for a run that failed.                                                                                                                                              |
+| `Summary`      | `string`      | The machine that ran the command, the version of osapi, the hosts, and the error of a run that failed.                                                                                                 |
+| `Target`       | `string`      | The URL of the cluster.                                                                                                                                                                                |
+| `Timestamp`    | `time.Time`   | When the run made the change.                                                                                                                                                                          |
+| `User`         | `string`      | The user of the operating system that ran the command.                                                                                                                                                 |
 
 ### AuditSink
 
@@ -281,7 +281,8 @@ The fields of each type are the properties of its schema in the API's spec.
 ### LocalAction
 
 LocalAction is the action of an entry of a run of osapi cluster, which the run
-keeps on the computer that ran it and gives to POST /api/audit/local.
+keeps on the computer that ran it and gives to POST /api/audit/local, or of a
+migration that the install of a host ran.
 
 A `string`, one of `cluster.apply`, `cluster.reset`, `install.migrate`.
 

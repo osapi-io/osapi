@@ -6,7 +6,7 @@
  */
 
 /**
- * LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local.
+ * LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local, or of a migration that the install of a host ran.
  */
 export type LocalAction = typeof LocalAction[keyof typeof LocalAction];
 

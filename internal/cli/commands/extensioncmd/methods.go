@@ -40,7 +40,9 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -106,6 +108,12 @@ func Get(
 		// that its sentence names, so the approval shows both.
 		t, _ := vault.Lookup(it.Name)
 		out.Powers = types.ExtensionPowers{StoresSecrets: []string{it.Name + ": " + t.Doc}}
+	case types.ExtensionMigration:
+		// The install runs the migration as root, in a transient unit of its
+		// own domain, which writes only what it declares.
+		m, _ := migration.Lookup(it.Name)
+		out.Privileged = true
+		out.Powers = migrationPowers(m)
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
@@ -212,6 +220,21 @@ func groupPowers(
 	return sortedPowers(p)
 }
 
+// migrationPowers are what the migration m of an extension declares: the
+// files that it reads and writes and the units that it stops, with the
+// capabilities, the domain and the profile of its unit.
+func migrationPowers(
+	m *migration.Migration,
+) types.ExtensionPowers {
+	c := securitypolicy.MigrationConfinement(m.Name)
+
+	return sortedPowers(types.ExtensionPowers{
+		ReadsFiles: m.Reads, Writes: m.Writes, Stops: m.Stops,
+		Capabilities: securitypolicy.MigrationCaps(),
+		Confined:     []string{"migrate: " + c.Domain + ", " + c.Profile},
+	})
+}
+
 // sortedPowers is p with each list sorted, each item once.
 func sortedPowers(
 	p types.ExtensionPowers,
@@ -219,7 +242,7 @@ func sortedPowers(
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
 		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Confined, &p.Routes,
-		&p.Permissions, &p.SendsAuditLog, &p.StoresSecrets,
+		&p.Permissions, &p.SendsAuditLog, &p.StoresSecrets, &p.Stops,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
 	}
@@ -274,6 +297,14 @@ func Validate(
 		case types.ExtensionSink:
 			t, _ := sink.Lookup(p.Name)
 			for _, r := range sink.Validate(t) {
+				problems = append(problems, Problem{
+					Extension: p.Name, Kind: string(p.Kind),
+					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+				})
+			}
+		case types.ExtensionMigration:
+			m, _ := migration.Lookup(p.Name)
+			for _, r := range migration.Problems([]*migration.Migration{m}, migration.Retired()) {
 				problems = append(problems, Problem{
 					Extension: p.Name, Kind: string(p.Kind),
 					Rule: r.Rule, Message: r.Message, Fix: r.Fix,

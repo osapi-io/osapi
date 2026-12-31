@@ -460,6 +460,7 @@ components:
         - reconciler
         - sink
         - vault
+        - migration
       type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.

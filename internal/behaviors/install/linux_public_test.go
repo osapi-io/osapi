@@ -196,6 +196,8 @@ type host struct {
 	// plan is what the install --dry-run of the copy of the binary of an
 	// upgrade prints.
 	plan string
+	// unitOut is what the unit of a migration of an extension prints.
+	unitOut string
 }
 
 // undeclared is p when no pattern of writes declares it, or empty.
@@ -532,6 +534,15 @@ func (s *LinuxPublicTestSuite) provider(
 			}
 
 			return "refused", call("systemd-analyze", args[0])
+		})
+	exec.EXPECT().RunReadCmd(gomock.Any(), "systemd-run", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
+			return []byte(
+					cmp.Or(h.unitOut, "[]"),
+				), call(
+					"systemd-run.read",
+					strings.Join(args, " "),
+				)
 		})
 	exec.EXPECT().RunReadCmd(gomock.Any(), install.PlanCopy, gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
@@ -3006,6 +3017,10 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		return nil, errBoom
 	}
 	migrated, skipped, failed := memfs.New(), memfs.New(), memfs.New()
+	// acmeStore is a migration of an extension, which runs in its own unit.
+	acmeStore := migration.Define(1, "acme.move-store", "v1.2.0", "Move the store", nil, nil,
+		migration.Writes("/var/lib/acme/*", "/var/lib/acme/old.db"))
+	acmeStore.By = "github.com/acme/osapi-store/migrations"
 	tests = append(tests,
 		updateRow{
 			name: "when a migration is pending, it stops its unit, moves the file, writes the " +
@@ -3167,6 +3182,97 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "copy the binary of the upgrade to plan it")
+			},
+		},
+		updateRow{
+			name: "when a migration of an extension is pending, the install loads the policy, then " +
+				"runs it in a transient unit of its own domain that writes only what it declares",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files:    natsReady,
+				ping:     "0 2147483647",
+				selinux:  "on",
+				apparmor: "on",
+				unitOut:  `[{"path":"/var/lib/acme/old.db","does":"move to /var/lib/acme/store/db"}]`,
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				run := slices.IndexFunc([]string(*got), func(c string) bool {
+					return strings.HasPrefix(c, "systemd-run.read:")
+				})
+				s.Require().GreaterOrEqual(run, 0)
+				unit := (*got)[run]
+				s.Contains(unit, "--property=SELinuxContext=system_u:system_r:"+
+					"osapi_call_acme_move_store_migrate_t:s0")
+				s.Contains(unit, "--property=AppArmorProfile=osapi-call-acme.move-store-migrate")
+				s.Contains(unit, "--property=ReadWritePaths=-/var/lib/acme")
+				s.Contains(unit, "--property=ProtectSystem=strict")
+				s.Contains(unit, bin+" agent privileged migrate acme.move-store")
+				s.Less(slices.Index([]string(*got), "semodule-i:"+install.StageDir+"/osapi.cil"),
+					run)
+				s.Equal([]string{"/var/lib/acme/old.db: move to /var/lib/acme/store/db"},
+					r.Migrations[0].Changes)
+			},
+		},
+		updateRow{
+			name:       "when the unit of a migration of an extension fails, the migration fails",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				fail: map[string]error{"systemd-run.read": errBoom},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "run the migration in its unit")
+				s.Equal("failed", r.Migrations[0].State)
+			},
+		},
+		updateRow{
+			name:       "when the unit of a migration of an extension prints no JSON, the migration fails",
+			migrations: []*migration.Migration{acmeStore},
+			host:       host{files: natsReady, ping: "0 2147483647", unitOut: "moved"},
+			in:         install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the changes of the migration")
+			},
+		},
+		updateRow{
+			name:       "when the policy of a migration of an extension does not load, the migration fails",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files: natsReady, ping: "0 2147483647", selinux: "on",
+				fail: map[string]error{"semodule-i": errBoom},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains(strings.Join(*got, "\n"), "systemd-run.read:")
+			},
+		},
+		updateRow{
+			name:       "when the AppArmor profile of a migration of an extension does not load, it fails",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files: natsReady, ping: "0 2147483647", apparmor: "on",
+				fail: map[string]error{"apparmor_parser-r": errBoom},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		updateRow{
+			name:       "when the directory of the policy cannot be made, the migration fails",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				fs: failingOn(avfs.FnMkdirAll, filepath.Dir(install.PolicyFile)),
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "make the directory of the policy")
 			},
 		},
 		updateRow{
@@ -4108,7 +4214,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.True(r.Changed)
 				s.Require().Len(r.Migrations, 1)
 				s.Equal(install.Migration{
-					Number: 1, Name: "move-key", Doc: "Move the key",
+					Number: 1, Name: "move-key", Module: migration.Module, Doc: "Move the key",
 					Stops: []string{"osapi-controller"}, State: "pending",
 					Why:     "the install did not run it yet",
 					Changes: []string{oldKey + ": move to " + newKey},

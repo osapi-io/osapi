@@ -20,6 +20,7 @@ the flags of this build.
 - [`osapi dsl behavior list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/list)
 - [`osapi dsl behavior spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/spec/get)
 - [`osapi dsl endpoint spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/spec/get)
+- [`osapi dsl migration spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/spec/get)
 - [`osapi dsl reconciler spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/spec/get)
 - [`osapi dsl sink spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/sink/spec/get)
 - [`osapi dsl vault spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/vault/spec/get)

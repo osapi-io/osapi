@@ -39,6 +39,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/install/migrations"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
@@ -162,6 +163,7 @@ func (r *run) planMigrations(
 // migration names starts again.
 func (r *run) migrate(
 	ctx context.Context,
+	bin string,
 ) error {
 	ms := migrations()
 	if len(ms) == 0 {
@@ -179,7 +181,7 @@ func (r *run) migrate(
 		if r.l.later && slices.ContainsFunc(m.Stops, carries) {
 			return fmt.Errorf("%w: %s", ErrMigrationThroughAgent, m.Name)
 		}
-		changes, units, err := r.migrateOne(ctx, m)
+		changes, units, err := r.migrateOne(ctx, m, bin)
 		stopped = append(stopped, units...)
 		row := migration.Row{
 			Name: m.Name, Number: m.Number, Module: m.Module(), Time: r.l.now().UTC(),
@@ -210,10 +212,13 @@ func (r *run) migrate(
 }
 
 // migrateOne stops each active unit that m names, and applies m, in the span
-// install.migrate. It gives the changes and the units that it stopped.
+// install.migrate: a migration of osapi in this process, which runs in the
+// trust domain of the install, and one of an extension in its own unit. It
+// gives the changes and the units that it stopped.
 func (r *run) migrateOne(
 	ctx context.Context,
 	m *migration.Migration,
+	bin string,
 ) (changes []migration.Change, stopped []string, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "install.migrate",
 		attribute.String(AttrMigration, m.Name), attribute.Int(AttrNumber, m.Number))
@@ -232,9 +237,86 @@ func (r *run) migrateOne(
 			stopped = append(stopped, u)
 		}
 	}
-	changes, err = m.Apply(ctx, migration.Host{FS: r.l.fs})
+	if m.Module() == migration.Module {
+		changes, err = m.Apply(ctx, migration.Host{FS: r.l.fs})
+	} else {
+		changes, err = r.confined(ctx, m, bin)
+	}
 
 	return changes, stopped, err
+}
+
+// confined runs the apply of m, a migration of an extension, as root in a
+// transient unit of its own SELinux domain and AppArmor profile, which write
+// only the paths that m declares: osapi agent privileged migrate of bin, the
+// binary of this build. The policy of the build has the domain and the
+// profile: the install loads it before the first migration of an extension.
+func (r *run) confined(
+	ctx context.Context,
+	m *migration.Migration,
+	bin string,
+) ([]migration.Change, error) {
+	if !r.policyLoaded {
+		if err := r.l.fs.MkdirAll(filepath.Dir(PolicyFile), 0o755); err != nil {
+			return nil, fmt.Errorf("make the directory of the policy: %w", err)
+		}
+		if err := r.selinux(ctx); err != nil {
+			return nil, err
+		}
+		if err := r.apparmor(ctx); err != nil {
+			return nil, err
+		}
+		r.policyLoaded = true
+	}
+	c := securitypolicy.MigrationConfinement(m.Name)
+	args := []string{
+		"--wait", "--pipe", "--quiet", "--service-type=exec",
+		"--property=CollectMode=inactive-or-failed",
+		"--description=osapi migration " + m.Name,
+		"--property=ProtectSystem=strict", "--property=PrivateTmp=yes",
+		"--property=PrivateNetwork=yes", "--property=NoNewPrivileges=yes",
+		"--property=CapabilityBoundingSet=" + strings.Join(securitypolicy.MigrationCaps(), " "),
+	}
+	for _, d := range writeDirs(m.Writes) {
+		args = append(args, "--property=ReadWritePaths=-"+d)
+	}
+	if securitypolicy.Mode(ctx, r.l.fs) != securitypolicy.Absent {
+		args = append(args, "--property=SELinuxContext=system_u:system_r:"+c.Domain+":s0")
+	}
+	if securitypolicy.AppArmorEnabled(ctx, r.l.fs) {
+		args = append(args, "--property=AppArmorProfile="+c.Profile)
+	}
+	args = append(args, bin, "agent", "privileged", methodMigrate, m.Name)
+	out, err := r.l.exec.RunReadCmd(ctx, "systemd-run", args)
+	if err != nil {
+		return nil, fmt.Errorf("run the migration in its unit: %w", err)
+	}
+	var changes []migration.Change
+	if err := json.Unmarshal(out, &changes); err != nil {
+		return nil, fmt.Errorf("read the changes of the migration: %w", err)
+	}
+
+	return changes, nil
+}
+
+// writeDirs are the directories that the unit of a migration writes, for
+// patterns, the paths that it declares: the directory of each path, before
+// its first pattern character. A move removes the old file, so its
+// directory is one too.
+func writeDirs(
+	patterns []string,
+) []string {
+	var out []string
+	for _, p := range patterns {
+		if i := strings.IndexAny(p, "*?["); i >= 0 {
+			p = p[:i]
+		}
+		if d := filepath.Dir(p); !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+
+	return out
 }
 
 // startAgain starts each unit of stopped that no pending migration of ms

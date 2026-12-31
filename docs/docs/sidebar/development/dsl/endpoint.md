@@ -1176,7 +1176,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ### `types.ExtensionKind`
 
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
-osapi. Values: collector, behavior, endpoint, reconciler, sink, vault.
+osapi. Values: collector, behavior, endpoint, reconciler, sink, vault,
+migration.
 
 Use: A field that takes one of these values: types.ExtensionKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

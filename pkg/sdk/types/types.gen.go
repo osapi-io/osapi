@@ -547,6 +547,11 @@ func All() []TypeSpec {
 			Name: "SendsAuditLog",
 			Type: "[]string",
 		}, {
+			Doc:  "Stops are the units that its migrations stop before they move their state.",
+			JSON: "stops",
+			Name: "Stops",
+			Type: "[]string",
+		}, {
 			Doc:  "StoresSecrets are its vault types, each with the backend that it names. A vault of such a type stores and reads the secrets of the fleet in that backend.",
 			JSON: "stores_secrets",
 			Name: "StoresSecrets",

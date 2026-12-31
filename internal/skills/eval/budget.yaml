@@ -54,8 +54,10 @@ osapi:
         - ask: osapi help client node timezone get --json
         - run: osapi client node timezone get --target web-01 --json
 osapi-extension:
-  skill: 12900
-  references: 3000
+  # A migration of an extension (ADR 0068): its spec, its powers, its test,
+  # and the page of its spec.
+  skill: 13600
+  references: 3200
 osapi-operations:
   skill: 5700
   # The migrations of a release (ADR 0068): the commands of the state of each

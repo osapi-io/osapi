@@ -79,6 +79,12 @@ export interface ExtensionPowers {
      */
   sends_audit_log?: string[];
   /**
+     * The units that its migration stops before it moves their state, such as osapi-controller. A unit does not start while the migration is pending.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  stops?: string[];
+  /**
      * Its vault types, each with the backend that it names, such as acme.store: Each secret in the store of Acme. A vault of such a type stores and reads the secrets of the fleet in that backend, outside osapi.
      * @maxItems 64
      * @items.maxLength 512

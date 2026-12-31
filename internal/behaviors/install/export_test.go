@@ -225,11 +225,19 @@ func NATSUnit(
 var ValidRemoteFiles = validRemoteFiles
 
 // SetMigrations replaces the migrations of the build with ms, and the
-// version of the build with v0.4.0, and gives the restore.
+// version of the build with v0.4.0, and gives the restore. A migration of ms
+// with no package is of osapi.
 func SetMigrations(
 	ms []*migration.Migration,
 ) func() {
 	oldMigrations, oldBuild := migrations, buildVersion
+	// A migration with no package is of osapi, as one of the migrations
+	// package is.
+	for _, m := range ms {
+		if m.By == "" {
+			m.By = migration.Module + "/internal/behaviors/install/migrations"
+		}
+	}
 	migrations = func() []*migration.Migration { return ms }
 	buildVersion = func() string { return "v0.4.0" }
 

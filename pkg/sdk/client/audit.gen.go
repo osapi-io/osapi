@@ -134,7 +134,8 @@ func (s *AuditService) Export(
 // in the path, and each other field in the body.
 type AuditLocalInput struct {
 	// LocalAction is the action of an entry of a run of osapi cluster, which the
-	// run keeps on the computer that ran it and gives to POST /api/audit/local.
+	// run keeps on the computer that ran it and gives to POST /api/audit/local, or
+	// of a migration that the install of a host ran.
 	Action types.LocalAction `json:"action"`
 
 	// The ID of the entry, which the run made. An ID that the audit log has is not

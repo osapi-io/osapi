@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -408,6 +409,7 @@ var (
 		{Name: "acme.tick", Kind: types.ExtensionReconciler, SumStatus: types.SumDevel},
 		{Name: "acme.relay", Kind: types.ExtensionSink, SumStatus: types.SumDevel},
 		{Name: "acme.store", Kind: types.ExtensionVault, SumStatus: types.SumDevel},
+		{Name: "acme.move-store", Kind: types.ExtensionMigration, SumStatus: types.SumDevel},
 	}
 )
 
@@ -486,8 +488,13 @@ func registerParts() func() {
 	// The vault type has no open, so validate refuses it.
 	vault.RegisterBy(vault.Define[struct{}]("acme.store", "Each secret in the store.", nil, nil),
 		"example.com/acme/store")
+	// The migration has no release, so validate refuses it.
+	migration.Register(migration.Define(1, "acme.move-store", "", "Move the store",
+		nil, nil, migration.Stops("osapi-controller"), migration.Reads("/var/lib/acme/old.db"),
+		migration.Writes("/var/lib/acme/*")))
 
 	return func() {
+		migration.Unregister("acme.move-store")
 		sink.Unregister("acme.relay")
 		vault.Unregister("acme.store")
 		behavior.Unregister("acme.hello")
@@ -707,6 +714,29 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the extension is a migration, it has its files, its units and its own domain",
+			in:   "acme.move-store",
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionMigration, out.Kind)
+				s.True(out.Privileged)
+				s.Equal(types.ExtensionPowers{
+					ReadsFiles:   []string{"/var/lib/acme/old.db"},
+					Writes:       []string{"/var/lib/acme/*"},
+					Stops:        []string{"osapi-controller"},
+					Capabilities: []string{"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER"},
+					Confined: []string{
+						"migrate: osapi_call_acme_move_store_migrate_t, " +
+							"osapi-call-acme.move-store-migrate",
+					},
+				}, out.Powers)
+				s.Equal(
+					[]extensioncmd.Step{{Step: "osapi dsl migration get --name acme.move-store"}},
+					out.More,
+				)
+			},
+		},
+		{
 			name: "when no extension has the name, it is ErrNotFound",
 			in:   "acme.none",
 			validateFunc: func(_ extensioncmd.GetOutput, err error) {
@@ -818,7 +848,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			validateFunc: func(out extensioncmd.ValidateOutput, err error) {
 				s.ErrorIs(err, command.Fail())
 				s.False(out.Valid)
-				s.Equal(6, out.Extensions)
+				s.Equal(7, out.Extensions)
 				kinds := map[string]bool{}
 				for _, p := range out.Problems {
 					kinds[p.Kind] = true
@@ -826,7 +856,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				}
 				s.Equal(map[string]bool{
 					"collector": true, "behavior": true, "endpoint": true, "reconciler": true,
-					"sink": true, "vault": true,
+					"sink": true, "vault": true, "migration": true,
 				}, kinds)
 				s.Equal(extensioncmd.Problem{
 					Extension: "acme.raid", Kind: "collector", Rule: "fact",

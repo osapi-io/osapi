@@ -408,7 +408,7 @@ ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
 A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`,
-`vault`.
+`vault`, `migration`.
 
 ### FIPSMode
 

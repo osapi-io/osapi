@@ -18,4 +18,5 @@ export const ExtensionKind = {
   reconciler: 'reconciler',
   sink: 'sink',
   vault: 'vault',
+  migration: 'migration',
 } as const;
