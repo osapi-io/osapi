@@ -1644,6 +1644,11 @@ func Packages() []PackageSpec {
 			Kind: "const",
 			Name: "RuleFuncs",
 		}, {
+			Decl: "const RulePaths = \"paths\"",
+			Doc:  "The rules of Problems, by the name that a Problem reports.",
+			Kind: "const",
+			Name: "RulePaths",
+		}, {
 			Decl: "const RuleTest = \"test\"",
 			Doc:  "The rules of Problems, by the name that a Problem reports.",
 			Kind: "const",

@@ -22,6 +22,8 @@ package migration
 
 import (
 	"fmt"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -34,6 +36,7 @@ const (
 	RuleSince  = "since"
 	RuleDoc    = "doc"
 	RuleFuncs  = "funcs"
+	RulePaths  = "paths"
 	RuleTest   = "test"
 )
 
@@ -76,6 +79,12 @@ var Rules = []Rule{
 		Name:     RuleFuncs,
 		Requires: "Define has the plan, which changes nothing, and the apply.",
 		Fix:      "Give Define its plan and its apply, such as the two of migration.Move.",
+	},
+	{
+		Name: RulePaths,
+		Requires: "Each path given to Reads and Writes is \"*\" or an absolute path.Match " +
+			"pattern. The unit of a migration of an extension can write only below them.",
+		Fix: "Use a path such as \"/var/lib/acme/old.db\" or \"/var/lib/acme/store/*\".",
 	},
 	{
 		Name: RuleTest,
@@ -160,6 +169,12 @@ func Problems(
 		}
 		if m.plan == nil || m.apply == nil {
 			add(m.Name, RuleFuncs, "Define has no plan or no apply")
+		}
+		for _, p := range slices.Concat(m.Reads, m.Writes) {
+			if _, err := path.Match(p, "/"); p != "*" &&
+				(err != nil || !strings.HasPrefix(p, "/")) {
+				add(m.Name, RulePaths, "%q is not \"*\" or an absolute path pattern", p)
+			}
 		}
 	}
 

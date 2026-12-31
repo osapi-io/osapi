@@ -56,7 +56,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 						osapi,
 					),
 					migration.RegisterBy(
-						migration.Define(1, "acme.move-store", "v0.4.0", "Move", noop, noop),
+						migration.Define(1, "acme.move-store", "v0.4.0", "Move", noop, noop,
+							migration.Reads("/var/lib/acme/old.db"),
+							migration.Writes("/var/lib/acme/store/*", "*")),
 						acme,
 					),
 				}
@@ -70,13 +72,30 @@ func (s *CheckPublicTestSuite) TestProblems() {
 			ms: func() []*migration.Migration {
 				return []*migration.Migration{
 					migration.RegisterBy(
-						migration.Define(0, "acme.move", "0.4", " ", nil, noop),
+						migration.Define(0, "acme.move", "0.4", " ", nil, noop,
+							migration.Writes("var/lib/acme")),
 						osapi,
 					),
 				}
 			},
 			validateFunc: func(rules []string) {
-				s.Equal([]string{"number", "name", "since", "doc", "funcs"}, rules)
+				s.Equal([]string{"number", "name", "since", "doc", "funcs", "paths"}, rules)
+			},
+		},
+		{
+			name: "when a path of Reads is relative or a path of Writes is not a pattern, " +
+				"each one is a problem",
+			ms: func() []*migration.Migration {
+				return []*migration.Migration{
+					migration.RegisterBy(
+						migration.Define(1, "acme.move-store", "v0.4.0", "Move", noop, noop,
+							migration.Reads("old.db"), migration.Writes("/var/lib/[")),
+						acme,
+					),
+				}
+			},
+			validateFunc: func(rules []string) {
+				s.Equal([]string{"paths", "paths"}, rules)
 			},
 		},
 		{

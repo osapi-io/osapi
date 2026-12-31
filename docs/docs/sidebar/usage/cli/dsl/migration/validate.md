@@ -21,6 +21,9 @@ The rules:
   sentence, such as "Move the store of Acme to its own directory".
 - `funcs`: Define has the plan, which changes nothing, and the apply. Fix: Give
   Define its plan and its apply, such as the two of migration.Move.
+- `paths`: Each path given to Reads and Writes is "\*" or an absolute path.Match
+  pattern. The unit of a migration of an extension can write only below them.
+  Fix: Use a path such as "/var/lib/acme/old.db" or "/var/lib/acme/store/\*".
 - `test`: Each migration has its own file, named by its number, such as
   0005_move_audit_log.go, and a test beside it, 0005_move_audit_log_test.go.
   migrationtest.Check checks it in the test of the package. Fix: Add the test,
