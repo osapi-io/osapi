@@ -34,8 +34,8 @@ import (
 var spanPart = pattern.New(`^([0-9]+(\.[0-9]+)?)(us|ms|s|min|h|d)$`)
 
 // MemoryHigh is MemoryHigh of d in bytes, with memory the bytes of the
-// memory of the host for a percent, and false when d has no MemoryHigh, or
-// has infinity.
+// memory of the host for a percent, and false when d has no MemoryHigh, has
+// infinity, or has a number that does not fit in 64 bits.
 func (d Directives) MemoryHigh(
 	memory uint64,
 ) (uint64, bool) {
@@ -51,13 +51,17 @@ func (d Directives) MemoryHigh(
 }
 
 // bytesOf is s, a value of the kind size, in bytes, with memory the bytes
-// of the memory of the host for a percent, and false for infinity.
+// of the memory of the host for a percent. It is false for infinity, and
+// for a number that does not fit in 64 bits.
 func bytesOf(
 	s string,
 	memory uint64,
 ) (uint64, bool) {
 	if m := percentForm.FindStringSubmatch(s); m != nil {
-		p, _ := strconv.ParseFloat(m[1], 64)
+		p, err := strconv.ParseFloat(m[1], 64)
+		if err != nil {
+			return 0, false
+		}
 
 		return uint64(float64(memory) * p / 100), true
 	}
@@ -65,7 +69,10 @@ func bytesOf(
 		return 0, false
 	}
 	shift := strings.Index("KMGT", s[len(s)-1:]) + 1
-	n, _ := strconv.ParseUint(strings.TrimRight(s, "KMGT"), 10, 64)
+	n, err := strconv.ParseUint(strings.TrimRight(s, "KMGT"), 10, 64)
+	if err != nil || n > math.MaxUint64>>(10*shift) {
+		return 0, false
+	}
 
 	return n << (10 * shift), true
 }
@@ -115,12 +122,12 @@ func (r Readback) Differs(
 	agree := read == r.Set
 	switch res.kind {
 	case kindSize:
-		want, finite := bytesOf(r.Set, memory)
+		want, ok := bytesOf(r.Set, memory)
 		got, err := strconv.ParseUint(read, 10, 64)
 		switch {
-		case !finite:
+		case r.Set == infinity:
 			agree = read == infinity
-		case err != nil:
+		case !ok || err != nil:
 			agree = false
 		case percentForm.MatchString(r.Set):
 			agree = diff(want, got) <= memory/1000
@@ -128,9 +135,9 @@ func (r Readback) Differs(
 			agree = want == got
 		}
 	case kindDuration:
-		want, _ := span(r.Set + unitOrSeconds(r.Set))
+		want, wantOK := span(r.Set + unitOrSeconds(r.Set))
 		got, ok := span(read)
-		agree = ok && want == got
+		agree = wantOK && ok && want == got
 	}
 	if agree {
 		return ""
@@ -180,7 +187,10 @@ func span(
 		if m == nil {
 			return 0, false
 		}
-		n, _ := strconv.ParseFloat(m[1], 64)
+		n, err := strconv.ParseFloat(m[1], 64)
+		if err != nil {
+			return 0, false
+		}
 		total += n * spanUnits[m[3]]
 	}
 

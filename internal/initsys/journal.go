@@ -35,8 +35,8 @@ func JournalNamespace(
 	ctx context.Context,
 	src source.Sources,
 ) []string {
-	cg, _ := cgroup.Key.Collect(ctx, src, nil)
-	if cg == nil || cg.SystemdVersion < NamespaceSystemd {
+	cg, err := cgroup.Key.Collect(ctx, src, nil)
+	if err != nil || cg == nil || cg.SystemdVersion < NamespaceSystemd {
 		return nil
 	}
 

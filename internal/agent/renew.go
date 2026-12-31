@@ -53,9 +53,12 @@ func (a *Agent) renewIfDue(
 		return fmt.Errorf("read the NATS creds: %w", err)
 	}
 	// ParseDecoratedJWT gives text that is not a creds file as it is: the
-	// decode below refuses it.
-	userJWT, _ := jwt.ParseDecoratedJWT(creds)
-	uc, err := jwt.DecodeUserClaims(userJWT)
+	// decode refuses it.
+	userJWT, err := jwt.ParseDecoratedJWT(creds)
+	var uc *jwt.UserClaims
+	if err == nil {
+		uc, err = jwt.DecodeUserClaims(userJWT)
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", s.CredsFile, err)
 	}
