@@ -21,6 +21,7 @@
 package securitypolicy_test
 
 import (
+	"context"
 	"flag"
 	"os"
 	"path/filepath"
@@ -49,8 +50,20 @@ func TestConfinePublicTestSuite(t *testing.T) {
 }
 
 // streams are the files of an agent, with the directory of the streams of
-// the units of the broker.
-var streams = securitypolicy.Agent{Streams: "/run/osapi/privileged"}
+// the units of the broker and the files of the trust.
+var streams = securitypolicy.Agent{
+	Streams: "/run/osapi/privileged", Keys: "/var/lib/osapi/agent/pki",
+	Secrets: []string{"/var/lib/osapi/signer"}, Configs: []string{"/etc/osapi/privileged"},
+}
+
+// step is the function of a privileged step of a test.
+func step(
+	context.Context,
+	any,
+	struct{},
+) (struct{}, error) {
+	return struct{}{}, nil
+}
 
 // confined are behaviors whose calls have each declaration that a policy of
 // a unit reads.
@@ -68,6 +81,17 @@ func confined() []*behavior.Behavior {
 			behavior.Root("systemctl", "restart", "chronyd").WritesNothing(),
 			behavior.Root("systemctl", "reset-failed", "chronyd").WritesNothing(),
 			behavior.Root("docker", "ps").RootEquivalent().WritesNothing()),
+		probe("net",
+			behavior.Privileged("destroy", step).Bus("org.freedesktop.NetworkManager").
+				WritesNothing(),
+			behavior.Privileged("write", step).Writes("/etc/net/*").Runs("docker").
+				Needs("CAP_CHOWN").RootEquivalent(),
+			behavior.Privileged("signal", step).Needs("CAP_KILL").WritesNothing()),
+		probe("install",
+			behavior.Privileged("install", step).Writes("*").Runs(behavior.AnyProgram).
+				RootEquivalent(),
+			behavior.Privileged("plan", step).Runs(behavior.AnyProgram).Read(),
+			behavior.Privileged("compare", step).Needs("CAP_DAC_READ_SEARCH").Read()),
 	}
 }
 
@@ -80,11 +104,74 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 	}{
 		{
 			name:      "when the calls of a behavior run one program, they share a unit",
-			behaviors: confined()[3:],
-			want: []securitypolicy.Unit{{
-				Confinement: behavior.ConfinementOf("svc", "systemctl"),
-				Owner:       "svc", Program: "systemctl",
-			}},
+			behaviors: confined()[3:4],
+			want: []securitypolicy.Unit{
+				{
+					// docker has its own domain, and is equal to root.
+					Confinement: behavior.ConfinementOf("svc", "docker"),
+					Owner:       "svc", Program: "docker", Kind: securitypolicy.Broad,
+				},
+				{
+					Confinement: behavior.ConfinementOf("svc", "systemctl"),
+					Owner:       "svc", Program: "systemctl",
+				},
+			},
+		},
+		{
+			name:      "when a behavior has steps, each step has a unit of its kind",
+			behaviors: confined()[4:],
+			want: []securitypolicy.Unit{
+				{
+					// compare reads the files of the trust for the plan.
+					Confinement: behavior.StepConfinementOf("install", "compare"),
+					Owner:       "install", Step: "compare", ReadsTrust: true,
+					Caps: []string{"CAP_DAC_READ_SEARCH"},
+				},
+				{
+					Confinement: behavior.StepConfinementOf("install", "install"),
+					Owner:       "install", Step: "install", Kind: securitypolicy.Trust,
+					Writes: []string{"*"}, Runs: []string{"*"},
+				},
+				{
+					// The plan runs each program, and reads no file of the trust.
+					Confinement: behavior.StepConfinementOf("install", "plan"),
+					Owner:       "install", Step: "plan", Kind: securitypolicy.Broad,
+					Runs: []string{"*"},
+				},
+				{
+					Confinement: behavior.StepConfinementOf("net", "destroy"),
+					Owner:       "net", Step: "destroy",
+					Bus: []string{"org.freedesktop.NetworkManager"},
+				},
+				{
+					Confinement: behavior.StepConfinementOf("net", "signal"),
+					Owner:       "net", Step: "signal", Caps: []string{"CAP_KILL"},
+				},
+				{
+					Confinement: behavior.StepConfinementOf("net", "write"),
+					Owner:       "net", Step: "write", Kind: securitypolicy.Broad,
+					Writes: []string{"/etc/net/*"}, Runs: []string{"docker"},
+					Caps: []string{"CAP_CHOWN"},
+				},
+			},
+		},
+		{
+			name: "when a step is compare of install, its narrow unit reads the trust, and a " +
+				"compare of another behavior does not",
+			behaviors: []*behavior.Behavior{
+				probe("install", behavior.Privileged("compare", step).Read()),
+				probe("acme", behavior.Privileged("compare", step).Read()),
+			},
+			want: []securitypolicy.Unit{
+				{
+					Confinement: behavior.StepConfinementOf("acme", "compare"),
+					Owner:       "acme", Step: "compare",
+				},
+				{
+					Confinement: behavior.StepConfinementOf("install", "compare"),
+					Owner:       "install", Step: "compare", ReadsTrust: true,
+				},
+			},
 		},
 		{
 			name:      "when a call writes, needs and relaxes, its unit has each",
@@ -116,8 +203,17 @@ func (s *ConfinePublicTestSuite) TestUnits() {
 				probe("acme.sync", behavior.Root("rsync", "-a").WritesNothing()),
 				probe("acme_sync", behavior.Root("rsync", "-a").WritesNothing()),
 			},
-			wantErr: "the calls of rsync by acme.sync and of rsync by acme_sync have the domain " +
+			wantErr: "the call acme.sync rsync and the call acme_sync rsync have the domain " +
 				"osapi_call_acme_sync_rsync_t: rename one",
+		},
+		{
+			name: "when a step and a step of another behavior give one domain, it is an error",
+			behaviors: []*behavior.Behavior{
+				probe("a.b", behavior.Privileged("c", step).WritesNothing()),
+				probe("a", behavior.Privileged("b-c", step).WritesNothing()),
+			},
+			wantErr: "the step a.b c and the step a b-c have the domain osapi_step_a_b_c_t: " +
+				"rename one",
 		},
 		{
 			name: "when a behavior has no provider for the platform, its calls have no unit",
@@ -219,6 +315,43 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 				),
 			},
 		},
+		{
+			name: "when the step runs a program and calls a service, it has each",
+			unit: securitypolicy.Unit{
+				Owner: "net", Step: "destroy", Runs: []string{"/usr/bin/ip"},
+				Bus: []string{"org.freedesktop.NetworkManager"},
+			},
+			want: []securitypolicy.Rule{
+				{
+					Access: securitypolicy.Bus, Target: "org.freedesktop.NetworkManager",
+					From: "step net destroy",
+				},
+				{
+					Access: securitypolicy.Connect, Target: "/run/dbus/system_bus_socket",
+					From: "step net destroy",
+				},
+				{
+					Access: securitypolicy.Network, Target: "netlink",
+					From: "the sockets of the unit of step net destroy",
+				},
+				{Access: securitypolicy.Network, Target: "netlink-admin", From: "program ip"},
+				{
+					Access: securitypolicy.Network, Target: "unix",
+					From: "the sockets of the unit of step net destroy",
+				},
+				{Access: securitypolicy.Process, Target: "setcap", From: "program ip"},
+				{
+					Access: securitypolicy.Read, Target: "*",
+					From: "step net destroy, which reads each file that its unit shows it",
+				},
+				{Access: securitypolicy.Run, Target: "ip", From: "step net destroy"},
+				{Access: securitypolicy.Run, Target: "osapi", From: "step net destroy"},
+				{
+					Access: securitypolicy.Write, Target: "/tmp",
+					From: "the private /tmp of the unit of step net destroy",
+				},
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -233,7 +366,7 @@ func (s *ConfinePublicTestSuite) TestUnitPolicy() {
 		name      string
 		behaviors []*behavior.Behavior
 		platforms []behavior.PlatformName
-		render    func(securitypolicy.Unit, []securitypolicy.Rule) ([]string, []securitypolicy.Rule, error)
+		render    func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
 		golden    string
 		wantErr   string
 	}{
@@ -259,7 +392,7 @@ func (s *ConfinePublicTestSuite) TestUnitPolicy() {
 			},
 			platforms: securitypolicy.SELinuxPlatforms,
 			render:    securitypolicy.SELinuxUnit,
-			wantErr:   "the calls of ip by a.b and of ip by a_b have the domain osapi_call_a_b_ip_t: rename one",
+			wantErr:   "the call a.b ip and the call a_b ip have the domain osapi_call_a_b_ip_t: rename one",
 		},
 		{
 			name: "when a call writes a path with no label, it is an error",
@@ -316,15 +449,42 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 	chronyc := securitypolicy.Unit{
 		Confinement: behavior.ConfinementOf("ntp", "chronyc"), Owner: "ntp", Program: "chronyc",
 	}
+	broad := securitypolicy.Unit{
+		Confinement: behavior.StepConfinementOf("net", "write"), Owner: "net", Step: "write",
+		Kind: securitypolicy.Broad, Writes: []string{"/etc/net/*"}, Runs: []string{"docker"},
+		Caps: []string{"CAP_CHOWN"},
+	}
+	trust := securitypolicy.Unit{
+		Confinement: behavior.StepConfinementOf("install", "install"), Owner: "install",
+		Step: "install", Kind: securitypolicy.Trust, Writes: []string{"*"},
+	}
+	own := securitypolicy.Unit{
+		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
+		Kind: securitypolicy.Broad,
+	}
+	builtIn, err := securitypolicy.Units(behavior.All(), securitypolicy.AppArmorFamilies)
+	s.Require().NoError(err)
+	var fileWrite, plan, compare securitypolicy.Unit
+	for _, u := range builtIn {
+		switch u.Profile {
+		case "osapi-step-file-write":
+			fileWrite = u
+		case "osapi-step-install-plan":
+			plan = u
+		case "osapi-step-install-compare":
+			compare = u
+		}
+	}
 	rule := func(a securitypolicy.Access, target string) securitypolicy.Rule {
 		return securitypolicy.Rule{Access: a, Target: target}
 	}
 	tests := []struct {
 		name    string
-		render  func(securitypolicy.Unit, []securitypolicy.Rule) ([]string, []securitypolicy.Rule, error)
+		render  func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
 		unit    securitypolicy.Unit
 		rules   []securitypolicy.Rule
 		want    []string
+		wantNot []string
 		wantErr string
 	}{
 		{
@@ -347,8 +507,9 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			render: securitypolicy.SELinuxUnit, unit: svc,
 			rules: []securitypolicy.Rule{rule(securitypolicy.Read, securitypolicy.AnyPath)},
 			want: []string{
-				"(optional osapi_call_svc_systemctl_read_file_type_file (allow " +
-					"osapi_call_svc_systemctl_t file_type (file (getattr open read map ioctl))))",
+				"(optional osapi_call_svc_systemctl_read_osapi_readable_file_file (allow " +
+					"osapi_call_svc_systemctl_t osapi_readable_file (file (getattr open read map " +
+					"ioctl))))",
 				"(optional osapi_call_svc_systemctl_read_nsfs_t_file (allow " +
 					"osapi_call_svc_systemctl_t nsfs_t (file (getattr open read map ioctl))))",
 			},
@@ -385,6 +546,96 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 					"osapi_call_svc_systemctl_t var_t (file (getattr open read write append create " +
 					"unlink rename link setattr lock map))))",
 			},
+		},
+		{
+			name:   "SELinux: CAP_KILL is a signal of each process",
+			render: securitypolicy.SELinuxUnit, unit: svc,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Capability, "CAP_KILL")},
+			want: []string{
+				"(allow osapi_call_svc_systemctl_t self (capability (kill)))",
+				"(allow osapi_call_svc_systemctl_t domain (process (signal signull sigkill sigstop)))",
+			},
+		},
+		{
+			name:   "SELinux: a broad domain is in the attribute of the broad domains",
+			render: securitypolicy.SELinuxUnit, unit: broad,
+			rules: securitypolicy.UnitModel(broad, streams),
+			want: []string{
+				";; step net write: broad",
+				"(typeattributeset osapi_broad_domain (osapi_step_net_write_t))",
+				"(optional osapi_step_net_write_entry_bin_t (allow osapi_step_net_write_t bin_t " +
+					"(file (entrypoint execute getattr open read map))))",
+			},
+			wantNot: []string{"(allow osapi_step_net_write_t self (capability (chown)))"},
+		},
+		{
+			name:   "SELinux: a program with its own domain changes to it",
+			render: securitypolicy.SELinuxUnit, unit: broad,
+			rules: securitypolicy.UnitModel(broad, streams),
+			want: []string{
+				"(optional osapi_step_net_write_own_container_runtime_t_container_runtime_exec_t " +
+					"(typetransition osapi_step_net_write_t container_runtime_exec_t process " +
+					"container_runtime_t) (allow osapi_step_net_write_t container_runtime_exec_t " +
+					"(file (getattr open read execute map))) (allow osapi_step_net_write_t " +
+					"container_runtime_t (process (transition))) (allow osapi_step_net_write_t " +
+					"container_runtime_t (process2 (nnp_transition nosuid_transition))) (allow " +
+					"container_runtime_t osapi_step_net_write_t (fd (use))) (allow " +
+					"container_runtime_t osapi_step_net_write_t (fifo_file (getattr read write " +
+					"append ioctl lock))) (allow container_runtime_t osapi_step_net_write_t " +
+					"(process (sigchld))))",
+			},
+		},
+		{
+			name:   "SELinux: the trust domain is unconfined",
+			render: securitypolicy.SELinuxUnit, unit: trust,
+			rules: securitypolicy.UnitModel(trust, streams),
+			want: []string{
+				";; step install install: trust",
+				"(optional osapi_step_install_install_unconfined (typeattributeset " +
+					"unconfined_domain_type (osapi_step_install_install_t)))",
+			},
+		},
+		{
+			name:   "SELinux: the domain of the plan of install is broad, and reads no secret",
+			render: securitypolicy.SELinuxUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want: []string{
+				";; step install plan: broad",
+				"(typeattributeset osapi_broad_domain (osapi_step_install_plan_t))",
+			},
+			wantNot: []string{
+				"(allow osapi_step_install_plan_t osapi_secret_file (dir (getattr open read " +
+					"search ioctl lock)))",
+				"(allow osapi_step_install_plan_t osapi_secret_file (file (getattr open read " +
+					"map ioctl lock execute execute_no_trans)))",
+				"(optional osapi_step_install_plan_unconfined (typeattributeset " +
+					"unconfined_domain_type (osapi_step_install_plan_t)))",
+			},
+		},
+		{
+			name: "SELinux: the domain of compare of install is narrow, and reads the secrets " +
+				"for the plan",
+			render: securitypolicy.SELinuxUnit, unit: compare,
+			rules: securitypolicy.UnitModel(compare, streams),
+			want: []string{
+				";; step install compare: narrow, reads the trust",
+				"(allow osapi_step_install_compare_t osapi_secret_file (dir (getattr open " +
+					"read search ioctl lock)))",
+				"(allow osapi_step_install_compare_t osapi_secret_file (file (getattr open " +
+					"read map ioctl lock)))",
+			},
+			wantNot: []string{
+				"(allow osapi_step_install_compare_t osapi_secret_file (file (getattr open " +
+					"read map ioctl lock execute execute_no_trans)))",
+				"(typeattributeset osapi_broad_domain (osapi_step_install_compare_t))",
+				"(optional osapi_step_install_compare_unconfined (typeattributeset " +
+					"unconfined_domain_type (osapi_step_install_compare_t)))",
+			},
+		},
+		{
+			name:   "SELinux: a call of a program with its own domain gets none",
+			render: securitypolicy.SELinuxUnit, unit: own,
+			rules: securitypolicy.UnitModel(own, streams),
 		},
 		{
 			name:   "SELinux: a rule with no SELinux rule",
@@ -424,6 +675,115 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			want:  []string{"  network inet dgram,"},
 		},
 		{
+			name:   "AppArmor: each profile but the trust profile denies the files of the trust",
+			render: securitypolicy.AppArmorUnit, unit: tz,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Run, "timedatectl")},
+			want: []string{
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+				"  deny /sys/kernel/security/{,**} w,",
+			},
+		},
+		{
+			name:   "AppArmor: CAP_KILL is a signal of each process",
+			render: securitypolicy.AppArmorUnit, unit: tz,
+			rules: []securitypolicy.Rule{rule(securitypolicy.Capability, "CAP_KILL")},
+			want:  []string{"  capability kill,", "  signal (send),"},
+		},
+		{
+			name: "AppArmor: a broad profile lets each thing, and writes the trees that its " +
+				"sandbox opens",
+			render: securitypolicy.AppArmorUnit, unit: broad,
+			rules: securitypolicy.UnitModel(broad, streams),
+			want: []string{
+				"# step net write: broad",
+				"profile osapi-step-net-write flags=(attach_disconnected) {",
+				"  capability,",
+				"  /{,**} mrlkix,",
+				"  /etc/net{,/**} w,",
+				"  /run/osapi/privileged{,/**} w,",
+				"  /tmp{,/**} w,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+			},
+			wantNot: []string{"  /{,**} w,"},
+		},
+		{
+			name:   "AppArmor: a broad profile that writes each file writes each path",
+			render: securitypolicy.AppArmorUnit,
+			unit: securitypolicy.Unit{
+				Confinement: behavior.ConfinementOf("pkg", "apt-get"), Owner: "pkg",
+				Program: "apt-get", Kind: securitypolicy.Broad,
+				Relaxed: []behavior.Relax{behavior.ProtectSystem},
+			},
+			want: []string{"  /{,**} w,", "  deny /sys/kernel/security/{,**} w,"},
+		},
+		{
+			name: "AppArmor: the write step of file writes only the trees of its write " +
+				"allowlist, and not a file of the trust",
+			render: securitypolicy.AppArmorUnit, unit: fileWrite,
+			rules: securitypolicy.UnitModel(fileWrite, streams),
+			want: []string{
+				"  /etc{,/**} w,", "  /opt{,/**} w,", "  /srv{,/**} w,", "  /var/lib{,/**} w,",
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+			},
+			wantNot: []string{"  /{,**} w,", "  /usr{,/**} w,"},
+		},
+		{
+			name: "AppArmor: the profile of the plan of install is broad, and denies each read " +
+				"of a secret",
+			render: securitypolicy.AppArmorUnit, unit: plan,
+			rules: securitypolicy.UnitModel(plan, streams),
+			want: []string{
+				"# step install plan: broad",
+				"profile osapi-step-install-plan flags=(attach_disconnected) {",
+				"  /{,**} mrlkix,",
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+				"  deny /sys/kernel/security/{,**} w,",
+			},
+			wantNot: []string{
+				"  /{,**} w,",
+				"  deny /var/lib/osapi/agent/pki{,/**} wl,",
+				"  deny /var/lib/osapi/signer{,/**} wl,",
+			},
+		},
+		{
+			name: "AppArmor: the profile of compare of install is narrow, runs no program, and " +
+				"denies only a write of the files of the trust",
+			render: securitypolicy.AppArmorUnit, unit: compare,
+			rules: securitypolicy.UnitModel(compare, streams),
+			want: []string{
+				"# step install compare: narrow, reads the trust",
+				"profile osapi-step-install-compare flags=(attach_disconnected) {",
+				"  /** r,",
+				"  capability dac_read_search,",
+				"  deny /var/lib/osapi/agent/pki{,/**} wl,",
+				"  deny /var/lib/osapi/signer{,/**} wl,",
+				"  deny /etc/osapi/privileged{,/**} wl,",
+			},
+			wantNot: []string{
+				"  /{,**} mrlkix,",
+				"  capability,",
+				"  network,",
+				"  deny /var/lib/osapi/agent/pki{,/**} rwlk,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+			},
+		},
+		{
+			name:   "AppArmor: the trust profile is unconfined",
+			render: securitypolicy.AppArmorUnit, unit: trust,
+			rules: securitypolicy.UnitModel(trust, streams),
+			want: []string{
+				"# step install install: trust",
+				"profile osapi-step-install-install flags=(unconfined) {",
+				"}",
+			},
+			wantNot: []string{"  deny /sys/kernel/security/{,**} w,"},
+		},
+		{
 			name:   "AppArmor: a program that asks a service as root may call each method",
 			render: securitypolicy.AppArmorUnit, unit: tz,
 			rules: []securitypolicy.Rule{rule(securitypolicy.Bus, "org.freedesktop.timedate1")},
@@ -450,7 +810,7 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, wrote, err := tc.render(tc.unit, tc.rules)
+			got, wrote, err := tc.render(tc.unit, tc.rules, streams)
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 
@@ -458,6 +818,9 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			}
 			s.Require().NoError(err)
 			s.Subset(got, tc.want)
+			for _, l := range tc.wantNot {
+				s.NotContains(got, l)
+			}
 			s.Equal(tc.rules, wrote)
 		})
 	}
@@ -470,7 +833,7 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 	tests := []struct {
 		name      string
 		platforms []behavior.PlatformName
-		render    func(securitypolicy.Unit, []securitypolicy.Rule) ([]string, []securitypolicy.Rule, error)
+		render    func(securitypolicy.Unit, []securitypolicy.Rule, securitypolicy.Agent) ([]string, []securitypolicy.Rule, error)
 	}{
 		{"the SELinux domains", securitypolicy.SELinuxPlatforms, securitypolicy.SELinuxUnit},
 		{"the AppArmor profiles", securitypolicy.AppArmorFamilies, securitypolicy.AppArmorUnit},
@@ -483,10 +846,85 @@ func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
 			s.NotEmpty(units)
 			for _, u := range units {
 				model := securitypolicy.UnitModel(u, streams)
-				_, wrote, err := tc.render(u, model)
+				_, wrote, err := tc.render(u, model, streams)
 				s.Require().NoError(err)
 				s.Equal(model, wrote)
 			}
+		})
+	}
+}
+
+// TestUnconfined: the check fails a behavior whose call or step a policy
+// does not confine, and the policy of each registered behavior confines each
+// one.
+func (s *ConfinePublicTestSuite) TestUnconfined() {
+	render := func(behaviors []*behavior.Behavior) (string, string) {
+		module, err := securitypolicy.SELinux(behaviors, nil, streams)
+		s.Require().NoError(err)
+		profiles, err := securitypolicy.AppArmor(behaviors, nil, streams)
+		s.Require().NoError(err)
+
+		return module, profiles
+	}
+	tests := []struct {
+		name      string
+		behaviors []*behavior.Behavior
+		policy    func(module, profiles string) (string, string)
+		want      []string
+	}{
+		{
+			name:      "when the policy has each domain and profile, it confines each call and step",
+			behaviors: confined(),
+		},
+		{
+			name:      "when the policy of each registered behavior is checked, it confines each one",
+			behaviors: behavior.All(),
+		},
+		{
+			name:      "when the module has no domain of a step, the check names the step",
+			behaviors: confined()[4:5],
+			policy: func(module, profiles string) (string, string) {
+				return strings.ReplaceAll(module, "(type osapi_step_net_destroy_t)", ""), profiles
+			},
+			want: []string{
+				"step net destroy has no SELinux domain osapi_step_net_destroy_t: " +
+					"the policy confines each call and each step",
+			},
+		},
+		{
+			name:      "when the profiles have no profile of a call, the check names the call",
+			behaviors: confined()[3:4],
+			policy: func(module, profiles string) (string, string) {
+				return module, strings.ReplaceAll(profiles,
+					"profile osapi-call-svc-systemctl flags=", "")
+			},
+			want: []string{
+				"call svc systemctl has no AppArmor profile osapi-call-svc-systemctl: " +
+					"the policy confines each call and each step",
+			},
+		},
+		{
+			name: "when a call of a program with its own domain has no domain of osapi, it is " +
+				"confined",
+			behaviors: confined()[3:4],
+			policy: func(module, profiles string) (string, string) {
+				return strings.ReplaceAll(module, "osapi_call_svc_docker_t", ""), profiles
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			module, profiles := render(tc.behaviors)
+			if tc.policy != nil {
+				module, profiles = tc.policy(module, profiles)
+			}
+			var got []string
+			for _, p := range securitypolicy.Unconfined(tc.behaviors, module, profiles) {
+				s.Equal(behavior.RulePolicy, p.Rule)
+				got = append(got, p.Message)
+			}
+			s.Equal(tc.want, got)
 		})
 	}
 }

@@ -36,10 +36,12 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// The host of the examples: the binary, a kernel whose range of ping holds
-// each group, and systemd with no unit of osapi.
+// The host of the examples: the binary, at the path of the install and at
+// the path of the binary that runs, which the plan reads, a kernel whose
+// range of ping holds each group, and systemd with no unit of osapi.
 var exampleHost = []behavior.ExampleOption{
 	behavior.Exists("/usr/local/bin/osapi", "osapi"),
+	behavior.Exists(runningBinary(), "osapi"),
 	behavior.Exists("/proc/sys/net/ipv4/ping_group_range", "0\t2147483647\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapi:x:999:\n"),
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
@@ -52,6 +54,17 @@ var exampleHost = []behavior.ExampleOption{
 		"systemctl list-unit-files --type=service,socket,timer --no-legend --no-pager",
 		"",
 	),
+}
+
+// runningBinary is the path of the binary that runs the examples. osapi dsl
+// docs generate runs them from a build of go run, at a path that changes
+// with each build, so the plan of get reads the same binary each time.
+func runningBinary() string {
+	if p, err := executable(); err == nil {
+		return p
+	}
+
+	return "/usr/local/bin/osapi"
 }
 
 // noReadBack is why no read shows what an install or an uninstall wrote:

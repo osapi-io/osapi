@@ -168,8 +168,7 @@ func writes(
 	path string,
 ) bool {
 	for _, p := range patterns {
-		if p == "*" || strings.HasPrefix(p, strings.TrimSuffix(path, "/")+"/") ||
-			matchPath(p, path) {
+		if strings.HasPrefix(p, strings.TrimSuffix(path, "/")+"/") || MatchWrite(p, path) {
 			return true
 		}
 	}
@@ -330,16 +329,6 @@ func ExpandClass(
 	}
 
 	return string(out), nil
-}
-
-// matchPath reports whether the path.Match pattern p matches name.
-func matchPath(
-	p string,
-	name string,
-) bool {
-	ok, err := path.Match(p, name)
-
-	return err == nil && ok
 }
 
 // relaxProblems are the problems of the settings that c relaxes.

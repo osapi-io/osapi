@@ -36,7 +36,7 @@ export interface FileUpdateRequest {
      */
   owner?: string;
   /**
-     * Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.
+     * Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is in the write allowlist of file, behaviors.file.writes, or below a path of it: by default /etc/**, /opt/**, /srv/**, /usr/local/etc/**, /usr/local/share/**, /var/lib/**, /var/www/**.
      * @pattern ^/
      */
   path: string;

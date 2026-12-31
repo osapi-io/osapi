@@ -143,6 +143,17 @@ func (s *PrivilegedStep) Runs(
 	return s
 }
 
+// Bus declares the services of the system bus of D-Bus that the code of the
+// step calls, such as org.freedesktop.NetworkManager. A program that the
+// step runs brings the services that it calls.
+func (s *PrivilegedStep) Bus(
+	names ...string,
+) *PrivilegedStep {
+	s.s.Bus(names...)
+
+	return s
+}
+
 // Needs declares the capabilities that the step needs as root, such as
 // CAP_KILL.
 func (s *PrivilegedStep) Needs(

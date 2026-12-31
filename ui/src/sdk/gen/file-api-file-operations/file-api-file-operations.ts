@@ -110,7 +110,7 @@ export const getDeleteNodeFileUrl = (hostname: string,
 }
 
 /**
- * Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi is refused, as update refuses it. The object stays in the object store.
+ * Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi, and a path outside the write allowlist, are refused, as update refuses them. The object stays in the object store.
  * @summary Remove a file that osapi deployed
  */
 export const deleteNodeFile = async (hostname: string,
@@ -273,7 +273,7 @@ export const getPutNodeFileUrl = (hostname: string,
 }
 
 /**
- * Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.
+ * Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A path outside the write allowlist, behaviors.file.writes, is refused too: by default /etc, /opt, /srv, /usr/local/etc, /usr/local/share, /var/lib and /var/www. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.
  * @summary Deploy an object of the object store, or content, to a path
  */
 export const putNodeFile = async (hostname: string,

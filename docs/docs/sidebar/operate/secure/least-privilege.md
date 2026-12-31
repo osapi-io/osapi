@@ -266,17 +266,26 @@ the module when that file differs from the module of the binary, or when the
 store of the policy does not have it. It writes the file only after `semodule`
 loaded the module, so the next install tries a failed load again.
 `osapi uninstall` removes it with `semodule -r osapi`. The default policy of the
-host stays on. The module has three sets of rules: the two below, and
-[the domain of the agent](#the-policy-of-the-agent).
+host stays on. The module has these sets of rules: the three below,
+[the domain of the agent](#the-policy-of-the-agent), and
+[the domain of each call and step](#the-policy-of-a-call-and-of-a-step).
 
 - **The mount points.** systemd, in `init_t`, can make and mount on the files
   and the directories of `/etc` that a unit binds, for each type of each path.
-- **The domain transitions.** A program such as `dnf` or `chpasswd` changes its
-  domain when it starts. `NoNewPrivileges=yes` stops that change unless the
-  policy allows it with `nnp_transition`. The module allows it for each program
-  that a behavior runs as root: from `init_t` for a unit of a root call, and
-  from `unconfined_service_t` for a step of the broker. A program that the agent
-  runs stays in the domain of the agent, so it needs no transition.
+- **The domain transitions.** A program that has its own domain, such as `dnf`
+  or `docker`, changes to it when it starts. `NoNewPrivileges=yes` stops that
+  change unless the policy allows it with `nnp_transition`. The module allows it
+  from `init_t` for a call of such a program, and from the domain of each step
+  that runs one. A program that the agent runs stays in the domain of the agent,
+  so it needs no transition.
+- **The files of the trust.** The keys of the agent are `osapi_agent_key_t`. The
+  keys of the signer, of the controller and of NATS, the credentials of NATS of
+  the controller, and the store of NATS, which holds the audit log, are
+  `osapi_secret_t`. The config of the broker in `/etc/osapi/privileged` and the
+  files of the policy of osapi are `osapi_config_t`. Each install on a host with
+  the module labels each one with `restorecon`, also an install with no agent.
+  Only the agent writes its own keys, and only the trust domain writes the other
+  files.
 
 osapi writes the module from the behaviors. A behavior that reads a new path of
 `/etc` changes the module in the same release. A path that has no type in osapi
@@ -363,7 +372,8 @@ A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
 the agent, so the list does not have them.
-[The policy of a call](#the-policy-of-a-call) has their rules.
+[The policy of a call and of a step](#the-policy-of-a-call-and-of-a-step) has
+their rules.
 
 The two policies are in enforce mode: the kernel refuses each access that the
 policy does not allow. It records most refusals. SELinux does not record some
@@ -391,51 +401,124 @@ the kernel has the profile. To read a record of the profile, run
 refused, because a declaration does not have it. Add it to the declaration, not
 to the policy, so that the two policies get it.
 
-### The policy of a call
+### The policy of a call and of a step
 
-The policy also has a domain and a profile for the unit of each declared call.
-The broker starts the unit in them, with `SELinuxContext=` and
-`AppArmorProfile=-`. For a transient unit, systemd takes the SELinux context
-with no `-`: a host with no SELinux does not use it, and the install loads the
-domain on a host with SELinux. Thus the kernel limits a call a second time,
-under the [sandbox of its unit](#the-sandbox-of-a-call). Each name has the
-behavior that declares the call and the program, such as
-`osapi_call_ntp_systemctl_t` and `osapi-call-ntp-systemctl`. The calls of one
-behavior that run one program share them.
+The policy also has a domain and a profile for the unit of each declared call
+and of each privileged step. The broker starts the unit in them, with
+`SELinuxContext=` and `AppArmorProfile=-`. For a transient unit, systemd takes
+the SELinux context with no `-`: a host with no SELinux does not use it, and the
+install loads the domain on a host with SELinux. Thus the kernel limits each
+call and each step a second time, under the
+[sandbox of its unit](#the-sandbox-of-a-call). Each name has the behavior, so a
+refusal names it:
 
-osapi writes the domain and the profile from what the calls declare:
+| Unit                          | SELinux domain                 | AppArmor profile             |
+| ----------------------------- | ------------------------------ | ---------------------------- |
+| `systemctl` of ntp            | `osapi_call_ntp_systemctl_t`   | `osapi-call-ntp-systemctl`   |
+| the step `write` of sysctl    | `osapi_step_sysctl_write_t`    | `osapi-step-sysctl-write`    |
+| the step `install` of install | `osapi_step_install_install_t` | `osapi-step-install-install` |
 
-| Declaration                    | Rules of the policy                                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.Writes(...)` of the call     | a write of each path, and of each path below it                                                                                |
-| `.WritesNothing()`             | no write                                                                                                                       |
-| `.Needs(...)` of the call      | each capability, as the bounding set of the unit has it                                                                        |
-| The program of the call        | a run of the program, and what it needs as root, such as the private socket of systemd for `systemctl` and the bus for `nmcli` |
-| `Relaxes(...)` of the behavior | a write of the trees that the setting opens, such as `/proc/sys` and `/sys` for `ProtectKernelTunables`                        |
+The calls of one behavior that run one program share a domain and a profile. A
+call of a program that has its own SELinux domain, such as `dnf` or `docker`,
+keeps that domain: the unit has no SELinux context, and the program changes to
+its domain when systemd starts it. Its unit still has the profile of osapi.
 
-Each unit also reads each file that its sandbox shows it, writes its private
-`/tmp` and the files of its standard input, output and error, and has Unix and
-netlink sockets. The domain does not limit a read: a call declares only the
-files that it reads as input, and its program reads more, such as its libraries.
-The allowlist of `/etc` keeps the secrets of `/etc` out of the unit.
+The domain and the profile of a unit are of one of three kinds:
+
+| Kind   | Unit                                                                                                        | What it can do                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| narrow | a call or a step that is not equal to root                                                                  | only what it declares                                                                                      |
+| broad  | a call or a step that is `RootEquivalent()`, that writes `*`, that relaxes `ProtectSystem` or that runs `*` | each thing but a read of a secret of the trust, a write of a file of the trust, and a change of the policy |
+| trust  | the steps `install` and `uninstall` of install                                                              | each thing: it puts the files of the trust on the host, loads the policy, and removes them                 |
+
+osapi writes a narrow domain and a narrow profile from what the call or the step
+declares:
+
+| Declaration                                 | Rules of the policy                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.Writes(...)`                              | a write of each path, and of each path below it                                                                                |
+| `.WritesNothing()`                          | no write                                                                                                                       |
+| `.Needs(...)`                               | each capability, as the bounding set of the unit has it. `CAP_KILL` is also a signal of each process                           |
+| The program of a call, `.Runs(...)` of step | a run of the program, and what it needs as root, such as the private socket of systemd for `systemctl` and the bus for `nmcli` |
+| `.Bus(...)` of a step                       | a call of each service of D-Bus, such as `org.freedesktop.NetworkManager` for the step `checkpoint-destroy` of netconfig       |
+| `Relaxes(...)`                              | a write of the trees that the setting opens, such as `/proc/sys` and `/sys` for `ProtectKernelTunables`                        |
+
+A step runs the `osapi` binary, so its domain also runs `osapi`. Each unit also
+reads each file that its sandbox shows it, but a secret of the trust. It writes
+its private `/tmp` and the files of its standard input, output and error, and
+has Unix and netlink sockets. The domain does not limit a read of another file:
+a call declares only the files that it reads as input, and its program reads
+more, such as its libraries. The allowlist of `/etc` keeps the secrets of `/etc`
+out of the unit of a call.
 
 On SELinux, a write is a write of a type, such as `etc_t` for `/etc/netplan/*`.
 Thus the domain can write each file of that type that the unit shows it. The
 unit keeps each other path read-only.
 
-A call that is `RootEquivalent()` gets no domain and no profile. Only such a
-call can write each file, with `Writes("*")` or `Relaxes(ProtectSystem)`, and
-`osapi dsl behavior validate` refuses each other case. It can do what root can
-do by design, so a domain gives it no new limit. The calls of `install` and
-`package` are such, and so are those of `docker`, `service` and `updates`. Their
-units run in `init_t` on SELinux and with no profile on AppArmor. A privileged
-step gets no domain either: it runs the code of osapi, which can use a socket
-and a service of D-Bus that no declaration names.
+A broad domain is in the attribute `osapi_broad_domain`. It can read, write and
+run each file of each type but the types of the trust, and it reads each file of
+the trust that is not a secret. It has each capability, each socket, a signal of
+each process and each service of systemd and of D-Bus. It has no permission of
+the class `security`, so it cannot load a policy or change the mode of SELinux.
+A broad profile reads and runs each file. It writes the directories that the
+sandbox of its unit opens, or each path for a unit that writes each file. It
+denies the files of the trust and `/sys/kernel/security`, where a program loads
+a profile of AppArmor. The sandbox of the unit and the checks of the broker
+still limit a broad unit.
 
-`osapi dsl behavior validate` reports each rule of a call that a policy cannot
-have, such as a write of a path with no SELinux label. To read a record of the
-policy of a call, run `journalctl -k | grep osapi-call-` or
-`ausearch -m AVC | grep osapi_call_` as root.
+The step `plan` of install runs each program, so its unit is broad, and it reads
+no file of the trust. Before the plan, `install get` runs the step `compare`. It
+is a narrow unit that reads the files of the trust that the plan needs. It runs
+no program, writes nothing and connects to no other host. It gives only the
+state of each file: `same`, `differs` or `absent`, with no content and no
+digest. Its domain also reads `osapi_secret_file`, and its profile denies only a
+write of the files of the trust. The plan uses these states, so `install get`
+shows each step that the install takes.
+
+`file` and `directory` write only the paths of their write allowlist,
+`behaviors.file.writes` and `behaviors.directory.writes`. The default of each is
+the flag `--file-writes` or `--directory-writes`:
+
+```text
+/etc/** /opt/** /srv/** /usr/local/etc/** /usr/local/share/** /var/lib/** /var/www/**
+```
+
+A pattern that ends in `/**` is a directory and each path below it. The steps of
+the two behaviors declare the default as their writes. Thus the guard of each
+step, the `ReadWritePaths=` of its unit and its AppArmor profile hold it. On
+SELinux, a type is the unit of a write, so the broad domain of a step writes
+each type but the types of the trust. The agent and the controller refuse a
+request with a path outside the list of the config, with the rule `file_writes`
+or `directory_writes`. A config can make the list shorter, not longer. The
+install writes the paths of osapi through the same behaviors in its own process,
+so the rule does not hold it.
+
+A program with its own SELinux domain is not under the deny list. `rpm_t`, a
+scriptlet in `rpm_script_t`, or a container with a bind mount of `/` can write
+the files of the trust. A broad unit can also start a unit of systemd, which
+runs in the domain of its program. Thus the deny list is not a limit of
+`package`, `container/docker` or `service`. On AppArmor, `apt`, `dpkg` and
+`docker` have no profile of their own, so they stay in the profile of the unit.
+
+The trust domain is in `unconfined_domain_type`, and the trust profile has the
+flag `unconfined`. The limits of the two steps are the enabled list of the
+broker and `AdminOnly` on `update` and `delete` of install. The two steps write
+and remove only the paths that they declare. These are the files of the trust,
+the state and the configs of each component, and the binary
+`/usr/local/bin/osapi`. They are also the units of osapi and the conf files of
+osapi in `/etc/sysctl.d`. The guard of the step refuses each other path. The
+transient unit `osapi-uninstall`, which runs the step `uninstall` after the
+agent removes itself, also runs in the trust domain. The uninstall removes the
+module last, because the kernel refuses each access of a process whose domain
+the policy no longer has.
+
+`osapi dsl behavior validate` reports each rule of a call or a step that a
+policy cannot have, such as a write of a path with no SELinux label. It also
+reports each call or step that the module has no domain for, or the file of the
+profiles no profile for. A test runs the check over each behavior of the binary.
+To read a record of the policy of a call or a step, run
+`journalctl -k | grep -E 'osapi-(call|step)-'` or
+`ausearch -m AVC | grep -E 'osapi_(call|step)_'` as root.
 
 ## Enable a behavior
 

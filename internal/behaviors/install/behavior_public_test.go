@@ -21,6 +21,7 @@
 package install_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -87,6 +88,42 @@ func (s *BehaviorPublicTestSuite) TestNATSFilesRule() {
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
 	}
+}
+
+// TestRunningBinary: the host of the examples has the binary that runs, so
+// the plan of get reads it from each build.
+func (s *BehaviorPublicTestSuite) TestRunningBinary() {
+	tests := []struct {
+		name         string
+		executable   func() (string, error)
+		validateFunc func(got string)
+	}{
+		{
+			name:       "when the path of the binary is known, it is that path",
+			executable: func() (string, error) { return "/tmp/go-build1/b001/exe/osapi", nil },
+			validateFunc: func(got string) {
+				s.Equal("/tmp/go-build1/b001/exe/osapi", got)
+			},
+		},
+		{
+			name:       "when the path of the binary is not known, it is the path of the install",
+			executable: func() (string, error) { return "", errors.New("no path") },
+			validateFunc: func(got string) {
+				s.Equal("/usr/local/bin/osapi", got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			install.SetExecutable(tc.executable)
+			tc.validateFunc(install.RunningBinary())
+		})
+	}
+}
+
+func (s *BehaviorPublicTestSuite) TearDownSubTest() {
+	install.ResetExecutable()
 }
 
 func (s *BehaviorPublicTestSuite) TearDownTest() {

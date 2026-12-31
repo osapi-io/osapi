@@ -521,6 +521,10 @@ type Custom struct {
 	// Message follows the failing value in the error, such as "is not a
 	// valid sysctl key".
 	Message string
+	// RequestOnly is a rule that holds only a request, such as a path that
+	// a request writes: it passes with validation.InProcess, as the install
+	// writes the paths of osapi through the same behaviors.
+	RequestOnly bool
 }
 
 var (

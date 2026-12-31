@@ -55,6 +55,11 @@ type tagged struct {
 	Key string `json:"key" validate:"acme_key"`
 }
 
+// requestTagged has a field with a rule that holds only a request.
+type requestTagged struct {
+	Path string `json:"path" validate:"acme_path"`
+}
+
 func (s *OptionsPublicTestSuite) TestOptions() {
 	tests := []struct {
 		name         string
@@ -128,6 +133,18 @@ func (s *OptionsPublicTestSuite) TestOptions() {
 				schema, err := internalbehavior.SchemaFor(reflect.TypeFor[tagged]())
 				s.Require().NoError(err)
 				s.Equal(`^[a-z]+$`, schema.Properties["key"].Pattern)
+			},
+		},
+		{
+			name: "when the behavior declares a rule of a request, the spec has its schema",
+			opts: []behavior.Option{behavior.RequestValidator("acme_path",
+				func(v string) bool { return v == "/srv" },
+				func(t behavior.Target) { t.Pattern(`^/`) },
+				"is not /srv")},
+			validateFunc: func(_ *internalbehavior.Behavior) {
+				schema, err := internalbehavior.SchemaFor(reflect.TypeFor[requestTagged]())
+				s.Require().NoError(err)
+				s.Equal(`^/`, schema.Properties["path"].Pattern)
 			},
 		},
 	}

@@ -387,8 +387,7 @@ func (h *fakeHost) checkWrite(
 				"write it in a privileged step, such as the steps of managedfile.Steps", p)))
 	}
 	for _, pattern := range h.writes {
-		//nolint:errcheck // validate refuses a Writes pattern that does not parse
-		if ok, _ := path.Match(pattern, p); ok || pattern == "*" {
+		if behavior.MatchWrite(pattern, p) {
 			return
 		}
 	}

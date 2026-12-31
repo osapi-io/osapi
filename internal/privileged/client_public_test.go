@@ -21,6 +21,7 @@ package privileged_test
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -39,6 +40,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -70,7 +72,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	s.socket = filepath.Join(dir, "s")
 	s.enabled = filepath.Join(dir, "enabled")
 	s.Require().NoError(os.WriteFile(s.enabled,
-		privileged.FormatEnabled([]string{"privuses", "privtest"}), 0o644))
+		privileged.FormatEnabled([]string{"privuses", "privtest", "install"}), 0o644))
 	privileged.SetStat(rootStat)
 	s.out, s.argv, s.entries = privileged.Output{}, nil, nil
 	s.recorder = tracetest.NewSpanRecorder()
@@ -398,6 +400,8 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 	tests := []struct {
 		name      string
 		requester string
+		// owner is the behavior of the step, privtest when empty.
+		owner     string
 		step      string
 		in        any
 		out       privileged.Output
@@ -425,8 +429,25 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			out: privileged.Output{Stdout: `"on"`}, want: `"on"`,
 			wantAttrs: map[string]string{
 				"osapi.privileged.requester": "privtest", "osapi.privileged.owner": "privtest",
-				"osapi.privileged.step": "note",
+				"osapi.privileged.step":   "note",
+				"osapi.privileged.domain": "osapi_step_privtest_note_t",
 			},
+		},
+		{
+			name: "when the step compare of install runs, its span names its domain, and its " +
+				"root step has only the components",
+			requester: "install", owner: "install", step: "compare",
+			in:  install.CompareStepInput{Components: []string{"nats", "controller"}},
+			out: privileged.Output{Stdout: `{"files":[]}`}, want: `{"files":[]}`,
+			wantAttrs: map[string]string{
+				"osapi.privileged.requester": "install", "osapi.privileged.owner": "install",
+				"osapi.privileged.step":   "compare",
+				"osapi.privileged.domain": "osapi_step_install_compare_t",
+			},
+			wantChain: []types.Step{{
+				Behavior: "install", Method: "compare", Root: true,
+				Requester: "install", Target: "components=[nats, controller]",
+			}},
 		},
 		{
 			name:      "when the requester uses the step of a required behavior",
@@ -493,7 +514,8 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			root := behavior.NewStep("privtest", "update", nil)
 			ctx := behavior.Record(
 				behavior.WithRequester(context.Background(), tc.requester), root)
-			got, err := s.client().Escalate(ctx, "privtest", tc.step, tc.in)
+			owner := cmp.Or(tc.owner, "privtest")
+			got, err := s.client().Escalate(ctx, owner, tc.step, tc.in)
 			if tc.wantChain != nil {
 				wire := root.Wire()
 				for i := range wire {
@@ -514,7 +536,7 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			}
 			s.NoError(err)
 			s.JSONEq(tc.want, string(got))
-			s.Equal([]string{"/opt/osapi", "agent", "privileged", "run", "privtest", "note"},
+			s.Equal([]string{"/opt/osapi", "agent", "privileged", "run", owner, tc.step},
 				s.argv[0][len(s.argv[0])-6:])
 			span, attrs := s.span()
 			s.Equal("privileged.step", span.Name())
@@ -548,13 +570,14 @@ func (s *ClientPublicTestSuite) TestDo() {
 			wantErr: "grants no call 9 of privcall",
 		},
 		{
-			name: "when the call is RootEquivalent, its span names no domain",
+			name: "when the program of the call has its own domain, its span names it",
 			req: privileged.Request{
 				Requester: "privcall", Owner: "privcall", Call: at(5), Args: []string{"ps"},
 			},
 			wantSpan: "privileged.call",
 			wantAttrs: map[string]string{
-				"process.executable.name": "docker", "osapi.privileged.domain": "",
+				"process.executable.name": "docker",
+				"osapi.privileged.domain": "container_runtime_t",
 			},
 			wantErr: "the behavior privcall is not enabled",
 		},

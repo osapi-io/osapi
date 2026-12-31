@@ -573,6 +573,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Relaxes",
 		}, {
+			Decl: "func RequestValidator(tag string, check func(value string) bool, schema func(t Target), message string) Option",
+			Doc:  "RequestValidator declares a validate tag as Validator does, which holds only a request: a call of the method in the same process, through Call, passes.",
+			Kind: "func",
+			Name: "RequestValidator",
+		}, {
 			Decl: "func Requires(behaviors ...*Behavior) Option",
 			Doc:  "Requires declares the behaviors that this one is built on. The agent builds the provider of each one first, and the builder of this behavior reads it with Require. The provider then runs a method of a required behavior with Call, on the same host, in the same job.",
 			Kind: "func",
@@ -662,6 +667,11 @@ func Packages() []PackageSpec {
 			Doc:  "Arg declares the check of the input field name, by its JSON name: its value, as text, matches the whole of pattern. Each field of the input has one. A value never starts with - and never holds .., whatever the pattern.",
 			Kind: "method",
 			Name: "PrivilegedStep.Arg",
+		}, {
+			Decl: "func (*PrivilegedStep).Bus(names ...string) *PrivilegedStep",
+			Doc:  "Bus declares the services of the system bus of D-Bus that the code of the step calls, such as org.freedesktop.NetworkManager. A program that the step runs brings the services that it calls.",
+			Kind: "method",
+			Name: "PrivilegedStep.Bus",
 		}, {
 			Decl: "func (*PrivilegedStep).Data(name string, maxBytes int) *PrivilegedStep",
 			Doc:  "Data declares the input field name as data, such as the content of a file: it is never an argument of a program, so only its length is checked, at most maxBytes. The record of the step has its length and its SHA-256, not its value.",

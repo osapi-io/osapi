@@ -52,8 +52,9 @@ var apparmorLinks = map[string][]string{
 		"/usr/libexec/netplan/configure",
 		"/usr/libexec/netplan/generate",
 	},
-	"sh":    {binDirs + "dash"},
-	"uname": {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
+	"sh":       {binDirs + "dash"},
+	"shutdown": {binDirs + "systemctl"},
+	"uname":    {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
 }
 
 // apparmorNetwork are the network rules of each family of Network and of
@@ -234,6 +235,10 @@ func apparmorRules(
 		case Capability:
 			add = []string{
 				"capability " + strings.ToLower(strings.TrimPrefix(r.Target, "CAP_")) + ",",
+			}
+			// CAP_KILL is a signal of each process, of each profile.
+			if r.Target == "CAP_KILL" {
+				add = append(add, "signal (send),")
 			}
 		case Statfs, Process, Manage:
 			// AppArmor does not mediate the size of a filesystem, the

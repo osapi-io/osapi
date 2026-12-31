@@ -42,7 +42,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
-	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -74,6 +73,17 @@ func (l *linux) Plan(
 		return r.result, err
 	}
 	sums := l.sums()
+	// The step plan takes the state of each file of the trust from the step
+	// compare. In this process, as osapi install runs it, the plan compares
+	// them itself.
+	r.compared = l.compared
+	if r.compared == nil {
+		c, err := l.Compare(ctx, in)
+		if err != nil {
+			return r.result, err
+		}
+		r.compared = c.states()
+	}
 	for _, c := range []Part{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
@@ -83,7 +93,7 @@ func (l *linux) Plan(
 		case NATS:
 			if err = r.planNATS(ctx, in, bin); err == nil {
 				r.planRestart(in, NATS, sums[NATS] != sum)
-				r.changed[signedAgain] = r.signsAgain()
+				r.changed[signedAgain], err = r.signsAgain()
 			}
 		case Controller:
 			err = r.planController(ctx, in, bin)
@@ -126,19 +136,23 @@ const signedAgain = "nats-auth"
 var resigned = []string{controllerCreds, systemCreds, accountJWT}
 
 // signsAgain is whether the install starts NATS, and NATS then signs its
-// credentials again, as the binary that runs gives a role other permissions.
-func (r *run) signsAgain() bool {
+// credentials again, as the binary that runs gives a role other permissions:
+// account.jwt is not Same.
+func (r *run) signsAgain() (bool, error) {
 	if !r.changed["started:"+natsUnit] && !slices.Contains(r.result.Steps, Step{
 		Behavior: service.Name, Method: methodRestart, Item: natsUnit, Changed: true,
 	}) {
-		return false
+		return false, nil
+	}
+	account, err := r.stateOf(filepath.Join(natsAuth, accountJWT))
+	if err != nil {
+		return false, err
 	}
 	//nolint:errcheck // NATS with no config gets a new one, which has the defaults
 	data, _ := r.l.fs.ReadFile(NATSConfig)
 	c, err := config.Decode(data)
 
-	return err == nil && makesOperator(c) &&
-		!natsauth.Current(r.l.fs, natsAuth, c.NATS.Server.Namespace, c.NATS)
+	return err == nil && makesOperator(c) && account != Same, nil
 }
 
 // unitOf is the service of each component.
@@ -184,7 +198,10 @@ func (r *run) planController(
 	if err := r.planCredentials(ctx, in.NATSAuth); err != nil {
 		return err
 	}
-	_, statErr := r.l.fs.Stat(natsTLS)
+	tls, err := r.stateOf(natsTLS)
+	if err != nil {
+		return err
+	}
 	// The TLS keys of the config, as the update writes them.
 	keys := CredentialKeys(Controller, in.Credentials, has(in.Components, NATS))
 	cfg := withKeys(r.l, controllerConfig(false, in.URL, nil, tracing{}), keys)
@@ -196,41 +213,27 @@ func (r *run) planController(
 		return err
 	}
 	if err := r.planService(ctx, controllerUnit, cfg,
-		controllerUnits(bin, statErr == nil, ls.lines), ls); err != nil {
+		controllerUnits(bin, tls != Absent, ls.lines), ls); err != nil {
 		return err
 	}
 	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
+	r.planControllerKey()
 
-	return r.planControllerKey(ctx)
+	return nil
 }
 
 // planControllerKey is the plan of the copy of the public key of the
-// controller for NATS. A controller that did not make its key yet has none
-// to plan: Install copies it after the controller starts.
-func (r *run) planControllerKey(
-	ctx context.Context,
-) error {
-	if _, err := r.l.fs.Stat(NATSKeyDir); err != nil {
-		return nil
+// controller for NATS, which compare gives when the install writes it.
+func (r *run) planControllerKey() {
+	path := filepath.Join(NATSKeyDir, controllerPub)
+	if s, ok := r.compared[path]; ok {
+		r.step(file.Behavior.Name(), methodUpdate, path, s != Same)
 	}
-	if _, err := r.l.fs.Stat(filepath.Join(SignerDir, controllerPub)); err != nil {
-		return nil
-	}
-	data, err := readFile(ctx, SignerDir, controllerPub)
-	if err != nil {
-		return err
-	}
-	u := initsys.NATSUser
-
-	return r.planFile(ctx, fileItem{
-		path: filepath.Join(NATSKeyDir, controllerPub), body: data,
-		mode: "0644", owner: u, group: u,
-	})
 }
 
 // planCredentials is the plan of the copy of the credentials of NATS, or of
-// the files of auth, those of a NATS on another host. A NATS that did not make
-// them yet has none to plan: Install copies them after NATS starts.
+// the files of auth, those of a NATS on another host, which compare gives
+// when the install writes them.
 func (r *run) planCredentials(
 	ctx context.Context,
 	auth secret.Value,
@@ -248,26 +251,21 @@ func (r *run) planCredentials(
 
 		return nil
 	}
-	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, controllerCreds)); err != nil {
+	if _, ok := r.compared[filepath.Join(controllerAuth, controllerCreds)]; !ok {
 		return nil
 	}
-	u := initsys.ControllerUser
 	for _, name := range credentials {
+		path := filepath.Join(controllerAuth, name)
 		if r.changed[signedAgain] && slices.Contains(resigned, name) {
-			r.step(file.Behavior.Name(), methodUpdate, filepath.Join(controllerAuth, name), true)
+			r.step(file.Behavior.Name(), methodUpdate, path, true)
 
 			continue
 		}
-		data, err := readFile(ctx, natsAuth, name)
+		s, err := r.stateOf(path)
 		if err != nil {
 			return err
 		}
-		if err := r.planFile(ctx, fileItem{
-			path: filepath.Join(controllerAuth, name), body: data,
-			mode: "0640", owner: u, group: Admin,
-		}); err != nil {
-			return err
-		}
+		r.step(file.Behavior.Name(), methodUpdate, path, s != Same)
 	}
 
 	return nil
@@ -408,13 +406,11 @@ func (r *run) planDirs(
 	dirs []dir,
 ) error {
 	for _, d := range dirs {
-		e, err := behavior.Call(ctx, directory.Behavior, directory.Get, r.l.dirs,
-			directory.GetInput{Path: d.path})
+		s, err := r.dirState(ctx, d)
 		if err != nil {
 			return err
 		}
-		r.step(directory.Behavior.Name(), methodUpdate, d.path, !e.Exists || e.Mode != d.mode ||
-			e.Owner != d.owner || e.Group != d.group)
+		r.step(directory.Behavior.Name(), methodUpdate, d.path, s != Same)
 	}
 
 	return nil
@@ -498,30 +494,16 @@ func (r *run) last() Step {
 	return r.result.Steps[len(r.result.Steps)-1]
 }
 
-// planFile is the step of f: a config changes only when the host does not
-// have it, and another file when its content differs. A file of the host
-// with another owner or mode changes too, as Install sets them.
+// planFile is the step of f, which changes when f is not Same.
 func (r *run) planFile(
 	ctx context.Context,
 	f fileItem,
 ) error {
-	info, err := r.l.fs.Lstat(f.path)
-	if err != nil {
-		r.step(file.Behavior.Name(), methodUpdate, f.path, true)
-
-		return nil
-	}
-	data, err := r.l.fs.ReadFile(f.path)
-	if err != nil || (!f.config && !bytes.Equal(data, f.body)) {
-		r.step(file.Behavior.Name(), methodUpdate, f.path, true)
-
-		return nil
-	}
-	same, err := r.owned(ctx, f, info)
+	s, err := r.fileState(ctx, f)
 	if err != nil {
 		return err
 	}
-	r.step(file.Behavior.Name(), methodUpdate, f.path, !same)
+	r.step(file.Behavior.Name(), methodUpdate, f.path, s != Same)
 
 	return nil
 }
@@ -598,6 +580,14 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
+	// The module of SELinux goes last: it has the trust domain that the
+	// uninstall of the agent runs in, and the kernel refuses each access of
+	// a process whose domain the policy no longer has.
+	if has(in.Components, Agent) {
+		if err := r.unselinux(ctx); err != nil {
+			return r.result, err
+		}
+	}
 
 	return r.result, nil
 }
@@ -633,13 +623,26 @@ func (l *linux) uninstallLater(
 		"--description=osapi uninstall of the agent after its job",
 		"--property=StandardInput=data",
 		"--property=StandardInputData=" + base64.StdEncoding.EncodeToString(data),
-		bin,
-	}, behavior.PrivilegedArgs(name, stepUninstall)...)); err != nil {
+	}, append(trustUnit(), append([]string{bin},
+		behavior.PrivilegedArgs(name, stepUninstall)...)...)...)); err != nil {
 		return r.result, fmt.Errorf("uninstall the agent later: %w", err)
 	}
 	r.step(service.Name, methodDelete, agentUnit, true)
 
 	return r.result, nil
+}
+
+// trustUnit are the options of systemd-run that run the unit of the
+// uninstall in the trust domain and its profile, as the root broker runs
+// the step uninstall.
+func trustUnit() []string {
+	props := internalbehavior.StepConfinementOf(name, stepUninstall).Unit()
+	out := make([]string, 0, len(props))
+	for _, p := range props {
+		out = append(out, "--property="+p)
+	}
+
+	return out
 }
 
 // lastComponents reports whether parts are the last components of the
@@ -695,9 +698,6 @@ func (r *run) remove(
 			return err
 		}
 		if err := r.unping(ctx); err != nil {
-			return err
-		}
-		if err := r.unselinux(ctx); err != nil {
 			return err
 		}
 		if err := r.unapparmor(ctx); err != nil {

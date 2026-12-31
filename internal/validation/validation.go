@@ -1465,9 +1465,10 @@ func register(
 func registerRule(
 	r rule.Custom,
 ) {
-	register(instance.RegisterValidation(r.Tag, func(fl validator.FieldLevel) bool {
-		return r.Check(fl.Field().String())
-	}))
+	register(instance.RegisterValidationCtx(r.Tag,
+		func(ctx context.Context, fl validator.FieldLevel) bool {
+			return r.RequestOnly && inProcess(ctx) || r.Check(fl.Field().String())
+		}))
 	hintsMu.Lock()
 	defer hintsMu.Unlock()
 	customHints[r.Tag] = func(_ context.Context, fe validator.FieldError) string {

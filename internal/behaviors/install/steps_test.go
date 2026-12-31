@@ -28,19 +28,21 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
-	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
@@ -86,6 +88,33 @@ func (s *StepsTestSuite) TestSteps() {
 			name: "when the plan names a behavior of an extension, its check passes",
 			step: stepPlan,
 			in:   PlanStepInput{Components: agent, Privileged: []string{"install", "acme.hello"}},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the plan gets the state of a file of the trust from compare, its " +
+				"check passes",
+			step: stepPlan,
+			in: PlanStepInput{
+				Components: agent, Trust: []string{AgentKeyDir + "=same", SignerDir + "=absent"},
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the plan gets a state that compare does not give, the check refuses it",
+			step: stepPlan,
+			in:   PlanStepInput{Components: agent, Trust: []string{AgentKeyDir + "=c2VjcmV0"}},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "trust: the value does not match")
+			},
+		},
+		{
+			name: "when compare names the components, its check passes",
+			step: stepCompare,
+			in:   CompareStepInput{Components: []string{"nats", "controller", "agent"}},
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -138,6 +167,63 @@ func (s *StepsTestSuite) TestNeeds() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, needs(tc.bs))
+		})
+	}
+}
+
+// TestTrustWrites: the steps install and uninstall declare the files of the
+// trust and the other paths of the install, and no other path.
+func (s *StepsTestSuite) TestTrustWrites() {
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "when it is the keys of the agent", path: AgentKeyDir + "/agent.key", want: true},
+		{
+			name: "when it is the credentials of NATS of the controller",
+			path: controllerAuth + "/" + controllerCreds, want: true,
+		},
+		{name: "when it is the keys of the signer", path: SignerDir + "/signer.key", want: true},
+		{name: "when it is the store of NATS", path: NATSStoreDir + "/jetstream", want: true},
+		{
+			name: "when it is the enabled list of the broker",
+			path: privileged.EnabledPath,
+			want: true,
+		},
+		{name: "when it is the SELinux module", path: PolicyFile, want: true},
+		{name: "when it is the AppArmor profile", path: ProfileFile, want: true},
+		{name: "when it is the config of a component", path: NATSConfig, want: true},
+		{name: "when it is the state of a component", path: BinarySum, want: true},
+		{name: "when it is the binary", path: Binary, want: true},
+		{name: "when it is a unit", path: initsys.SystemdPath("osapi-agent"), want: true},
+		{
+			name: "when it is the socket of the broker",
+			path: initsys.SystemdPath("osapi-privileged.socket"), want: true,
+		},
+		{
+			name: "when it is a slice",
+			path: initsys.SystemdDir + "/" + initsys.WorkSlice,
+			want: true,
+		},
+		{
+			name: "when it is the conf of the range of ping",
+			path: sysctl.ConfDir + "/osapi-" + pingRange + ".conf", want: true,
+		},
+		{name: "when it is a file of the host", path: "/etc/shadow"},
+		{name: "when it is a binary outside the install", path: "/usr/bin/osapi"},
+		{name: "when it is a unit of the host", path: initsys.SystemdPath("sshd")},
+		{name: "when it is a conf of sysctl of the host", path: sysctl.ConfDir + "/99-host.conf"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			for _, step := range []string{stepInstall, stepUninstall} {
+				writes := internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(step).WritePaths
+				s.Equal(tc.want, slices.ContainsFunc(writes, func(w string) bool {
+					return internalbehavior.MatchWrite(w, tc.path)
+				}))
+			}
 		})
 	}
 }
@@ -481,32 +567,37 @@ func (s *StepsTestSuite) TestServedDirect() {
 	tests := []struct {
 		name string
 		step string
-		// want is the error of a new owner for a file of the host.
+		path string
+		// want is the error of a new owner for the file path.
 		want error
 	}{
-		{name: "when the step is install, it sets the owner", step: stepInstall},
+		{
+			name: "when the step is install, it sets the owner of a path of the install",
+			step: stepInstall, path: StateDir + "/a",
+		},
+		{
+			name: "when the step is install, the guard refuses a path that it does not declare",
+			step: stepInstall, path: "/usr/bin/a",
+			want: privileged.ErrNotDeclared,
+		},
 		{
 			name: "when the step is plan, it writes nothing", step: stepPlan,
+			path: StateDir + "/a",
 			want: privileged.ErrNotDeclared,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			// The guard follows no link, and the temporary directory of macOS
-			// is under one.
-			dir, err := filepath.EvalSymlinks(s.T().TempDir())
-			s.Require().NoError(err)
-			file := filepath.Join(dir, "a")
-			s.Require().NoError(os.WriteFile(file, nil, 0o600))
-			// The filesystem of LocalHost refuses each owner without the guard.
-			fs := osfs.NewWithNoIdm()
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll(filepath.Dir(tc.path), 0o755))
+			s.Require().NoError(fs.WriteFile(tc.path, nil, 0o600))
 			l, err := served{h: behavior.Host{
 				FS: fs, Platform: behavior.PlatformLinux, Logger: slog.Default(),
-				FileState: localstate.New(fs, dir),
+				FileState: localstate.New(fs, "/state"),
 			}}.direct(tc.step)
 			s.Require().NoError(err)
-			s.ErrorIs(l.fs.Chown(file, os.Getuid(), os.Getgid()), tc.want)
+			s.ErrorIs(l.fs.Chown(tc.path, os.Getuid(), os.Getgid()), tc.want)
 		})
 	}
 }
@@ -946,21 +1037,43 @@ func (s *StepsTestSuite) TestServedInstall() {
 }
 
 func (s *StepsTestSuite) TestServedPlan() {
+	errBoom := errors.New("boom")
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
 		in       GetInput
-		// steps is how many steps the escalator gets.
+		// compares and steps are how many steps compare and plan the
+		// escalator gets, and compareErr the error of compare.
+		compares     int
 		steps        int
+		compareErr   error
 		fs           func() avfs.VFS
-		validateFunc func(err error)
+		validateFunc func(plan any, err error)
 	}{
 		{
-			name:         "when the request has no files of NATS, the step plans",
-			platform:     behavior.PlatformLinux,
-			in:           GetInput{Components: []Part{Agent}},
-			steps:        1,
-			validateFunc: func(err error) { s.NoError(err) },
+			name: "when the request has no files of NATS, the step compare reads the trust, " +
+				"and the step plan gets only its states",
+			platform: behavior.PlatformLinux,
+			in:       GetInput{Components: []Part{Agent}},
+			compares: 1,
+			steps:    1,
+			validateFunc: func(plan any, err error) {
+				s.NoError(err)
+				s.Equal(PlanStepInput{
+					Components: []string{"agent"}, Trust: []string{AgentKeyDir + "=same"},
+				}, plan)
+			},
+		},
+		{
+			name:       "when the step compare fails, it is the error, and no plan runs",
+			platform:   behavior.PlatformLinux,
+			in:         GetInput{Components: []Part{Agent}},
+			compares:   1,
+			compareErr: errBoom,
+			validateFunc: func(plan any, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Nil(plan)
+			},
 		},
 		{
 			name:     "when osapi install has the files of NATS, it plans in this process",
@@ -968,14 +1081,16 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+			validateFunc: func(_ any, err error) { s.ErrorContains(err, "read the binary") },
 		},
 		{
 			name: "when osapi install names the credentials of the units, it plans in this " +
 				"process, and no step gets them",
-			platform:     behavior.PlatformLinux,
-			in:           GetInput{Components: []Part{NATS}, Credentials: []string{ServerNATS}},
-			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+			platform: behavior.PlatformLinux,
+			in:       GetInput{Components: []Part{NATS}, Credentials: []string{ServerNATS}},
+			validateFunc: func(_ any, err error) {
+				s.ErrorContains(err, "read the binary")
+			},
 		},
 		{
 			name:     "when the binary is a link, the plan in this process refuses it",
@@ -984,7 +1099,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorIs(err, privileged.ErrLink) },
+			validateFunc: func(_ any, err error) { s.ErrorIs(err, privileged.ErrLink) },
 		},
 		{
 			name:     "when the chain does not build, it is the error",
@@ -992,7 +1107,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			in: GetInput{
 				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
 			},
-			validateFunc: func(err error) { s.ErrorIs(err, behavior.ErrUnsupported) },
+			validateFunc: func(_ any, err error) { s.ErrorIs(err, behavior.ErrUnsupported) },
 		},
 	}
 
@@ -1000,8 +1115,17 @@ func (s *StepsTestSuite) TestServedPlan() {
 		s.Run(tc.name, func() {
 			executable = func() (string, error) { return "/usr/local/bin/osapi", nil }
 			esc := mocks.NewMockEscalator(gomock.NewController(s.T()))
+			esc.EXPECT().Escalate(gomock.Any(), name, stepCompare,
+				CompareStepInput{Components: names(tc.in.Components)}).Times(tc.compares).
+				Return([]byte(`{"files":[{"path":"`+AgentKeyDir+`","state":"same"}]}`),
+					tc.compareErr)
+			var plan any
 			esc.EXPECT().Escalate(gomock.Any(), name, stepPlan, gomock.Any()).Times(tc.steps).
-				Return([]byte(`{"changed":true,"steps":[]}`), nil)
+				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
+					plan = in
+
+					return []byte(`{"changed":true,"steps":[]}`), nil
+				})
 			fs := avfs.VFS(memfs.New())
 			if tc.fs != nil {
 				fs = tc.fs()
@@ -1010,7 +1134,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 				FS: fs, Escalator: esc, Platform: tc.platform, Logger: slog.Default(),
 				FileState: localstate.New(fs, localstate.Dir),
 			}}.Plan(context.Background(), tc.in)
-			tc.validateFunc(err)
+			tc.validateFunc(plan, err)
 		})
 	}
 }

@@ -139,6 +139,27 @@ func (s *LayoutTestSuite) TestNATSUnits() {
 	}
 }
 
+// TestSecrets: each directory of the keys and the credentials that the
+// install makes for a component is a secret of the trust, which no broad
+// domain reads or writes.
+func (s *LayoutTestSuite) TestSecrets() {
+	tests := []struct {
+		name string
+		dir  string
+	}{
+		{name: "when it is the keys of the controller", dir: ControllerKeyDir},
+		{name: "when it is the credentials of NATS of the controller", dir: controllerAuth},
+		{name: "when it is the store of NATS", dir: NATSStoreDir},
+		{name: "when it is the keys of the signer", dir: SignerDir},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Contains(AgentFiles.Secrets, tc.dir)
+		})
+	}
+}
+
 func (s *LayoutTestSuite) TestSetKey() {
 	tests := []struct {
 		name string

@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -116,7 +117,49 @@ func (r *run) selinux(
 	r.step(file.Behavior.Name(), methodUpdate, PolicyFile, !same)
 	r.step("selinux", methodUpdate, securitypolicy.Module, load)
 
+	return r.l.relabel(ctx)
+}
+
+// relabel gives each file of the trust that the host has the type of the
+// module, with restorecon, at each install: the components make some of
+// them after the first install. A file that a component makes later in a
+// directory of the trust takes the type of the directory.
+func (l *linux) relabel(
+	ctx context.Context,
+) error {
+	var paths []string
+	for _, p := range slices.Concat([]string{AgentFiles.Keys}, AgentFiles.Secrets,
+		AgentFiles.Configs) {
+		if _, err := l.fs.Stat(p); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	// The module file is there: selinux writes it before.
+	if _, err := l.exec.RunCmd(
+		ctx,
+		"restorecon",
+		append([]string{"-R", "-F"}, paths...),
+	); err != nil {
+		return fmt.Errorf("restorecon %s: %w", strings.Join(paths, " "), err)
+	}
+
 	return nil
+}
+
+// relabelLoaded labels the files of the trust when the host has SELinux
+// and the module of osapi: with no module, the files have no type of osapi.
+func (r *run) relabelLoaded(
+	ctx context.Context,
+) error {
+	if securitypolicy.Mode(ctx, r.l.fs) == securitypolicy.Absent {
+		return nil
+	}
+	loaded, err := securitypolicy.Loaded(ctx, r.l.fs)
+	if err != nil || !loaded {
+		return err
+	}
+
+	return r.l.relabel(ctx)
 }
 
 // load writes the module text in stageDir, loads it with semodule -i, and
@@ -172,8 +215,10 @@ func (r *run) planSELinux(
 	return nil
 }
 
-// unselinux removes the SELinux module of osapi and its file, when SELinux
-// is enabled.
+// unselinux removes the file of the SELinux module of osapi, and then the
+// module, when SELinux is enabled. The removal of the module is the last
+// thing that it does: the uninstall can run in the trust domain of the
+// module.
 func (r *run) unselinux(
 	ctx context.Context,
 ) error {
@@ -184,17 +229,17 @@ func (r *run) unselinux(
 	if err != nil {
 		return err
 	}
+	err = atomicfile.Remove(ctx, r.l.fs, PolicyFile)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", PolicyFile, err)
+	}
+	r.step(file.Behavior.Name(), methodDelete, PolicyFile, err == nil)
 	if loaded {
 		if err := r.l.semodule(ctx, "-r", securitypolicy.Module); err != nil {
 			return err
 		}
 	}
 	r.step("selinux", methodDelete, securitypolicy.Module, loaded)
-	err = atomicfile.Remove(ctx, r.l.fs, PolicyFile)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("remove %s: %w", PolicyFile, err)
-	}
-	r.step(file.Behavior.Name(), methodDelete, PolicyFile, err == nil)
 
 	return nil
 }

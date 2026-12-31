@@ -99,6 +99,10 @@ const (
 	// natsCopy is the copy of the credentials of NATS that the controller
 	// reads.
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
+	// controllerAuthDir is the directory of the copies of the credentials of
+	// NATS, and natsTLSDir the directory of the certificate of NATS.
+	controllerAuthDir = "/var/lib/osapi/controller/nats-auth"
+	natsTLSDir        = "/var/lib/osapi/nats/pki/tls"
 	// natsSeedCopy is the copy of a key of NATS, which a new signature keeps.
 	natsSeedCopy = "/var/lib/osapi/controller/nats-auth/agent-signing.nk"
 	// natsCA is the certificate of a NATS on another host, which the
@@ -177,8 +181,8 @@ type host struct {
 	// buildInfo, when set, replaces the build info of the staged binary, which
 	// is osapi for this host.
 	buildInfo func(io.ReaderAt) (*debug.BuildInfo, error)
-	// guard runs the install through the guard of a step, as the step
-	// install does.
+	// guard runs the install through the guard of the step install, with the
+	// paths that it declares.
 	guard bool
 	// fs, when set, is the filesystem of the host, which a row reads after
 	// the install.
@@ -186,6 +190,20 @@ type host struct {
 	// acted, when set, runs at each action on a service, such as
 	// "restart:nats": what the service does then.
 	acted func(action string)
+}
+
+// undeclared is p when no pattern of writes declares it, or empty.
+func undeclared(
+	writes []string,
+	p string,
+) string {
+	if slices.ContainsFunc(writes, func(w string) bool {
+		return internalbehavior.MatchWrite(w, p)
+	}) {
+		return ""
+	}
+
+	return p
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -222,8 +240,11 @@ type (
 		// executable, when set, replaces the path of the binary that runs.
 		executable func() (string, error)
 		// readFile, when set, replaces the read of the NATS files.
-		readFile     func(context.Context, string, string) ([]byte, error)
-		policy       func() (string, error)
+		readFile func(context.Context, string, string) ([]byte, error)
+		policy   func() (string, error)
+		// compared, when set, is the state of each file of the trust that
+		// the step compare gives the step plan.
+		compared     map[string]install.State
 		in           install.GetInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -254,8 +275,17 @@ func (s *LinuxPublicTestSuite) provider(
 	ctrl := gomock.NewController(s.T())
 	got := &calls{}
 	seen := map[string]bool{}
+	writes := internalbehavior.Lookup("install").PrivilegedStep("install").WritePaths
 	call := func(name string, item string) error {
 		*got = append(*got, name+":"+item)
+		// The chain writes each path through the guard of the step, so the
+		// step declares each path that a row writes or removes.
+		if slices.Contains(
+			[]string{"dir.set", "dir.remove", "file.deploy", "file.undeploy"},
+			name,
+		) {
+			s.Empty(undeclared(writes, item))
+		}
 		if err, ok := h.failAgain[name+":"+item]; ok && seen[name+":"+item] {
 			return err
 		}
@@ -469,6 +499,10 @@ func (s *LinuxPublicTestSuite) provider(
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("semodule"+args[0], args[1])
 		})
+	exec.EXPECT().RunCmd(gomock.Any(), "restorecon", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("restorecon", strings.Join(args, " "))
+		})
 	exec.EXPECT().RunCmd(gomock.Any(), "apparmor_parser", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("apparmor_parser"+args[0], args[1])
@@ -506,6 +540,8 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.MkdirAll("/sys/kernel/security/apparmor", 0o755))
 		s.Require().
 			NoError(fs.WriteFile("/sys/kernel/security/apparmor/profiles", []byte(list), 0o644))
+		// A host with AppArmor has the directory of its profiles.
+		s.Require().NoError(fs.MkdirAll("/etc/apparmor.d", 0o755))
 	}
 	if h.selinux != "" {
 		s.Require().NoError(fs.MkdirAll("/sys/fs/selinux", 0o755))
@@ -529,7 +565,7 @@ func (s *LinuxPublicTestSuite) provider(
 	}
 
 	if h.guard {
-		fs = privileged.Guard(fs, []string{"*"})
+		fs = privileged.Guard(fs, writes)
 	}
 
 	if h.buildInfo == nil {
@@ -2180,6 +2216,95 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "selinux", Method: "update", Item: "osapi", Changed: true,
 				})
+				// The install labels each file of the trust that the host has.
+				i := slices.IndexFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:-R -F ")
+				})
+				s.Require().GreaterOrEqual(i, 0)
+				s.Contains((*got)[i], install.PolicyFile)
+				s.Contains((*got)[i], install.NATSStoreDir)
+			},
+		},
+		{
+			name: "when restorecon does not label the files of the trust, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10", selinux: "on",
+				fail: map[string]error{"restorecon": errBoom},
+			},
+			policy: func() (string, error) { return "(module)\n", nil },
+			in:     install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "restorecon "+install.NATSStoreDir)
+				s.ErrorContains(err, ": boom")
+			},
+		},
+		{
+			name: "when the install has no agent on a host with the module, it labels the files " +
+				"of the trust",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "loaded", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				i := slices.IndexFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:-R -F ")
+				})
+				s.Require().GreaterOrEqual(i, 0)
+				s.Contains((*got)[i], install.ControllerKeyDir)
+				s.Contains((*got)[i], install.PolicyFile)
+			},
+		},
+		{
+			name: "when the install has no agent on a host with no module, it labels nothing",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "on", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.False(slices.ContainsFunc(*got, func(c string) bool {
+					return strings.HasPrefix(c, "restorecon:")
+				}))
+			},
+		},
+		{
+			name: "when the install has no agent and restorecon fails, it is the error",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "loaded", deployed: map[string]string{},
+				fail: map[string]error{"restorecon": errBoom},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "restorecon "+install.ControllerKeyDir)
+				s.ErrorContains(err, ": boom")
+			},
+		},
+		{
+			name: "when the install has no agent and the store of modules cannot be read, it " +
+				"is the error",
+			host: host{
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+				ping:  "0 10", selinux: "badstore", deployed: map[string]string{},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
@@ -2305,11 +2430,13 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in:     install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
-				s.has(
-					got,
-					"file.deploy:"+install.ProfileFile,
-					"apparmor_parser-r:"+install.ProfileFile,
-				)
+				// The profile is longer than a step of managedfile takes, so the
+				// install writes it itself.
+				s.NotContains([]string(*got), "file.deploy:"+install.ProfileFile)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.ProfileFile, Changed: true,
+				})
+				s.has(got, "apparmor_parser-r:"+install.ProfileFile)
 				s.before(got, "apparmor_parser-r:"+install.ProfileFile, "unit.start")
 				s.Contains(r.Steps, install.Step{
 					Behavior: "apparmor", Method: "update", Item: "osapi-agent", Changed: true,
@@ -2368,15 +2495,17 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the file of the profile cannot be deployed, it is the error",
+			name: "when the file of the profile cannot be written, it is the error",
 			host: host{
-				files: withConfig, ping: "0 10", apparmor: "on",
-				fail: map[string]error{"file.deploy:" + install.ProfileFile: errBoom},
+				files: map[string]string{
+					install.AgentConfig: agentYAML, install.ProfileFile + "/x": "",
+				},
+				ping: "0 10", apparmor: "on",
 			},
 			policy: func() (string, error) { return "(module)\n", nil },
 			in:     install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "write "+install.ProfileFile)
 				s.NotContains([]string(*got), "apparmor_parser-r:"+install.ProfileFile)
 			},
 		},
@@ -3378,8 +3507,126 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.ErrorContains(err, "find the binary that runs")
 			},
 		},
+		{
+			name: "as the step plan, the plan takes the state of each file of the trust from " +
+				"compare, and reads none",
+			host: host{
+				ping: "0 10", state: "running", enabled: true,
+				dir: directory.Entry{Exists: true, Mode: "0755", Owner: "root", Group: "root"},
+			},
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Differs,
+				install.SignerDir: install.Same, natsTLSDir: install.Absent,
+				natsCopy: install.Same, controllerAuthDir + "/system.creds": install.Differs,
+				natsSeedCopy: install.Same, controllerAuthDir + "/join-signing.nk": install.Same,
+				controllerAuthDir + "/controller-key-signing.nk": install.Same,
+				controllerAuthDir + "/account.pub":               install.Same,
+				controllerAuthDir + "/operator-signing.nk":       install.Same,
+				controllerAuthDir + "/account.jwt":               install.Same,
+				install.NATSKeyDir + "/controller.pub":           install.Differs,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Subset(r.Steps, []install.Step{
+					{Behavior: "directory", Method: "update", Item: install.ControllerKeyDir},
+					{
+						Behavior: "directory", Method: "update", Item: controllerAuthDir,
+						Changed: true,
+					},
+					{Behavior: "file", Method: "update", Item: natsCopy},
+					{
+						Behavior: "file", Method: "update",
+						Item: controllerAuthDir + "/system.creds", Changed: true,
+					},
+					{
+						Behavior: "file", Method: "update",
+						Item: install.NATSKeyDir + "/controller.pub", Changed: true,
+					},
+				})
+				for _, c := range *got {
+					s.NotContains(c, "dir.get:"+install.ControllerKeyDir)
+				}
+			},
+		},
 	}
-	fails := make([]getRow, 0, 17)
+	fails := make([]getRow, 0, 24)
+	for _, tc := range []struct {
+		what     string
+		compared map[string]install.State
+		in       install.GetInput
+	}{
+		{
+			what: "a directory of the trust of NATS", compared: map[string]install.State{},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
+		},
+		{
+			what: "the account of NATS",
+			compared: map[string]install.State{
+				install.NATSStoreDir: install.Same, install.NATSKeyDir: install.Same,
+				natsTLSDir: install.Same, install.NATSKeyDir + "/jetstream": install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
+		},
+		{
+			what: "a directory of the trust of the controller", compared: map[string]install.State{},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "the directory of TLS of NATS",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "a copy of the credentials of NATS",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same, natsCopy: install.Same,
+			},
+			in: install.GetInput{Components: []install.Part{install.Controller}},
+		},
+		{
+			what: "a copy of the files of a NATS on another host",
+			compared: map[string]install.State{
+				install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+				install.SignerDir: install.Same,
+			},
+			in: install.GetInput{
+				Components: []install.Part{install.Controller},
+				NATSAuth:   `{"controller.creds":"c"}`,
+			},
+		},
+	} {
+		fails = append(fails, getRow{
+			name: "as the step plan, when compare gave no state of " + tc.what +
+				", it is the error",
+			host:     host{ping: "0 10"},
+			compared: tc.compared,
+			in:       tc.in,
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "the step compare gave no state of")
+			},
+		})
+	}
+	fails = append(fails, getRow{
+		name: "as the step plan, when the files of a NATS on another host are not a JSON " +
+			"object, the plan fails",
+		host: host{ping: "0 10"},
+		compared: map[string]install.State{
+			install.ControllerKeyDir: install.Same, controllerAuthDir: install.Same,
+			install.SignerDir: install.Same,
+		},
+		in: install.GetInput{
+			Components: []install.Part{install.Controller}, NATSAuth: "[]",
+		},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.Error(err)
+			s.NotContains(err.Error(), "the step compare gave no state of")
+		},
+	})
 	for _, name := range []string{
 		"group.list", "user.list", "dir.get", "unit.list", "sysctl.get",
 	} {
@@ -3560,6 +3807,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				install.SetExecutable(tc.executable)
 			}
 			p, got := s.provider(tc.host)
+			if tc.compared != nil {
+				install.SetCompared(p, tc.compared)
+			}
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
 			tc.validateFunc(r, got, err)
 		})
@@ -3597,6 +3847,9 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			"--description=osapi uninstall of the agent after its job " +
 			"--property=StandardInput=data --property=StandardInputData=" +
 			base64.StdEncoding.EncodeToString([]byte(stdin)) +
+			// The unit of the uninstall runs in the trust domain.
+			" --property=SELinuxContext=system_u:system_r:osapi_step_install_uninstall_t:s0" +
+			" --property=AppArmorProfile=-osapi-step-install-uninstall" +
 			" " + bin + " agent privileged run install uninstall"
 	}
 	// units are the units of each component, as a host with each of them

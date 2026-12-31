@@ -123,6 +123,7 @@ var programLabels = map[string][]string{
 	// type of a program. It runs in the domain of the agent, so the domain
 	// still limits what it reads and writes.
 	AnyProgram:   {"exec_type"},
+	"chpasswd":   {"passwd_exec_t"},
 	"chronyc":    {"chronyc_exec_t"},
 	"dnf":        {"rpm_exec_t"},
 	"docker":     {"container_runtime_exec_t"},
@@ -132,13 +133,16 @@ var programLabels = map[string][]string{
 	"ip":         {"ifconfig_exec_t"},
 	"journalctl": {"journalctl_exec_t"},
 	"mdadm":      {"mdadm_exec_t"},
+	"passwd":     {"passwd_exec_t"},
 	"rpm":        {"rpm_exec_t"},
 	"sh":         {"shell_exec_t"},
-	"sshd":       {"sshd_exec_t"},
-	"systemctl":  {"systemd_systemctl_exec_t"},
-	"tc":         {"ifconfig_exec_t"},
-	"virsh":      {"virsh_exec_t"},
-	"zypper":     {"rpm_exec_t"},
+	// shutdown is a link to systemctl.
+	"shutdown":  {"systemd_systemctl_exec_t"},
+	"sshd":      {"sshd_exec_t"},
+	"systemctl": {"systemd_systemctl_exec_t"},
+	"tc":        {"ifconfig_exec_t"},
+	"virsh":     {"virsh_exec_t"},
+	"zypper":    {"rpm_exec_t"},
 }
 
 // homeLabels are the types of the homes of the users that a collector reads
@@ -522,6 +526,12 @@ func selinuxRules(
 			}
 			blocks = appendNew(blocks, fmt.Sprintf("(allow osapi_agent_t self (%s (%s)))",
 				class, strings.ToLower(strings.TrimPrefix(r.Target, "CAP_"))))
+			// CAP_KILL is a signal of each process, which SELinux checks on
+			// the domain of the process.
+			if r.Target == "CAP_KILL" {
+				blocks = appendNew(blocks,
+					"(allow osapi_agent_t domain (process (signal signull sigkill sigstop)))")
+			}
 			wrote = append(wrote, r)
 
 			continue
@@ -560,10 +570,11 @@ func selinuxRules(
 			}
 		case Read, Lock, Write, Connect:
 			if r.Access == Read && r.Target == AnyPath {
-				// nsfs_t, the namespaces in /proc/<pid>/ns, is the type of a
-				// filesystem and not a file_type. A program of systemd compares
-				// its namespaces with those of PID 1.
-				types = []string{"file_type", "nsfs_t"}
+				// osapi_readable_file is each file_type but a secret of the
+				// trust. nsfs_t, the namespaces in /proc/<pid>/ns, is the type
+				// of a filesystem and not a file_type. A program of systemd
+				// compares its namespaces with those of PID 1.
+				types = []string{"osapi_readable_file", "nsfs_t"}
 
 				break
 			}

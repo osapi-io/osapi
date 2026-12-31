@@ -299,9 +299,18 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			},
 		},
 		{
-			name:          "when the call is RootEquivalent, its unit has no domain and no profile",
+			name: "when the call is RootEquivalent, its unit runs in its domain and profile",
+			call: behavior.Root("useradd", "x").RootEquivalent().Writes("/etc/passwd"),
+			want: []string{
+				"SELinuxContext=system_u:system_r:osapi_call_probe_useradd_t:s0",
+				"AppArmorProfile=-osapi-call-probe-useradd",
+			},
+		},
+		{
+			name:          "when the program has its own SELinux domain, its unit runs it there",
 			call:          behavior.Root("docker", "ps").RootEquivalent().WritesNothing(),
-			wantPrefixNot: []string{"SELinuxContext=", "AppArmorProfile="},
+			want:          []string{"AppArmorProfile=-osapi-call-probe-docker"},
+			wantPrefixNot: []string{"SELinuxContext="},
 		},
 		{
 			name:    "when the call runs as root",
@@ -343,6 +352,35 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			}
 			for _, prefix := range tc.wantPrefixNot {
 				s.Empty(lineWith(got, prefix))
+			}
+		})
+	}
+}
+
+func (s *SystemdPublicTestSuite) TestStepUnit() {
+	tests := []struct {
+		name string
+		step *behavior.PrivilegedStep
+		want []string
+	}{
+		{
+			name: "when a step runs, its unit has its sandbox in its domain and its profile",
+			step: behavior.Privileged("set", signal).Writes("/etc/probe/*").Needs("CAP_CHOWN"),
+			want: []string{
+				"ReadWritePaths=-/etc/probe",
+				"CapabilityBoundingSet=CAP_CHOWN",
+				"SELinuxContext=system_u:system_r:osapi_step_probe_set_t:s0",
+				"AppArmorProfile=-osapi-step-probe-set",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := rootBehavior(tc.step)
+			got := b.StepUnit(b.PrivilegedStep("set"))
+			for _, w := range tc.want {
+				s.Contains(got, w)
 			}
 		})
 	}
@@ -393,6 +431,54 @@ func (s *SystemdPublicTestSuite) TestIsRootEquivalent() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, tc.b.IsRootEquivalent())
+		})
+	}
+}
+
+func (s *SystemdPublicTestSuite) TestMatchWrite() {
+	tests := []struct {
+		name    string
+		pattern string
+		path    string
+		want    bool
+	}{
+		{
+			name: "when the pattern is *, it holds each path", pattern: "*", path: "/etc/a",
+			want: true,
+		},
+		{
+			name:    "when a path.Match pattern matches, it holds the path",
+			pattern: "/etc/sysctl.d/osapi-*.conf", path: "/etc/sysctl.d/osapi-a.conf", want: true,
+		},
+		{
+			name:    "when a path.Match pattern does not match a path below, it does not hold it",
+			pattern: "/etc/*", path: "/etc/app/a.conf",
+		},
+		{
+			name: "when the pattern is a tree, it holds its directory", pattern: "/etc/**",
+			path: "/etc", want: true,
+		},
+		{
+			name:    "when the pattern is a tree, it holds each path below its directory",
+			pattern: "/etc/**", path: "/etc/app/conf.d/a.conf", want: true,
+		},
+		{
+			name:    "when the directory of a tree is a pattern, it holds each path below a match",
+			pattern: "/home/*/**", path: "/home/ann/.ssh/authorized_keys", want: true,
+		},
+		{
+			name: "when the path is outside the tree, it does not hold it", pattern: "/etc/**",
+			path: "/etcd/a",
+		},
+		{
+			name: "when the pattern does not parse, it holds nothing", pattern: "/etc/[",
+			path: "/etc/[",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.MatchWrite(tc.pattern, tc.path))
 		})
 	}
 }

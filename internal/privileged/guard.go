@@ -34,6 +34,7 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 	"golang.org/x/sys/unix"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/pattern"
 )
 
@@ -99,9 +100,9 @@ func declared(
 ) bool {
 	p = tempFile.ReplaceAllString(p, "")
 	for _, w := range writes {
-		// "*" is each path, as behavior.Writes reads it.
-		//nolint:errcheck // a bad pattern gives false, so the path is refused
-		if ok, _ := path.Match(w, p); ok || w == "*" {
+		// "*" is each path, and a/** a and each path below it, as
+		// behavior.Writes reads them.
+		if behavior.MatchWrite(w, p) {
 			return true
 		}
 	}
@@ -117,8 +118,7 @@ func declaredDir(
 ) bool {
 	for _, w := range writes {
 		for ; ; w = path.Dir(w) {
-			//nolint:errcheck // a bad pattern gives false, so the path is refused
-			if ok, _ := path.Match(w, p); ok || w == "*" {
+			if behavior.MatchWrite(w, p) {
 				return true
 			}
 			if w == "/" || w == "." {

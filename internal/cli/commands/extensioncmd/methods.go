@@ -157,10 +157,8 @@ func behaviorPowers(
 		if c.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, c.Program)
 		}
-		if g.From.Confines(c) {
-			conf := behavior.ConfinementOf(g.Owner, c.Program)
-			p.Confined = append(p.Confined, c.Program+": "+conf.Domain+", "+conf.Profile)
-		}
+		conf := behavior.ConfinementOf(g.Owner, c.Program)
+		p.Confined = append(p.Confined, c.Program+": "+conf.Domain+", "+conf.Profile)
 	}
 	for _, g := range b.GrantedSteps(behavior.EveryPlatform) {
 		st, name := g.Step, g.Step.Name
@@ -175,6 +173,8 @@ func behaviorPowers(
 		if st.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, name)
 		}
+		conf := behavior.StepConfinementOf(g.Owner, st.Name)
+		p.Confined = append(p.Confined, name+": "+conf.Domain+", "+conf.Profile)
 	}
 	for _, m := range b.Methods {
 		p.Routes = append(p.Routes, m.HTTPMethod()+" "+b.Path(m))

@@ -69,6 +69,15 @@ func NewLinux(
 	}
 }
 
+// SetCompared gives the plan of p the state of each file of the trust, as
+// the step compare gives it to the step plan.
+func SetCompared(
+	p Provider,
+	states map[string]State,
+) {
+	p.(*linux).compared = states
+}
+
 // SetWaitFor sets how long the install waits for NATS.
 func SetWaitFor(
 	d time.Duration,
@@ -91,6 +100,11 @@ func SetExecutable(
 // ResetExecutable puts back what SetExecutable replaced.
 func ResetExecutable() {
 	executable = origExecutable
+}
+
+// RunningBinary is the path of the binary that runs the examples.
+func RunningBinary() string {
+	return runningBinary()
 }
 
 // SetReadFile sets the reader of the credentials of NATS.

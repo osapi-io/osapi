@@ -23,6 +23,7 @@ package securitypolicy_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -123,9 +124,36 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
 			},
 			want: []string{
-				";; The domain of each unit of a declared call of the root broker: the\n",
+				";; The domain of each unit of a declared call and of a privileged step\n",
 				"(type osapi_call_a_timedatectl_t)\n",
 			},
+		},
+		{
+			name: "the files of the trust get their types, and no domain but the agent writes one",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			files: securitypolicy.Agent{
+				Config: "/etc/osapi/agent.yaml", State: "/var/lib/osapi/agent",
+				Keys:    "/var/lib/osapi/agent/pki",
+				Secrets: []string{"/var/lib/osapi/signer"},
+				Configs: []string{"/etc/osapi/privileged", "/var/lib/osapi/privileged/osapi.cil"},
+			},
+			want: []string{
+				"(filecon \"/var/lib/osapi/agent/pki(/.*)?\" any " +
+					"(system_u object_r osapi_agent_key_t ((s0) (s0))))\n",
+				"(filecon \"/var/lib/osapi/signer(/.*)?\" any " +
+					"(system_u object_r osapi_secret_t ((s0) (s0))))\n",
+				"(filecon \"/var/lib/osapi/privileged/osapi\\.cil(/.*)?\" any " +
+					"(system_u object_r osapi_config_t ((s0) (s0))))\n",
+				"(allow osapi_agent_t osapi_agent_key_t (file (getattr open read write append " +
+					"create unlink rename link setattr lock map)))\n",
+				"(allow osapi_agent_t osapi_config_t (file (getattr open read map ioctl)))\n",
+				"(typeattributeset osapi_readable_file (and (file_type) (not (osapi_secret_file))))\n",
+				"(typeattributeset osapi_broad_file (and (osapi_any_file) (not (osapi_trust_file))))\n",
+				"(optional osapi_trust_security_t (typeattributeset osapi_trust_file (security_t)))\n",
+			},
+			wantNot: []string{"osapi_broad_domain security_t (security (load_policy"},
 		},
 		{
 			name: "a root-equivalent call binds nothing",
@@ -138,7 +166,8 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			wantNot: []string{"(optional osapi_mount_"},
 		},
 		{
-			name: "a program that changes domain gets a transition from the domain that runs it",
+			name: "a program of a call that changes domain gets a transition from systemd, and " +
+				"the domain of a step that runs one changes to it",
 			behaviors: []*behavior.Behavior{
 				probe(
 					"a",
@@ -153,10 +182,9 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			want: []string{
 				"(optional osapi_nnp_init_t_rpm_t (allow init_t rpm_t " +
 					"(process2 (nnp_transition nosuid_transition))))\n",
-				"(optional osapi_nnp_unconfined_service_t_passwd_t (allow unconfined_service_t " +
-					"passwd_t (process2 (nnp_transition nosuid_transition))))\n",
+				"(typetransition osapi_step_a_set_t passwd_exec_t process passwd_t)",
 			},
-			wantNot: []string{"uptime", "chronyc_t"},
+			wantNot: []string{"uptime", "chronyc_t", "osapi_nnp_unconfined_service_t"},
 		},
 		{
 			name:      "rpm locks the files of its database to read them",
@@ -199,7 +227,7 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			files := agent
-			if tc.files != (securitypolicy.Agent{}) {
+			if !reflect.DeepEqual(tc.files, securitypolicy.Agent{}) {
 				files = tc.files
 			}
 			var specs []collectors.Spec
@@ -292,7 +320,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
 			},
 			want: []string{
-				"# The profile of each unit of a declared call of the root broker: the\n",
+				"# The profile of each unit of a declared call and of a privileged step\n",
 				"profile osapi-call-a-timedatectl flags=(attach_disconnected) {\n" +
 					"  include <abstractions/base>\n" +
 					"  signal (send) peer=osapi-call-a-timedatectl//&unconfined,\n\n",
@@ -315,7 +343,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			files := agent
-			if tc.files != (securitypolicy.Agent{}) {
+			if !reflect.DeepEqual(tc.files, securitypolicy.Agent{}) {
 				files = tc.files
 			}
 			var specs []collectors.Spec
@@ -637,7 +665,7 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 			},
 			list: collectors.List,
 			want: []string{
-				"the calls of ip by a.b and of ip by a_b have the domain osapi_call_a_b_ip_t: " +
+				"the call a.b ip and the call a_b ip have the domain osapi_call_a_b_ip_t: " +
 					"rename one",
 			},
 		},

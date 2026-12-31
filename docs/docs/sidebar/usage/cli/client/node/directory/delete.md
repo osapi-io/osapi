@@ -167,12 +167,13 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                | Flags                 | Fails with      |
-| ----------------------------------- | --------------------- | --------------- |
-| A relative path                     | `--path var/lib/x`    | clean_path      |
-| A path of osapi                     | `--path /etc/osapi`   | not_osapi_path  |
-| A directory of the system           | `--path /etc`         | not_system_dir  |
-| A directory in a tree of the system | `--path /etc/netplan` | not_system_tree |
+| Call                                | Flags                 | Fails with       |
+| ----------------------------------- | --------------------- | ---------------- |
+| A relative path                     | `--path var/lib/x`    | clean_path       |
+| A path of osapi                     | `--path /etc/osapi`   | not_osapi_path   |
+| A path outside the write allowlist  | `--path /mnt/example` | directory_writes |
+| A directory of the system           | `--path /etc`         | not_system_dir   |
+| A directory in a tree of the system | `--path /etc/netplan` | not_system_tree  |
 
 ## Permission
 

@@ -224,10 +224,10 @@ type ExtensionPowers struct {
 	// RootEquivalent are its root calls, by program, and its steps that no
 	// check makes safe.
 	RootEquivalent []string `json:"root_equivalent,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do." label:"Root equivalent"`
-	// Confined are its root calls that the policy of osapi confines, by
-	// program, each with its SELinux domain and its AppArmor profile, which
-	// the policy makes from what the call declares.
-	Confined []string `json:"confined,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call writes, its program and its capabilities."`
+	// Confined are its root calls, by program, and its privileged steps,
+	// each with its SELinux domain and its AppArmor profile, which the
+	// policy makes from what the call or the step declares.
+	Confined []string `json:"confined,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls, by program, and its privileged steps, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call or the step writes, the programs that it runs and its capabilities. A program with an SELinux domain of its own, such as dnf, keeps it."`
 	// Routes are the routes that it serves, such as GET /api/acme/backup.
 	Routes []string `json:"routes,omitempty" validate:"max=64,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
 	// Permissions are the permissions of its routes.

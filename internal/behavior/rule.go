@@ -37,3 +37,20 @@ func Validator(
 		rule.Declare(rule.Custom{Tag: tag, Check: check, Schema: schema, Message: message})
 	})
 }
+
+// RequestValidator declares a validate tag as Validator does, which holds
+// only a request: a call in the same process, as behavior.Call makes it,
+// passes. The install writes the paths of osapi through the behaviors that
+// a request cannot write them through.
+func RequestValidator(
+	tag string,
+	check func(value string) bool,
+	schema func(t rule.Target),
+	message string,
+) Option {
+	return optionFunc(func(*Behavior) {
+		rule.Declare(rule.Custom{
+			Tag: tag, Check: check, Schema: schema, Message: message, RequestOnly: true,
+		})
+	})
+}

@@ -539,6 +539,41 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}},
 		},
 		{
+			name: "when the step compare of install runs, its unit has its own profile, and " +
+				"its record has only the components, and no file of the trust",
+			peer:     1000,
+			platform: behavior.PlatformDebian,
+			enabled:  []string{"install"},
+			body: body(privileged.Request{
+				Requester: "install", Owner: "install", Step: "compare",
+				Input: json.RawMessage(`{"components":["nats","controller"]}`),
+			}),
+			answers: answers{out: privileged.Output{
+				Stdout: `{"files":[{"path":"/var/lib/osapi/signer","state":"same"}]}`,
+			}},
+			want: &privileged.Response{Output: json.RawMessage(
+				`{"files":[{"path":"/var/lib/osapi/signer","state":"same"}]}`)},
+			wantRuns: 1,
+			wantArgvTail: []string{
+				"--",
+				"/opt/osapi",
+				"agent",
+				"privileged",
+				"run",
+				"install",
+				"compare",
+			},
+			wantArgvHas: []string{
+				"--property=AppArmorProfile=-osapi-step-install-compare",
+				"--property=CapabilityBoundingSet=CAP_DAC_READ_SEARCH",
+			},
+			wantStdin: `{"components":["nats","controller"]}`,
+			wantEntries: []privileged.Entry{{
+				Behavior: "install", What: "install compare",
+				Input: `{"components":"[nats, controller]"}`, Result: "ok",
+			}},
+		},
+		{
 			name: "when a step of a required behavior that the requester uses runs",
 			peer: 1000, platform: behavior.PlatformDebian, enabled: []string{"privuses"},
 			body:    body(noteReq("privuses", note)),

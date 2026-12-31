@@ -251,14 +251,16 @@ var auditTime = pattern.New(`audit\((\d+)\.(\d+):\d+\)`)
 // RecordsScript is the shell script that prints the records of the agent's
 // policy since since, as root: those of AppArmor in the log of the kernel,
 // and those of SELinux in the audit log. The policy of each unit of a call
-// of the root broker records too: its profile is osapi-call-<behavior>-<program>
-// and its domain osapi_call_<behavior>_<program>_t.
+// and of a step of the root broker records too: its profile is
+// osapi-call-<behavior>-<program> or osapi-step-<behavior>-<step>, and its
+// domain osapi_call_<behavior>_<program>_t or osapi_step_<behavior>_<step>_t.
 func RecordsScript(
 	since time.Time,
 ) string {
 	return fmt.Sprintf("journalctl -k -o cat --no-pager --since @%d 2>/dev/null | "+
-		"grep -F apparmor= | grep -E '%s|osapi-call-'; ausearch -m AVC,USER_AVC 2>/dev/null | "+
-		"grep -E 'osapi_agent_t|osapi_call_[a-z0-9_]+_t'; true", since.Unix(), securitypolicy.Profile)
+		"grep -F apparmor= | grep -E '%s|osapi-(call|step)-'; ausearch -m AVC,USER_AVC "+
+		"2>/dev/null | grep -E 'osapi_agent_t|osapi_(call|step)_[a-z0-9_]+_t'; true",
+		since.Unix(), securitypolicy.Profile)
 }
 
 // ParseRecords are the records in out, the output of RecordsScript, since

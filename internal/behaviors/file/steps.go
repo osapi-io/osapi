@@ -32,6 +32,7 @@ import (
 
 	"github.com/avfs/avfs"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
@@ -97,10 +98,6 @@ func SumStep(
 	return sum(h, in.Path, in.Match)
 }
 
-// writes are the paths that file writes, as path.Match patterns. The sum
-// step reads only these paths, as the write step writes only these.
-var writes = []string{"*"}
-
 // sum is what SumStep reads, from the filesystem of h: only a clean path that
 // writes holds, with no link in it, and a directory or a regular file. Of a path of
 // behavior.RootOnlyReads, it gives only whether the content matches match,
@@ -123,7 +120,7 @@ func sum(
 		return SumResult{}, fmt.Errorf("%s: %w", path, ErrRootOnly)
 	}
 	if !inWrites(path) {
-		return SumResult{}, fmt.Errorf("%s: not a path that file writes", path)
+		return SumResult{}, fmt.Errorf("%s: not in the write allowlist of file", path)
 	}
 	info, err := h.FS.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -228,11 +225,7 @@ func inWrites(
 	path string,
 ) bool {
 	for _, p := range writes {
-		if p == "*" {
-			return true
-		}
-		//nolint:errcheck // a bad pattern matches nothing
-		if ok, _ := filepath.Match(p, path); ok {
+		if internalbehavior.MatchWrite(p, path) {
 			return true
 		}
 	}

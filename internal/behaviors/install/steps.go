@@ -51,6 +51,8 @@ const (
 	stepInstall   = "install"
 	stepPlan      = "plan"
 	stepUninstall = "uninstall"
+	// stepCompare reads the files of the trust for the plan.
+	stepCompare = "compare"
 )
 
 // requires are the behaviors that the chain of the install calls.
@@ -69,8 +71,9 @@ var defaultLocalHost = privileged.LocalHost
 // steps are the privileged steps of install. Each runs the chain of the
 // install as root: each step of the chain writes a unit, a config or a
 // binary of a service that root starts, so no check makes a step safe.
-// Each step runs each program, and writes each path, that the chain does,
-// with the capabilities that the behaviors of the chain need.
+// Each step runs each program that the chain does, writes the paths of the
+// install, trustWrites, and has the capabilities that the behaviors of the
+// chain need.
 func steps() []behavior.Option {
 	defs := make([]*internalbehavior.Behavior, 0, len(requires))
 	for _, r := range requires {
@@ -99,7 +102,7 @@ func steps() []behavior.Option {
 			Data("nats_keys", 32768).
 			Data("controller_keys", 32768).
 			Data("agent_keys", 32768).
-			Writes("*").
+			Writes(trustWrites...).
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
 			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
@@ -112,15 +115,25 @@ func steps() []behavior.Option {
 			Arg("privileged", `[a-z][a-z0-9_-]{0,63}(\.[a-z][a-z0-9]{0,63})?`).
 			Arg("restart", "true|false").
 			Data("url", 2048).
+			Arg("trust", `/[A-Za-z0-9._/-]+=(same|differs|absent)`).
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
+			Read(),
+		// compare is the only step but install and uninstall that reads the
+		// files of the trust, so the plan, which runs each program, reads
+		// none (ADR 0069). It runs no program and writes nothing.
+		behavior.Privileged(stepCompare, compareStep).
+			Describe("Compare each file of the trust with what the install would write, "+
+				"as root, and give only whether it is the same").
+			Arg("components", "nats|controller|agent").
+			Needs("CAP_DAC_READ_SEARCH").
 			Read(),
 		behavior.Privileged(stepUninstall, uninstallStep).
 			Describe("Remove the components as root, with the chain of the install").
 			Arg("components", "nats|controller|agent").
 			Arg("purge", "true|false").
 			Arg("later", "true|false").
-			Writes("*").
+			Writes(trustWrites...).
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
 			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
@@ -193,12 +206,14 @@ type UpdateStepInput struct {
 	KeepConfig bool `json:"keep_config,omitempty"`
 }
 
-// PlanStepInput is GetInput as the step plan takes it.
+// PlanStepInput is GetInput as the step plan takes it, with the state of
+// each file of the trust that the step compare gave, as path=state.
 type PlanStepInput struct {
 	Components []string `json:"components"`
 	Privileged []string `json:"privileged,omitempty"`
 	Restart    bool     `json:"restart,omitempty"`
 	URL        string   `json:"url,omitempty"`
+	Trust      []string `json:"trust,omitempty"`
 }
 
 // UninstallStepInput is DeleteInput as the step uninstall takes it.
@@ -360,6 +375,12 @@ func planStep(
 	l, err := chain(h)
 	if err != nil {
 		return Result{}, err
+	}
+	// The plan reads no file of the trust: a state that compare did not
+	// give is an error of the plan, not a read.
+	l.compared = map[string]State{}
+	for p, v := range unpairs(in.Trust, func(v string) State { return State(v) }) {
+		l.compared[p] = v
 	}
 
 	return l.Plan(ctx, GetInput{

@@ -18,6 +18,25 @@ The behaviors that install calls, and each call that its examples make.
 | Calls    | [group](../../behaviors/security/group/group.md), [user](../../behaviors/security/user/user.md), [directory](../../behaviors/config/directory/directory.md), [file](../../behaviors/config/file/file.md), [service](../../behaviors/services/service/service.md), [sysctl](../../behaviors/config/sysctl/sysctl.md) |
 | Used by  | none                                                                                                                                                                                                                                                                                                                |
 
+## What the install of the agent would change on a new host (get)
+
+| CALL                    | SENDS                                                   | GETS                                                                         |
+| ----------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| install get             | components=\[agent]                                     | changed=true steps=\[&#123;"behavior":"group","changed":false,"item":"osapi… |
+| └─ directory get        | path=/var/lib/osapi/agent/pki                           | exists=false path=/var/lib/osapi/agent/pki                                   |
+| └─ group list           |                                                         | \[&#123;"name":"osapi","gid":999&#125;,&#123;"name":"root","gid":0&#125;]    |
+| └─ user list            |                                                         | \[&#123;"name":"root","uid":0,"gid":0,"home":"/root","shell":"/bin/sh","loc… |
+| └─ directory get        | path=/var/lib/osapi                                     | exists=false path=/var/lib/osapi                                             |
+| └─ directory get        | path=/var/lib/osapi/agent                               | exists=false path=/var/lib/osapi/agent                                       |
+| └─ directory get        | path=/var/lib/osapi/privileged                          | exists=false path=/var/lib/osapi/privileged                                  |
+| └─ directory get        | path=/etc/osapi/privileged                              | exists=false path=/etc/osapi/privileged                                      |
+| └─ group get            | name=osapi                                              | gid=999 name=osapi                                                           |
+| └─ sysctl get           | key=net.ipv4.ping_group_range                           | key=net.ipv4.ping_group_range managed=false value="0 2147483647"             |
+| · └─ managedfile status | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-ne…  |
+| └─ service list         |                                                         | \[]                                                                          |
+| └─ service list         |                                                         | \[]                                                                          |
+| └─ service list         |                                                         | \[]                                                                          |
+
 ## Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config (update)
 
 | CALL                    | SENDS                                                                        | GETS                                                                          |

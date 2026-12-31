@@ -527,7 +527,7 @@ func All() []TypeSpec {
 			Name: "RootEquivalent",
 			Type: "[]string",
 		}, {
-			Doc:  "Confined are its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, which the policy makes from what the call declares.",
+			Doc:  "Confined are its root calls, by program, and its privileged steps, each with its SELinux domain and its AppArmor profile, which the policy makes from what the call or the step declares.",
 			JSON: "confined",
 			Name: "Confined",
 			Type: "[]string",

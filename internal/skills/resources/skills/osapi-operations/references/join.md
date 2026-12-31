@@ -67,9 +67,10 @@ sudo osapi agent privileged enable --name command --json
 On a host where SELinux is enabled, the install of the agent loads the SELinux
 module of osapi, which lets systemd start the units of the broker. The module
 also has the domain of the agent and a domain for the unit of each declared call
-that is not root-equivalent, such as `osapi_call_ntp_systemctl_t`. A call that
-the policy refuses fails, and `ausearch -m AVC | grep osapi_call_` shows the
-refusal. Read the module, and whether the host has it loaded:
+and each privileged step, such as `osapi_call_ntp_systemctl_t` and
+`osapi_step_sysctl_write_t`. A call or a step that the policy refuses fails, and
+`ausearch -m AVC | grep -E 'osapi_(call|step)_'` shows the refusal. Read the
+module, and whether the host has it loaded:
 
 ```sh
 osapi agent policy get

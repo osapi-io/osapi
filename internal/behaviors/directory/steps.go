@@ -76,9 +76,6 @@ const namePattern = `([a-z_][a-z0-9_.-]{0,31})?`
 // modePattern is a mode with no setuid and no sticky bit.
 const modePattern = `[02][0-7]{3}`
 
-// writes are the paths that directory writes, as path.Match patterns.
-var writes = []string{"*"}
-
 // System are the directories that the remove step refuses: a directory of
 // the system, which no removal of osapi's own state is. A directory below
 // one of them, such as /etc/app or /var/lib/app, is the state of an

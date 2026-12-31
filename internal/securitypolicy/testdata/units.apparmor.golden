@@ -1,4 +1,25 @@
 
+# call svc docker: broad
+profile osapi-call-svc-docker flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-svc-docker//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# call acme.sync rsync: narrow
 profile osapi-call-acme.sync-rsync flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-acme.sync-rsync//&unconfined,
@@ -13,8 +34,13 @@ profile osapi-call-acme.sync-rsync flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call clock hwclock: narrow
 profile osapi-call-clock-hwclock flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-clock-hwclock//&unconfined,
@@ -29,8 +55,13 @@ profile osapi-call-clock-hwclock flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call link ip: narrow
 profile osapi-call-link-ip flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-link-ip//&unconfined,
@@ -43,8 +74,13 @@ profile osapi-call-link-ip flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call svc systemctl: narrow
 profile osapi-call-svc-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-svc-systemctl//&unconfined,
@@ -60,4 +96,113 @@ profile osapi-call-svc-systemctl flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step install compare: narrow, reads the trust
+profile osapi-step-install-compare flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-compare//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} wl,
+  deny /var/lib/osapi/signer{,/**} wl,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step install install: trust
+profile osapi-step-install-install flags=(unconfined) {
+}
+
+# step install plan: broad
+profile osapi-step-install-plan flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-plan//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step net destroy: narrow
+profile osapi-step-net-destroy flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-net-destroy//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  dbus send bus=system peer=(name=org.freedesktop.NetworkManager),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step net signal: narrow
+profile osapi-step-net-signal flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-net-signal//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability kill,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  signal (send),
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step net write: broad
+profile osapi-step-net-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-net-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/net{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }

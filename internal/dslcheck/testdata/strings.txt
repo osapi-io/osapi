@@ -429,3 +429,13 @@ behavior.Confinement.Domain string	identity	an SELinux type that the policy and 
 behavior.Confinement.Profile string	identity	an AppArmor profile that the policy and the unit of a call hold, which ConfinementOf makes
 behavior.ConfinementOf(owner string)	identity	a name that the registry, the route or the command path holds
 behavior.ConfinementOf(program string)	program	a program name, which preflight and the fake host check
+behavior.OwnDomain(program string)	program	a program name, which preflight and the fake host check
+behavior.PrivilegedStep.Bus(names []string)	identity	a well-known name of a service of D-Bus, which the policy of the unit of the step lets it call
+behavior.PrivilegedStep.BusNames []string	identity	a well-known name of a service of D-Bus, which the policy of the unit of the step lets it call
+behavior.StepConfinementOf(owner string)	identity	a name that the registry, the route or the command path holds
+behavior.StepConfinementOf(step string)	identity	a name that the registry, the route or the command path holds
+behavior.WriteDir(pattern string)	path pattern	a path or a path.Match pattern
+behavior.MatchWrite(p string)	path pattern	a path or a path.Match pattern
+behavior.MatchWrite(pattern string)	path pattern	a path or a path.Match pattern
+behavior.RequestValidator(message string)	free text	prose for a page or a message
+behavior.RequestValidator(tag string)	checked	a validate tag that package rule declares and checks

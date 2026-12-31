@@ -69,7 +69,9 @@ profile osapi-agent flags=(attach_disconnected) {
   /etc/system-release{,/**} r,
   /etc/systemd/system{,/**} r,
   /etc/timezone{,/**} r,
+  /etc{,/**} r,
   /lib/sysctl.d{,/**} r,
+  /opt{,/**} r,
   /run/.containerenv{,/**} r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/docker.sock{,/**} r,
@@ -86,6 +88,7 @@ profile osapi-agent flags=(attach_disconnected) {
   /run/systemd/userdb{,/**} rw,
   /run/udev{,/**} r,
   /run/user{,/**} r,
+  /srv{,/**} r,
   /sys/block{,/**} r,
   /sys/bus/pci/devices{,/**} r,
   /sys/class/dmi/id/bios_date{,/**} r,
@@ -140,9 +143,11 @@ profile osapi-agent flags=(attach_disconnected) {
   /usr/libexec/netplan/configure ix,
   /usr/libexec/netplan/generate ix,
   /usr/local/bin/osapi{,/**} r,
+  /usr/local/etc{,/**} r,
   /usr/local/lib/sysctl.d{,/**} r,
   /usr/local/lib{,/**} r,
   /usr/local/share/ca-certificates{,/**} r,
+  /usr/local/share{,/**} r,
   /usr/sbin/waagent{,/**} r,
   /usr/share/ca-certificates{,/**} r,
   /usr/share/dpkg{,/**} r,
@@ -165,9 +170,11 @@ profile osapi-agent flags=(attach_disconnected) {
   /var/lib/osapi/privileged/rescue{,/**} r,
   /var/lib/rpm{,/**} rk,
   /var/lib/selinux{,/**} r,
+  /var/lib{,/**} r,
   /var/log/journal{,/**} r,
   /var/run/docker.sock{,/**} r,
   /var/snap/lxd/common/lxd/devlxd{,/**} r,
+  /var/www{,/**} r,
   /{,usr/,usr/local/}{,s}bin/VBoxControl ix,
   /{,usr/,usr/local/}{,s}bin/apt ix,
   /{,usr/,usr/local/}{,s}bin/busctl ix,
@@ -276,9 +283,36 @@ profile osapi-agent flags=(attach_disconnected) {
   network unix stream,
 }
 
-# The profile of each unit of a declared call of the root broker: the
-# calls of one behavior that run one program share it.
+# The profile of each unit of a declared call and of a privileged step
+# of the root broker: the calls of one behavior that run one program
+# share it.
 
+# call docker docker: broad
+profile osapi-call-docker-docker flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-docker-docker//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# call netconfig ip: narrow
 profile osapi-call-netconfig-ip flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-ip//&unconfined,
@@ -293,8 +327,18 @@ profile osapi-call-netconfig-ip flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call netconfig netplan: narrow
 profile osapi-call-netconfig-netplan flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-netplan//&unconfined,
@@ -337,8 +381,18 @@ profile osapi-call-netconfig-netplan flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call netconfig systemctl: narrow
 profile osapi-call-netconfig-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-systemctl//&unconfined,
@@ -356,8 +410,18 @@ profile osapi-call-netconfig-systemctl flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call ntp chronyc: narrow
 profile osapi-call-ntp-chronyc flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-ntp-chronyc//&unconfined,
@@ -372,8 +436,67 @@ profile osapi-call-ntp-chronyc flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call package apt-get: broad
+profile osapi-call-package-apt-get flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-package-apt-get//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# call service systemctl: broad
+profile osapi-call-service-systemctl flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-service-systemctl//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# call sysctl systemctl: narrow
 profile osapi-call-sysctl-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-sysctl-systemctl//&unconfined,
@@ -391,8 +514,18 @@ profile osapi-call-sysctl-systemctl flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
+# call timezone timedatectl: narrow
 profile osapi-call-timezone-timedatectl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-timezone-timedatectl//&unconfined,
@@ -407,4 +540,1336 @@ profile osapi-call-timezone-timedatectl flags=(attach_disconnected) {
   network netlink raw,
   network unix dgram,
   network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# call updates apt-get: broad
+profile osapi-call-updates-apt-get flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-updates-apt-get//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /var/cache/apt{,/**} w,
+  /var/lib/apt{,/**} w,
+  /var/log/apt{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step certificate remove: broad
+profile osapi-step-certificate-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-certificate-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/ca-certificates/trust-source/anchors{,/**} w,
+  /etc/pki/ca-trust/source/anchors{,/**} w,
+  /etc/pki/trust/anchors{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/share/ca-certificates{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step certificate update: broad
+profile osapi-step-certificate-update flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-certificate-update//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/pki/ca-trust/extracted{,/**} w,
+  /etc/ssl/certs{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /var/lib/ca-certificates{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step certificate write: broad
+profile osapi-step-certificate-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-certificate-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/ca-certificates/trust-source/anchors{,/**} w,
+  /etc/pki/ca-trust/source/anchors{,/**} w,
+  /etc/pki/trust/anchors{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/share/ca-certificates{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step command run: broad
+profile osapi-step-command-run flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-command-run//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step directory make: broad
+profile osapi-step-directory-make flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-directory-make//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /opt{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /srv{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/etc{,/**} w,
+  /usr/local/share{,/**} w,
+  /var/lib{,/**} w,
+  /var/www{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step directory remove: broad
+profile osapi-step-directory-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-directory-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /opt{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /srv{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/etc{,/**} w,
+  /usr/local/share{,/**} w,
+  /var/lib{,/**} w,
+  /var/www{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step directory stat: narrow
+profile osapi-step-directory-stat flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-directory-stat//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step docker containers: narrow
+profile osapi-step-docker-containers flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-docker-containers//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/docker ix,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step docker create: broad
+profile osapi-step-docker-create flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-docker-create//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step docker exec: broad
+profile osapi-step-docker-exec flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-docker-exec//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step file remove: broad
+profile osapi-step-file-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-file-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /opt{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /srv{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/etc{,/**} w,
+  /usr/local/share{,/**} w,
+  /var/lib{,/**} w,
+  /var/www{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step file sum: narrow
+profile osapi-step-file-sum flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-file-sum//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step file write: broad
+profile osapi-step-file-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-file-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /opt{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /srv{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/etc{,/**} w,
+  /usr/local/share{,/**} w,
+  /var/lib{,/**} w,
+  /var/www{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step group add: broad
+profile osapi-step-group-add flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-group-add//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step group members: broad
+profile osapi-step-group-members flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-group-members//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step group remove: broad
+profile osapi-step-group-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-group-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step hostname set: narrow
+profile osapi-step-hostname-set flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-hostname-set//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/hostnamectl ix,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  dbus send bus=system peer=(name=org.freedesktop.hostname1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step image images: narrow
+profile osapi-step-image-images flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-image-images//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/docker ix,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step image inspect: narrow
+profile osapi-step-image-inspect flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-image-inspect//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/docker ix,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step image pull: broad
+profile osapi-step-image-pull flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-image-pull//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step image remove: broad
+profile osapi-step-image-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-image-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step install compare: narrow, reads the trust
+profile osapi-step-install-compare flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-compare//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} wl,
+  deny /var/lib/osapi/controller/pki{,/**} wl,
+  deny /var/lib/osapi/controller/nats-auth{,/**} wl,
+  deny /var/lib/osapi/nats{,/**} wl,
+  deny /var/lib/osapi/signer{,/**} wl,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step install install: trust
+profile osapi-step-install-install flags=(unconfined) {
+}
+
+# step install plan: broad
+profile osapi-step-install-plan flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-plan//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step install uninstall: trust
+profile osapi-step-install-uninstall flags=(unconfined) {
+}
+
+# step managedfile remove: broad
+profile osapi-step-managedfile-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-managedfile-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step managedfile write: broad
+profile osapi-step-managedfile-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-managedfile-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step netconfig checkpoint-destroy: narrow
+profile osapi-step-netconfig-checkpoint-destroy flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-netconfig-checkpoint-destroy//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  @{PROC}/sys{,/**} rwk,
+  dbus send bus=system peer=(name=org.freedesktop.NetworkManager),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step netconfig read: narrow
+profile osapi-step-netconfig-read flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-netconfig-read//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  @{PROC}/sys{,/**} rwk,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step netconfig remove: narrow
+profile osapi-step-netconfig-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-netconfig-remove//&unconfined,
+
+  /** r,
+  /etc/NetworkManager/system-connections/osapi-*.nmconnection{,/**} rwk,
+  /etc/netplan/osapi-*.yaml{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  @{PROC}/sys{,/**} rwk,
+  capability dac_override,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step netconfig write: narrow
+profile osapi-step-netconfig-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-netconfig-write//&unconfined,
+
+  /** r,
+  /etc/NetworkManager/system-connections/osapi-*.nmconnection{,/**} rwk,
+  /etc/netplan/osapi-*.yaml{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  @{PROC}/sys{,/**} rwk,
+  capability chown,
+  capability dac_override,
+  capability fowner,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step ntp confdir: narrow
+profile osapi-step-ntp-confdir flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-ntp-confdir//&unconfined,
+
+  /** r,
+  /etc/chrony.conf{,/**} rwk,
+  /etc/chrony.d{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability chown,
+  capability dac_override,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step ntp remove: narrow
+profile osapi-step-ntp-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-ntp-remove//&unconfined,
+
+  /** r,
+  /etc/chrony.d/osapi-ntp.conf{,/**} rwk,
+  /etc/chrony/sources.d/osapi-ntp.sources{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_override,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step ntp write: narrow
+profile osapi-step-ntp-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-ntp-write//&unconfined,
+
+  /** r,
+  /etc/chrony.d/osapi-ntp.conf{,/**} rwk,
+  /etc/chrony/sources.d/osapi-ntp.sources{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability chown,
+  capability dac_override,
+  capability fowner,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step power shutdown: narrow
+profile osapi-step-power-shutdown flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-power-shutdown//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /run/systemd/private{,/**} rw,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  /{,usr/,usr/local/}{,s}bin/shutdown ix,
+  /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  dbus send bus=system peer=(name=org.freedesktop.login1),
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step process signal: narrow
+profile osapi-step-process-signal flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-process-signal//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability kill,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  signal (send),
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step service remove: broad
+profile osapi-step-service-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-service-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/systemd/system{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step service write: broad
+profile osapi-step-service-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-service-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/systemd/system{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sshkey add: broad
+profile osapi-step-sshkey-add flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sshkey-add//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sshkey keys: narrow
+profile osapi-step-sshkey-keys flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sshkey-keys//&unconfined,
+
+  /** r,
+  /home{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sshkey remove: broad
+profile osapi-step-sshkey-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sshkey-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sysctl apply: broad
+profile osapi-step-sysctl-apply flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sysctl-apply//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /run/osapi/privileged{,/**} w,
+  /sys{,/**} w,
+  /tmp{,/**} w,
+  @{PROC}/sys{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sysctl reload: broad
+profile osapi-step-sysctl-reload flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sysctl-reload//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /dev{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /sys{,/**} w,
+  /tmp{,/**} w,
+  @{PROC}/sys{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sysctl remove: broad
+profile osapi-step-sysctl-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sysctl-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/sysctl.d{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /sys{,/**} w,
+  /tmp{,/**} w,
+  @{PROC}/sys{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step sysctl write: broad
+profile osapi-step-sysctl-write flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-sysctl-write//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc/sysctl.d{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /sys{,/**} w,
+  /tmp{,/**} w,
+  @{PROC}/sys{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step user add: broad
+profile osapi-step-user-add flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-user-add//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /var/mail{,/**} w,
+  /var/spool/mail{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step user change: broad
+profile osapi-step-user-change flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-user-change//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /var/mail{,/**} w,
+  /var/spool/mail{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step user locked: narrow
+profile osapi-step-user-locked flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-user-locked//&unconfined,
+
+  /** r,
+  /home{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/osapi ix,
+  capability dac_read_search,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step user password: broad
+profile osapi-step-user-password flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-user-password//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
+# step user remove: broad
+profile osapi-step-user-remove flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-user-remove//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /home{,/**} w,
+  /run/osapi/privileged{,/**} w,
+  /tmp{,/**} w,
+  /var/mail{,/**} w,
+  /var/spool/mail{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }

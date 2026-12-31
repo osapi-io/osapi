@@ -100,6 +100,14 @@ type Rule struct {
 // Streams is the directory of the runtime directory of each root broker,
 // where the broker puts the standard input, output and error of each unit
 // of a call. The domain of a unit reads and writes them.
+//
+// Keys, Secrets and Configs are the files of the trust of osapi, each a
+// file or a directory with each path below it. Keys is agent.pki.key_dir,
+// which the agent writes. Secrets are the keys of the signer, of the
+// controller and of NATS, and the store of NATS, which holds the audit log:
+// no unit of the broker reads them. Configs are the config of the broker
+// and the policy of osapi: each unit reads them. Only the trust domain
+// writes a file of the trust.
 type Agent struct {
 	Config  string
 	State   string
@@ -108,6 +116,9 @@ type Agent struct {
 	Rescue  string
 	Check   string
 	Streams string
+	Keys    string
+	Secrets []string
+	Configs []string
 }
 
 // The platforms of each policy: SELinux enforces by default on the RHEL
