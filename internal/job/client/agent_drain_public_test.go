@@ -284,6 +284,18 @@ func (s *AgentDrainPublicTestSuite) TestDeleteDrainFlag() {
 }
 
 func (s *AgentDrainPublicTestSuite) TestCordon() {
+	entry := func(value string) jetstream.KeyValueEntry {
+		e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		e.EXPECT().Value().Return([]byte(value))
+
+		return e
+	}
+	// exists makes the create find a flag.
+	exists := func() *gomock.Call {
+		return s.mockNATSClient.EXPECT().
+			KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+			Return(uint64(0), jetstream.ErrKeyExists)
+	}
 	tests := []struct {
 		name         string
 		useState     bool
@@ -307,12 +319,57 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			name:     "when the agent has a drain flag already, the drain stays the one of a person",
 			useState: true,
 			setupMocks: func() {
+				exists()
 				s.mockNATSClient.EXPECT().
-					KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
-					Return(uint64(0), jetstream.ErrKeyExists)
+					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("1"), nil)
 			},
 			validateFunc: func(ours bool, err error) {
 				s.NoError(err)
+				s.False(ours)
+			},
+		},
+		{
+			name:     "when an earlier upgrade left its cordon, the cordon is its own",
+			useState: true,
+			setupMocks: func() {
+				exists()
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("upgrade"), nil)
+			},
+			validateFunc: func(ours bool, err error) {
+				s.NoError(err)
+				s.True(ours)
+			},
+		},
+		{
+			name:     "when the flag goes between the write and the read, it writes the flag again",
+			useState: true,
+			setupMocks: func() {
+				gomock.InOrder(
+					exists(),
+					s.mockNATSClient.EXPECT().
+						KVGet(gomock.Any(), "state", "drain.m1").
+						Return(nil, jetstream.ErrKeyNotFound),
+					s.mockNATSClient.EXPECT().
+						KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+						Return(uint64(2), nil),
+				)
+			},
+			validateFunc: func(ours bool, err error) {
+				s.NoError(err)
+				s.True(ours)
+			},
+		},
+		{
+			name:     "when the read of the flag fails, it is the error",
+			useState: true,
+			setupMocks: func() {
+				exists()
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, errors.New("nats down"))
+			},
+			validateFunc: func(ours bool, err error) {
+				s.EqualError(err, "read the drain flag of m1: nats down")
 				s.False(ours)
 			},
 		},
@@ -361,7 +418,7 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 		name         string
 		useState     bool
 		setupMocks   func()
-		validateFunc func(error)
+		validateFunc func(bool, error)
 	}{
 		{
 			name:     "when the flag is of a cordon, it deletes it",
@@ -371,8 +428,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("upgrade"), nil)
 				s.mockNATSClient.EXPECT().KVDelete(gomock.Any(), "state", "drain.m1").Return(nil)
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(took bool, err error) {
 				s.NoError(err)
+				s.True(took)
 			},
 		},
 		{
@@ -382,8 +440,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("1"), nil)
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(took bool, err error) {
 				s.NoError(err)
+				s.False(took)
 			},
 		},
 		{
@@ -393,8 +452,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, jetstream.ErrKeyNotFound)
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(took bool, err error) {
 				s.NoError(err)
+				s.False(took)
 			},
 		},
 		{
@@ -404,8 +464,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, errors.New("nats down"))
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(took bool, err error) {
 				s.EqualError(err, "uncordon m1: nats down")
+				s.False(took)
 			},
 		},
 		{
@@ -417,13 +478,14 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 				s.mockNATSClient.EXPECT().
 					KVDelete(gomock.Any(), "state", "drain.m1").Return(errors.New("nats down"))
 			},
-			validateFunc: func(err error) {
+			validateFunc: func(took bool, err error) {
 				s.EqualError(err, "uncordon m1: nats down")
+				s.False(took)
 			},
 		},
 		{
 			name: "when there is no state bucket, it is the error",
-			validateFunc: func(err error) {
+			validateFunc: func(_ bool, err error) {
 				s.EqualError(err, "agent state bucket not configured")
 			},
 		},

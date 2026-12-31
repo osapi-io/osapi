@@ -400,7 +400,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 
 							return restarted(install.Service(install.Agent)), nil
 						}),
-					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil),
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
 				)
 			},
 			validateFunc: func(res reconciler.Result, err error) {
@@ -452,7 +452,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 
 							return restarted(install.Service(install.Agent)), nil
 						}),
-					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil),
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
 				)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
@@ -481,7 +481,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
 				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
 					Return(restarted(install.Service(install.Agent)), nil)
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorContains(err, "the agent did not start again in 50ms")
@@ -504,7 +504,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
 				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
 					Return(reconciler.Fixed{}, errors.New("the fix failed on web-01"))
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "the fix failed on web-01")
@@ -573,6 +573,63 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name:  "when an upgrade left its cordon on the new binary, it takes the cordon back",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentCordoned, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				gomock.InOrder(
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						Return(reconciler.Fixed{}, nil),
+				)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal([]string{"cluster.uncordon " + agentID}, s.actions)
+				s.Empty(upgrades(s.reader))
+			},
+		},
+		{
+			name:  "when a person drained a host with the binary of the spec, the drain stays",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentDraining, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(false, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(reconciler.Fixed{}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.actions)
+			},
+		},
+		{
+			name:  "when the cordon that an upgrade left does not go, it is the error, and no update goes out",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentCordoned, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.cordon.EXPECT().
+					Uncordon(gomock.Any(), agentID).
+					Return(false, errors.New("nats down"))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "nats down")
+				s.Empty(s.actions)
+			},
+		},
+		{
 			name:  "when the cordon does not write, it is the error, and no update goes out",
 			key:   agentID,
 			quiet: true,
@@ -598,7 +655,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
 				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(before(), nil)
 				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorContains(err, "stream down")
@@ -623,7 +680,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					return as(types.AgentDraining, false)
 				})
 				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorIs(err, context.Canceled)
@@ -652,7 +709,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 
 						return restarted(install.Service(install.Agent)), nil
 					})
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(errors.New("nats down"))
+				s.cordon.EXPECT().
+					Uncordon(gomock.Any(), agentID).
+					Return(false, errors.New("nats down"))
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "nats down")
@@ -683,7 +742,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 
 						return restarted(install.Service(install.Agent)), nil
 					})
-				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorContains(err, "the agent was not Ready again in ")

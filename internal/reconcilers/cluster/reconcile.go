@@ -142,6 +142,7 @@ func offline(
 // cordons it, so the agent takes no job that a person sends, and waits for the
 // jobs that run to end. The agent takes the install update in its cordon, as
 // a job of the system, and the cordon ends when the new agent is Ready. An update that
+// does not replace the binary takes back a cordon that an upgrade left. An update that
 // replaces the binary counts in cluster_upgrades_total, and each of its
 // errors has the reason where it stopped. track, or nil, records each step of
 // the upgrade: the record of a rollout has the step of each host that runs.
@@ -172,7 +173,8 @@ func update(
 		defer func() { d.Metrics.upgraded(ctx, agent.AgentVersion, spec.Version, now().Sub(began), err) }()
 	}
 	ours := false
-	if upgrade && agent.RunningJobs != nil && d.Cordon != nil {
+	switch {
+	case upgrade && agent.RunningJobs != nil && d.Cordon != nil:
 		step(clusterspec.StepQuiet)
 		ours, err = quiet(ctx, d, r.Key, spec.Version)
 		defer func() {
@@ -182,6 +184,13 @@ func update(
 		}()
 		if err != nil {
 			return res, at(reasonQuiet, err)
+		}
+	case !upgrade && d.Cordon != nil &&
+		(agent.State == types.AgentDraining || agent.State == types.AgentCordoned):
+		// A cordon that an earlier upgrade did not take back, after a stop of
+		// the controller or a failed uncordon. A drain of a person stays.
+		if err := uncordon(ctx, d, r.Key); err != nil {
+			return res, at(reasonUncordon, err)
 		}
 	}
 	step(clusterspec.StepSent)
@@ -276,13 +285,14 @@ func quiet(
 }
 
 // uncordon takes back the cordon of the upgrade of the host machineID, with
-// the entry cluster.uncordon.
+// the entry cluster.uncordon when there was one.
 func uncordon(
 	ctx context.Context,
 	d Deps,
 	machineID string,
 ) error {
-	if err := d.Cordon.Uncordon(ctx, machineID); err != nil {
+	took, err := d.Cordon.Uncordon(ctx, machineID)
+	if err != nil || !took {
 		return err
 	}
 

@@ -62,12 +62,12 @@ type Deps struct {
 	Metrics *Metrics
 }
 
-// Cordon cordons the agent of a machine ID for its upgrade, and is whether it
-// wrote the cordon: a drain of a person stays. Uncordon takes back only a
-// cordon that Cordon wrote.
+// Cordon cordons the agent of a machine ID for its upgrade, and is whether the
+// flag is a cordon: a drain of a person stays. Uncordon takes back only a
+// cordon, and is whether it took one back.
 type Cordon interface {
 	Cordon(ctx context.Context, machineID string) (bool, error)
-	Uncordon(ctx context.Context, machineID string) error
+	Uncordon(ctx context.Context, machineID string) (bool, error)
 }
 
 // Rollout reads and changes the record of the rollout of the spec. A bucket
