@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { PlanStep } from "@/lib/plan";
-import { runController } from "@/lib/run-controller";
+import { runCardAction, runController } from "@/lib/run-controller";
 
 const realFetch = globalThis.fetch;
 
@@ -34,5 +34,24 @@ describe("runController", () => {
     };
     await runController(step);
     expect(fetched.mock.calls[0]?.[0]).toBe(url);
+  });
+});
+
+describe("runCardAction", () => {
+  test.each<[string, string, string[]]>([
+    [
+      "a delete escapes a /, ? and # in the name",
+      "objectstore.delete",
+      ["/api/file/web%2Fa%3Fb%23c.conf"],
+    ],
+    ["another action sends nothing", "objectstore.list", []],
+  ])("%s", async (_, action, urls) => {
+    const fetched = mock(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(null, { status: 204 }),
+    );
+    globalThis.fetch = fetched as unknown as typeof globalThis.fetch;
+    await runCardAction(action, "web/a?b#c.conf");
+    expect(fetched.mock.calls.map((c) => c[0])).toEqual(urls);
   });
 });

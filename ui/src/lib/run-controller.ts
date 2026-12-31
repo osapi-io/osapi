@@ -32,3 +32,14 @@ export async function runController(
       return getFileStale();
   }
 }
+
+/** Runs the action of a result card: the delete of a stored file. */
+export async function runCardAction(action: string, name: string) {
+  if (action !== "objectstore.delete") return;
+  try {
+    // The name is a path segment, so a /, ? or # in it is escaped.
+    await deleteFileByName(encodeURIComponent(name));
+  } catch {
+    // The list does not change, which shows that it failed.
+  }
+}
