@@ -164,13 +164,19 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		validateFunc func()
 	}{
 		{
-			name: "when the expiry is not a duration, it is the error, on each transport",
+			name: "when the expiry is not a duration, on https, it is the error",
 			validateFunc: func() {
-				for _, transport := range []string{"https", "nats"} {
-					_, err := join.Create(context.Background(), s.deps(),
-						join.CreateInput{Expires: "soon", Uses: 1, Transport: transport})
-					s.ErrorContains(err, "parse the expiry", transport)
-				}
+				_, err := join.Create(context.Background(), s.deps(),
+					join.CreateInput{Expires: "soon", Uses: 1, Transport: "https"})
+				s.ErrorContains(err, "parse the expiry")
+			},
+		},
+		{
+			name: "when the expiry is not a duration, on nats, it is the error",
+			validateFunc: func() {
+				_, err := join.Create(context.Background(), s.deps(),
+					join.CreateInput{Expires: "soon", Uses: 1, Transport: "nats"})
+				s.ErrorContains(err, "parse the expiry")
 			},
 		},
 		{
