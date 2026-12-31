@@ -79,10 +79,18 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 			s.T().Skip("the host has no AppArmor")
 		}
 		lines := strings.Split(string(loaded), "\n")
+		// Only the trust domain of install loads unconfined.
+		trust := []string{
+			behavior.StepConfinementOf("install", "install").Profile,
+			behavior.StepConfinementOf("install", "uninstall").Profile,
+		}
 		for _, c := range profiles {
 			s.Run(c.Profile, func() {
-				s.True(slices.Contains(lines, c.Profile+" (enforce)") ||
-					slices.Contains(lines, c.Profile+" (unconfined)"))
+				mode := " (enforce)"
+				if slices.Contains(trust, c.Profile) {
+					mode = " (unconfined)"
+				}
+				s.Contains(lines, c.Profile+mode)
 			})
 		}
 	})
