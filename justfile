@@ -632,6 +632,19 @@ go-generate-check:
 react-unit:
     cd {{ react_dir }} && bun test
 
+# Run the flow tests of the UI in a browser against a real controller
+#
+# test/integration/ui_test.go starts the controller and the agent of the
+# integration suite, which serve the UI that the binary embeds, and runs
+# Playwright on ui/flows with their URL and their tokens. The agent runs on
+# Linux only. The UI Flows workflow runs it on each pull request that changes
+# ui/ or test/integration/; it installs the system packages of Chromium first.
+[group('react')]
+react-flows:
+    just react-build
+    cd {{ react_dir }} && bunx playwright install chromium
+    go test -v -tags integration,ui -count=1 -timeout 10m -run TestUIFlowsSuite ./test/integration/
+
 # Fail when the UI client that orval writes is not what is committed
 #
 # orval writes ui/src/sdk/gen from the full spec. go generate does not run
