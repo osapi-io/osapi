@@ -1097,7 +1097,7 @@ func (s *AgentPublicTestSuite) TestStop() {
 		name string
 		// shutdown is agent.shutdown_timeout.
 		shutdown string
-		// ends is when the job that runs at the stop ends, or 0 for never.
+		// ends is when the job that runs at the stop ends.
 		ends         time.Duration
 		setup        func(m registryMocks)
 		validateFunc func(events []string)
@@ -1111,27 +1111,30 @@ func (s *AgentPublicTestSuite) TestStop() {
 			},
 		},
 		{
-			name:     "when a job still runs at agent.shutdown_timeout, the agent cuts it and leaves",
+			name: "when a job still runs at agent.shutdown_timeout, the agent cuts it and leaves, " +
+				"and the stop waits for its consumer",
 			shutdown: "50ms",
+			ends:     150 * time.Millisecond,
 			setup: func(m registryMocks) {
 				m.jobClient.EXPECT().
 					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
 					Return(nil)
 			},
 			validateFunc: func(events []string) {
-				s.Equal([]string{"deregistered"}, events)
+				s.Equal([]string{"deregistered", "job ended"}, events)
 			},
 		},
 		{
 			name:     "when the marker of a cut does not write, the agent still leaves",
 			shutdown: "50ms",
+			ends:     150 * time.Millisecond,
 			setup: func(m registryMocks) {
 				m.jobClient.EXPECT().
 					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
 					Return(errors.New("nats down"))
 			},
 			validateFunc: func(events []string) {
-				s.Equal([]string{"deregistered"}, events)
+				s.Equal([]string{"deregistered", "job ended"}, events)
 			},
 		},
 	}
@@ -1196,9 +1199,7 @@ func (s *AgentPublicTestSuite) TestStop() {
 			s.Require().Eventually(func() bool { return started.Load() == 4 },
 				time.Second, time.Millisecond)
 			agent.ExportTrack(a, "job-1", "behavior.package.update", false)
-			if tc.ends > 0 {
-				time.AfterFunc(tc.ends, func() { close(release) })
-			}
+			time.AfterFunc(tc.ends, func() { close(release) })
 
 			stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
 			defer stop()

@@ -199,6 +199,8 @@ func (a *Agent) Stop(
 
 	done := make(chan struct{})
 	go func() {
+		// After a cut, a consumer still runs its job until ctx ends.
+		a.consumerWg.Wait()
 		a.wg.Wait()
 		close(done)
 	}()
