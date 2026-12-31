@@ -312,6 +312,7 @@ func (o storeObjects) Open(
 	}
 	info, err := r.Info()
 	if err != nil {
+		// The reader read nothing, and Open gives the error of the info.
 		_ = r.Close()
 		span.SetStatus(codes.Error, err.Error())
 		span.End()

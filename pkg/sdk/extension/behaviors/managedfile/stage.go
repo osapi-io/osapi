@@ -127,6 +127,7 @@ func (s *Spool) stage(
 		return err
 	}
 	var id [16]byte
+	// Since Go 1.24, rand.Read stops the process instead of an error.
 	_, _ = rand.Read(id[:])
 	name := hex.EncodeToString(id[:])
 	path := filepath.Join(cfg.Staging, name)

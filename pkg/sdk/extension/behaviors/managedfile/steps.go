@@ -335,6 +335,7 @@ func openStaged(
 		err = stagedFile(vfs, p, info, dir)
 	}
 	if err != nil {
+		// The step only read the staged file, and gives the error of the check.
 		_ = f.Close()
 
 		return nil, err
