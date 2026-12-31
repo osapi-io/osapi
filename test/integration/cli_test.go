@@ -238,7 +238,7 @@ func (s *CommandSmokeSuite) TestExamples() {
 				}
 				words, stdin := s.fx.example(c, flags)
 				args := append(strings.Fields(c.path), words...)
-				if usesOut(e) && !slices.Contains(args, "--json") {
+				if jsonFirst(c, e) && !slices.Contains(args, "--json") {
 					args = append(args, "--json")
 				}
 				s.fx.before(c, i, args)
@@ -251,7 +251,8 @@ func (s *CommandSmokeSuite) TestExamples() {
 				}
 				// A read checks its result: its --json output has the
 				// fields of the output of its method. An example of a
-				// table runs again with --json for it.
+				// table of the API runs again with --json for it, and a
+				// local read has --json at once, as jsonFirst tells.
 				if !c.writes() && c.output != nil {
 					doc := out
 					if !slices.Contains(args, "--json") {
