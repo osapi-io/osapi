@@ -1612,3 +1612,57 @@ func SetBinarySum(
 ) {
 	a.binarySum = sum
 }
+
+// ExportTrack records that a runs the job id of operation, a job of the
+// system or not.
+func ExportTrack(
+	a *Agent,
+	id string,
+	operation string,
+	system bool,
+) {
+	a.track(id, operation, system)
+}
+
+// SetAgentStarted marks a as started, so its stop leaves the registry.
+func SetAgentStarted(
+	a *Agent,
+) {
+	a.started = true
+}
+
+// ExportUntrack records that the job id ended.
+func ExportUntrack(
+	a *Agent,
+	id string,
+) {
+	a.untrack(id)
+}
+
+// SetAgentCordoned marks a as cordoned for its upgrade, or not.
+func SetAgentCordoned(
+	a *Agent,
+	cordoned bool,
+) {
+	a.lifecycleMu.Lock()
+	defer a.lifecycleMu.Unlock()
+	a.cordoned = cordoned
+}
+
+// AgentCordoned is whether a is cordoned for its upgrade, and whether its
+// consumers run.
+func AgentCordoned(
+	a *Agent,
+) (cordoned bool, consuming bool) {
+	a.lifecycleMu.RLock()
+	defer a.lifecycleMu.RUnlock()
+
+	return a.cordoned, a.consumerCancel != nil
+}
+
+// StopAgentContext cancels the context of a, as its stop does.
+func StopAgentContext(
+	a *Agent,
+) {
+	a.cancel()
+}

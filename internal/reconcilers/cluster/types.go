@@ -51,6 +51,20 @@ type Deps struct {
 	Rollout Rollout
 	// Audit writes the entries of the rollout. With none, it writes none.
 	Audit audit.Writer
+	// Cordon cordons a host for the upgrade of its binary, and takes the
+	// cordon back: the job client. With none, the reconciler cordons no host.
+	Cordon Cordon
+	// QuietTimeout is controller.cluster.quiet_timeout: how long a host that
+	// the reconciler cordoned gets for the jobs that it runs.
+	QuietTimeout time.Duration
+}
+
+// Cordon cordons the agent of a machine ID for its upgrade, and is whether it
+// wrote the cordon: a drain of a person stays. Uncordon takes back only a
+// cordon that Cordon wrote.
+type Cordon interface {
+	Cordon(ctx context.Context, machineID string) (bool, error)
+	Uncordon(ctx context.Context, machineID string) error
 }
 
 // Rollout reads and changes the record of the rollout of the spec. A bucket

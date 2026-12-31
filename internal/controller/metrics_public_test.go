@@ -390,12 +390,12 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		// The flags of the others cannot be read, so they keep the state
 		// that they reported.
 		s.jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, machineID string) (bool, error) {
+			DoAndReturn(func(_ context.Context, machineID string) (string, error) {
 				if machineID == "m-drain" {
-					return true, nil
+					return "1", nil
 				}
 
-				return false, errBoom
+				return "", errBoom
 			}).
 			AnyTimes()
 		s.nc.EXPECT().

@@ -1931,6 +1931,60 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
+			name: "when the agent is cordoned for its upgrade, it skips a job that a person sent",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("person-job"))
+			},
+			setupMocks: func() {
+				state(types.AgentDraining)
+				agent.SetAgentCordoned(s.testAgent, true)
+				s.T().Cleanup(func() { agent.SetAgentCordoned(s.testAgent, false) })
+				s.expectNotAnswered("person-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.person-job").
+					Return(signedJob(`{
+						"id": "person-job",
+						"subject": "jobs.query.host.test-agent",
+						"operation": {
+							"type": "network.ping.do", "requested_by": "ops@example.com",
+							"data": {"address": "192.0.2.1"}
+						}
+					}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "person-job", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "person-job", gomock.Any(), gomock.Any(),
+						types.AgentJobStatusSkipped,
+						"the host is cordoned for its upgrade: send the job again when its agent is Ready",
+						gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the agent is cordoned for its upgrade, it runs a job of the system",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("system-job"))
+			},
+			setupMocks: func() {
+				state(types.AgentDraining)
+				agent.SetAgentCordoned(s.testAgent, true)
+				s.T().Cleanup(func() { agent.SetAgentCordoned(s.testAgent, false) })
+				expectCompleted("system-job", `{
+					"id": "system-job",
+					"subject": "jobs.query.host.test-agent",
+					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
+				}`)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			// The agent gives back only a job of _any: the job of its
 			// machine ID is for it, and waits for it.
 			name: "when the agent is cordoned, a job to its machine ID runs",

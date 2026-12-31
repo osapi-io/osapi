@@ -174,6 +174,46 @@ sequenceDiagram
     A->>N: read no flag, take jobs again
 ```
 
+### Cordon of an upgrade
+
+The Cluster reconciler cordons a host before it replaces the binary of its
+agent. It writes the drain flag with the value `upgrade`. A cordon is not a
+drain: the agent keeps its subscriptions, and takes only the jobs of the system,
+which no API token made, such as the `install update`.
+
+1. The agent finds the flag in 10 seconds, and changes to `Draining`.
+1. It skips each job that a person sends to it, with the error
+   `the host is cordoned for its upgrade`. It gives back each job of `_any`, so
+   that a different agent runs it.
+1. When the jobs that ran before the cordon are complete, the state changes to
+   `Cordoned`. The reconciler then sends the `install update`.
+1. When the new agent is `Ready`, the reconciler deletes the flag, and the agent
+   takes each job again.
+
+The timeline has the events `cordon`, `cordoned` and `uncordon`. A drain of a
+person stays after the upgrade. A drain of a person while the agent is cordoned
+stops its subscriptions, as each drain does.
+
+### Stop
+
+A stop of the agent, such as `systemctl stop osapi-agent` or the restart of an
+upgrade, does these steps:
+
+1. The agent writes the timeline event `stopped`, and takes no new job.
+1. It waits for the jobs that run, up to `agent.shutdown_timeout`, 35 minutes by
+   default. The default is longer than the longest privileged step, the 30
+   minutes of a package write. A job that ends sends its answer.
+1. A job that still runs at the end is cut. The agent writes the marker
+   `cut.<job>.<machine ID>` in the jobs bucket. The controller writes the audit
+   entry `job.cut`, with the actor `agent`, and counts the job in
+   `osapi_jobs_cut_total`. NATS gives the message of the job to the next start
+   of the agent.
+1. The agent stops its loops and deletes its registration.
+
+The install gives the unit of the agent a `TimeoutStopSec` that is one minute
+longer than `agent.shutdown_timeout`, so systemd does not kill the agent before
+it cuts its jobs.
+
 ### Timeline
 
 The agent records each change of state as an event in the state KV bucket

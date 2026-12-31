@@ -229,6 +229,16 @@ rollout:
    other host starts. Fix the cause that the `error` of each failed host names.
    Then run `osapi client cluster rollout resume --revision <revision>`.
 
+An upgrade quiets each host first. When the update replaces the binary of the
+agent, the Cluster reconciler cordons the host: the agent skips each job that a
+person sends to it, and gives each job of `_any` to a different agent. The
+reconciler waits for the jobs that run, up to
+`controller.cluster.quiet_timeout`, 5 minutes by default. Then it sends the
+`install update`, which the agent takes as a job of the system. When the new
+agent is `Ready`, the reconciler takes the cordon back. A host that a person
+drained stays drained after its upgrade. The stop of the old agent waits for
+each job that still runs, up to `agent.shutdown_timeout`.
+
 A host whose agent is not in the registry one minute after its batch starts is
 held, not failed. Start its agent, and resume. The hosts of NATS and of the
 controller, and each new host, get the build over SSH before the batches, as

@@ -140,7 +140,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.release = agent.HoldConsumers(s.testAgent)
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
+					Return("1", nil)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(
 						gomock.Any(),
@@ -184,7 +184,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil)
+					Return("", nil)
 			},
 			validateFunc: func(got types.AgentState) {
 				// The undrain applies once the drain has reached Cordoned.
@@ -197,7 +197,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil)
+					Return("", nil)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(
 						gomock.Any(),
@@ -228,7 +228,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
+					Return("1", nil)
 			},
 			validateFunc: func(got types.AgentState) {
 				s.Equal(types.AgentDraining, got)
@@ -240,7 +240,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, errors.New("nats: timeout"))
+					Return("", errors.New("nats: timeout"))
 			},
 			validateFunc: func(got types.AgentState) {
 				s.Equal(types.AgentCordoned, got)
@@ -253,7 +253,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil)
+					Return("", nil)
 			},
 			validateFunc: func(got types.AgentState) {
 				s.Equal(types.AgentReady, got)
@@ -283,7 +283,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				// agent-config finds the drain flag first.
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
+					Return("1", nil)
 				s.Require().NoError(agent.ExportHandleDrainDetection(
 					ctx, s.testAgent, "test-machine-id", "test-agent"))
 				s.Require().
@@ -299,7 +299,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				// The undrain starts the one set.
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil)
+					Return("", nil)
 				s.Require().NoError(agent.ExportHandleDrainDetection(
 					ctx, s.testAgent, "test-machine-id", "test-agent"))
 				s.Require().Equal(types.AgentReady, s.testAgent.State())
@@ -312,11 +312,136 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				// The next drain is the call of the row.
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
+					Return("1", nil)
 			},
 			validateFunc: func(types.AgentState) {
 				s.Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
 					3*time.Second, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when the cordon of an upgrade comes, the agent keeps its consumers, " +
+				"and is Cordoned when its jobs end",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.noLifecycle()
+				s.release = agent.HoldConsumers(s.testAgent)
+				agent.ExportTrack(s.testAgent, "job-1", "behavior.package.update", false)
+				agent.ExportTrack(s.testAgent, "job-2", "behavior.install.update", true)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("upgrade", nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordon",
+						"Cordoned for its upgrade: takes only the jobs of the system", gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordoned",
+						"All jobs completed", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, string, string, job.Actor) error {
+						close(s.cordoned)
+
+						return nil
+					})
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentDraining, state)
+				cordoned, consuming := agent.AgentCordoned(s.testAgent)
+				s.True(cordoned)
+				s.True(consuming)
+				// The job of the system does not hold the cordon.
+				agent.ExportUntrack(s.testAgent, "job-1")
+				<-s.cordoned
+				s.Equal(types.AgentCordoned, s.testAgent.State())
+				agent.ExportUntrack(s.testAgent, "job-2")
+			},
+		},
+		{
+			name:         "when the cordon ends, the agent takes each job again",
+			initialState: types.AgentCordoned,
+			setupMock: func() {
+				agent.SetAgentCordoned(s.testAgent, true)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("", nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "uncordon",
+						"Resumed accepting jobs", gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentReady, state)
+				cordoned, _ := agent.AgentCordoned(s.testAgent)
+				s.False(cordoned)
+			},
+		},
+		{
+			name:         "when the cordon stays, a cordoned agent stays as it is",
+			initialState: types.AgentCordoned,
+			setupMock: func() {
+				agent.SetAgentCordoned(s.testAgent, true)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("upgrade", nil)
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentCordoned, state)
+			},
+		},
+		{
+			name:         "when a person drains a cordoned agent, its consumers stop",
+			initialState: types.AgentCordoned,
+			setupMock: func() {
+				agent.SetAgentCordoned(s.testAgent, true)
+				s.release = agent.HoldConsumers(s.testAgent)
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("1", nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "drain",
+						"Drain initiated", gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordoned",
+						"All jobs completed", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, string, string, job.Actor) error {
+						close(s.cordoned)
+
+						return nil
+					})
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentDraining, state)
+				cordoned, consuming := agent.AgentCordoned(s.testAgent)
+				s.False(cordoned)
+				s.False(consuming)
+				s.release()
+				<-s.cordoned
+				s.Equal(types.AgentCordoned, s.testAgent.State())
+			},
+		},
+		{
+			name:         "when the agent stops in its cordon, the wait for its jobs ends",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				ctx, cancel := context.WithCancel(context.Background())
+				agent.SetAgentLifecycle(ctx, nil, s.testAgent, cancel, nil)
+				agent.ExportTrack(s.testAgent, "job-1", "behavior.package.update", false)
+				s.T().Cleanup(func() { agent.ExportUntrack(s.testAgent, "job-1") })
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("upgrade", nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordon",
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.T().Cleanup(cancel)
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentDraining, state)
+				agent.StopAgentContext(s.testAgent)
+				agent.WaitAgentWG(s.testAgent)
+				s.Equal(types.AgentDraining, s.testAgent.State())
 			},
 		},
 		{
@@ -341,7 +466,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.wholeSet(&started)
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(true, nil)
+					Return("1", nil)
 			},
 			validateFunc: func(got types.AgentState) {
 				s.Equal(types.AgentDraining, got)
@@ -369,7 +494,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			setupMock: func() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
-					Return(false, nil).
+					Return("", nil).
 					AnyTimes()
 
 				const iterations = 50

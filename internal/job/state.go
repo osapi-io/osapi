@@ -22,6 +22,12 @@ package job
 
 import "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// CordonFlag is the value of the drain flag of an agent that the Cluster
+// reconciler cordoned for its upgrade. Its consumers run, and it takes only
+// the jobs of the system: a job that no API token made, such as the install
+// update. Each other value is the drain of a person.
+const CordonFlag = "upgrade"
+
 // EffectiveState is the scheduling state of an agent as the controller
 // reports it, from the state the agent reported and whether its drain flag
 // is set. A drain that the agent has not applied yet is Draining: the flag

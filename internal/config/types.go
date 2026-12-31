@@ -434,6 +434,9 @@ type Controller struct {
 	// Reconcilers holds the resync and the workers of each reconciler of
 	// the controller whose definition sets none.
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
+	// Cluster holds the settings of the upgrade of a host of the Cluster
+	// spec.
+	Cluster ControllerCluster `mapstructure:"cluster,omitempty"`
 	// Audit holds the sinks that the controller pushes the audit log to.
 	Audit ControllerAudit `mapstructure:"audit,omitempty"`
 	// Resources are the limits of the unit of the controller.
@@ -449,6 +452,14 @@ type Reconcilers struct {
 	Resync string `mapstructure:"resync" validate:"min_duration=1m" doc:"How often a reconciler whose definition sets no Resync puts each key that it saw in its queue again, so that a missed event does not stay missed, as a Go duration of one minute or more."`
 	// Workers is how many keys a reconciler reconciles at the same time.
 	Workers int `mapstructure:"workers" validate:"min=1" doc:"How many keys a reconciler whose definition sets no Workers reconciles at the same time."`
+}
+
+// ControllerCluster holds the settings of the upgrade of a host of the
+// Cluster spec by the Cluster reconciler.
+type ControllerCluster struct {
+	// QuietTimeout is how long the reconciler waits for the jobs that run on
+	// a host that it drained for its upgrade.
+	QuietTimeout string `mapstructure:"quiet_timeout" validate:"positive_duration" doc:"How long the Cluster reconciler waits, as a Go duration, for the jobs that run on a host that it drained for its upgrade, before it sends the install update. The stop of the agent then waits for each job that still runs, up to agent.shutdown_timeout."`
 }
 
 // ControllerExtensions holds the rules of the approval of the extensions of
@@ -899,6 +910,9 @@ type AgentConfig struct {
 	Resources Resources `mapstructure:"resources"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
+	// ShutdownTimeout is how long a stop of the agent waits for the jobs that
+	// run before it leaves the registry. It is longer than the longest step.
+	ShutdownTimeout string `mapstructure:"shutdown_timeout" validate:"positive_duration" doc:"How long a stop of the agent waits for the jobs that it runs, as a Go duration, before it leaves the registry. The agent takes no new job then. A job that still runs at the end is cut: the controller audits it as job.cut, and NATS gives its message to the next start. The default is longer than the longest privileged step, 30m, and the install gives the unit of the agent a stop time that is 1m longer."`
 	// MaxJobs is the most jobs of each kind, reads or changes, that the
 	// agent runs at the same time.
 	MaxJobs int `mapstructure:"max_jobs" doc:"The most jobs of each kind, reads or changes, that the agent runs at the same time. Its own job consumer and the consumer of _any that each agent shares take their jobs of a kind from one limit." validate:"min=1"`

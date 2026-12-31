@@ -49,6 +49,10 @@ type Component interface {
 type Running struct {
 	Components []Component
 	Cleanup    func(ctx context.Context)
+	// Wait is how long a component waits for its work at its stop, such as
+	// the agent for the jobs that it runs, from its config. The stop gets it
+	// on top of ShutdownTimeout.
+	Wait time.Duration
 }
 
 // Then is r with fn after its cleanup, such as the stop of a tracer, which
@@ -73,7 +77,8 @@ func Then(
 // it, so a signal stops a setup that waits. Serve starts each component,
 // waits until the context ends, then stops the components together, and then
 // runs the cleanup. The stop and the cleanup get the context without its
-// cancel, which keeps its values, with ShutdownTimeout. An error of Setup or
+// cancel, which keeps its values, with ShutdownTimeout and the Wait of the
+// process. An error of Setup or
 // of a component's Start is the command's error: when a Start fails, Serve
 // stops the components that started, and runs the cleanup, at once. Thus a
 // supervisor such as systemd sees the exit and starts the process again. The
@@ -136,7 +141,7 @@ func run(
 		<-ctx.Done()
 	}
 
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownTimeout)
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownTimeout+r.Wait)
 	defer cancel()
 
 	var wg sync.WaitGroup

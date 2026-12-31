@@ -355,8 +355,8 @@ func newMetricsProvider(
 					// list: a drain the agent has not applied yet is Draining.
 					// A drain flag that cannot be read leaves the state that
 					// the agent reported, as agent list does.
-					drained, err := jc.CheckDrainFlag(fnCtx, reg.MachineID)
-					status := job.EffectiveState(reg.State, drained && err == nil)
+					flag, err := jc.CheckDrainFlag(fnCtx, reg.MachineID)
+					status := job.EffectiveState(reg.State, flag != "" && err == nil)
 					entry = health.ComponentEntry{
 						Type:     "agent",
 						Hostname: reg.Hostname,

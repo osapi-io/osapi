@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/jobcut"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
@@ -66,6 +67,7 @@ type provided struct {
 	NATSCert      natscert.Deps
 	Conditions    conditions.Deps
 	Pending       pendingconfirm.Deps
+	JobCut        jobcut.Deps
 	KeyCache      keycache.Deps
 	Cluster       cluster.Deps
 	// Steps are the step of each reconciler whose work is one function of the
@@ -100,6 +102,8 @@ func provide(
 		),
 		reconciler.Provide(reconciler.Lookup(pendingconfirm.Reconciler.Name()),
 			func() pendingconfirm.Deps { return d.Pending }),
+		reconciler.Provide(reconciler.Lookup(jobcut.Reconciler.Name()),
+			func() jobcut.Deps { return d.JobCut }),
 		reconciler.Provide(
 			reconciler.Lookup(keycache.Reconciler.Name()),
 			func() keycache.Deps { return d.KeyCache },
@@ -169,8 +173,13 @@ func newReconcilers(
 	// of the spec, or install delete, through reconciler.Fix. It deletes the
 	// admission record of a host that leaves, and runs the rollout of the
 	// spec, with an audit entry for each start, each held host and each end.
+	// It drains a host for the upgrade of its binary, and gives the jobs that
+	// run controller.cluster.quiet_timeout.
+	//nolint:errcheck // the config validated the duration
+	quiet, _ := time.ParseDuration(cfg.Controller.Cluster.QuietTimeout)
 	spec := cluster.Deps{
 		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher, Audit: auditLog,
+		Cordon: conn.Jobs, QuietTimeout: quiet,
 	}
 	if clusterStore != nil {
 		spec.Spec, spec.Build, spec.Rollout = clusterStore, runningBuild(log), clusterStore
@@ -187,6 +196,7 @@ func newReconcilers(
 		NATSCert:      cert,
 		Conditions:    cond,
 		Pending:       pending,
+		JobCut:        jobcut.Deps{Jobs: conn.Jobs},
 		KeyCache:      keys,
 		Cluster:       spec,
 		Steps:         steps,

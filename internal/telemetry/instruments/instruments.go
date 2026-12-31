@@ -235,6 +235,12 @@ var (
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
 		Doc: "Total jobs submitted via API.",
 	}
+	JobsCut = Instrument{
+		Name: "jobs_cut_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{"operation"},
+		Doc: "Jobs that an agent cut at its stop, by operation: the job still ran at the end of " +
+			"agent.shutdown_timeout. The controller counts each one when it writes its audit entry job.cut.",
+	}
 	JobsProcessed = Instrument{
 		Name: "jobs_processed_total", Kind: KindCounter, Component: componentAgent,
 		Labels: []string{"status"},
@@ -283,7 +289,7 @@ func All() []Instrument {
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
 		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
 		ClusterRolloutHosts,
-		JobsCreated, JobsProcessed, JobsActive, JobDuration,
+		JobsCreated, JobsCut, JobsProcessed, JobsActive, JobDuration,
 		BehaviorCalls, BehaviorDuration, BehaviorChanges,
 	}
 }

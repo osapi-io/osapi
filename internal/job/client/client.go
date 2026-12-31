@@ -66,6 +66,7 @@ type Client struct {
 	// Exported for testing.
 	JSONMarshalFn func(v any) ([]byte, error)
 	jobsCreated   metric.Int64Counter
+	jobsCut       metric.Int64Counter
 	// pkiSigner signs job payloads. Nil until SetPKISigner.
 	pkiSigner PKISigner
 	// targetResolver resolves a target (hostname or machine ID) to the

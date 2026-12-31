@@ -27,30 +27,33 @@ import (
 	"log/slog"
 
 	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/osapi-io/osapi/internal/job"
 )
 
-// CheckDrainFlag reports whether the drain flag exists for the given
-// identifier. Callers pass a machine ID (hex string, no sanitization needed).
+// CheckDrainFlag is the drain flag of the agent of machineID: "" with no
+// flag, job.CordonFlag for the cordon of an upgrade, and else the drain of a
+// person. Callers pass a machine ID (hex string, no sanitization needed).
 // Only a missing key is "no flag": a read that fails is an error, so a NATS
 // outage does not read as an undrain.
 func (c *Client) CheckDrainFlag(
 	ctx context.Context,
 	machineID string,
-) (bool, error) {
+) (string, error) {
 	if c.stateBucket == "" {
-		return false, nil
+		return "", nil
 	}
 
 	key := "drain." + machineID
-	_, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return false, nil
+		return "", nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("read the drain flag of %s: %w", machineID, err)
+		return "", fmt.Errorf("read the drain flag of %s: %w", machineID, err)
 	}
 
-	return true, nil
+	return string(entry.Value()), nil
 }
 
 // SetDrainFlag writes the drain flag for an agent in the state KV bucket.
@@ -103,6 +106,60 @@ func (c *Client) DeleteDrainFlag(
 		slog.String("machine_id", machineID),
 		slog.String("key", key),
 	)
+
+	return nil
+}
+
+// Cordon cordons the agent of machineID for its upgrade: it writes the drain
+// flag with the value job.CordonFlag, when the agent has no flag. The agent
+// then takes only the jobs of the system. It is whether it wrote one: a flag
+// that is there already, such as the drain of a person, stays, and Uncordon
+// does not take it back.
+func (c *Client) Cordon(
+	ctx context.Context,
+	machineID string,
+) (bool, error) {
+	if c.stateBucket == "" {
+		return false, fmt.Errorf("agent state bucket not configured")
+	}
+	_, err := c.natsClient.KVCreate(ctx, c.stateBucket, "drain."+machineID, []byte(job.CordonFlag))
+	if errors.Is(err, jetstream.ErrKeyExists) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("cordon %s: %w", machineID, err)
+	}
+
+	return true, nil
+}
+
+// Uncordon deletes the drain flag of machineID when a cordon wrote it. A
+// drain that a person asked for after the cordon has another value, and
+// stays.
+func (c *Client) Uncordon(
+	ctx context.Context,
+	machineID string,
+) error {
+	if c.stateBucket == "" {
+		return fmt.Errorf("agent state bucket not configured")
+	}
+	key := "drain." + machineID
+	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("uncordon %s: %w", machineID, err)
+	}
+	if string(entry.Value()) != job.CordonFlag {
+		return nil
+	}
+	// shortcut: a drain that a person asks for between the read and the
+	// delete goes too, as the delete takes no revision; add one to KVDelete
+	// when a person drains hosts during upgrades.
+	if err := c.natsClient.KVDelete(ctx, c.stateBucket, key); err != nil {
+		return fmt.Errorf("uncordon %s: %w", machineID, err)
+	}
 
 	return nil
 }

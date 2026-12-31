@@ -24,6 +24,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -115,8 +116,12 @@ func Components(
 		components = append(components, ms)
 	}
 
+	//nolint:errcheck // the config validated the duration
+	wait, _ := time.ParseDuration(d.Config.Agent.ShutdownTimeout)
+
 	return command.Running{
 		Components: components,
 		Cleanup:    func(context.Context) { closeConn() },
+		Wait:       wait,
 	}, nil
 }

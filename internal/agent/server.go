@@ -25,6 +25,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
@@ -171,9 +173,13 @@ func (a *Agent) Start() error {
 	return nil
 }
 
-// Stop gracefully shuts down the agent: it stops the loops, deletes the
-// registration, and waits for in-flight jobs to finish or the context deadline
-// to expire. The caller closes the connection to NATS after it.
+// Stop gracefully shuts down the agent. It takes no new job, and waits up to
+// agent.shutdown_timeout for the jobs that run, so that each one sends its
+// answer before the agent leaves the registry. A job that still runs then is
+// cut: the agent writes its marker, which the controller audits as job.cut,
+// and its message comes back to the next start. Then Stop stops the loops,
+// deletes the registration, and waits for the rest of its work until ctx
+// ends. The caller closes the connection to NATS after it.
 func (a *Agent) Stop(
 	ctx context.Context,
 ) {
@@ -181,6 +187,8 @@ func (a *Agent) Stop(
 	if a.started {
 		a.lifecycle(ctx, "stopped", "stopped")
 	}
+	a.stopIntake()
+	a.waitJobs(ctx)
 	a.cancel()
 	if a.loops != nil {
 		a.loops.Stop(ctx)
@@ -191,7 +199,6 @@ func (a *Agent) Stop(
 
 	done := make(chan struct{})
 	go func() {
-		a.consumerWg.Wait()
 		a.wg.Wait()
 		close(done)
 	}()
@@ -201,6 +208,118 @@ func (a *Agent) Stop(
 		a.logger.Info("node agent stopped gracefully")
 	case <-ctx.Done():
 		a.logger.Warn("node agent shutdown timed out")
+	}
+}
+
+// stopIntake stops the job consumers, so that the agent takes no new job. A
+// job that runs goes on.
+func (a *Agent) stopIntake() {
+	a.lifecycleMu.Lock()
+	defer a.lifecycleMu.Unlock()
+	a.cancelConsumersLocked()
+}
+
+// waitJobs waits until each consumer stopped, which it does after its jobs
+// end, up to agent.shutdown_timeout or the end of ctx. It cuts each job that
+// still runs then.
+func (a *Agent) waitJobs(
+	ctx context.Context,
+) {
+	done := make(chan struct{})
+	go func() {
+		a.consumerWg.Wait()
+		close(done)
+	}()
+	//nolint:errcheck // the config validated the duration
+	limit, _ := durationOf("agent.shutdown_timeout", a.appConfig.Agent.ShutdownTimeout)
+	wait, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	select {
+	case <-done:
+	case <-wait.Done():
+		a.cut(ctx)
+	}
+}
+
+// runningJob is a job that the agent runs: its operation, and whether it is
+// a job of the system, which no API token made.
+type runningJob struct {
+	operation string
+	system    bool
+}
+
+// track records that the agent runs the job id, of operation, a job of the
+// system or not.
+func (a *Agent) track(
+	id string,
+	operation string,
+	system bool,
+) {
+	a.runningMu.Lock()
+	defer a.runningMu.Unlock()
+	if a.running == nil {
+		a.running = map[string]runningJob{}
+	}
+	a.running[id] = runningJob{operation: operation, system: system}
+}
+
+// untrack records that the job id ended, and signals a cordon that waits.
+func (a *Agent) untrack(
+	id string,
+) {
+	a.runningMu.Lock()
+	defer a.runningMu.Unlock()
+	delete(a.running, id)
+	select {
+	case a.endedLocked() <- struct{}{}:
+	default:
+	}
+}
+
+// endedLocked is the channel that the end of a job signals. The caller holds
+// runningMu.
+func (a *Agent) endedLocked() chan struct{} {
+	if a.ended == nil {
+		a.ended = make(chan struct{}, 1)
+	}
+
+	return a.ended
+}
+
+// userJobs is the count of the jobs that run and are not of the system, and
+// the channel that the end of a job signals.
+func (a *Agent) userJobs() (int, chan struct{}) {
+	a.runningMu.Lock()
+	defer a.runningMu.Unlock()
+	n := 0
+	for _, j := range a.running {
+		if !j.system {
+			n++
+		}
+	}
+
+	return n, a.endedLocked()
+}
+
+// cut writes the marker of each job that still runs, in the cut.<job>.<host>
+// key of the jobs bucket: the agent stops before the job ends. The
+// controller writes its audit entry and counts it. A marker that does not
+// write is logged.
+func (a *Agent) cut(
+	ctx context.Context,
+) {
+	a.runningMu.Lock()
+	jobs := maps.Clone(a.running)
+	a.runningMu.Unlock()
+	for _, id := range slices.Sorted(maps.Keys(jobs)) {
+		a.logger.Warn("the agent stops before the job ends",
+			slog.String("job_id", id), slog.String("operation", jobs[id].operation))
+		if err := a.jobClient.WriteCut(
+			context.WithoutCancel(ctx), id, a.machineID, jobs[id].operation,
+		); err != nil {
+			a.logger.Warn("the cut of the job is not recorded",
+				slog.String("job_id", id), slog.String("error", err.Error()))
+		}
 	}
 }
 

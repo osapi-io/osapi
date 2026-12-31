@@ -69,6 +69,9 @@ var Defaults = config.Controller{
 		RotationGracePeriod: "24h",
 		RetiredKeyLifetime:  "168h",
 	},
+	// A host that the Cluster reconciler drained for its upgrade gets 5m for
+	// its jobs; the stop of its agent waits for the rest.
+	Cluster: config.ControllerCluster{QuietTimeout: "5m"},
 	// A write waits at most 5s for its audit entry. A sink gets at most 100
 	// entries in one delivery. After a failure it waits 1s, then twice as
 	// long each time, up to 5m.

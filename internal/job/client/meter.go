@@ -41,6 +41,14 @@ func (c *Client) SetMeterProvider(
 		return fmt.Errorf("the instrument %s: %w", instruments.JobsCreated.Name, err)
 	}
 	c.jobsCreated = counter
+	cut, err := mp.Meter("osapi-controller").Int64Counter(
+		instruments.JobsCut.Name,
+		metric.WithDescription(instruments.JobsCut.Doc),
+	)
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.JobsCut.Name, err)
+	}
+	c.jobsCut = cut
 
 	return nil
 }

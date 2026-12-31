@@ -22,6 +22,59 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
+// MockCordon is a mock of Cordon interface.
+type MockCordon struct {
+	ctrl     *gomock.Controller
+	recorder *MockCordonMockRecorder
+	isgomock struct{}
+}
+
+// MockCordonMockRecorder is the mock recorder for MockCordon.
+type MockCordonMockRecorder struct {
+	mock *MockCordon
+}
+
+// NewMockCordon creates a new mock instance.
+func NewMockCordon(ctrl *gomock.Controller) *MockCordon {
+	mock := &MockCordon{ctrl: ctrl}
+	mock.recorder = &MockCordonMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockCordon) EXPECT() *MockCordonMockRecorder {
+	return m.recorder
+}
+
+// Cordon mocks base method.
+func (m *MockCordon) Cordon(ctx context.Context, machineID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Cordon", ctx, machineID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Cordon indicates an expected call of Cordon.
+func (mr *MockCordonMockRecorder) Cordon(ctx, machineID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cordon", reflect.TypeOf((*MockCordon)(nil).Cordon), ctx, machineID)
+}
+
+// Uncordon mocks base method.
+func (m *MockCordon) Uncordon(ctx context.Context, machineID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Uncordon", ctx, machineID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Uncordon indicates an expected call of Uncordon.
+func (mr *MockCordonMockRecorder) Uncordon(ctx, machineID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Uncordon", reflect.TypeOf((*MockCordon)(nil).Uncordon), ctx, machineID)
+}
+
 // MockRollout is a mock of Rollout interface.
 type MockRollout struct {
 	ctrl     *gomock.Controller

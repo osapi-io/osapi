@@ -43,6 +43,9 @@ var Defaults = config.AgentConfig{
 		InactiveThreshold: "24h",
 	},
 	MaxJobs: 10,
+	// Longer than the longest privileged step, the 30 minutes of a package
+	// write.
+	ShutdownTimeout: "35m",
 	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
 	// map sets no limit until the lab measures the use of the component
 	// (ADR 0050).

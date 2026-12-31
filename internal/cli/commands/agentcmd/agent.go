@@ -46,6 +46,7 @@ var Group = command.Register(command.Define(
 			"agent.nats.client_name",
 			"agent.hostname",
 			"agent.max_jobs",
+			"agent.shutdown_timeout",
 			"agent.consumer.max_deliver",
 			"agent.consumer.ack_wait",
 			"agent.consumer.max_ack_pending",

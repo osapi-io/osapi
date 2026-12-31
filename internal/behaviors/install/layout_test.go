@@ -68,20 +68,20 @@ func (s *LayoutTestSuite) TestValueAt() {
 	}
 }
 
-func (s *LayoutTestSuite) TestBrokerFlags() {
+func (s *LayoutTestSuite) TestUnitArgsOf() {
 	tests := []struct {
 		name         string
 		body         string
-		validateFunc func(got []string, err error)
+		validateFunc func(got unitArgs, err error)
 	}{
 		{
 			name: "when the config sets agent.broker.runtime, the unit of the broker gives it",
 			body: "agent:\n  broker:\n    runtime: 7m\n",
-			validateFunc: func(got []string, err error) {
+			validateFunc: func(got unitArgs, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{
 					"--runtime", "7m", "--managedfile-staging", "/var/lib/osapi/agent/staging",
-				}, got)
+				}, got.broker)
 				s.Contains(
 					string(agentUnits("/usr/local/bin/osapi", nil, got, nil)[1].body),
 					"agent privileged serve --runtime 7m "+
@@ -92,36 +92,49 @@ func (s *LayoutTestSuite) TestBrokerFlags() {
 		{
 			name: "when the config sets behaviors.managedfile.staging, the unit of the broker gives it",
 			body: "behaviors:\n  managedfile:\n    staging: /var/lib/osapi/agent/large\n",
-			validateFunc: func(got []string, err error) {
+			validateFunc: func(got unitArgs, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{
 					"--runtime", "5m", "--managedfile-staging", "/var/lib/osapi/agent/large",
-				}, got)
+				}, got.broker)
+			},
+		},
+		{
+			name: "when the config sets agent.shutdown_timeout, systemd waits 1m more for a stop",
+			body: "agent:\n  shutdown_timeout: 10m\n",
+			validateFunc: func(got unitArgs, err error) {
+				s.Require().NoError(err)
+				s.Equal("10m", got.shutdown)
+				units := agentUnits("/usr/local/bin/osapi", nil, got, nil)
+				s.Contains(string(units[len(units)-1].body), "TimeoutStopSec=660\n")
 			},
 		},
 		{
 			name: "when the config sets none, each is the default of its key",
 			body: "agent:\n  join: x\n",
-			validateFunc: func(got []string, err error) {
+			validateFunc: func(got unitArgs, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{
-					"--runtime", "5m", "--managedfile-staging", "/var/lib/osapi/agent/staging",
+				s.Equal(unitArgs{
+					broker: []string{
+						"--runtime", "5m", "--managedfile-staging", "/var/lib/osapi/agent/staging",
+					},
+					shutdown: "35m",
 				}, got)
 			},
 		},
 		{
 			name: "when the config is not YAML, it is the error",
 			body: "agent: [\n",
-			validateFunc: func(got []string, err error) {
-				s.ErrorContains(err, "the settings of the broker of "+AgentConfig)
+			validateFunc: func(got unitArgs, err error) {
+				s.ErrorContains(err, "the settings of the units of "+AgentConfig)
 				s.Empty(got)
 			},
 		},
 		{
 			name: "when the broker of the config is not of its type, it is the error",
 			body: "agent:\n  broker: 7\n",
-			validateFunc: func(got []string, err error) {
-				s.ErrorContains(err, "the settings of the broker of "+AgentConfig)
+			validateFunc: func(got unitArgs, err error) {
+				s.ErrorContains(err, "the settings of the units of "+AgentConfig)
 				s.Empty(got)
 			},
 		},
@@ -129,7 +142,7 @@ func (s *LayoutTestSuite) TestBrokerFlags() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(brokerFlags([]byte(tc.body)))
+			tc.validateFunc(unitArgsOf([]byte(tc.body)))
 		})
 	}
 }
@@ -221,7 +234,7 @@ func (s *LayoutTestSuite) TestGoldenUnits() {
 	units = append(
 		units,
 		agentUnits("/usr/local/bin/osapi", []string{"systemd-journal"},
-			[]string{"--runtime", "5m"}, agent)...)
+			unitArgs{broker: []string{"--runtime", "5m"}}, agent)...)
 	files := map[string][]byte{}
 	for _, u := range units {
 		files[filepath.Base(initsys.SystemdPath("osapi-"+u.name))] = u.body

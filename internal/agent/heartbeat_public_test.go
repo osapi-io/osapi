@@ -482,6 +482,18 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			},
 		},
 		{
+			name: "when the agent runs a job the registration has the count of its jobs",
+			setup: func() {
+				agent.ExportTrack(s.testAgent, "job-1", "behavior.package.update", false)
+				s.T().Cleanup(func() { agent.ExportUntrack(s.testAgent, "job-1") })
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal(new(1), regs[0].RunningJobs)
+			},
+		},
+		{
 			name: "when the host has no pending change the count is 0",
 			setup: func() {
 				store := rescue.NewAt(
