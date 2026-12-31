@@ -57,7 +57,13 @@ var streams = securitypolicy.Agent{
 }
 
 // step is the function of a privileged step of a test.
-func step(context.Context, any, struct{}) (struct{}, error) { return struct{}{}, nil }
+func step(
+	context.Context,
+	any,
+	struct{},
+) (struct{}, error) {
+	return struct{}{}, nil
+}
 
 // confined are behaviors whose calls have each declaration that a policy of
 // a unit reads.
