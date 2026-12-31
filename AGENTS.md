@@ -90,6 +90,14 @@ goes. A problem that you find during a different change is also an issue. Open
 the issue when you agree to the work or find the problem. Before you open it,
 look for an issue that has the work.
 
+An independent agent checks your findings before you open the issue or start
+the work. Give a new agent the goal, the code and your list, and not your
+conclusions. It finds what the list does not have or has incorrectly, and
+measures each claim with a command. Decide which of its findings are valid,
+change the list, and send it to the agent for a review again. Do not do more
+than three rounds. Then open the issue or start the work, and write the rounds
+of the check in its body.
+
 Your task list, your memory and the text of the session are not records. They
 stop when the session stops, and nobody else can read them. Use a task list only
 for the steps of the change that you do now. Each item that is not done when the
