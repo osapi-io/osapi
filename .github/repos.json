@@ -26,13 +26,8 @@
     "required_status_checks": {
       "strict": false,
       "contexts": [
-        "Conventional Commits",
-        "dependency-review",
-        "docusaurus-lint",
         "go-ok",
-        "just-lint",
-        "markdown-lint",
-        "Test build website"
+        "lint"
       ]
     },
     "required_pull_request_reviews": {

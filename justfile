@@ -149,8 +149,9 @@ int-run run:
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
 # both, so a check that the go module adds later runs here too. In CI the
-# quick checks share one job; .github/workflows/go.yml names each slow check,
-# and its quick job fails when a slow check is not in the workflow.
+# quick checks share the generated job; .github/workflows/go.yml names each
+# slow check, and its generated job fails when a slow check is not in the
+# workflow.
 go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check hidden-default-check example-address-check md-link-check prose-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check migration-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).

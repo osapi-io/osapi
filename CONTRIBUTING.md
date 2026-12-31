@@ -635,7 +635,8 @@ module of osapi-justfiles, and each Go repository of osapi-io has the same
 workflow:
 
 - `just go-ci-checks` prints the lists as a job matrix. The quick checks share
-  one job, and each slow check is a job.
+  one job, and each slow check is a job. The `go.yml` of this repository names
+  each check, so that no job waits for a plan job, and it groups them (below).
 - `just go-unit-plan` divides the packages into shards. It weighs each package
   by its lines of test code, and gives each package to the lightest shard,
   heaviest first. Thus a new package goes into a shard, and you do not change
@@ -649,6 +650,23 @@ workflow:
 A package is the smallest part of a shard. Thus the package with the most tests
 sets the minimum time of the slowest shard. Today that package is
 `pkg/sdk/client`.
+
+A pull request starts few jobs, because each job waits for a runner and sets up
+before it does work. The organization has 20 runners for all of its
+repositories. In `go.yml`, one job runs `just generate` and the quick checks,
+two jobs run the slow checks in groups of about the same time, and one job runs
+the FIPS tests and the tests of `internal/dslcheck`. The job `changes` gives the
+paths of the pull request to `.github/scripts/changes.sh`. When no path can
+change the result of a Go job, the Go jobs skip, and `go-ok` passes.
+
+The checks that need no Go build are steps of one job, `lint` of
+`.github/workflows/lint.yml`: the commit messages, the dependency review, the
+labels, the justfiles, the markdown, the format and the prose of the site, and
+the build of the site. The site builds only when a path that it reads changes.
+Each check runs also after a check before it fails, and the last step fails the
+job when a check failed. Branch protection requires two jobs, `go-ok` and `lint`
+(`.github/repos.json`). `.github/scripts/changes.sh selftest` checks the paths
+of the two filters.
 
 Integration tests run in their own workflow, `.github/workflows/go-int.yml`. It
 runs each night on `main`, and by hand with `gh workflow run go-int.yml`. No
