@@ -152,7 +152,7 @@ func buildSample() error {
 	if err := os.MkdirAll(filepath.Dir(sampleFactFile), 0o755); err != nil {
 		return err
 	}
-	//nolint:gosec // the agent, which runs as its own user, reads the file
+	// The agent, which runs as its own user, reads the file.
 	return os.WriteFile(sampleFactFile, []byte(sampleText+"\n"), 0o644)
 }
 
@@ -199,7 +199,7 @@ func proxyModule(
 		module.Version{Path: mod, Version: sample.version},
 		src,
 	); err != nil {
-		//nolint:errcheck // the error of the zip is the one to tell
+		// The error of the zip is the one to tell.
 		_ = f.Close()
 
 		return err
@@ -697,7 +697,7 @@ func statusOf(
 	var r struct {
 		Status string `json:"status"`
 	}
-	//nolint:errcheck // an answer that does not parse has no status
+	// An answer that does not parse has no status.
 	_ = parseJSON(stdout, &r)
 
 	return r.Status
@@ -718,7 +718,7 @@ func sampleSinkOf(
 	var list struct {
 		Items []sinkItem `json:"items"`
 	}
-	//nolint:errcheck // an answer that does not parse has no row
+	// An answer that does not parse has no row.
 	_ = parseJSON(stdout, &list)
 	for _, it := range list.Items {
 		if it.Name == sampleSink {
