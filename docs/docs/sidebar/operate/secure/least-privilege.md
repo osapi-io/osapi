@@ -279,12 +279,12 @@ host stays on. The module has these sets of rules: the three below,
   that runs one. A program that the agent runs stays in the domain of the agent,
   so it needs no transition.
 - **The files of the trust.** The keys of the agent are `osapi_agent_key_t`. The
-  keys of the signer, of the controller and of NATS, and the store of NATS,
-  which holds the audit log, are `osapi_secret_t`. The config of the broker in
-  `/etc/osapi/privileged` and the files of the policy of osapi are
-  `osapi_config_t`. The install labels each one with `restorecon` after it loads
-  the module. Only the agent writes its own keys, and only the trust domain
-  writes the other files.
+  keys of the signer, of the controller and of NATS, the credentials of NATS of
+  the controller, and the store of NATS, which holds the audit log, are
+  `osapi_secret_t`. The config of the broker in `/etc/osapi/privileged` and the
+  files of the policy of osapi are `osapi_config_t`. The install labels each one
+  with `restorecon` after it loads the module. Only the agent writes its own
+  keys, and only the trust domain writes the other files.
 
 osapi writes the module from the behaviors. A behavior that reads a new path of
 `/etc` changes the module in the same release. A path that has no type in osapi

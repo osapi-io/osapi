@@ -51,6 +51,7 @@
 (filecon "/etc/apparmor\.d/osapi-agent(/.*)?" any (system_u object_r osapi_config_t ((s0) (s0))))
 (filecon "/etc/osapi/privileged(/.*)?" any (system_u object_r osapi_config_t ((s0) (s0))))
 (filecon "/var/lib/osapi/agent/pki(/.*)?" any (system_u object_r osapi_agent_key_t ((s0) (s0))))
+(filecon "/var/lib/osapi/controller/nats-auth(/.*)?" any (system_u object_r osapi_secret_t ((s0) (s0))))
 (filecon "/var/lib/osapi/controller/pki(/.*)?" any (system_u object_r osapi_secret_t ((s0) (s0))))
 (filecon "/var/lib/osapi/nats(/.*)?" any (system_u object_r osapi_secret_t ((s0) (s0))))
 (filecon "/var/lib/osapi/privileged/osapi\.cil(/.*)?" any (system_u object_r osapi_config_t ((s0) (s0))))

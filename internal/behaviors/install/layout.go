@@ -88,8 +88,8 @@ const (
 // AgentFiles are the files of the agent that its SELinux domain and its
 // AppArmor profile let it read and write, and the files of the trust of
 // osapi, which only the trust domain of the install writes: the keys of each
-// component, the store of NATS with the audit log, the config of the broker,
-// and the policy of osapi.
+// component, the credentials of NATS of the controller, the store of NATS
+// with the audit log, the config of the broker, and the policy of osapi.
 var AgentFiles = securitypolicy.Agent{
 	Config:  AgentConfig,
 	State:   AgentDir,
@@ -99,7 +99,7 @@ var AgentFiles = securitypolicy.Agent{
 	Check:   rescue.CheckDir,
 	Streams: privileged.Streams,
 	Keys:    AgentKeyDir,
-	Secrets: []string{ControllerKeyDir, NATSStoreDir, SignerDir},
+	Secrets: []string{ControllerKeyDir, controllerAuth, NATSStoreDir, SignerDir},
 	Configs: []string{filepath.Dir(privileged.EnabledPath), PolicyFile, ProfileFile},
 }
 

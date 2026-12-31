@@ -35,7 +35,8 @@ const (
 	// agentKeyType is the keys of the agent, which the agent writes.
 	agentKeyType = "osapi_agent_key_t"
 	// secretType is each other secret of the trust: the keys of the signer,
-	// of the controller and of NATS, and the store of NATS.
+	// of the controller and of NATS, the credentials of NATS of the
+	// controller, and the store of NATS.
 	secretType = "osapi_secret_t"
 	// configType is the config of the broker and the policy of osapi.
 	configType = "osapi_config_t"
