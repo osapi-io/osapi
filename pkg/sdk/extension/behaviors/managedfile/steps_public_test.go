@@ -25,6 +25,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -418,6 +419,28 @@ func (s *StepsPublicTestSuite) TestCopyStep() {
 				data, err := os.ReadFile(hostDir + "/app/big.bin")
 				s.Require().NoError(err)
 				s.Equal(content, string(data))
+			},
+		},
+		{
+			name: "when the staged file on the host has two links, it is refused",
+			in:   with(func(c *managedfile.CopyInput) { c.Path = hostDir + "/app/linked.bin" }),
+			setup: func(avfs.VFS) {
+				if runtime.GOOS != "linux" {
+					s.T().Skip("osfs counts the links of a file only on Linux")
+				}
+				cfg := managedfile.Defaults
+				cfg.Staging = hostDir + "/linked"
+				internalbehavior.Lookup(managedfile.Name).SetSettings(cfg)
+				s.Require().NoError(os.MkdirAll(cfg.Staging, 0o700))
+				s.Require().NoError(os.WriteFile(cfg.Staging+"/"+name, []byte(content), 0o600))
+				s.Require().NoError(os.Link(cfg.Staging+"/"+name, cfg.Staging+"/"+other))
+			},
+			vfs: func(avfs.VFS) avfs.VFS { return osfs.New() },
+			validateFunc: func(_ avfs.VFS, _ managedfile.StepResult, err error) {
+				s.ErrorIs(err, managedfile.ErrStaged)
+				s.ErrorContains(err, "has 2 links")
+				_, statErr := os.Stat(hostDir + "/app/linked.bin")
+				s.ErrorIs(statErr, fs.ErrNotExist)
 			},
 		},
 		{

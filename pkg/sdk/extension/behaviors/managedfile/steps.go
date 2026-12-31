@@ -350,16 +350,13 @@ func stagedFile(
 	info fs.FileInfo,
 	dir fs.FileInfo,
 ) error {
-	links := uint64(1)
-	if l, ok := info.(interface{ Nlink() uint64 }); ok {
-		links = l.Nlink()
-	}
+	sys := vfs.ToSysStat(info)
 	switch {
 	case !info.Mode().IsRegular():
 		return fmt.Errorf("%s: not a regular file: %w", p, ErrStaged)
-	case links != 1:
-		return fmt.Errorf("%s has %d links: %w", p, links, ErrStaged)
-	case vfs.ToSysStat(info).Uid() != vfs.ToSysStat(dir).Uid():
+	case sys.Nlink() != 1:
+		return fmt.Errorf("%s has %d links: %w", p, sys.Nlink(), ErrStaged)
+	case sys.Uid() != vfs.ToSysStat(dir).Uid():
 		return fmt.Errorf("%s: the agent does not own it: %w", p, ErrStaged)
 	}
 
