@@ -215,6 +215,19 @@ func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
 				s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
 			},
 		},
+		{
+			name: "a hostname that does not read is the error",
+			validateFunc: func() {
+				config.SelfSignedHostname = func() (string, error) { return "", errors.New("no name") }
+				_, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					s.T().TempDir(),
+					"agent-metrics",
+				)
+				s.ErrorContains(err, "read the hostname: no name")
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -390,8 +403,6 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 	s.Run("a hostname that does not read is the error", func() {
 		config.SelfSignedHostname = func() (string, error) { return "", errors.New("no name") }
 		_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
-		s.ErrorContains(err, "read the hostname: no name")
-		_, err = config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(s.T().TempDir(), "api")
 		s.ErrorContains(err, "read the hostname: no name")
 		config.SelfSignedHostname = os.Hostname
 	})
