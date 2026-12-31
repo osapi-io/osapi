@@ -240,7 +240,10 @@ reconciler waits for the jobs that run, up to
 `install update`, which the agent takes as a job of the system. When the new
 agent is `Ready`, the reconciler takes the cordon back. A host that a person
 drained stays drained after its upgrade. The stop of the old agent waits for
-each job that still runs, up to `agent.shutdown_timeout`.
+each job that still runs, up to `agent.shutdown_timeout`, and the reconciler
+waits for the new agent while the old one runs a job. A cordon that an upgrade
+did not take back, after a stop of the controller or an uncordon that failed,
+goes at the next update of the host: its resync, or the resume of a failed host.
 
 A host whose agent is not in the registry one minute after its batch starts is
 held, not failed. Start its agent, and resume. The hosts of NATS and of the
