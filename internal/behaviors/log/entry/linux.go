@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -38,8 +39,9 @@ import (
 // holds now, not a fact of the host, so it is not gohai's. The version of
 // systemd is a fact, which src reads.
 type linux struct {
-	exec behavior.Exec
-	src  source.Sources
+	exec   behavior.Exec
+	src    source.Sources
+	logger *slog.Logger
 }
 
 // newLinux is the provider on each Linux host. A container has no journald
@@ -52,20 +54,25 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec, src: h.Sources()}, nil
+	return &linux{exec: h.Exec, src: h.Sources(), logger: h.Logger}, nil
 }
 
 // Entries runs journalctl --output=json with the filters of opts. A
 // component of osapi logs into the namespace of osapi on systemd 245 or
 // later, so journalctl reads that namespace and the default one for a unit
-// of osapi there.
+// of osapi there. A version that does not read is a warning, and the read
+// continues.
 func (l *linux) Entries(
 	ctx context.Context,
 	opts ListInput,
 ) ([]Entry, error) {
 	a := args(opts)
 	if strings.HasPrefix(opts.Unit, "osapi-") {
-		a = append(initsys.JournalNamespace(ctx, l.src), a...)
+		ns, nsErr := initsys.JournalNamespace(ctx, l.src)
+		if nsErr != nil {
+			l.logger.WarnContext(ctx, "read the namespace of the journal", slog.Any("error", nsErr))
+		}
+		a = append(ns, a...)
 	}
 	out, err := l.exec.RunCmd(ctx, "journalctl", a)
 	if err != nil {

@@ -22,25 +22,30 @@ package initsys
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
 // JournalNamespace is the argument of journalctl that reads the namespace
-// of osapi with the default one, or none. A component of osapi logs into
-// that namespace on systemd NamespaceSystemd or later, whose version gohai
-// reads through src. A version that does not read gives none.
+// of osapi with the default one, or none, and the error of the read of the
+// host. A component of osapi logs into that namespace on systemd
+// NamespaceSystemd or later, whose version gohai reads through src. A
+// version that does not read gives none.
 func JournalNamespace(
 	ctx context.Context,
 	src source.Sources,
-) []string {
+) ([]string, error) {
 	// gohai keeps the version with the error of a later read, such as of
-	// pressure, so the version decides and the error does not.
-	cg, _ := cgroup.Key.Collect(ctx, src, nil)
+	// pressure, so the version decides, and the error goes to the caller.
+	cg, err := cgroup.Key.Collect(ctx, src, nil)
+	if err != nil {
+		err = fmt.Errorf("read the systemd version: %w", err)
+	}
 	if cg == nil || cg.SystemdVersion < NamespaceSystemd {
-		return nil
+		return nil, err
 	}
 
-	return []string{"--namespace=+" + Namespace}
+	return []string{"--namespace=+" + Namespace}, err
 }
