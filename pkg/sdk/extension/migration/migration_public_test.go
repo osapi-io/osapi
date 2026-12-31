@@ -22,7 +22,6 @@ package migration_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
@@ -62,25 +61,32 @@ func changes(
 func (s *MigrationPublicTestSuite) TestDefine() {
 	moved := []migration.Change{{Path: "/var/lib/osapi/store", Does: "move to /var/lib/osapi/x"}}
 	tests := []struct {
-		name      string
-		m         *migration.Migration
-		wantPlan  []migration.Change
-		wantApply []migration.Change
-		wantErr   string
+		name         string
+		m            *migration.Migration
+		validateFunc func(m *migration.Migration, plan, apply []migration.Change, perr, aerr error)
 	}{
 		{
 			name: "when a migration has its declarations it keeps them and runs plan and apply",
 			m: migration.Define(1, "move-store", "v0.4.0", "Move the store", changes(moved, nil),
 				changes(moved, nil), migration.Stops("osapi-controller"),
 				migration.Reads("/var/lib/osapi/store"), migration.Writes("/var/lib/osapi/x/*")),
-			wantPlan:  moved,
-			wantApply: moved,
+			validateFunc: func(m *migration.Migration, plan, apply []migration.Change, perr, aerr error) {
+				s.NoError(perr)
+				s.NoError(aerr)
+				s.Equal(moved, plan)
+				s.Equal(moved, apply)
+				s.Equal([]string{"osapi-controller"}, m.Stops)
+				s.Equal([]string{"/var/lib/osapi/store"}, m.Reads)
+				s.Equal([]string{"/var/lib/osapi/x/*"}, m.Writes)
+			},
 		},
 		{
 			name: "when a migration has no plan and no apply they are errors",
 			m:    migration.Define(1, "move-store", "v0.4.0", "Move the store", nil, nil),
-			wantErr: "the migration move-store has no plan; the migration move-store has " +
-				"no apply",
+			validateFunc: func(_ *migration.Migration, _, _ []migration.Change, perr, aerr error) {
+				s.EqualError(perr, "the migration move-store has no plan")
+				s.EqualError(aerr, "the migration move-store has no apply")
+			},
 		},
 	}
 
@@ -88,20 +94,7 @@ func (s *MigrationPublicTestSuite) TestDefine() {
 		s.Run(tt.name, func() {
 			plan, perr := tt.m.Plan(context.Background(), migration.Host{FS: memfs.New()})
 			apply, aerr := tt.m.Apply(context.Background(), migration.Host{FS: memfs.New()})
-			if tt.wantErr != "" {
-				s.EqualError(errors.New(perr.Error()+"; "+aerr.Error()), tt.wantErr)
-
-				return
-			}
-			s.NoError(perr)
-			s.NoError(aerr)
-			s.Equal(tt.wantPlan, plan)
-			s.Equal(tt.wantApply, apply)
-			if len(tt.m.Stops) > 0 {
-				s.Equal([]string{"osapi-controller"}, tt.m.Stops)
-				s.Equal([]string{"/var/lib/osapi/store"}, tt.m.Reads)
-				s.Equal([]string{"/var/lib/osapi/x/*"}, tt.m.Writes)
-			}
+			tt.validateFunc(tt.m, plan, apply, perr, aerr)
 		})
 	}
 }
@@ -112,11 +105,9 @@ func (s *MigrationPublicTestSuite) TestRegister() {
 			changes(nil, nil))
 	}
 	tests := []struct {
-		name       string
-		register   func()
-		wantNames  []string
-		wantWiring string
-		wantRetire []string
+		name         string
+		register     func()
+		validateFunc func(names, retired []string, wiringErr error)
 	}{
 		{
 			name: "when migrations register All has them by number and Lookup finds one",
@@ -124,8 +115,11 @@ func (s *MigrationPublicTestSuite) TestRegister() {
 				migration.Register(define(2, "move-keys"))
 				migration.Register(define(1, "move-store"))
 			},
-			wantNames:  []string{"move-store", "move-keys"},
-			wantRetire: []string{},
+			validateFunc: func(names, retired []string, wiringErr error) {
+				s.Equal([]string{"move-store", "move-keys"}, names)
+				s.Empty(retired)
+				s.NoError(wiringErr)
+			},
 		},
 		{
 			name: "when two migrations have one name the second is a mistake of the wiring",
@@ -133,17 +127,23 @@ func (s *MigrationPublicTestSuite) TestRegister() {
 				migration.Register(define(1, "move-store"))
 				migration.Register(define(2, "move-store"))
 			},
-			wantNames:  []string{"move-store"},
-			wantRetire: []string{},
-			wantWiring: `migration "move-store" is registered by ` + pkg + " and again by " + pkg,
+			validateFunc: func(names, retired []string, wiringErr error) {
+				s.Equal([]string{"move-store"}, names)
+				s.Empty(retired)
+				s.ErrorContains(wiringErr,
+					`migration "move-store" is registered by `+pkg+" and again by "+pkg)
+			},
 		},
 		{
 			name: "when a migration is retired Retired has it",
 			register: func() {
 				migration.Retire(3, "move-keys")
 			},
-			wantNames:  []string{},
-			wantRetire: []string{"move-keys"},
+			validateFunc: func(names, retired []string, wiringErr error) {
+				s.Empty(names)
+				s.Equal([]string{"move-keys"}, retired)
+				s.NoError(wiringErr)
+			},
 		},
 	}
 
@@ -159,18 +159,14 @@ func (s *MigrationPublicTestSuite) TestRegister() {
 				s.True(ok)
 				s.Equal(m, got)
 			}
-			s.Equal(tt.wantNames, names)
 			retired := make([]string, 0, len(migration.Retired()))
 			for _, r := range migration.Retired() {
 				retired = append(retired, r.Name)
 				s.Equal(migration.Module, r.Module())
 			}
-			s.Equal(tt.wantRetire, retired)
 			_, ok := migration.Lookup("no-such")
 			s.False(ok)
-			if tt.wantWiring != "" {
-				s.ErrorContains(wiring.Take(), tt.wantWiring)
-			}
+			tt.validateFunc(names, retired, wiring.Take())
 		})
 	}
 }

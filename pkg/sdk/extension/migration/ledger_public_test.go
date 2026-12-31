@@ -44,53 +44,66 @@ func TestLedgerPublicTestSuite(t *testing.T) {
 func (s *LedgerPublicTestSuite) TestReadLedger() {
 	at := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
 	tests := []struct {
-		name     string
-		body     string
-		want     migration.Ledger
-		wantDone map[string]bool
-		wantLast string
-		wantErr  string
+		name         string
+		body         string
+		validateFunc func(got migration.Ledger, err error)
 	}{
 		{
-			name:     "when the host has no ledger it ran no migration",
-			want:     migration.Ledger{Rows: []migration.Row{}},
-			wantDone: map[string]bool{"move-store": false},
+			name: "when the host has no ledger it ran no migration",
+			validateFunc: func(got migration.Ledger, err error) {
+				s.Require().NoError(err)
+				s.Equal(migration.Ledger{Rows: []migration.Row{}}, got)
+				s.False(got.Done("move-store"))
+				_, ok := got.Last("move-store")
+				s.False(ok)
+			},
 		},
 		{
 			name: "when the ledger has a failed row and then an ok row the migration is done",
 			body: `{"rows":[{"name":"move-store","number":1,"module":"m","time":"2026-12-30T10:00:00Z",` +
 				`"build":"v0.4.0","result":"no disk"},{"name":"move-store","number":1,"module":"m",` +
 				`"time":"2026-12-30T10:00:00Z","build":"v0.4.0","result":"ok"}]}`,
-			want: migration.Ledger{Rows: []migration.Row{
-				{
-					Name:   "move-store",
-					Number: 1,
-					Module: "m",
-					Time:   at,
-					Build:  "v0.4.0",
-					Result: "no disk",
-				},
-				{
-					Name:   "move-store",
-					Number: 1,
-					Module: "m",
-					Time:   at,
-					Build:  "v0.4.0",
-					Result: "ok",
-				},
-			}},
-			wantDone: map[string]bool{"move-store": true, "move-keys": false},
-			wantLast: "ok",
+			validateFunc: func(got migration.Ledger, err error) {
+				s.Require().NoError(err)
+				s.Equal(migration.Ledger{Rows: []migration.Row{
+					{
+						Name:   "move-store",
+						Number: 1,
+						Module: "m",
+						Time:   at,
+						Build:  "v0.4.0",
+						Result: "no disk",
+					},
+					{
+						Name:   "move-store",
+						Number: 1,
+						Module: "m",
+						Time:   at,
+						Build:  "v0.4.0",
+						Result: "ok",
+					},
+				}}, got)
+				s.True(got.Done("move-store"))
+				s.False(got.Done("move-keys"))
+				last, ok := got.Last("move-store")
+				s.True(ok)
+				s.Equal("ok", last.Result)
+			},
 		},
 		{
 			name: "when the ledger has no rows it is empty",
 			body: `{}`,
-			want: migration.Ledger{Rows: []migration.Row{}},
+			validateFunc: func(got migration.Ledger, err error) {
+				s.Require().NoError(err)
+				s.Equal(migration.Ledger{Rows: []migration.Row{}}, got)
+			},
 		},
 		{
-			name:    "when the ledger does not parse it is an error",
-			body:    `{`,
-			wantErr: "read the ledger of the migrations " + migration.LedgerFile,
+			name: "when the ledger does not parse it is an error",
+			body: `{`,
+			validateFunc: func(_ migration.Ledger, err error) {
+				s.ErrorContains(err, "read the ledger of the migrations "+migration.LedgerFile)
+			},
 		},
 	}
 
@@ -102,33 +115,46 @@ func (s *LedgerPublicTestSuite) TestReadLedger() {
 				s.Require().
 					NoError(avfs.WriteFile(vfs, migration.LedgerFile, []byte(tt.body), 0o644))
 			}
-			got, err := migration.ReadLedger(vfs, migration.LedgerFile)
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tt.want, got)
-			for name, done := range tt.wantDone {
-				s.Equal(done, got.Done(name))
-			}
-			last, ok := got.Last("move-store")
-			s.Equal(tt.wantLast != "", ok)
-			s.Equal(tt.wantLast, last.Result)
+			tt.validateFunc(migration.ReadLedger(vfs, migration.LedgerFile))
 		})
 	}
 }
 
 func (s *LedgerPublicTestSuite) TestWriteLedger() {
 	at := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	l := migration.Ledger{Rows: []migration.Row{
+		{
+			Name:   "move-store",
+			Number: 1,
+			Time:   at,
+			Build:  "v0.4.0",
+			Result: migration.ResultOK,
+		},
+	}}
 	tests := []struct {
-		name    string
-		dir     bool
-		wantErr bool
+		name         string
+		dir          bool
+		validateFunc func(vfs avfs.VFS, err error)
 	}{
-		{name: "when the directory is there it writes the ledger with the mode 0644", dir: true},
-		{name: "when the directory is not there it is an error", wantErr: true},
+		{
+			name: "when the directory is there it writes the ledger with the mode 0644",
+			dir:  true,
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				info, err := vfs.Stat(migration.LedgerFile)
+				s.Require().NoError(err)
+				s.Equal(fs.FileMode(0o644), info.Mode().Perm())
+				got, err := migration.ReadLedger(vfs, migration.LedgerFile)
+				s.Require().NoError(err)
+				s.Equal(l, got)
+			},
+		},
+		{
+			name: "when the directory is not there it is an error",
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.Error(err)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -137,28 +163,8 @@ func (s *LedgerPublicTestSuite) TestWriteLedger() {
 			if tt.dir {
 				s.Require().NoError(vfs.MkdirAll("/var/lib/osapi", 0o755))
 			}
-			l := migration.Ledger{Rows: []migration.Row{
-				{
-					Name:   "move-store",
-					Number: 1,
-					Time:   at,
-					Build:  "v0.4.0",
-					Result: migration.ResultOK,
-				},
-			}}
-			err := migration.WriteLedger(context.Background(), vfs, migration.LedgerFile, l)
-			if tt.wantErr {
-				s.Error(err)
-
-				return
-			}
-			s.Require().NoError(err)
-			info, err := vfs.Stat(migration.LedgerFile)
-			s.Require().NoError(err)
-			s.Equal(fs.FileMode(0o644), info.Mode().Perm())
-			got, err := migration.ReadLedger(vfs, migration.LedgerFile)
-			s.Require().NoError(err)
-			s.Equal(l, got)
+			tt.validateFunc(vfs,
+				migration.WriteLedger(context.Background(), vfs, migration.LedgerFile, l))
 		})
 	}
 }

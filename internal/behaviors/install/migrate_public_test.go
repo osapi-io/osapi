@@ -39,9 +39,9 @@ func TestMigratePublicTestSuite(t *testing.T) {
 
 func (s *MigratePublicTestSuite) TestStops() {
 	tests := []struct {
-		name string
-		in   []install.Migration
-		want []string
+		name         string
+		in           []install.Migration
+		validateFunc func(got []string)
 	}{
 		{
 			name: "when a pending migration stops a unit that carries the install, it names it",
@@ -50,7 +50,9 @@ func (s *MigratePublicTestSuite) TestStops() {
 				{Name: "move-nats", State: "failed", Stops: []string{"osapi-nats"}},
 				{Name: "move-broker", State: "pending", Stops: []string{"osapi-privileged.socket"}},
 			},
-			want: []string{"move-agent", "move-nats", "move-broker"},
+			validateFunc: func(got []string) {
+				s.Equal([]string{"move-agent", "move-nats", "move-broker"}, got)
+			},
 		},
 		{
 			name: "when the migration ran or stops another unit, it names none",
@@ -58,12 +60,15 @@ func (s *MigratePublicTestSuite) TestStops() {
 				{Name: "move-agent", State: "ran", Stops: []string{"osapi-agent"}},
 				{Name: "move-key", State: "pending", Stops: []string{"osapi-controller"}},
 			},
+			validateFunc: func(got []string) {
+				s.Empty(got)
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, install.Stops(tt.in))
+			tt.validateFunc(install.Stops(tt.in))
 		})
 	}
 }

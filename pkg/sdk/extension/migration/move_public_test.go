@@ -64,59 +64,102 @@ func (s *MovePublicTestSuite) host(
 	return vfs
 }
 
+// files checks that each path of want has its body on vfs, or is not there
+// when its body is empty.
+func (s *MovePublicTestSuite) files(
+	vfs avfs.VFS,
+	want map[string]string,
+) {
+	for path, body := range want {
+		b, err := avfs.ReadFile(vfs, path)
+		if body == "" {
+			s.ErrorIs(err, fs.ErrNotExist)
+
+			continue
+		}
+		s.Require().NoError(err)
+		s.Equal(body, string(b))
+	}
+}
+
+// owned checks that the new file belongs to osapi-signer, with the mode
+// 0600.
+func (s *MovePublicTestSuite) owned(
+	vfs avfs.VFS,
+) {
+	info, err := vfs.Stat(newKey)
+	s.Require().NoError(err)
+	u, err := vfs.Idm().LookupUser("osapi-signer")
+	s.Require().NoError(err)
+	s.Equal(u.Uid(), vfs.ToSysStat(info).Uid())
+	s.Equal(fs.FileMode(0o600), info.Mode().Perm())
+}
+
 func (s *MovePublicTestSuite) TestMove() {
 	file := migration.File{
 		From: oldKey, To: newKey, Owner: "osapi-signer", Group: "osapi-admin", Mode: 0o600,
 	}
 	tests := []struct {
-		name      string
-		files     map[string]string
-		file      migration.File
-		apply     bool
-		want      []migration.Change
-		wantErr   string
-		wantFiles map[string]string
+		name         string
+		files        map[string]string
+		file         migration.File
+		apply        bool
+		validateFunc func(vfs avfs.VFS, got []migration.Change, err error)
 	}{
 		{
-			name:      "when the old file is not there the move is done and changes nothing",
-			file:      file,
-			apply:     true,
-			wantFiles: map[string]string{oldKey: "", newKey: ""},
+			name:  "when the old file is not there the move is done and changes nothing",
+			file:  file,
+			apply: true,
+			validateFunc: func(vfs avfs.VFS, got []migration.Change, err error) {
+				s.NoError(err)
+				s.Empty(got)
+				s.files(vfs, map[string]string{oldKey: "", newKey: ""})
+			},
 		},
 		{
 			name:  "when the plan moves a file it changes nothing",
 			files: map[string]string{oldKey: "key"},
 			file:  file,
-			want:  []migration.Change{{Path: oldKey, Does: "move to " + newKey}},
-			wantFiles: map[string]string{
-				oldKey: "key", newKey: "",
+			validateFunc: func(vfs avfs.VFS, got []migration.Change, err error) {
+				s.NoError(err)
+				s.Equal([]migration.Change{{Path: oldKey, Does: "move to " + newKey}}, got)
+				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
 			},
 		},
 		{
-			name:      "when the apply moves a file it copies it, gives it its owner and removes the old",
-			files:     map[string]string{oldKey: "key"},
-			file:      file,
-			apply:     true,
-			want:      []migration.Change{{Path: oldKey, Does: "move to " + newKey}},
-			wantFiles: map[string]string{oldKey: "", newKey: "key"},
+			name:  "when the apply moves a file it copies it, gives it its owner and removes the old",
+			files: map[string]string{oldKey: "key"},
+			file:  file,
+			apply: true,
+			validateFunc: func(vfs avfs.VFS, got []migration.Change, err error) {
+				s.NoError(err)
+				s.Equal([]migration.Change{{Path: oldKey, Does: "move to " + newKey}}, got)
+				s.files(vfs, map[string]string{oldKey: "", newKey: "key"})
+				s.owned(vfs)
+			},
 		},
 		{
 			name:  "when the two files have the same content it removes the old",
 			files: map[string]string{oldKey: "key", newKey: "key"},
 			file:  file,
 			apply: true,
-			want: []migration.Change{
-				{Path: oldKey, Does: "remove: " + newKey + " has the same content"},
+			validateFunc: func(vfs avfs.VFS, got []migration.Change, err error) {
+				s.NoError(err)
+				s.Equal([]migration.Change{
+					{Path: oldKey, Does: "remove: " + newKey + " has the same content"},
+				}, got)
+				s.files(vfs, map[string]string{oldKey: "", newKey: "key"})
 			},
-			wantFiles: map[string]string{oldKey: "", newKey: "key"},
 		},
 		{
-			name:      "when the two files differ it is an error and changes neither",
-			files:     map[string]string{oldKey: "key", newKey: "other"},
-			file:      file,
-			apply:     true,
-			wantErr:   "move " + oldKey + " to " + newKey + ": both files are there",
-			wantFiles: map[string]string{oldKey: "key", newKey: "other"},
+			name:  "when the two files differ it is an error and changes neither",
+			files: map[string]string{oldKey: "key", newKey: "other"},
+			file:  file,
+			apply: true,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "move "+oldKey+" to "+newKey+": both files are there")
+				s.files(vfs, map[string]string{oldKey: "key", newKey: "other"})
+			},
 		},
 		{
 			name:  "when the owner is not a user it is an error and changes nothing",
@@ -124,9 +167,11 @@ func (s *MovePublicTestSuite) TestMove() {
 			file: migration.File{
 				From: oldKey, To: newKey, Owner: "nobody-here", Mode: 0o600,
 			},
-			apply:     true,
-			wantErr:   "the user nobody-here",
-			wantFiles: map[string]string{oldKey: "key", newKey: ""},
+			apply: true,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "the user nobody-here")
+				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
+			},
 		},
 		{
 			name:  "when the group is not a group it is an error and changes nothing",
@@ -134,9 +179,11 @@ func (s *MovePublicTestSuite) TestMove() {
 			file: migration.File{
 				From: oldKey, To: newKey, Group: "nobody-here", Mode: 0o600,
 			},
-			apply:     true,
-			wantErr:   "the group nobody-here",
-			wantFiles: map[string]string{oldKey: "key", newKey: ""},
+			apply: true,
+			validateFunc: func(vfs avfs.VFS, _ []migration.Change, err error) {
+				s.ErrorContains(err, "the group nobody-here")
+				s.files(vfs, map[string]string{oldKey: "key", newKey: ""})
+			},
 		},
 	}
 
@@ -149,30 +196,7 @@ func (s *MovePublicTestSuite) TestMove() {
 				fn = apply
 			}
 			got, err := fn(context.Background(), migration.Host{FS: vfs})
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-			} else {
-				s.NoError(err)
-				s.Equal(tt.want, got)
-			}
-			for path, body := range tt.wantFiles {
-				b, err := avfs.ReadFile(vfs, path)
-				if body == "" {
-					s.ErrorIs(err, fs.ErrNotExist)
-
-					continue
-				}
-				s.Require().NoError(err)
-				s.Equal(body, string(b))
-			}
-			if tt.apply && tt.wantErr == "" && len(tt.want) > 0 {
-				info, err := vfs.Stat(newKey)
-				s.Require().NoError(err)
-				u, err := vfs.Idm().LookupUser("osapi-signer")
-				s.Require().NoError(err)
-				s.Equal(u.Uid(), vfs.ToSysStat(info).Uid())
-				s.Equal(fs.FileMode(0o600), info.Mode().Perm())
-			}
+			tt.validateFunc(vfs, got, err)
 		})
 	}
 }

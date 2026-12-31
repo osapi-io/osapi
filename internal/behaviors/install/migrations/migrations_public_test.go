@@ -40,18 +40,23 @@ func TestMigrationsPublicTestSuite(t *testing.T) {
 
 func (s *MigrationsPublicTestSuite) TestMigrations() {
 	tests := []struct {
-		name string
-		dir  string
+		name         string
+		dir          string
+		validateFunc func(dir string)
 	}{
 		{
 			name: "when the migrations of osapi keep the rules each one has its number, its test and its doc",
 			dir:  ".",
+			validateFunc: func(dir string) {
+				// Check fails the test on each rule that a migration breaks.
+				migrationtest.Check(s.T(), osfs.NewWithNoIdm(), dir)
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			migrationtest.Check(s.T(), osfs.NewWithNoIdm(), tt.dir)
+			tt.validateFunc(tt.dir)
 		})
 	}
 }

@@ -42,10 +42,10 @@ func (s *CheckPublicTestSuite) TestProblems() {
 	osapi := migration.Module + "/internal/behaviors/install/migrations"
 	acme := "github.com/acme/osapi-store/migrations"
 	tests := []struct {
-		name    string
-		ms      func() []*migration.Migration
-		retired []migration.Retirement
-		want    []string
+		name         string
+		ms           func() []*migration.Migration
+		retired      []migration.Retirement
+		validateFunc func(rules []string)
 	}{
 		{
 			name: "when each migration keeps the rules there is no problem",
@@ -61,6 +61,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 					),
 				}
 			},
+			validateFunc: func(rules []string) {
+				s.Empty(rules)
+			},
 		},
 		{
 			name: "when a migration breaks each rule each one is a problem",
@@ -72,7 +75,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 					),
 				}
 			},
-			want: []string{"number", "name", "since", "doc", "funcs"},
+			validateFunc: func(rules []string) {
+				s.Equal([]string{"number", "name", "since", "doc", "funcs"}, rules)
+			},
 		},
 		{
 			name: "when an extension has a name with no vendor it is a problem",
@@ -84,7 +89,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 					),
 				}
 			},
-			want: []string{"name"},
+			validateFunc: func(rules []string) {
+				s.Equal([]string{"name"}, rules)
+			},
 		},
 		{
 			name: "when two migrations of a module have one number it is a problem",
@@ -100,7 +107,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 					),
 				}
 			},
-			want: []string{"number"},
+			validateFunc: func(rules []string) {
+				s.Equal([]string{"number"}, rules)
+			},
 		},
 		{
 			name: "when a migration has the number or the name of a retired one it is a problem",
@@ -113,7 +122,9 @@ func (s *CheckPublicTestSuite) TestProblems() {
 				}
 			},
 			retired: []migration.Retirement{{Number: 3, Name: "move-store", By: osapi}},
-			want:    []string{"number", "name"},
+			validateFunc: func(rules []string) {
+				s.Equal([]string{"number", "name"}, rules)
+			},
 		},
 	}
 
@@ -134,7 +145,7 @@ func (s *CheckPublicTestSuite) TestProblems() {
 				s.NotEmpty(p.Fix)
 				s.NotEmpty(p.Message)
 			}
-			s.Equal(tt.want, rules)
+			tt.validateFunc(rules)
 		})
 	}
 }

@@ -78,40 +78,54 @@ func once(
 func (s *MigrationtestPublicTestSuite) TestRun() {
 	moved := []migration.Change{{Path: "/a", Does: "move to /b"}}
 	tests := []struct {
-		name  string
-		plan  migration.Func
-		apply migration.Func
-		want  []string
+		name         string
+		plan         migration.Func
+		apply        migration.Func
+		validateFunc func(errs []string)
 	}{
 		{
 			name:  "when the second apply changes nothing it passes",
 			plan:  once(moved, 1, nil),
 			apply: once(moved, 1, nil),
+			validateFunc: func(errs []string) {
+				s.Empty(errs)
+			},
 		},
 		{
 			name:  "when the second apply changes something it fails",
 			plan:  once(moved, 1, nil),
 			apply: once(moved, 2, nil),
-			want: []string{"the second apply of move-store changed [{/a move to /b}]: a " +
-				"migration does nothing when its work is done"},
+			validateFunc: func(errs []string) {
+				s.Equal([]string{"the second apply of move-store changed [{/a move to /b}]: a " +
+					"migration does nothing when its work is done"}, errs)
+			},
 		},
 		{
 			name:  "when the plan and the apply differ it fails",
 			plan:  once(nil, 1, nil),
 			apply: once(moved, 1, nil),
-			want:  []string{"the plan of move-store is [], and its apply made [{/a move to /b}]"},
+			validateFunc: func(errs []string) {
+				s.Equal(
+					[]string{"the plan of move-store is [], and its apply made [{/a move to /b}]"},
+					errs,
+				)
+			},
 		},
 		{
 			name:  "when the plan fails it fails",
 			plan:  once(nil, 1, errors.New("no disk")),
 			apply: once(moved, 1, nil),
-			want:  []string{"the plan of move-store: no disk"},
+			validateFunc: func(errs []string) {
+				s.Equal([]string{"the plan of move-store: no disk"}, errs)
+			},
 		},
 		{
 			name:  "when the apply fails it fails",
 			plan:  once(moved, 1, nil),
 			apply: once(nil, 1, errors.New("no disk")),
-			want:  []string{"the apply of move-store: no disk"},
+			validateFunc: func(errs []string) {
+				s.Equal([]string{"the apply of move-store: no disk"}, errs)
+			},
 		},
 		{
 			name: "when the second apply fails it fails",
@@ -128,7 +142,9 @@ func (s *MigrationtestPublicTestSuite) TestRun() {
 					return moved, nil
 				}
 			}(),
-			want: []string{"the second apply of move-store: no disk"},
+			validateFunc: func(errs []string) {
+				s.Equal([]string{"the second apply of move-store: no disk"}, errs)
+			},
 		},
 	}
 
@@ -137,7 +153,7 @@ func (s *MigrationtestPublicTestSuite) TestRun() {
 			r := &recorder{}
 			m := migration.Define(1, "move-store", "v0.4.0", "Move", tt.plan, tt.apply)
 			migrationtest.Run(r, m, migration.Host{FS: memfs.New()})
-			s.Equal(tt.want, r.errs)
+			tt.validateFunc(r.errs)
 		})
 	}
 }
@@ -145,40 +161,54 @@ func (s *MigrationtestPublicTestSuite) TestRun() {
 func (s *MigrationtestPublicTestSuite) TestCheck() {
 	noop := once(nil, 0, nil)
 	tests := []struct {
-		name     string
-		files    []string
-		register *migration.Migration
-		noDir    bool
-		want     []string
+		name         string
+		files        []string
+		register     *migration.Migration
+		noDir        bool
+		validateFunc func(errs []string)
 	}{
 		{
 			name:     "when each migration file has its test and its migration it passes",
 			files:    []string{"0001_move_store.go", "0001_move_store_test.go", "doc.go"},
 			register: migration.Define(1, "move-store", "v0.4.0", "Move", noop, noop),
+			validateFunc: func(errs []string) {
+				s.Empty(errs)
+			},
 		},
 		{
 			name:     "when a migration file has no test it fails",
 			files:    []string{"0001_move_store.go"},
 			register: migration.Define(1, "move-store", "v0.4.0", "Move", noop, noop),
-			want: []string{
-				"0001_move_store.go: test: the migration has no test 0001_move_store_test.go",
+			validateFunc: func(errs []string) {
+				s.Require().Len(errs, 1)
+				s.Contains(errs[0],
+					"0001_move_store.go: test: the migration has no test 0001_move_store_test.go")
 			},
 		},
 		{
 			name:  "when no registered migration has the file it fails",
 			files: []string{"0002_move_keys.go", "0002_move_keys_test.go"},
-			want: []string{"0002_move_keys.go: number: no registered migration has the " +
-				"number 2 and the name move_keys"},
+			validateFunc: func(errs []string) {
+				s.Require().Len(errs, 1)
+				s.Contains(errs[0], "0002_move_keys.go: number: no registered migration has the "+
+					"number 2 and the name move_keys")
+			},
 		},
 		{
 			name:     "when a registered migration breaks a rule it fails",
 			register: migration.Define(1, "move-store", "", "Move", noop, noop),
-			want:     []string{`move-store: since: since is "", not a release such as v0.7.0`},
+			validateFunc: func(errs []string) {
+				s.Require().Len(errs, 1)
+				s.Contains(errs[0], `move-store: since: since is "", not a release such as v0.7.0`)
+			},
 		},
 		{
 			name:  "when the directory is not there it fails",
 			noDir: true,
-			want:  []string{"read"},
+			validateFunc: func(errs []string) {
+				s.Require().Len(errs, 1)
+				s.Contains(errs[0], "read")
+			},
 		},
 	}
 
@@ -199,10 +229,7 @@ func (s *MigrationtestPublicTestSuite) TestCheck() {
 			}
 			r := &recorder{}
 			migrationtest.Check(r, vfs, dir)
-			s.Len(r.errs, len(tt.want))
-			for i, w := range tt.want {
-				s.Contains(r.errs[i], w)
-			}
+			tt.validateFunc(r.errs)
 		})
 	}
 }

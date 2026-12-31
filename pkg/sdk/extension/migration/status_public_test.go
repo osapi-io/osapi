@@ -59,17 +59,30 @@ func (s *StatusPublicTestSuite) TestStatusOf() {
 			Name: fmt.Sprintf("move-%d", n), Number: n, Time: at, Build: "v0.4.0", Result: result,
 		}
 	}
+	// states are the states of got, and each stops the controller.
+	states := func(got []migration.Status) []migration.State {
+		out := make([]migration.State, 0, len(got))
+		for _, st := range got {
+			out = append(out, st.State)
+			s.Equal([]string{"osapi-controller"}, st.Stops)
+		}
+
+		return out
+	}
 	tests := []struct {
-		name     string
-		rows     []migration.Row
-		want     []migration.State
-		wantWhy  map[int]string
-		wantTime map[int]bool
+		name         string
+		rows         []migration.Row
+		validateFunc func(got []migration.Status)
 	}{
 		{
-			name:    "when the host ran none each one is pending",
-			want:    []migration.State{"pending", "pending", "pending", "pending", "pending"},
-			wantWhy: map[int]string{0: "the install did not run it yet"},
+			name: "when the host ran none each one is pending",
+			validateFunc: func(got []migration.Status) {
+				s.Equal([]migration.State{"pending", "pending", "pending", "pending", "pending"},
+					states(got))
+				s.Equal("the install did not run it yet", got[0].Why)
+				s.False(got[0].Done())
+				s.Nil(got[0].Time)
+			},
 		},
 		{
 			name: "when 001 to 004 ran and 005 failed the status has where it stopped and why",
@@ -77,86 +90,98 @@ func (s *StatusPublicTestSuite) TestStatusOf() {
 				row(1, "ok"), row(2, "ok"), row(3, "ok"), row(4, "ok"),
 				row(5, "move /a to /b: both files are there with a different content"),
 			},
-			want: []migration.State{"ran", "ran", "ran", "ran", "failed"},
-			wantWhy: map[int]string{
-				0: "",
-				4: "move /a to /b: both files are there with a different content",
+			validateFunc: func(got []migration.Status) {
+				s.Equal([]migration.State{"ran", "ran", "ran", "ran", "failed"}, states(got))
+				s.Empty(got[0].Why)
+				s.Equal("move /a to /b: both files are there with a different content", got[4].Why)
+				for _, i := range []int{0, 4} {
+					s.Equal(at, *got[i].Time)
+					s.Equal("v0.4.0", got[i].Build)
+				}
+				s.True(got[0].Done())
 			},
-			wantTime: map[int]bool{0: true, 4: true},
 		},
 		{
 			name: "when 003 failed the ones after it wait for it",
 			rows: []migration.Row{row(1, "ok"), row(2, "ok"), row(3, "no disk")},
-			want: []migration.State{"ran", "ran", "failed", "pending", "pending"},
-			wantWhy: map[int]string{
-				2: "no disk", 3: "waits for 0003 move-3, which failed",
-				4: "waits for 0003 move-3, which failed",
+			validateFunc: func(got []migration.Status) {
+				s.Equal(
+					[]migration.State{"ran", "ran", "failed", "pending", "pending"},
+					states(got),
+				)
+				s.Equal("no disk", got[2].Why)
+				s.Equal("waits for 0003 move-3, which failed", got[3].Why)
+				s.Equal("waits for 0003 move-3, which failed", got[4].Why)
 			},
 		},
 		{
 			name: "when a migration failed and then ran it is ran",
 			rows: []migration.Row{row(1, "no disk"), row(1, "ok")},
-			want: []migration.State{"ran", "pending", "pending", "pending", "pending"},
+			validateFunc: func(got []migration.Status) {
+				s.Equal([]migration.State{"ran", "pending", "pending", "pending", "pending"},
+					states(got))
+				s.True(got[0].Done())
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got := migration.StatusOf(five(), migration.Ledger{Rows: tt.rows})
-			states := make([]migration.State, 0, len(got))
-			for _, st := range got {
-				states = append(states, st.State)
-				s.Equal([]string{"osapi-controller"}, st.Stops)
-			}
-			s.Equal(tt.want, states)
-			for i, why := range tt.wantWhy {
-				s.Equal(why, got[i].Why)
-			}
-			for i := range tt.wantTime {
-				s.Equal(at, *got[i].Time)
-				s.Equal("v0.4.0", got[i].Build)
-			}
-			s.Equal(tt.want[0] == migration.StateRan, got[0].Done())
+			tt.validateFunc(migration.StatusOf(five(), migration.Ledger{Rows: tt.rows}))
 		})
 	}
 }
 
 func (s *StatusPublicTestSuite) TestGate() {
 	tests := []struct {
-		name     string
-		register bool
-		ledger   string
-		unit     string
-		wantErr  string
+		name         string
+		register     bool
+		ledger       string
+		unit         string
+		validateFunc func(err error)
 	}{
 		{
 			name: "when the build has no migration the unit starts",
 			unit: "osapi-controller",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
 			name:     "when a migration that names the unit is pending the unit does not start",
 			register: true,
 			unit:     "osapi-controller",
-			wantErr: "osapi-controller: a migration of this build that moves the state of the " +
-				"unit is pending: run osapi install, which runs it: move-store",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, migration.ErrPending)
+				s.ErrorContains(err, "osapi-controller: a migration of this build that moves "+
+					"the state of the unit is pending: run osapi install, which runs it: move-store")
+			},
 		},
 		{
 			name:     "when the migration that names the unit ran the unit starts",
 			register: true,
 			ledger:   `{"rows":[{"name":"move-store","result":"ok"}]}`,
 			unit:     "osapi-controller",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
 			name:     "when a pending migration names another unit the unit starts",
 			register: true,
 			unit:     "osapi-agent",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
 			name:     "when the ledger does not read the unit does not start",
 			register: true,
 			ledger:   `{`,
 			unit:     "osapi-agent",
-			wantErr:  "read the ledger of the migrations",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "read the ledger of the migrations")
+			},
 		},
 	}
 
@@ -173,16 +198,7 @@ func (s *StatusPublicTestSuite) TestGate() {
 				s.Require().
 					NoError(avfs.WriteFile(vfs, migration.LedgerFile, []byte(tt.ledger), 0o644))
 			}
-			err := migration.Gate(vfs, tt.unit)
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-				if tt.ledger == "" {
-					s.ErrorIs(err, migration.ErrPending)
-				}
-
-				return
-			}
-			s.NoError(err)
+			tt.validateFunc(migration.Gate(vfs, tt.unit))
 		})
 	}
 }
