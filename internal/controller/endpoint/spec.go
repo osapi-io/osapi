@@ -454,8 +454,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
-			Name: "Objects, States",
-			Does: "The Object Store, which holds the files that osapi client file upload stores, and the file-state KV, whose keys are the files that agents deployed. fileDeps in handlers.go opens both.",
+			Name: "Objects, States, MaxUpload",
+			Does: "The Object Store, which holds the files that osapi client file upload stores, the file-state KV, whose keys are the files that agents deployed, and the most bytes of an upload, controller.api.max_upload. fileDeps in handlers.go opens both stores.",
 			When: "For the file group. An agent reads an object through the object behavior, not through an endpoint.",
 		},
 		{
@@ -629,14 +629,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `in:"form"`,
-			Does: "Makes the field a part of a multipart/form-data body. A []byte field is the file, a string of format binary. Each other field is a value of the form, read as its type.",
-			When: "For an upload of a file, such as POST /api/file.",
+			Does: "Makes the field a part of a multipart/form-data body. A []byte field is the file, a string of format binary. Each other field is a value of the form, read as its type. The server reads the whole form.",
+			When: "For a small file that a check reads whole, such as the Cluster spec of PUT /api/cluster.",
 		},
 		{
 			Kind: KindTag,
 			Name: `in:"body"`,
-			Does: "Makes the field's type the whole request body. Without it, the input's other fields are the body, as one object. The body is optional unless the field is validate:\"required\".",
-			When: "When the body is a named schema, such as a retry request.",
+			Does: "Makes the field's type the whole request body. Without it, the input's other fields are the body, as one object. The body is optional unless the field is validate:\"required\". An io.Reader field is the body as a stream, application/octet-stream, which the handler reads and the server holds none of; the input then has a string field sha256 tagged in:\"query\", which the CLI and the SDK hash from a file that they can seek, and the command has no flag for it.",
+			When: "When the body is a named schema, such as a retry request, or a file of any size, such as POST /api/file/{name}.",
 		},
 		{
 			Kind: KindTag,

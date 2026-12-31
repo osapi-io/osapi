@@ -341,8 +341,27 @@ func (s *ServerPublicTestSuite) TestBody() {
 	tests := []struct {
 		name         string
 		body         io.Reader
+		stream       bool
 		validateFunc func(msg string, ok bool)
 	}{
+		{
+			name:   "when the field is an io.Reader and the request has no body, it stays nil",
+			body:   http.NoBody,
+			stream: true,
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:   "when the field is an io.Reader, it is the body unread, as a stream",
+			body:   failingBody{},
+			stream: true,
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
 		{
 			name: "when the body cannot be read it says why",
 			body: failingBody{},
@@ -373,9 +392,22 @@ func (s *ServerPublicTestSuite) TestBody() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			c := newReadContext("/", tt.body)
+			if tt.stream {
+				var stream io.Reader
+				msg, ok := server.Body(c, &stream)
+				if tt.body == http.NoBody {
+					s.Nil(stream)
+				} else {
+					s.Equal(c.Request().Body, stream)
+				}
+				tt.validateFunc(msg, ok)
+
+				return
+			}
 			var in struct{ Key string }
 
-			msg, ok := server.Body(newReadContext("/", tt.body), &in)
+			msg, ok := server.Body(c, &in)
 
 			tt.validateFunc(msg, ok)
 		})
@@ -426,11 +458,44 @@ func (s *ServerPublicTestSuite) TestDefaults() {
 func (s *ServerPublicTestSuite) TestParam() {
 	tests := []struct {
 		name         string
-		validateFunc func(msg string, ok bool, key int)
+		target       string
+		value        string
+		validateFunc func(msg string, ok bool, key int, name string)
 	}{
 		{
-			name: "when the value is not the type of the field it says why",
-			validateFunc: func(msg string, ok bool, _ int) {
+			name:   "when the value is not the type of the field it says why",
+			target: "/",
+			value:  "seven",
+			validateFunc: func(msg string, ok bool, _ int, _ string) {
+				s.False(ok)
+				s.Contains(msg, "invalid path parameter key")
+			},
+		},
+		{
+			name:   "when the path has an escape that its plain form loses, the value is unescaped",
+			target: "/api/file/osapi%2Fcron.tmpl",
+			value:  "osapi%2Fcron.tmpl",
+			validateFunc: func(msg string, ok bool, _ int, name string) {
+				s.True(ok)
+				s.Empty(msg)
+				s.Equal("osapi/cron.tmpl", name)
+			},
+		},
+		{
+			name:   "when the path has no such escape, a percent sign stays",
+			target: "/api/file/100%25",
+			value:  "100%",
+			validateFunc: func(msg string, ok bool, _ int, name string) {
+				s.True(ok)
+				s.Empty(msg)
+				s.Equal("100%", name)
+			},
+		},
+		{
+			name:   "when an escaped value is not a valid escape, it says why",
+			target: "/api/file/a%2Fb",
+			value:  "a%zz",
+			validateFunc: func(msg string, ok bool, _ int, _ string) {
 				s.False(ok)
 				s.Contains(msg, "invalid path parameter key")
 			},
@@ -439,11 +504,17 @@ func (s *ServerPublicTestSuite) TestParam() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			c := newReadContext(tt.target, http.NoBody)
+			c.SetPathValues(echo.PathValues{{Name: "key", Value: tt.value}})
 			var key int
+			var name string
 
-			msg, ok := server.Param(newReadContext("/", http.NoBody), "key", &key)
+			msg, ok := server.Param(c, "key", &key)
+			if strings.HasPrefix(tt.target, "/api/file/") {
+				msg, ok = server.Param(c, "key", &name)
+			}
 
-			tt.validateFunc(msg, ok, key)
+			tt.validateFunc(msg, ok, key, name)
 		})
 	}
 }

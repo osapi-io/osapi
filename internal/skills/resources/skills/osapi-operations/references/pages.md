@@ -51,6 +51,7 @@ the flags of this build.
 - [`osapi client file list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/list)
 - [`osapi client file stale list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/stale/list)
 - [`osapi client file upload`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/upload)
+- [`osapi client file update`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/update)
 - [`osapi client health ready`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/ready)
 - [`osapi client health status`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/status)
 - [`osapi client health timeline list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/timeline/list)

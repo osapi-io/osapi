@@ -29,6 +29,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -359,16 +360,14 @@ func (a *controllerAPI) store(
 
 		return http.StatusOK, map[string]string{"name": name, "sha256": sha256Hex(data)}
 	}
-	if name == "" {
-		name = r.FormValue("name")
-	}
-	f, _, err := r.FormFile("file")
+	// An upload or an update streams the file as the body, with its
+	// SHA-256 in the query.
+	data, err := io.ReadAll(r.Body)
 	if err != nil {
 		return refused(err)
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return refused(err)
+	if sum := r.URL.Query().Get("sha256"); sum != sha256Hex(string(data)) {
+		return refused(fmt.Errorf("the SHA-256 of the file is not %s", sum))
 	}
 	a.files[name] = string(data)
 
@@ -2179,7 +2178,7 @@ telemetry:
 				)
 				s.Equal(map[string]string{"osapi-v1.0.0-linux-amd64": "osapi binary"}, s.api.files)
 				s.Equal([]string{
-					"LIST file", "DELETE file", "DELETE file", "GET file", "GET file", "POST file",
+					"LIST file", "DELETE file", "DELETE file", "GET file", "POST file",
 				}, slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
 					return strings.HasSuffix(g, " cluster")
 				}))

@@ -48,7 +48,8 @@ type MethodSpec struct {
 	// HTTP is the method and the path that the call sends, such as
 	// PUT /node/{hostname}/hostname.
 	HTTP string `json:"http"`
-	// Input is the Go type of its request body, empty when it has none.
+	// Input is the Go type of its request body, such as io.Reader for a
+	// body that the method streams, empty when it has none.
 	Input string `json:"input,omitempty"`
 	// Result is the Go type of its answer, such as Collection[HostnameResult].
 	Result string `json:"result,omitempty"`

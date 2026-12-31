@@ -26,6 +26,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -61,6 +62,23 @@ func (c caller) Send(
 	body []byte,
 ) (*client.Response[json.RawMessage], error) {
 	*c.sent = Request{Method: method, Path: path, Body: string(body)}
+
+	return nil, errors.New("not sent")
+}
+
+// Stream records the request of a stream, with the stream read as its
+// body.
+func (c caller) Stream(
+	_ context.Context,
+	method string,
+	path string,
+	body io.Reader,
+) (*client.Response[json.RawMessage], error) {
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return nil, err
+	}
+	*c.sent = Request{Method: method, Path: path, Body: string(data)}
 
 	return nil, errors.New("not sent")
 }

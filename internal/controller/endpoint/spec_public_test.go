@@ -48,6 +48,7 @@ var notDSL = map[string]bool{
 	"Unchecked":         true,
 	"OpenAPI":           true,
 	"ErrorSchema":       true,
+	"IsStream":          true,
 	"Validate":          true,
 	"Lookup":            true,
 	"RegisterBy":        true,

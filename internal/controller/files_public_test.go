@@ -103,19 +103,21 @@ func (s *FilesPublicTestSuite) TestOpenFileBuckets() {
 
 // TestFileDeps holds the file group's buckets to the names the controller
 // opened: each call goes to its bucket, and a bucket that is not open is nil.
-// The agents of the registry go to the group as they are.
+// The agents of the registry and the most bytes of an upload go to the
+// group as they are.
 func (s *FilesPublicTestSuite) TestFileDeps() {
 	ctrl := gomock.NewController(s.T())
 	nc := mocks.NewMockFileBuckets(ctrl)
 	agents := filemocks.NewMockAgents(ctrl)
 	ctx := context.Background()
 
-	none := controller.ExportFileDeps(nc, "", "", agents)
+	none := controller.ExportFileDeps(nc, "", "", agents, 1024)
 	s.Nil(none.Objects)
 	s.Nil(none.States)
 	s.Same(agents, none.Agents)
+	s.Equal(int64(1024), none.MaxUpload)
 
-	d := controller.ExportFileDeps(nc, "objects", "state", agents)
+	d := controller.ExportFileDeps(nc, "objects", "state", agents, 1024)
 	nc.EXPECT().ObjectPut(ctx, "objects", jetstream.ObjectMeta{Name: "a"}, nil).Return(nil, nil)
 	nc.EXPECT().ObjectInfo(ctx, "objects", "a").Return(nil, nil)
 	nc.EXPECT().ObjectDelete(ctx, "objects", "a").Return(nil)

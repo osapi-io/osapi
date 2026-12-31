@@ -2,9 +2,11 @@
 
 Upload a file to the Object Store.
 
-An upload of the same content changes nothing (`Changed: false`). If the file
-exists with different content, the command rejects the upload with 409 Conflict.
-`file update` replaces the file.
+The command streams the file to the controller, with its SHA-256 in the query.
+An upload of the same content changes nothing (`Changed: false`), and the
+controller does not read the body. If the file exists with different content,
+the command rejects the upload with 409 Conflict. `file update` replaces the
+file.
 
 ```bash
 osapi client file upload [flags]

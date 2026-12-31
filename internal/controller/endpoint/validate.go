@@ -23,6 +23,7 @@ package endpoint
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"reflect"
 	"slices"
@@ -115,6 +116,21 @@ func hasField(
 	}
 	for _, f := range jsontag.Fields(t) {
 		if jsontag.Name(f) == name {
+			return true
+		}
+	}
+
+	return false
+}
+
+// hasStreamDigest reports whether in has the string query field
+// StreamDigest.
+func hasStreamDigest(
+	in reflect.Type,
+) bool {
+	for _, f := range jsontag.Fields(in) {
+		if jsontag.Name(f) == StreamDigest && f.Tag.Get("in") == inQuery &&
+			f.Type.Kind() == reflect.String {
 			return true
 		}
 	}
@@ -363,7 +379,14 @@ func Validate(
 					"input field %s is tagged in:%q; the values are path, query, form and body.",
 					jsontag.Name(f), v))
 			}
-			if holdsAny(f.Type, map[reflect.Type]bool{}) {
+			if stream := IsStream(f); f.Type == reflect.TypeFor[io.Reader]() &&
+				(!stream || !hasStreamDigest(m.In)) {
+				add(m.Name, RuleIn, fmt.Sprintf(
+					"input field %s is an io.Reader: tag it in:\"body\", with a string field %s "+
+						"tagged in:\"query\", the SHA-256 that the client hashes the stream into.",
+					jsontag.Name(f), StreamDigest))
+			}
+			if !IsStream(f) && holdsAny(f.Type, map[reflect.Type]bool{}) {
 				add(m.Name, RuleSecret, fmt.Sprintf(
 					"input field %s holds a value of type any; a secret in it is sealed but never resolved.",
 					jsontag.Name(f),

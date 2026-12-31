@@ -246,17 +246,21 @@ The CLI:
    the hand-written command, so its page keeps those sections. Each input field
    is a flag, named for its json name with `_` as `-`; a field of an `in:"body"`
    struct is a flag too. Keep the flag of the hand-written command with the
-   `flag` and `short` tags, such as `-T/--target`. A `[]byte` field is a file.
-   In the API it is a part of an `in:"form"` multipart body. In the CLI its flag
-   is the path of a local file, and the command sends the content of that file,
-   such as `file upload --file`. Each command is `<group> <resource> <verb>`,
-   such as `file stale list`: the verb is `list`, `get`, `create`, `update`,
-   `delete`, or an action such as `retry`, never a noun. A verb that the group
-   has as a method already gets `.Use`, such as `agent facts list`. The group's
-   one line is the help of its command, and `CommandLong` adds more. Give each
-   `.Sub` segment a `SubDoc("segment", "...")`, so its command says what it
-   holds. The page of each names the permission that covers its commands. Delete
-   the hand-written parent in `cmd/`.
+   `flag` and `short` tags, such as `-T/--target`. A `[]byte` field is a small
+   file. In the API it is a part of an `in:"form"` multipart body, which the
+   server reads whole. An `io.Reader` field tagged `in:"body"` is a file of any
+   size: the body is the stream, and the input has a `sha256` field tagged
+   `in:"query"`. In the CLI the flag of either is the path of a local file, such
+   as `file upload --file`: the command streams the `io.Reader`, with the
+   SHA-256 that it hashes, and sends the content of a `[]byte`. Each command is
+   `<group> <resource> <verb>`, such as `file stale list`: the verb is `list`,
+   `get`, `create`, `update`, `delete`, or an action such as `retry`, never a
+   noun. A verb that the group has as a method already gets `.Use`, such as
+   `agent facts list`. The group's one line is the help of its command, and
+   `CommandLong` adds more. Give each `.Sub` segment a
+   `SubDoc("segment", "...")`, so its command says what it holds. The page of
+   each names the permission that covers its commands. Delete the hand-written
+   parent in `cmd/`.
 2. Tag the fields of each output type until the command prints as the
    hand-written command did. Delete the output code of the hand-written command.
    If no tag gives the shape, change the output type: the CLI, the UI and the

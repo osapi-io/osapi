@@ -159,6 +159,29 @@ func (s *ModelPublicTestSuite) TestNew() {
 			},
 		},
 		{
+			name: "when a body is a stream, the method is written by hand, and takes the " +
+				"query but sha256, then the file",
+			validateFunc: func() {
+				var update *sdkmodel.Method
+				for _, m := range services["File"].Methods {
+					if m.Name == "Update" {
+						update = m
+					}
+				}
+				s.Require().NotNil(update)
+				s.True(update.Multipart)
+				s.True(update.Stream)
+				args, err := update.FormArgs()
+				s.Require().NoError(err)
+				names := make([]string, 0, len(args))
+				for _, f := range args {
+					names = append(names, f.Name)
+				}
+				s.Equal([]string{"name", "content_type", "file"}, names)
+				s.True(args[2].File)
+			},
+		},
+		{
 			name: "when a query has required and optional parameters",
 			validateFunc: func() {
 				status := services["NodeFile"].Methods[0]
@@ -491,14 +514,14 @@ func (s *ModelPublicTestSuite) TestNew() {
 			},
 		},
 		{
-			name: "when a body is not JSON and not a form",
+			name: "when a body is not JSON, a form or a stream",
 			check: func() {
 				newErrors(newErrorsRow{
-					name: "when a body is not JSON and not a form",
+					name: "when a body is not JSON, a form or a stream",
 					edit: func(text string) string {
 						return strings.Replace(text, "multipart/form-data:", "text/plain:", 1)
 					},
-					want: "the body is not JSON and not a multipart form",
+					want: "the body is not JSON, a multipart form or a stream",
 				})
 			},
 		},

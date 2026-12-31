@@ -34,17 +34,20 @@ var fileUploadCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file upload --name app.conf --file /tmp/app.conf\n  osapi client file upload --name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template",
-	Long:    "An upload of the same content changes nothing (`Changed: false`). If the\nfile exists with different content, the command rejects the upload with 409\nConflict. `file update` replaces the file.",
+	Long:    "The command streams the file to the controller, with its SHA-256 in the\nquery. An upload of the same content changes nothing (`Changed: false`), and\nthe controller does not read the body. If the file exists with different\ncontent, the command rejects the upload with 409 Conflict. `file update`\nreplaces the file.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 		contentType, _ := cmd.Flags().GetString("content-type")
 		fileFlag, _ := cmd.Flags().GetString("file")
-		fileFlagData, ok := command.ReadFile(fileFlag)
+		fileFlagFile, ok := command.OpenFile(fileFlag)
 		if !ok {
 			return
 		}
+		defer func() {
+			_ = fileFlagFile.Close()
+		}()
 
-		apicommand.Run(cmd, endpoint.Lookup("file"), "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagFile})
 	},
 	Short: "Upload a file to the Object Store",
 	Use:   "upload",
@@ -74,17 +77,20 @@ var fileUpdateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file update --name app.conf --file /tmp/app.conf",
-	Long:    "The command replaces the content of a stored file. The same content\nchanges nothing (`Changed: false`). A name that is not there is refused\nwith 404: `file upload` creates it.",
+	Long:    "The command streams the new content of a stored file, with its SHA-256 in\nthe query. The same content changes nothing (`Changed: false`), and the\ncontroller does not read the body. A name that is not there is refused\nwith 404: `file upload` creates it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 		contentType, _ := cmd.Flags().GetString("content-type")
 		fileFlag, _ := cmd.Flags().GetString("file")
-		fileFlagData, ok := command.ReadFile(fileFlag)
+		fileFlagFile, ok := command.OpenFile(fileFlag)
 		if !ok {
 			return
 		}
+		defer func() {
+			_ = fileFlagFile.Close()
+		}()
 
-		apicommand.Run(cmd, endpoint.Lookup("file"), "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagFile})
 	},
 	Short: "Replace a file in the Object Store",
 	Use:   "update",

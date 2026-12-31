@@ -642,6 +642,9 @@ type APIServer struct {
 	// JobTimeout is how long the controller waits for agent responses
 	// before returning partial results. Uses Go duration format.
 	JobTimeout string `mapstructure:"job_timeout" doc:"How long to wait for agent responses before returning partial results. Go duration format." validate:"positive_duration"`
+	// MaxUpload is the most bytes of the body of an upload or an update of
+	// a file of the Object Store, which the controller streams to the store.
+	MaxUpload int64 `mapstructure:"max_upload" doc:"The most bytes of a file that an upload or an update of the Object Store takes. The controller streams the body, and refuses it at the first byte over the limit." validate:"min=1"`
 }
 
 // Client configuration settings.

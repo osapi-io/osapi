@@ -124,6 +124,21 @@ func formCall(
 			if !isPath {
 				return nil, nil, fmt.Errorf("it has no path of %s", f.Name)
 			}
+			// A stream is the open file, which the method hashes and
+			// streams; a form holds the content.
+			if m.Stream {
+				pre = []jen.Code{
+					jen.List(jen.Id("file"), jen.Err()).Op(":=").
+						Qual("os", "Open").Call(jen.Lit(path)),
+					jen.If(jen.Err().Op("!=").Nil()).Block(jen.Return(jen.Err())),
+					jen.Defer().Func().Params().Block(
+						jen.Id("_").Op("=").Id("file").Dot("Close").Call()).Call(),
+					jen.Line(),
+				}
+				args = append(args, jen.Id("file"))
+
+				continue
+			}
 			pre = []jen.Code{
 				jen.List(jen.Id("content"), jen.Err()).Op(":=").
 					Qual("os", "ReadFile").Call(jen.Lit(path)),

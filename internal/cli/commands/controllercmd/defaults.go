@@ -37,6 +37,8 @@ var Defaults = config.Controller{
 	API: config.APIServer{
 		Port:       8080,
 		JobTimeout: "30s",
+		// 1 GiB, the most that an upload took as a form.
+		MaxUpload: 1 << 30,
 		// TLS on, with a self-signed certificate made at the first start
 		// (osapi-io/osapi#1413).
 		TLS: config.ServerTLS{Enabled: true},

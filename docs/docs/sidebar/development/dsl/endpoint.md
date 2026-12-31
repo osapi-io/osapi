@@ -568,11 +568,12 @@ Use: For the agent group: the keys of the spec for the host stay in a write of
 the config, the rule hand_labels refuses one of them, and agent get and list
 give label_owners.
 
-### `Objects, States`
+### `Objects, States, MaxUpload`
 
 The Object Store, which holds the files that osapi client file upload stores,
-and the file-state KV, whose keys are the files that agents deployed. fileDeps
-in handlers.go opens both.
+the file-state KV, whose keys are the files that agents deployed, and the most
+bytes of an upload, controller.api.max_upload. fileDeps in handlers.go opens
+both stores.
 
 Use: For the file group. An agent reads an object through the object behavior,
 not through an endpoint.
@@ -815,17 +816,22 @@ Use: For a filter, a page or an option, such as status, limit or force.
 
 Makes the field a part of a multipart/form-data body. A \[]byte field is the
 file, a string of format binary. Each other field is a value of the form, read
-as its type.
+as its type. The server reads the whole form.
 
-Use: For an upload of a file, such as POST /api/file.
+Use: For a small file that a check reads whole, such as the Cluster spec of PUT
+/api/cluster.
 
 ### `in:"body"`
 
 Makes the field's type the whole request body. Without it, the input's other
 fields are the body, as one object. The body is optional unless the field is
-validate:"required".
+validate:"required". An io.Reader field is the body as a stream,
+application/octet-stream, which the handler reads and the server holds none of;
+the input then has a string field sha256 tagged in:"query", which the CLI and
+the SDK hash from a file that they can seek, and the command has no flag for it.
 
-Use: When the body is a named schema, such as a retry request.
+Use: When the body is a named schema, such as a retry request, or a file of any
+size, such as POST /api/file/&#123;name&#125;.
 
 ### `flag:"name"`
 

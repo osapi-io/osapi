@@ -12,6 +12,7 @@ package mocks
 import (
 	context "context"
 	json "encoding/json"
+	io "io"
 	reflect "reflect"
 
 	client "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -55,4 +56,19 @@ func (m *MockCaller) Send(ctx context.Context, method, path, contentType string,
 func (mr *MockCallerMockRecorder) Send(ctx, method, path, contentType, body any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Send", reflect.TypeOf((*MockCaller)(nil).Send), ctx, method, path, contentType, body)
+}
+
+// Stream mocks base method.
+func (m *MockCaller) Stream(ctx context.Context, method, path string, body io.Reader) (*client.Response[json.RawMessage], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Stream", ctx, method, path, body)
+	ret0, _ := ret[0].(*client.Response[json.RawMessage])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Stream indicates an expected call of Stream.
+func (mr *MockCallerMockRecorder) Stream(ctx, method, path, body any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stream", reflect.TypeOf((*MockCaller)(nil).Stream), ctx, method, path, body)
 }

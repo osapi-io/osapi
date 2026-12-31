@@ -30,6 +30,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -76,6 +77,12 @@ type formInput struct {
 	File []byte `json:"file" in:"form"`
 }
 
+type streamInput struct {
+	Name   string    `json:"name"   in:"path"`
+	Sha256 string    `json:"sha256" in:"query"`
+	File   io.Reader `json:"file"   in:"body"`
+}
+
 type pageInput struct {
 	After string `json:"after" in:"query"`
 }
@@ -101,6 +108,7 @@ var group = endpoint.Define("thing", "Things",
 	endpoint.Post[badBody, thing]("bad").Sub("bad"),
 	endpoint.Get[string, thing]("raw").Sub("raw"),
 	endpoint.Post[formInput, thing]("upload").Sub("upload"),
+	endpoint.Post[streamInput, thing]("stream").Sub("stream"),
 	endpoint.Get[pageInput, page]("pages").Sub("pages").Pages("after", "next"),
 	endpoint.Get[untaggedPageInput, page]("untagged").Sub("untagged").Pages("After", "next"),
 	endpoint.Get[getInput, thing]("probe").Sub("probe").
@@ -149,6 +157,23 @@ func caller(
 			}
 
 			return client.NewResponse(json.RawMessage(a.answer), a.answer), nil
+		}).
+		AnyTimes()
+	m.EXPECT().Stream(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(
+			_ context.Context,
+			method string,
+			path string,
+			body io.Reader,
+		) (*client.Response[json.RawMessage], error) {
+			data, err := io.ReadAll(body)
+			if err != nil {
+				return nil, err
+			}
+			got.method, got.path, got.contentType, got.body = method, path, "stream", data
+			got.paths = append(got.paths, path)
+
+			return client.NewResponse(json.RawMessage(a.answer), a.answer), a.err
 		}).
 		AnyTimes()
 
@@ -320,6 +345,21 @@ func (s *CommandPublicTestSuite) TestRun() {
 			},
 		},
 		{
+			name:    "when the input has a stream, the request streams it, and builds no body",
+			method:  "stream",
+			in:      streamInput{Name: "app.conf", File: strings.NewReader("data")},
+			json:    true,
+			answers: answers{answer: []byte(`{"name":"app.conf"}`)},
+			validateFunc: func(c *sent, out string, err error) {
+				s.Require().NoError(err)
+				s.Equal("POST", c.method)
+				s.Equal("/api/thing/stream/app.conf", c.path)
+				s.Equal("stream", c.contentType)
+				s.Equal("data", string(c.body))
+				s.Contains(out, `"app.conf"`)
+			},
+		},
+		{
 			name:    "when the input has a body, the request sends it",
 			method:  "retry",
 			in:      retryInput{Body: Retry{Reason: "flaky"}},
@@ -473,6 +513,8 @@ func (s *CommandPublicTestSuite) TestRun() {
 				case pageInput:
 					endpointcommand.Run(cmd, group, tc.method, in)
 				case untaggedPageInput:
+					endpointcommand.Run(cmd, group, tc.method, in)
+				case streamInput:
 					endpointcommand.Run(cmd, group, tc.method, in)
 				}
 			})

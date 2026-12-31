@@ -51,6 +51,7 @@ var (
 	AddCommands = command.AddCommands
 	List        = command.List
 	ReadFile    = command.ReadFile
+	OpenFile    = command.OpenFile
 	Secret      = command.Secret
 	Secrets     = command.Secrets
 	Values      = command.Values

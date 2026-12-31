@@ -162,8 +162,9 @@ func ExportFileDeps(
 	objBucket string,
 	stateBucket string,
 	agents fileEndpoint.Agents,
+	maxUpload int64,
 ) fileEndpoint.Deps {
-	return fileDeps(nc, objBucket, stateBucket, agents)
+	return fileDeps(nc, objBucket, stateBucket, agents, maxUpload)
 }
 
 // ExportSecretDeps calls secretDeps with the vaults.

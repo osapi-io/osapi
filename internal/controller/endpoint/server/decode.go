@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sync"
@@ -36,13 +37,25 @@ import (
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
-// Param sets *field from the path parameter name, the method's key.
+// Param sets *field from the path parameter name, the method's key. Echo
+// matches the escaped path when the path has an escape that its plain form
+// loses, such as %2F in a name that has a slash, and gives the parameter
+// escaped then, so Param unescapes it.
 func Param[T any](
 	c *echo.Context,
 	name string,
 	field *T,
 ) (string, bool) {
-	return text(c.Param(name), "path parameter "+name, field)
+	value := c.Param(name)
+	if c.Request().URL.RawPath != "" {
+		plain, err := url.PathUnescape(value)
+		if err != nil {
+			return "invalid path parameter " + name + ": " + err.Error(), false
+		}
+		value = plain
+	}
+
+	return text(value, "path parameter "+name, field)
 }
 
 // Query sets *field from the query parameter name, when the request has it.
@@ -104,11 +117,21 @@ func Defaults(
 const maxBody = 4 << 20
 
 // Body decodes the JSON body into in. An empty body leaves in as it is, for
-// Valid to report what is missing.
+// Valid to report what is missing. An *io.Reader is the body as a stream,
+// which the handler reads: the server holds none of it. A request with no
+// body, or a Content-Length of 0, leaves it nil, so its required rule
+// refuses it.
 func Body(
 	c *echo.Context,
 	in any,
 ) (string, bool) {
+	if stream, ok := in.(*io.Reader); ok {
+		if req := c.Request(); req.Body != http.NoBody && req.ContentLength != 0 {
+			*stream = req.Body
+		}
+
+		return "", true
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(c.Response(), c.Request().Body, maxBody))
 	if err != nil {
 		return unread("read body", err), false

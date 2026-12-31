@@ -71,11 +71,14 @@ func Flags(
 	}
 
 	flags := make([]Flag, 0, in.NumField())
+	// The SHA-256 of a stream is no flag: the client hashes the file.
+	stream := slices.ContainsFunc(jsontag.Fields(in), endpoint.IsStream)
 	for i := range in.NumField() {
 		f := in.Field(i)
 		name := jsontag.Name(f)
 		// A field that the controller step sets is not the caller's to send.
-		if !f.IsExported() || f.Tag.Get("json") == "" || name == "" || behavior.SetByBefore(f) {
+		if !f.IsExported() || f.Tag.Get("json") == "" || name == "" || behavior.SetByBefore(f) ||
+			stream && name == endpoint.StreamDigest {
 			continue
 		}
 

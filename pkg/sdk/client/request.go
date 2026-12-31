@@ -23,6 +23,8 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,7 +49,7 @@ func (c *Client) Request(
 }
 
 // Send is Request with the content type of the body, such as the
-// multipart/form-data of an upload.
+// multipart/form-data of a form.
 func (c *Client) Send(
 	ctx context.Context,
 	method string,
@@ -55,24 +57,79 @@ func (c *Client) Send(
 	contentType string,
 	body []byte,
 ) (*Response[json.RawMessage], error) {
-	what := method + " " + path
-
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
 
+	return c.do(ctx, method, path, contentType, reader, false)
+}
+
+// streamType is the content type of a body that is a stream.
+const streamType = "application/octet-stream"
+
+// Stream sends body as the request body, a stream that no hop holds whole,
+// such as the upload of a file. A body that can seek, such as an *os.File
+// of a regular file, is hashed in one pass first: its SHA-256 goes in the
+// query parameter sha256, and the read goes back to where it was. A body
+// that cannot seek, such as a pipe, has no sha256. The request asks the
+// controller to continue before the body, so a refused or unchanged file
+// sends none of it.
+func (c *Client) Stream(
+	ctx context.Context,
+	method string,
+	path string,
+	body io.Reader,
+) (*Response[json.RawMessage], error) {
+	seeker, ok := body.(io.Seeker)
+	var start int64
+	var err error
+	if ok {
+		start, err = seeker.Seek(0, io.SeekCurrent)
+	}
+	if ok && err == nil {
+		sum := sha256.New()
+		if _, err := io.Copy(sum, body); err != nil {
+			return nil, fmt.Errorf("%s %s: hash the body: %w", method, path, err)
+		}
+		if _, err := seeker.Seek(start, io.SeekStart); err != nil {
+			return nil, fmt.Errorf("%s %s: hash the body: %w", method, path, err)
+		}
+		sep := "?"
+		if strings.Contains(path, "?") {
+			sep = "&"
+		}
+		path += sep + "sha256=" + hex.EncodeToString(sum.Sum(nil))
+	}
+	return c.do(ctx, method, path, streamType, body, true)
+}
+
+// do sends one request with body, and returns the response body. An
+// answer outside 2xx is the SDK's error types.
+func (c *Client) do(
+	ctx context.Context,
+	method string,
+	path string,
+	contentType string,
+	body io.Reader,
+	expectContinue bool,
+) (*Response[json.RawMessage], error) {
+	what := method + " " + path
+
 	req, err := http.NewRequestWithContext(
 		ctx,
 		method,
 		strings.TrimSuffix(c.baseURL, "/")+path,
-		reader,
+		body,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", what, err)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", contentType)
+	}
+	if expectContinue {
+		req.Header.Set("Expect", "100-continue")
 	}
 
 	resp, err := c.hc.Do(req)

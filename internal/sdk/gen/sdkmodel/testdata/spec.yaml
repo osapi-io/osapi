@@ -116,6 +116,34 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileUploadResponse'}
+  /api/file/{name}:
+    put:
+      operationId: PutFileByName
+      x-osapi-method: update
+      tags: [File_API]
+      x-osapi-area: files
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+        - name: content_type
+          in: query
+          schema: {type: string}
+        - name: sha256
+          in: query
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileUploadResponse'}
   /api/node/{hostname}/file:
     get:
       operationId: GetNodeFile

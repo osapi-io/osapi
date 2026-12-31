@@ -10,15 +10,15 @@ title: File
 
 ## Methods
 
-| Method                                            | Returns                               | Permission   | Description                                                                                         |
-| ------------------------------------------------- | ------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------- |
-| [`List(ctx)`](#list)                              | `*Response[FileListResponse]`         | `file:read`  | List stored files.                                                                                  |
-| [`Stale(ctx)`](#stale)                            | `*Response[StaleDeploymentsResponse]` | `file:read`  | List stale file deployments.                                                                        |
-| [`Get(ctx, name)`](#get)                          | `*Response[FileInfoResponse]`         | `file:read`  | Get file metadata.                                                                                  |
-| [`Delete(ctx, name)`](#delete)                    | `error`                               | `file:write` | Delete a file.                                                                                      |
-| [`Upload(ctx, name, contentType, file)`](#upload) | `*Response[FileUploadResponse]`       | `file:write` | Upload a file.                                                                                      |
-| [`Update(ctx, name, contentType, file)`](#update) | `*Response[FileUploadResponse]`       | `file:write` | Replace a file.                                                                                     |
-| [`GetChanged(ctx, name, file)`](#getchanged)      | `*Response[FileChanged]`              |              | GetChanged computes the SHA-256 of the content and compares it with the SHA-256 of the stored file. |
+| Method                                            | Returns                               | Permission   | Description                                                                                                         |
+| ------------------------------------------------- | ------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| [`List(ctx)`](#list)                              | `*Response[FileListResponse]`         | `file:read`  | List stored files.                                                                                                  |
+| [`Stale(ctx)`](#stale)                            | `*Response[StaleDeploymentsResponse]` | `file:read`  | List stale file deployments.                                                                                        |
+| [`Get(ctx, name)`](#get)                          | `*Response[FileInfoResponse]`         | `file:read`  | Get file metadata.                                                                                                  |
+| [`Delete(ctx, name)`](#delete)                    | `error`                               | `file:write` | Delete a file.                                                                                                      |
+| [`Upload(ctx, name, contentType, file)`](#upload) | `*Response[FileUploadResponse]`       | `file:write` | Upload a file.                                                                                                      |
+| [`Update(ctx, name, contentType, file)`](#update) | `*Response[FileUploadResponse]`       | `file:write` | Replace a file.                                                                                                     |
+| [`GetChanged(ctx, name, file)`](#getchanged)      | `*Response[FileChanged]`              |              | GetChanged computes the SHA-256 of the content as it reads it, and compares it with the SHA-256 of the stored file. |
 
 ### List
 
@@ -123,33 +123,41 @@ func (s *FileService) Upload(
 ) (*Response[FileUploadResponse], error)
 ```
 
-Upload creates a file in the Object Store. It computes the SHA-256 of the
-content first, and skips the upload when the stored file has the same content. A
-file with other content is a ConflictError: Update replaces it.
+Upload creates a file in the Object Store. It streams file as the body: no hop
+holds the whole file. A file that can seek, such as an *os.File, is hashed
+first, so a stored file with the same content answers with Changed false, and
+none of the file is sent. A file with other content is a ConflictError: Update
+replaces it.
 
 The examples of the method's definition:
 
 Upload a file, `go run file.go upload`:
 
 ```go
-content, err := os.ReadFile("/tmp/app.conf")
+file, err := os.Open("/tmp/app.conf")
 if err != nil {
 	return err
 }
+defer func() {
+	_ = file.Close()
+}()
 
-resp, err := c.File.Upload(ctx, "app.conf", types.ContentType(""), bytes.NewReader(content))
+resp, err := c.File.Upload(ctx, "app.conf", types.ContentType(""), file)
 ```
 
 Upload a file, with --name app.conf.tmpl --file /tmp/app.conf.tmpl
 --content-type template, `go run file.go upload-2`:
 
 ```go
-content, err := os.ReadFile("/tmp/app.conf.tmpl")
+file, err := os.Open("/tmp/app.conf.tmpl")
 if err != nil {
 	return err
 }
+defer func() {
+	_ = file.Close()
+}()
 
-resp, err := c.File.Upload(ctx, "app.conf.tmpl", types.ContentType("template"), bytes.NewReader(content))
+resp, err := c.File.Upload(ctx, "app.conf.tmpl", types.ContentType("template"), file)
 ```
 
 ### Update
@@ -163,20 +171,23 @@ func (s *FileService) Update(
 ) (*Response[FileUploadResponse], error)
 ```
 
-Update replaces a file that exists in the Object Store. A name that is not there
-is a NotFoundError: Upload creates it.
+Update replaces a file that exists in the Object Store, as Upload streams it. A
+name that is not there is a NotFoundError: Upload creates it.
 
 The examples of the method's definition:
 
 Replace a file, `go run file.go update`:
 
 ```go
-content, err := os.ReadFile("/tmp/app.conf")
+file, err := os.Open("/tmp/app.conf")
 if err != nil {
 	return err
 }
+defer func() {
+	_ = file.Close()
+}()
 
-resp, err := c.File.Update(ctx, "app.conf", types.ContentType(""), bytes.NewReader(content))
+resp, err := c.File.Update(ctx, "app.conf", types.ContentType(""), file)
 ```
 
 ### GetChanged
@@ -189,9 +200,9 @@ func (s *FileService) GetChanged(
 ) (*Response[FileChanged], error)
 ```
 
-GetChanged computes the SHA-256 of the content and compares it with the SHA-256
-of the stored file. Changed is true when the content differs, or the file does
-not exist yet.
+GetChanged computes the SHA-256 of the content as it reads it, and compares it
+with the SHA-256 of the stored file. Changed is true when the content differs,
+or the file does not exist yet.
 
 It is not an operation of the API: it runs in the client.
 

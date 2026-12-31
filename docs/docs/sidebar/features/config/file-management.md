@@ -43,18 +43,27 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.
 
 ### File upload flow
 
-1. The CLI or the SDK calculates the SHA-256 of the local file. Then it asks the
-   Object Store if it already has the same content. If the SHA is the same, the
-   upload stops, and no bytes go over the network.
-1. If the file is new or the SHA is different, the CLI sends the file in a
-   multipart upload.
-1. On the server, if a file with the same name exists and the content is
-   different, the server rejects the upload with **409 Conflict**.
-1. If the content is the same, the server returns `changed: false` and does not
-   write the object again.
+1. The CLI or the SDK reads the local file one time to calculate its SHA-256.
+   Then it goes back to the start of the file.
+1. It sends `POST /api/file/{name}`. The body of the request is the file. The
+   query has the content type and the SHA-256. The client asks the server to
+   continue before it sends the body.
+1. If a file with the same name exists, the server answers before it reads the
+   body. When the stored file has the same SHA-256, the answer is
+   `changed: false`, and the client sends none of the file. Otherwise the server
+   rejects the upload with **409 Conflict**.
+1. The server streams the body to the Object Store. No hop holds the whole file
+   in memory. The server refuses the body with **400** at the first byte over
+   `controller.api.max_upload` (1 GiB), when the body is empty, or when its
+   SHA-256 is not the SHA-256 of the query. Then the Object Store keeps no part
+   of it, and the file before stays. A template is at most 1 MiB, because its
+   check reads the whole template.
 1. To replace a file, use `osapi client file update`, which sends
-   `PUT /api/file/{name}`. The server writes the new content and answers 200, or
-   201 when the name is new. The same content changes nothing.
+   `PUT /api/file/{name}` in the same way. The server writes the new content and
+   answers 200. The same SHA-256 changes nothing. A name that is not there is
+   **404**: `osapi client file upload` creates it.
+1. A client that cannot go back to the start of the file, such as the UI, sends
+   no SHA-256. The server then reads the whole body.
 1. When the Object Store is full, the server rejects the upload or the update
    with **507 Insufficient Storage**. To get space, list the files with
    `osapi client file list`, and delete each file that no deploy needs with

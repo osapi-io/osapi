@@ -627,6 +627,16 @@ func summarizeRequest(
 	if req.Body == nil {
 		return ""
 	}
+	// A body that is not JSON is not read: the entry keeps none of its
+	// content, and a stream, such as an upload, goes to its handler unread,
+	// which can answer before the client sends it.
+	if contentType := req.Header.Get("Content-Type"); !strings.Contains(contentType, "json") {
+		if req.ContentLength == 0 {
+			return ""
+		}
+
+		return audit.Describe(contentType, req.ContentLength)
+	}
 
 	body, err := io.ReadAll(io.LimitReader(req.Body, maxAuditBodyBytes+1))
 	if err != nil {

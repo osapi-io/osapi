@@ -40,6 +40,9 @@ type Deps struct {
 	// Agents lists the agents of the registry, which name the host of each
 	// stale deploy by its machine ID.
 	Agents Agents
+	// MaxUpload is the most bytes of the body of an upload or an update,
+	// controller.api.max_upload.
+	MaxUpload int64
 }
 
 // Objects is the Object Store bucket of the files.

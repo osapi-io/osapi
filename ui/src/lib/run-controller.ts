@@ -15,12 +15,16 @@ export async function runController(
     case "objectstore.list":
       return getFiles();
     case "objectstore.upload":
-      return postFile({
-        name: step.with.name as string,
-        content_type: ((step.with.content_type as string) ||
-          ContentType.raw) as ContentType,
-        file: step.with._file as globalThis.File,
-      });
+      // The file is the body, which the browser streams from disk. It
+      // sends no sha256: the controller hashes the body as it stores it.
+      return postFile(
+        step.with.name as string,
+        step.with._file as globalThis.File,
+        {
+          content_type: ((step.with.content_type as string) ||
+            ContentType.raw) as ContentType,
+        },
+      );
     case "objectstore.delete":
       return deleteFileByName(step.with.name as string);
     default:

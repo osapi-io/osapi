@@ -818,6 +818,9 @@ func withKeys(
 	set(&c.Agent.Broker.Runtime, "5m")
 	set(&c.Agent.PKI.JoinTimeout, "1m")
 	set(&c.Crypto.Suite, "hybrid")
+	if c.Controller.API.MaxUpload == 0 {
+		c.Controller.API.MaxUpload = 1 << 30
+	}
 	for _, r := range []*config.Reconcilers{
 		&c.Controller.Reconcilers, &c.Agent.Reconcilers, &c.NATS.Server.Reconcilers,
 	} {
