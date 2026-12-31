@@ -878,17 +878,19 @@ func missingOf(
 // testSource is the text of each test file of the Go package of dir.
 func testSource(
 	dir string,
-) string {
+) (string, error) {
 	//nolint:errcheck // a pattern of a directory and *_test.go is never malformed
 	files, _ := filepath.Glob(filepath.Join(repoRootDir(), dir, "*_test.go"))
 	var b strings.Builder
 	for _, f := range files {
-		//nolint:errcheck // a file that does not read declares nothing, which the gate tells
-		data, _ := os.ReadFile(f)
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return "", err
+		}
 		b.Write(data)
 	}
 
-	return b.String()
+	return b.String(), nil
 }
 
 // TestMissingOf tells what a check names that is not there.
@@ -963,7 +965,9 @@ func (s *CoverageTestSuite) TestEachCheckExists() {
 	sources := map[string]string{}
 	source := func(dir string) string {
 		if _, ok := sources[dir]; !ok {
-			sources[dir] = testSource(dir)
+			text, err := testSource(dir)
+			s.Require().NoError(err)
+			sources[dir] = text
 		}
 
 		return sources[dir]
