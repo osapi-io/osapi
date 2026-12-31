@@ -168,7 +168,9 @@ func apparmorRules(
 	var wrote []Rule
 	for _, r := range rules {
 		if r.Access == Read && r.Target == AnyPath {
-			lines = appendNew(lines, "/** r,")
+			// A * that follows a / matches one character or more, so /** is
+			// not /, which the walk of the filesystem of a step opens first.
+			lines = appendNew(lines, "/{,**} r,")
 			wrote = append(wrote, r)
 
 			continue

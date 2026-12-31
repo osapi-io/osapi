@@ -317,10 +317,10 @@ profile osapi-call-netconfig-ip flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-ip//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/ip ix,
   @{PROC}/sys{,/**} rwk,
   capability net_admin,
@@ -343,7 +343,6 @@ profile osapi-call-netconfig-netplan flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-netplan//&unconfined,
 
-  /** r,
   /run/NetworkManager/*{,/**} rwk,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/netplan/*{,/**} rwk,
@@ -363,6 +362,7 @@ profile osapi-call-netconfig-netplan flags=(attach_disconnected) {
   /usr/libexec/netplan/configure ix,
   /usr/libexec/netplan/generate ix,
   /usr/share/netplan/netplan.script ix,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/busctl ix,
   /{,usr/,usr/local/}{,s}bin/ethtool ix,
   /{,usr/,usr/local/}{,s}bin/ip ix,
@@ -397,12 +397,12 @@ profile osapi-call-netconfig-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-netconfig-systemctl//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /run/systemd/private{,/**} rw,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/systemctl ix,
   @{PROC}/sys{,/**} rwk,
   dbus send bus=system peer=(name=org.freedesktop.systemd1),
@@ -426,10 +426,10 @@ profile osapi-call-ntp-chronyc flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-ntp-chronyc//&unconfined,
 
-  /** r,
   /run/chrony/*{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/chronyc ix,
   network inet dgram,
   network inet6 dgram,
@@ -501,12 +501,12 @@ profile osapi-call-sysctl-systemctl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-sysctl-systemctl//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /run/systemd/private{,/**} rw,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/systemctl ix,
   @{PROC}/sys{,/**} rwk,
   dbus send bus=system peer=(name=org.freedesktop.systemd1),
@@ -530,10 +530,10 @@ profile osapi-call-timezone-timedatectl flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-call-timezone-timedatectl//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/timedatectl ix,
   dbus send bus=system peer=(name=org.freedesktop.timedate1),
   include <abstractions/dbus-strict>
@@ -758,9 +758,9 @@ profile osapi-step-directory-stat flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-directory-stat//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,
@@ -782,9 +782,9 @@ profile osapi-step-docker-containers flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-docker-containers//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/docker ix,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   network netlink raw,
@@ -888,9 +888,9 @@ profile osapi-step-file-sum flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-file-sum//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,
@@ -1022,10 +1022,10 @@ profile osapi-step-hostname-set flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-hostname-set//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/hostnamectl ix,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   dbus send bus=system peer=(name=org.freedesktop.hostname1),
@@ -1049,9 +1049,9 @@ profile osapi-step-image-images flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-image-images//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/docker ix,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   network netlink raw,
@@ -1073,9 +1073,9 @@ profile osapi-step-image-inspect flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-image-inspect//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/docker ix,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   network netlink raw,
@@ -1147,9 +1147,9 @@ profile osapi-step-install-compare flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-install-compare//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,
@@ -1252,11 +1252,11 @@ profile osapi-step-netconfig-checkpoint-destroy flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-netconfig-checkpoint-destroy//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   @{PROC}/sys{,/**} rwk,
   dbus send bus=system peer=(name=org.freedesktop.NetworkManager),
@@ -1280,10 +1280,10 @@ profile osapi-step-netconfig-read flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-netconfig-read//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   @{PROC}/sys{,/**} rwk,
   capability dac_read_search,
@@ -1306,12 +1306,14 @@ profile osapi-step-netconfig-remove flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-netconfig-remove//&unconfined,
 
-  /** r,
+  /etc/NetworkManager/system-connections/osapi-*.nmconnection.osapi-*{,/**} rwk,
   /etc/NetworkManager/system-connections/osapi-*.nmconnection{,/**} rwk,
+  /etc/netplan/osapi-*.yaml.osapi-*{,/**} rwk,
   /etc/netplan/osapi-*.yaml{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   @{PROC}/sys{,/**} rwk,
   capability dac_override,
@@ -1334,12 +1336,14 @@ profile osapi-step-netconfig-write flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-netconfig-write//&unconfined,
 
-  /** r,
+  /etc/NetworkManager/system-connections/osapi-*.nmconnection.osapi-*{,/**} rwk,
   /etc/NetworkManager/system-connections/osapi-*.nmconnection{,/**} rwk,
+  /etc/netplan/osapi-*.yaml.osapi-*{,/**} rwk,
   /etc/netplan/osapi-*.yaml{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /sys{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   @{PROC}/sys{,/**} rwk,
   capability chown,
@@ -1364,11 +1368,13 @@ profile osapi-step-ntp-confdir flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-ntp-confdir//&unconfined,
 
-  /** r,
+  /etc/chrony.conf.osapi-*{,/**} rwk,
   /etc/chrony.conf{,/**} rwk,
+  /etc/chrony.d.osapi-*{,/**} rwk,
   /etc/chrony.d{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability chown,
   capability dac_override,
@@ -1391,11 +1397,13 @@ profile osapi-step-ntp-remove flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-ntp-remove//&unconfined,
 
-  /** r,
+  /etc/chrony.d/osapi-ntp.conf.osapi-*{,/**} rwk,
   /etc/chrony.d/osapi-ntp.conf{,/**} rwk,
+  /etc/chrony/sources.d/osapi-ntp.sources.osapi-*{,/**} rwk,
   /etc/chrony/sources.d/osapi-ntp.sources{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_override,
   network netlink raw,
@@ -1417,11 +1425,13 @@ profile osapi-step-ntp-write flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-ntp-write//&unconfined,
 
-  /** r,
+  /etc/chrony.d/osapi-ntp.conf.osapi-*{,/**} rwk,
   /etc/chrony.d/osapi-ntp.conf{,/**} rwk,
+  /etc/chrony/sources.d/osapi-ntp.sources.osapi-*{,/**} rwk,
   /etc/chrony/sources.d/osapi-ntp.sources{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability chown,
   capability dac_override,
@@ -1445,11 +1455,11 @@ profile osapi-step-power-shutdown flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-power-shutdown//&unconfined,
 
-  /** r,
   /run/dbus/system_bus_socket{,/**} rw,
   /run/osapi/privileged{,/**} rwk,
   /run/systemd/private{,/**} rw,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   /{,usr/,usr/local/}{,s}bin/shutdown ix,
   /{,usr/,usr/local/}{,s}bin/systemctl ix,
@@ -1475,9 +1485,9 @@ profile osapi-step-process-signal flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-process-signal//&unconfined,
 
-  /** r,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability kill,
   network netlink raw,
@@ -1578,10 +1588,10 @@ profile osapi-step-sshkey-keys flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-sshkey-keys//&unconfined,
 
-  /** r,
   /home{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,
@@ -1798,10 +1808,10 @@ profile osapi-step-user-locked flags=(attach_disconnected) {
   include <abstractions/base>
   signal (send) peer=osapi-step-user-locked//&unconfined,
 
-  /** r,
   /home{,/**} rwk,
   /run/osapi/privileged{,/**} rwk,
   /tmp{,/**} rwk,
+  /{,**} r,
   /{,usr/,usr/local/}{,s}bin/osapi ix,
   capability dac_read_search,
   network netlink raw,

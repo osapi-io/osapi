@@ -281,6 +281,10 @@ var relaxWrites = map[behavior.Relax][]string{
 	behavior.ProtectHome:           {"/home"},
 }
 
+// tempFile is the pattern of the end of the name of the temporary file that
+// atomicfile writes beside a path: <path>.osapi-<pid>-<n>-<hex>.
+const tempFile = ".osapi-*"
+
 // UnitModel is what the unit u declares: it reads each file that its
 // sandbox shows it, runs its program, the programs of its step and what
 // each program needs, writes the files that it declares, its private /tmp,
@@ -311,6 +315,12 @@ func UnitModel(
 	}
 	for _, w := range u.Writes {
 		add(Write, w, from)
+		// A step writes a path through atomicfile, as its filesystem lets it:
+		// the temporary file beside the path, then a rename over it. A tree
+		// and each path have their temporary files in them.
+		if u.Step != "" && w != AnyPath && !strings.HasSuffix(w, "/**") {
+			add(Write, w+tempFile, "the temporary file beside "+w+" of "+from)
+		}
 	}
 	for _, c := range u.Caps {
 		add(Capability, c, from)
@@ -533,13 +543,14 @@ func apparmorBroad(
 	if slices.Contains(u.Writes, AnyPath) || slices.Contains(u.Relaxed, behavior.ProtectSystem) {
 		return append(lines, "/{,**} w,")
 	}
-	// A declared write opens its directory, as behavior.Unit does. The
-	// other writes of the model, such as the private /tmp, are trees.
+	// A declared write, and the temporary file beside it, opens its
+	// directory, as behavior.Unit does. The other writes of the model, such
+	// as the private /tmp, are trees.
 	var dirs []string
 	for _, r := range rules {
 		switch {
 		case r.Access != Write:
-		case slices.Contains(u.Writes, r.Target):
+		case slices.Contains(u.Writes, strings.TrimSuffix(r.Target, tempFile)):
 			dirs = appendNew(dirs, tree(behavior.WriteDir(r.Target))+" w,")
 		default:
 			dirs = appendNew(dirs, tree(r.Target)+" w,")
