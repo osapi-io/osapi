@@ -1257,6 +1257,18 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name: "when an io.Reader is the body, with its sha256 in the query, the stream rule passes",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Post[streamInput, Node]("stream").Sub("stream").Key("name").
+					Fails("no file", streamInput{Name: "a"}),
+			),
+			// streamInput has no validate tags for its other fields.
+			want: []string{
+				"input field name has no validate tag.",
+				"input field sha256 has no validate tag.",
+			},
+		},
+		{
 			name: "when an io.Reader is not the body, or the body has no sha256 in the query",
 			group: endpoint.Define("node", "The nodes",
 				endpoint.Post[streamNoDigestInput, Node]("bare").Sub("bare").

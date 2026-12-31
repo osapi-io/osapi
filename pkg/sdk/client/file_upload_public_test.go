@@ -30,6 +30,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -238,6 +239,17 @@ func (suite *FilePublicTestSuite) TestUpload() {
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
 				suite.Nil(resp)
 				suite.ErrorContains(err, "hash the body: read failed")
+			},
+		},
+		{
+			name: "when a file does not seek back to its start after the hash, it is the error",
+			file: &noRewind{Reader: strings.NewReader("data")},
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusCreated)
+			},
+			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
+				suite.Nil(resp)
+				suite.ErrorContains(err, "hash the body: no rewind")
 			},
 		},
 		{
@@ -531,6 +543,22 @@ func (*errSeeker) Seek(
 	_ int,
 ) (int64, error) {
 	return 0, nil
+}
+
+// noRewind is a file that tells where it is, and fails a seek to its start.
+type noRewind struct {
+	*strings.Reader
+}
+
+func (f *noRewind) Seek(
+	offset int64,
+	whence int,
+) (int64, error) {
+	if whence == io.SeekStart {
+		return 0, errors.New("no rewind")
+	}
+
+	return f.Reader.Seek(offset, whence)
 }
 
 // pipe is a file that has Seek, as an *os.File of a pipe does, and cannot

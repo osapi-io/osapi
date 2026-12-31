@@ -35,6 +35,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 
 	"github.com/labstack/echo/v5"
 	"github.com/nats-io/nats.go"
@@ -504,6 +505,36 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 			maxUpload:    2 << 20,
 			setup:        func() { notFound("app.conf.tmpl") },
 			validateFunc: refused("the file is larger than 1048576 bytes"),
+		},
+		{
+			name: "when the body of a template does not read, it fails before Put",
+			in: file.UploadInput{
+				Name: "app.conf.tmpl", ContentType: types.ContentTemplate,
+				File: iotest.ErrReader(errors.New("connection reset")),
+			},
+			setup: func() { notFound("app.conf.tmpl") },
+			validateFunc: func(_ file.UploadResponse, err error) {
+				s.NotErrorIs(err, file.ErrBody)
+				s.ErrorContains(err, "failed to read file")
+			},
+		},
+		{
+			name: "when the store reads the body again after its refusal, it gets the refusal again",
+			in: file.UploadInput{
+				Name: "nginx.conf", File: bytes.NewReader(content), Sha256: hexOf([]byte("other")),
+			},
+			setup: func() {
+				notFound("nginx.conf")
+				s.objects.EXPECT().Put(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, _ jetstream.ObjectMeta, r io.Reader) (*jetstream.ObjectInfo, error) {
+						_, err := io.ReadAll(r)
+						_, again := r.Read(make([]byte, 1))
+						s.Equal(err, again)
+
+						return nil, err
+					})
+			},
+			validateFunc: refused("the SHA-256 of the file is"),
 		},
 		{
 			name: "when a template does not check, it is refused before Put",

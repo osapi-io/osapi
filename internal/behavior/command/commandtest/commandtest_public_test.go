@@ -21,6 +21,8 @@
 package commandtest_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -29,6 +31,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/network/dns/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/schedule/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/sysctl/gen"
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/file/gen"
 )
 
 type CommandtestPublicTestSuite struct {
@@ -36,6 +39,8 @@ type CommandtestPublicTestSuite struct {
 }
 
 func (s *CommandtestPublicTestSuite) TestSent() {
+	upload := filepath.Join(s.T().TempDir(), "app.conf")
+	s.Require().NoError(os.WriteFile(upload, []byte("listen 80\n"), 0o600))
 	tests := []struct {
 		name string
 		// before is a command line that runs first, on the same commands.
@@ -60,6 +65,21 @@ func (s *CommandtestPublicTestSuite) TestSent() {
 				Method: "GET",
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 			},
+		},
+		{
+			name: "when a command streams a file, the file is the body",
+			args: []string{"file", "upload", "--name", "app.conf", "--file", upload},
+			want: commandtest.Request{
+				Method: "POST",
+				// The client, not the command, hashes the file.
+				Path: "/api/file/app.conf?content_type=raw",
+				Body: "listen 80\n",
+			},
+		},
+		{
+			name: "when the file of a stream does not read, nothing is sent",
+			args: []string{"file", "upload", "--name", "app.conf", "--file", filepath.Dir(upload)},
+			want: commandtest.Request{},
 		},
 		{
 			name: "when a command line set a list, a bool and a string, the next one does not have them",

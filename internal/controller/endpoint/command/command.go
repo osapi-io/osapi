@@ -176,12 +176,9 @@ func streamOf(
 	in any,
 ) io.Reader {
 	v := reflect.ValueOf(in)
-	if v.Kind() != reflect.Struct {
-		return nil
-	}
-	for i := range v.NumField() {
-		if endpoint.IsStream(v.Type().Field(i)) {
-			r, _ := v.Field(i).Interface().(io.Reader)
+	for _, f := range jsontag.Fields(v.Type()) {
+		if endpoint.IsStream(f) {
+			r, _ := v.FieldByIndex(f.Index).Interface().(io.Reader)
 
 			return r
 		}
