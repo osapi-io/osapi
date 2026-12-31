@@ -47,9 +47,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// maxAuditBodyBytes bounds what the middleware will read of a request body. A
-// file upload is a multipart stream that no audit entry should hold, and reading
-// one into memory to describe it is worse than saying it was too large.
+// maxAuditBodyBytes bounds what the middleware will read of a JSON request
+// body. A larger body is one that no audit entry should hold, and reading it
+// into memory to describe it is worse than saying it was too large.
 const maxAuditBodyBytes = 64 * 1024
 
 // excludedAuditPaths lists path prefixes that should not generate audit entries.
