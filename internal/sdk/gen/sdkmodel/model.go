@@ -144,8 +144,9 @@ type Method struct {
 	// Stream is true when the body is a stream of bytes: Form has the
 	// query parameters but sha256, and the file.
 	Stream bool
-	// Form is the fields of a multipart form, in the order of their names,
-	// or nil when the body is not a form.
+	// Form is the fields of a multipart form, or of a stream its query
+	// parameters but sha256 and the file, in the order of their names. It
+	// is nil when the body is neither.
 	Form []*Field
 	// Result is the type of a success's body, or nil when a success has
 	// none, such as a 204.
