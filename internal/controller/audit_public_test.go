@@ -62,6 +62,7 @@ func (s *AuditPublicTestSuite) TestAuditConditions() {
 				cfg.Controller.Audit.StoreTimeout = "5s"
 
 				return api.New(
+					context.Background(),
 					cfg,
 					slog.Default(),
 					api.WithAuditStore(auditmocks.NewMockStore(ctrl)),
@@ -76,7 +77,7 @@ func (s *AuditPublicTestSuite) TestAuditConditions() {
 		{
 			name: "a server with no audit store gives none",
 			server: func(*gomock.Controller) *api.Server {
-				return api.New(config.Config{}, slog.Default())
+				return api.New(context.Background(), config.Config{}, slog.Default())
 			},
 			validateFunc: func(got []job.Condition) {
 				s.Empty(got)

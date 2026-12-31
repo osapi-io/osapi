@@ -319,7 +319,7 @@ func newController(
 
 	// The audit writer of the server outlives ctx: it drains its queue at
 	// shutdown. Each handler runs with the ctx of its request.
-	srv := api.New(cfg, log, apiOpts...)
+	srv := api.New(ctx, cfg, log, apiOpts...)
 	server.Store(srv)
 	srv.RegisterHandlers(handlers(handlerDeps{
 		log:             log,

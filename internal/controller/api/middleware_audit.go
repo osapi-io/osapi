@@ -128,17 +128,19 @@ type auditMetrics struct {
 	refused metric.Int64Counter
 }
 
-// newAuditWriter starts the writer of store, whose writes wait at most
+// newAuditWriter starts the writer of store, with the values of ctx and not
+// its end, so it drains its queue at shutdown. Its writes wait at most
 // timeout, with the instruments of meter. An instrument that meter does not
 // make is the error.
 func newAuditWriter(
+	ctx context.Context,
 	store audit.Store,
 	logger *slog.Logger,
 	timeout time.Duration,
 	meter metric.Meter,
 ) (*auditWriter, error) {
 	w := &auditWriter{
-		ctx:     context.Background(),
+		ctx:     context.WithoutCancel(ctx),
 		store:   store,
 		logger:  logger,
 		timeout: timeout,
@@ -466,7 +468,7 @@ func auditMiddleware(
 			// would be a change with no entry: its handler does not run.
 			write := isWrite(c.Request().Method)
 			if write && !w.available() {
-				w.metrics.refused.Add(c.Request().Context(), 1)
+				w.refused(c.Request())
 
 				return echo.NewHTTPError(http.StatusServiceUnavailable, auditUnavailable)
 			}
@@ -482,9 +484,7 @@ func auditMiddleware(
 			// The sink collects the job ID the handler's dispatch creates, which
 			// the job client fills in as it publishes, and the steps of each
 			// host that answers the job.
-			c.SetRequest(c.Request().WithContext(
-				audit.WithJobIDSink(c.Request().Context()),
-			))
+			c.SetRequest(withJobIDSink(c.Request()))
 
 			defer func() {
 				r := recover()
@@ -568,13 +568,13 @@ func record(
 		SourceIP:     c.RealIP(),
 		ResponseCode: responseCode,
 		DurationMs:   time.Since(start).Milliseconds(),
-		JobID:        audit.JobIDFrom(c.Request().Context()),
-		Steps:        audit.StepsFrom(c.Request().Context()),
+		JobID:        jobIDOf(c.Request()),
+		Steps:        stepsOf(c.Request()),
 
 		RequestSummary: summary,
 	}
 
-	spanCtx := trace.SpanContextFromContext(c.Request().Context())
+	spanCtx := spanContextOf(c.Request())
 	if spanCtx.HasTraceID() {
 		entry.TraceID = spanCtx.TraceID().String()
 	}
@@ -657,4 +657,41 @@ func summarizeRequest(
 	digests := behavior.DigestFields()[req.Method+" "+route]
 
 	return audit.Summarize(body, req.Header.Get("Content-Type"), digests)
+}
+
+// The helpers below read the context of r itself, as net/http code does.
+
+// refused counts a write that the writer refused, for the request r.
+func (w *auditWriter) refused(
+	r *http.Request,
+) {
+	w.metrics.refused.Add(r.Context(), 1)
+}
+
+// withJobIDSink is r with a sink of the job ID and the steps in its context.
+func withJobIDSink(
+	r *http.Request,
+) *http.Request {
+	return r.WithContext(audit.WithJobIDSink(r.Context()))
+}
+
+// jobIDOf is the job ID that the handler of r dispatched, or "".
+func jobIDOf(
+	r *http.Request,
+) string {
+	return audit.JobIDFrom(r.Context())
+}
+
+// stepsOf are the steps of each host that answered the job of r.
+func stepsOf(
+	r *http.Request,
+) []audit.HostSteps {
+	return audit.StepsFrom(r.Context())
+}
+
+// spanContextOf is the span context of the trace of r.
+func spanContextOf(
+	r *http.Request,
+) trace.SpanContext {
+	return trace.SpanContextFromContext(r.Context())
 }

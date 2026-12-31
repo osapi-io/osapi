@@ -44,7 +44,7 @@ func ExportAuditMiddleware(
 	timeout time.Duration,
 	meter metric.Meter,
 ) (echo.MiddlewareFunc, *AuditWriter, error) {
-	w, err := newAuditWriter(store, logger, timeout, meter)
+	w, err := newAuditWriter(context.Background(), store, logger, timeout, meter)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -126,7 +126,7 @@ func ExportNewAuditWriter(
 	timeout time.Duration,
 	meter metric.Meter,
 ) (*AuditWriter, error) {
-	w, err := newAuditWriter(store, logger, timeout, meter)
+	w, err := newAuditWriter(context.Background(), store, logger, timeout, meter)
 	if err != nil {
 		return nil, err
 	}

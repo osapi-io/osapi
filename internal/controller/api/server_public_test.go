@@ -230,7 +230,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(api.New(tt.appConfig, slog.Default(), tt.opts...))
+			tt.validateFunc(api.New(context.Background(), tt.appConfig, slog.Default(), tt.opts...))
 		})
 	}
 }
@@ -357,6 +357,7 @@ func (s *ServerPublicTestSuite) TestStart() {
 			opts := tt.setup(&cfg)
 			buf := &lockedBuffer{}
 			server := api.New(
+				context.Background(),
 				config.Config{Controller: config.Controller{API: cfg}},
 				slog.New(slog.NewTextHandler(buf, nil)),
 				opts...,
@@ -456,7 +457,11 @@ func (s *ServerPublicTestSuite) TestStop() {
 				opts = tt.opts()
 			}
 			buf := &lockedBuffer{}
-			server := api.New(appConfig, slog.New(slog.NewTextHandler(buf, nil)), opts...)
+			server := api.New(
+				context.Background(),
+				appConfig,
+				slog.New(slog.NewTextHandler(buf, nil)),
+				opts...)
 			if tt.start {
 				s.Require().NoError(server.Start())
 				time.Sleep(50 * time.Millisecond)
@@ -660,7 +665,7 @@ func (s *ServerPublicTestSuite) TestErrorBody() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			srv := api.New(config.Config{}, slog.Default())
+			srv := api.New(context.Background(), config.Config{}, slog.Default())
 			if tc.route != nil {
 				srv.Echo.Add(tc.method, "/api/thing", tc.route)
 			}

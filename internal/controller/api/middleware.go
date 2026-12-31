@@ -112,11 +112,11 @@ func ScopeMiddleware(
 			// token's target scope.
 			handle := func() (interface{}, error) {
 				target := ctx.Param("hostname")
-				if target != "" && !authtoken.InScope(ctx.Request().Context(), target) {
+				if target != "" && !inScope(ctx.Request(), target) {
 					errMsg := fmt.Sprintf(
 						"Target %q is outside the token's target scope: %v",
 						target,
-						authtoken.TargetsFrom(ctx.Request().Context()),
+						targetsOf(ctx.Request()),
 					)
 					return nil, ctx.JSON(http.StatusForbidden, endpoint.ErrorResponse{
 						Error:  errMsg,
@@ -130,9 +130,8 @@ func ScopeMiddleware(
 				return response, err
 			}
 
-			claims, resolved, refusal := Authenticate(
-				ctx.Request().Context(),
-				ctx.Request().Header.Get("Authorization"),
+			claims, resolved, refusal := authenticate(
+				ctx.Request(),
 				tokenManager,
 				signingKeys,
 				customRoles,
@@ -147,15 +146,7 @@ func ScopeMiddleware(
 			ctx.Set(ContextKeyTargets, claims.Targets)
 			// The permissions go in the context too, for a check in the
 			// handler, such as secret:use for a reference to a secret.
-			ctx.SetRequest(ctx.Request().WithContext(
-				authtoken.WithSubject(
-					authtoken.WithPermissions(
-						authtoken.WithTargets(ctx.Request().Context(), claims.Targets),
-						resolved,
-					),
-					claims.Subject,
-				),
-			))
+			ctx.SetRequest(withClaims(ctx.Request(), claims, resolved))
 
 			// A bearer route that declares no permission is a mistake in its
 			// definition. It fails closed: it allows no token, not each one.
@@ -184,4 +175,51 @@ func ScopeMiddleware(
 			})
 		},
 	)
+}
+
+// The helpers below read the context of r itself, as net/http code does, so
+// the context of each request is the one that a check and a handler get.
+
+// inScope reports whether target is in the target scope of the token of r.
+func inScope(
+	r *http.Request,
+	target string,
+) bool {
+	return authtoken.InScope(r.Context(), target)
+}
+
+// targetsOf is the target scope of the token of r.
+func targetsOf(
+	r *http.Request,
+) []string {
+	return authtoken.TargetsFrom(r.Context())
+}
+
+// authenticate checks the bearer token of r, as Authenticate does.
+func authenticate(
+	r *http.Request,
+	tokenManager TokenValidator,
+	signingKeys authtoken.Keys,
+	customRoles authtoken.CustomRoles,
+) (*authtoken.CustomClaims, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
+	return Authenticate(
+		r.Context(),
+		r.Header.Get("Authorization"),
+		tokenManager,
+		signingKeys,
+		customRoles,
+	)
+}
+
+// withClaims is r with the subject, the permissions and the targets of claims
+// in its context, for the handlers and the audit log.
+func withClaims(
+	r *http.Request,
+	claims *authtoken.CustomClaims,
+	resolved map[authtoken.Permission]bool,
+) *http.Request {
+	return r.WithContext(authtoken.WithSubject(
+		authtoken.WithPermissions(authtoken.WithTargets(r.Context(), claims.Targets), resolved),
+		claims.Subject,
+	))
 }

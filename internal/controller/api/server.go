@@ -49,8 +49,11 @@ import (
 // shutdownGracePeriod bounds how long Stop waits for in-flight requests.
 const shutdownGracePeriod = 10 * time.Second
 
-// New initialize a new Server and configure an Echo server.
+// New initialize a new Server and configure an Echo server. ctx is the
+// lifetime of the server: its audit writer keeps the values of ctx and drains
+// its queue after ctx ends.
 func New(
+	ctx context.Context,
 	appConfig config.Config,
 	logger *slog.Logger,
 	opts ...Option,
@@ -127,7 +130,7 @@ func New(
 		}
 		timeout, err := time.ParseDuration(appConfig.Controller.Audit.StoreTimeout)
 		if err == nil {
-			s.audit, err = newAuditWriter(s.auditStore, s.logger, timeout, meter)
+			s.audit, err = newAuditWriter(ctx, s.auditStore, s.logger, timeout, meter)
 		}
 		if err != nil {
 			// Start returns it: a server with no audit writer does not serve.

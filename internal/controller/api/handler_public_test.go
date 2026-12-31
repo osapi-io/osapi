@@ -21,6 +21,7 @@
 package api_test
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 
@@ -55,7 +56,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 		},
 	}
 
-	s.server = api.New(appConfig, slog.Default())
+	s.server = api.New(context.Background(), appConfig, slog.Default())
 }
 
 func (s *HandlerPublicTestSuite) TearDownTest() {
