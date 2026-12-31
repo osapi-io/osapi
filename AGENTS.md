@@ -91,12 +91,15 @@ the issue when you agree to the work or find the problem. Before you open it,
 look for an issue that has the work.
 
 An independent agent checks your findings before you open the issue or start the
-work. Give a new agent the goal, the code and your list, and not your
-conclusions. The agent finds what the list does not have or has incorrectly. It
-measures each claim with a command. Decide which of its findings are valid.
-Change the list. Send the list to the agent again for a review. Do not do more
-than three rounds. Then open the issue or start the work. Write the rounds of
-the check in the body of the issue or of the pull request.
+work. Use a new agent, not a fork, because a fork has your context. Give it the
+goal, the files and your list. Do not give it your reasons. The agent finds what
+the list does not have or has incorrectly. It measures each claim with a
+command. Decide which of its findings are valid. Change the list. Send the list
+to the agent again for a review. Stop when the agent approves the list, or after
+three rounds. Then open the issue or start the work. Write the rounds of the
+check in the body of the issue or of the pull request. Write each finding that
+is still open there too. A finding of a reviewer does not need this check,
+because the reviewer is an independent agent.
 
 Your task list, your memory and the text of the session are not records. They
 stop when the session stops, and nobody else can read them. Use a task list only
