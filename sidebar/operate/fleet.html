@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Run the fleet | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Run the fleet | OSAPI"><meta data-rh="true" name="description" content="This page tells how to see the fleet, and how to change it after the setup."><meta data-rh="true" property="og:description" content="This page tells how to see the fleet, and how to change it after the setup."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Run the fleet","item":"https://osapi-io.github.io/osapi/sidebar/operate/fleet"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.41a4b2f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.c9b1e613.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -170,10 +170,13 @@ them.</p>
 <ol>
 <li class="">Check the file with <code>osapi cluster validate --file osapi-cluster.yaml</code>.</li>
 <li class="">Run <code>osapi cluster apply --file osapi-cluster.yaml</code>. While it runs, it shows
-each phase, the count of the hosts in each state, the batch and its gate. The
-hosts of the plan are <code>planned</code>, and the run ends when the rollout waits at
-its first gate. <code>next</code> of the output is the command that the rollout waits
-for.</li>
+each phase, the count of the hosts in each state, the batch, its time and its
+gate. Each host that upgrades shows its versions, its step and its time: the
+drain that waits for its jobs, with their count, the install update, and the
+wait for the new agent. The install of the hosts of NATS and of the
+controller shows that it restarts them at once. The hosts of the plan are
+<code>planned</code>, and the run ends when the rollout waits at its first gate. <code>next</code>
+of the output is the command that the rollout waits for.</li>
 <li class="">Read the rollout with <code>osapi client cluster rollout get</code>, or open Fleet &gt;
 Rollout in the UI.</li>
 <li class="">In a second terminal, run <code>osapi cluster status --watch</code>. It shows the same
@@ -186,6 +189,18 @@ Read the canary, then approve the next gate, or deny it with
 other host starts. Fix the cause that the <code>error</code> of each failed host names.
 Then run <code>osapi client cluster rollout resume --revision &lt;revision&gt;</code>.</li>
 </ol>
+<p>An upgrade quiets each host first. When the update replaces the binary of the
+agent, the Cluster reconciler cordons the host: the agent skips each job that a
+person sends to it, and gives each job of <code>_any</code> to a different agent. The
+reconciler waits for the jobs that run, up to
+<code>controller.cluster.quiet_timeout</code>, 5 minutes by default. Then it sends the
+<code>install update</code>, which the agent takes as a job of the system. When the new
+agent is <code>Ready</code>, the reconciler takes the cordon back. A host that a person
+drained stays drained after its upgrade. The stop of the old agent waits for
+each job that still runs, up to <code>agent.shutdown_timeout</code>, and the reconciler
+waits for the new agent while the old one runs a job. A cordon that an upgrade
+did not take back, after a stop of the controller or an uncordon that failed,
+goes at the next update of the host: its resync, or the resume of a failed host.</p>
 <p>A host whose agent is not in the registry one minute after its batch starts is
 held, not failed. Start its agent, and resume. The hosts of NATS and of the
 controller, and each new host, get the build over SSH before the batches, as

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent lifecycle | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent lifecycle | OSAPI"><meta data-rh="true" name="description" content="osapi agents report node conditions that compare values with limits. You can"><meta data-rh="true" property="og:description" content="osapi agents report node conditions that compare values with limits. You can"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent lifecycle","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.41a4b2f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.c9b1e613.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -221,6 +221,48 @@ subscriptions</strong>. Thus it gets no new jobs.</li>
 <code>Ready</code>.</li>
 </ol>
 <!-- -->
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cordon-of-an-upgrade">Cordon of an upgrade<a href="#cordon-of-an-upgrade" class="hash-link" aria-label="Direct link to Cordon of an upgrade" title="Direct link to Cordon of an upgrade" translate="no">​</a></h3>
+<p>The Cluster reconciler cordons a host before it replaces the binary of its
+agent. It writes the drain flag with the value <code>upgrade</code>. A cordon is not a
+drain: the agent keeps its subscriptions, and takes only the jobs of the system,
+which no API token made, such as the <code>install update</code>.</p>
+<ol>
+<li class="">The agent finds the flag in 10 seconds, and changes to <code>Draining</code>.</li>
+<li class="">It skips each job that a person sends to it, with the error
+<code>the host is cordoned for its upgrade</code>. It gives back each job of <code>_any</code>, so
+that a different agent runs it.</li>
+<li class="">When the jobs that ran before the cordon are complete, the state changes to
+<code>Cordoned</code>. The reconciler then sends the <code>install update</code>.</li>
+<li class="">When the jobs are not complete in <code>controller.cluster.quiet_timeout</code>, the
+reconciler also sends the <code>install update</code>. The stop of the old agent waits
+for the jobs, and the reconciler waits for the new agent while the old one
+runs a job.</li>
+<li class="">When the new agent runs, the reconciler deletes the flag, and waits until the
+agent is <code>Ready</code>. The agent then takes each job again.</li>
+</ol>
+<p>The timeline has the events <code>cordon</code>, <code>cordoned</code> and <code>uncordon</code>. A drain of a
+person stays after the upgrade. A drain of a person while the agent is cordoned
+stops its subscriptions, as each drain does. A flag <code>upgrade</code> that a stop of the
+controller or a failed uncordon left is a cordon too: the next update of the
+host deletes it, and the next upgrade takes it as its own.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="stop">Stop<a href="#stop" class="hash-link" aria-label="Direct link to Stop" title="Direct link to Stop" translate="no">​</a></h3>
+<p>A stop of the agent, such as <code>systemctl stop osapi-agent</code> or the restart of an
+upgrade, does these steps:</p>
+<ol>
+<li class="">The agent writes the timeline event <code>stopped</code>, and takes no new job.</li>
+<li class="">It waits for the jobs that run, up to <code>agent.shutdown_timeout</code>, 35 minutes by
+default. The default is longer than the longest privileged step, the 30
+minutes of a package write. A job that ends sends its answer.</li>
+<li class="">A job that still runs at the end is cut. The agent writes the marker
+<code>cut.&lt;job&gt;.&lt;machine ID&gt;</code> in the jobs bucket. The controller writes the audit
+entry <code>job.cut</code>, with the actor <code>agent</code>, and counts the job in
+<code>osapi_jobs_cut_total</code>. NATS gives the message of the job to the next start
+of the agent.</li>
+<li class="">The agent stops its loops and deletes its registration.</li>
+</ol>
+<p>The install gives the unit of the agent a <code>TimeoutStopSec</code> that is one minute
+longer than <code>agent.shutdown_timeout</code>, so systemd does not kill the agent before
+it cuts its jobs.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="timeline">Timeline<a href="#timeline" class="hash-link" aria-label="Direct link to Timeline" title="Direct link to Timeline" translate="no">​</a></h3>
 <p>The agent records each change of state as an event in the state KV bucket
 (<code>agent-state</code>, no TTL), under its machine ID. It only adds events, and does not
@@ -383,6 +425,6 @@ job system</li>
 works</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a>: full configuration
 reference</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/agent-identity"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent Identity &amp; PKI</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/development"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Overview</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#node-conditions" class="table-of-contents__link toc-highlight">Node conditions</a><ul><li><a href="#cli-display" class="table-of-contents__link toc-highlight">CLI display</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li></ul></li><li><a href="#agent-drain" class="table-of-contents__link toc-highlight">Agent drain</a><ul><li><a href="#state-machine" class="table-of-contents__link toc-highlight">State machine</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#timeline" class="table-of-contents__link toc-highlight">Timeline</a></li><li><a href="#cli-commands" class="table-of-contents__link toc-highlight">CLI commands</a></li></ul></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/agent-identity"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent Identity &amp; PKI</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/development"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Overview</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#node-conditions" class="table-of-contents__link toc-highlight">Node conditions</a><ul><li><a href="#cli-display" class="table-of-contents__link toc-highlight">CLI display</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li></ul></li><li><a href="#agent-drain" class="table-of-contents__link toc-highlight">Agent drain</a><ul><li><a href="#state-machine" class="table-of-contents__link toc-highlight">State machine</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#cordon-of-an-upgrade" class="table-of-contents__link toc-highlight">Cordon of an upgrade</a></li><li><a href="#stop" class="table-of-contents__link toc-highlight">Stop</a></li><li><a href="#timeline" class="table-of-contents__link toc-highlight">Timeline</a></li><li><a href="#cli-commands" class="table-of-contents__link toc-highlight">CLI commands</a></li></ul></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
