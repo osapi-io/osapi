@@ -153,8 +153,8 @@ module, each module by number. A migration goes forward only.
 osapi dsl migration list                               # the migrations of this build
 osapi dsl migration get --name move-audit-log          # its units and its files
 sudo osapi install --url https://ops.example.com --dry-run   # the state of each one here
-osapi cluster migration status --file osapi-cluster.yaml     # the state on each host
-osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log
+osapi client cluster migration list                    # the state on each host
+osapi client cluster migration get --name move-audit-log     # its plan where it is pending
 osapi cluster apply --file osapi-cluster.yaml --dry-run      # what the upgrade changes
 ```
 
@@ -166,6 +166,18 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   pending when the ledger has no row of it with the result `ok`. The agent sends
   the rows with its registration:
   `osapi client agent get --hostname web-01 --json` has them in `migrations`.
+- `osapi client cluster migration list` gives the state of each migration of the
+  build of the controller on each host, from those rows. It needs no cluster
+  file and no SSH. It has each host of the Cluster spec, then each other agent.
+  A host with no agent has `agent: false`. An agent that sends no row has a
+  `note`.
+- `osapi client cluster migration get --name move-audit-log` sends `install get`
+  to the agent of each host where the migration is pending. It gives what the
+  migration changes there, in `changes`, and needs `install:read`. The agent
+  plans with its own build. Before an upgrade, that build does not have a new
+  migration, and the `note` of the host says so. Then
+  `osapi cluster apply --dry-run` plans the new build over SSH. The Migrations
+  tab of the rollout page of the UI shows the same two reads.
 - Before a migration moves a state, the install stops each active unit that the
   migration names. A unit does not start while a migration that names it is
   pending: the component exits with an error that names the migration.

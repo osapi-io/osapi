@@ -215,36 +215,4 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Reset),
-	command.SubDoc("migration",
-		"Show the state of each migration of this build on each host of a cluster file"),
-	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
-		Sub("migration").
-		Short("Show the state of each migration of this build on each host, by module").
-		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
-			"It connects to each host over SSH, as apply does, and reads the ledger of\n"+
-			"the migrations of the host, /var/lib/osapi/migrations.json. Each migration\n"+
-			"of this build has its state on the host: ran, pending, or failed with the\n"+
-			"error. A pending migration after a failed one waits for it. It changes no\n"+
-			"host. osapi cluster migration get shows what one pending migration changes.").
-		Example("--file osapi-cluster.yaml").
-		Prints(sampleMigrationStatus).
-		Example("--file osapi-cluster.yaml --json").
-		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
-			"suite does not have").
-		Handle(MigrationStatus),
-	command.Method[MigrationGetInput, MigrationGetOutput]("get").
-		Sub("migration").
-		Short("Show what one migration of this build changes on each host where it is pending").
-		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
-			"It writes a copy of this build, which only root can write, to\n"+
-			"/run/osapi-plan on each host, after the check of a build that apply does,\n"+
-			"runs its install --dry-run, and removes the copy. Thus the plan comes from\n"+
-			"this build, which has the new migrations. It changes no host.").
-		Example("--file osapi-cluster.yaml --name move-audit-log").
-		Prints(sampleMigrationGet).
-		Example("--file osapi-cluster.yaml --name move-audit-log --json").
-		Fails("no name", MigrationGetInput{}).
-		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
-			"suite does not have").
-		Handle(MigrationGet),
 ))

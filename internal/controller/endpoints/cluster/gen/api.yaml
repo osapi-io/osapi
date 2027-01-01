@@ -296,6 +296,66 @@ components:
         - state
         - jobs
       type: object
+    ClusterMigrationHost:
+      properties:
+        address:
+          description: The address of the host in the Cluster spec. Absent for an agent that the spec does not name.
+          example: 192.0.2.11
+          type: string
+        agent:
+          description: Whether the registry has an agent of the host. A host with no agent has no state and no plan.
+          type: boolean
+        host:
+          description: The hostname of the agent of the host, or the address of a host of the spec with no agent.
+          example: web-01
+          type: string
+        machine_id:
+          description: The machine ID of the host.
+          example: d530664edc1c431eb5ef1e9dfd6617a5
+          type: string
+        migrations:
+          description: Each migration of the build of the controller, by module and by number, with its state on the host; or the migration of a plan, with what it changes.
+          items:
+            $ref: '#/components/schemas/InstallMigration'
+          type: array
+        note:
+          description: 'Why the host has no state or no plan of a migration: its agent sends no row of the ledger, its build does not have the migration, or the read failed.'
+          type: string
+      required:
+        - host
+        - machine_id
+        - agent
+        - migrations
+      type: object
+    ClusterMigrationList:
+      properties:
+        items:
+          description: Each host of the Cluster spec that stays, in its order, then each other agent of the registry.
+          items:
+            $ref: '#/components/schemas/ClusterMigrationHost'
+          type: array
+        total_items:
+          description: The number of hosts.
+          type: integer
+      required:
+        - items
+        - total_items
+      type: object
+    ClusterMigrationPlan:
+      properties:
+        hosts:
+          description: Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads.
+          items:
+            $ref: '#/components/schemas/ClusterMigrationHost'
+          type: array
+        name:
+          description: The name of the migration.
+          example: move-audit-log
+          type: string
+      required:
+        - name
+        - hosts
+      type: object
     ClusterRollout:
       properties:
         batches:
@@ -487,6 +547,49 @@ components:
         - sent
         - restart
       type: string
+    InstallMigration:
+      properties:
+        build:
+          description: The version of the build that ran it, or failed
+          type: string
+        changes:
+          description: 'What a pending migration would change on the host, from its plan, or what the run changed, each as path: what'
+          items:
+            type: string
+          type: array
+        doc:
+          description: What the migration does
+          type: string
+        module:
+          description: 'The Go module of the migration: osapi, or the module of an extension'
+          type: string
+        name:
+          description: The name of the migration, such as move-audit-log, or acme.move-store of an extension
+          type: string
+        number:
+          description: The order of the migration in its module
+          type: integer
+        state:
+          description: ran, pending or failed
+          type: string
+        stops:
+          description: 'The units whose state the migration moves: a unit does not start while the migration is pending'
+          items:
+            type: string
+          type: array
+        time:
+          description: When the run of the ledger ran it, or failed, in RFC 3339
+          type: string
+        why:
+          description: 'Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it'
+          type: string
+      required:
+        - number
+        - name
+        - module
+        - doc
+        - state
+      type: object
     Platform:
       enum:
         - linux/amd64
@@ -704,6 +807,123 @@ paths:
             file: cluster.yaml
             revision: 3
       x-osapi-method: update
+  /api/cluster/migration:
+    get:
+      description: 'Returns the state of each migration of the build of the controller on each host, by module and by number: ran, pending, or failed with the error. The state comes from the ledger that the agent of the host sends with its registration. The list has each host of the Cluster spec that stays, in its order, then each other agent of the registry. A host with no agent in the registry has agent false and no state. An agent that sends no row of the ledger has a note. It sends no job.'
+      operationId: ListClusterMigrations
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterMigrationList'
+          description: The state of each migration on each host.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The config names no bucket for the spec.
+      security:
+        - BearerAuth:
+            - cluster:read
+      summary: List the state of each migration on each host
+      tags:
+        - cluster
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the state of each migration on each host
+          input: {}
+      x-osapi-method: migrations
+  /api/cluster/migration/{name}:
+    get:
+      description: 'Returns what the migration of the name changes on each host where it did not run, from the ledger that the agent of the host sends. To the agent of each such host, it sends install get, the read of the plan of the install, which reads the plan of the migration with the build of the agent. A host whose build does not have the migration has a note: osapi cluster apply --dry-run plans the new build over SSH. A host of the Cluster spec with no agent in the registry has agent false. It needs install:read, the permission of install get. A name that no migration of the build of the controller has is a 404.'
+      operationId: GetClusterMigration
+      parameters:
+        - description: The name of the migration, as osapi dsl migration list gives it, such as move-audit-log.
+          in: path
+          name: name
+          required: true
+          schema:
+            example: move-audit-log
+            maxLength: 255
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=255
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterMigrationPlan'
+          description: What the migration changes on each host where it is pending.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No migration of the build of the controller has the name.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The config names no bucket for the spec.
+      security:
+        - BearerAuth:
+            - install:read
+      summary: Get what one migration changes on each host where it is pending
+      tags:
+        - cluster
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Get what one migration changes on each host where it is pending
+          input:
+            name: move-audit-log
+      x-osapi-method: migration
   /api/cluster/rollout:
     get:
       description: 'Returns the rollout of the plan of the Cluster spec, which osapi cluster apply fixes from the rollout block of the cluster file: the state of the rollout, the failed hosts and the failures that it allows, the gate that waits for an admin, the count of the hosts in each state, and each batch with its gates and its hosts. A host is waiting, running, done, failed or held. A held host had no agent in the registry one minute after its batch started, and is not a failure. A gate is waiting, pending, approved or denied. The rollout is none with no plan, running, waiting while a gate is pending, stopped when the failed hosts pass the budget or an admin denied a gate, or done.'

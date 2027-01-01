@@ -430,6 +430,7 @@ func clusterDeps(
 
 	deps := cluster.Deps{
 		Store: d.cluster, Components: d.jobs, Agents: d.jobs, Migrations: migration.All,
+		Jobs: dispatch.Deps{JobClient: d.jobs},
 	}
 	if id, err := identityFn(hostFS, ""); err == nil {
 		deps.MachineID = id.MachineID

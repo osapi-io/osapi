@@ -76,32 +76,3 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 | FLAG   | TYPE   | VALIDATE | HELP                                     |
 | ------ | ------ | -------- | ---------------------------------------- |
 | --file | string | required | The cluster file of osapi cluster apply. |
-
-## [osapi cluster migration status](../../usage/cli/cluster/migration/status.md)
-
-|             |                                                                        |
-| ----------- | ---------------------------------------------------------------------- |
-| Method      | migration status                                                       |
-| Description | Show the state of each migration of this build on each host, by module |
-
-### Flags (1)
-
-| FLAG   | TYPE   | VALIDATE  | HELP                                                                                                    |
-| ------ | ------ | --------- | ------------------------------------------------------------------------------------------------------- |
-| --file | string | omitempty | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file. |
-
-## [osapi cluster migration get](../../usage/cli/cluster/migration/get.md)
-
-|             |                                                                                |
-| ----------- | ------------------------------------------------------------------------------ |
-| Method      | migration get                                                                  |
-| Description | Show what one migration of this build changes on each host where it is pending |
-| Refuses     | no name                                                                        |
-
-### Flags (3)
-
-| FLAG             | TYPE   | VALIDATE  | HELP                                                                                                          |
-| ---------------- | ------ | --------- | ------------------------------------------------------------------------------------------------------------- |
-| --name           | string | required  | The migration, from osapi dsl migration list                                                                  |
-| --file           | string | omitempty | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file.       |
-| --allow-unsigned | bool   | omitempty | Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build. |

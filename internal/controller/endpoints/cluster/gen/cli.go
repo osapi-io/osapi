@@ -136,6 +136,40 @@ var clusterResumeCmd = &cobra.Command{
 	Use:   "resume",
 }
 
+var clusterMigrationsCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster migration list\n\x1b[1;38;2;0;213;255mops-01:\x1b[0m\n  \x1b[38;2;10;143;176mAddress:\x1b[0m     192.0.2.10\n  \x1b[38;2;10;143;176mMachine ID:\x1b[0m  eccbc87e4b5ce2fe28308fd9f2a7baf3\n  \x1b[38;2;10;143;176mAgent:\x1b[0m       yes\n\n\x1b[1;38;2;255;0;255mMigrations (1):\x1b[0m\n  \x1b[38;2;176;48;176mNUMBER  \x1b[0m\x1b[38;2;176;48;176mNAME            \x1b[0m\x1b[38;2;176;48;176mMODULE                     \x1b[0m\x1b[38;2;176;48;176mDOC                                                        \x1b[0m\x1b[38;2;176;48;176mSTOPS             \x1b[0m\x1b[38;2;176;48;176mSTATE  \x1b[0m\x1b[38;2;176;48;176mTIME                  \x1b[0m\x1b[38;2;176;48;176mBUILD\x1b[0m\n  5       \x1b[1mmove-audit-log\x1b[0m  github.com/osapi-io/osapi  Move the audit log of the controller to its own directory  osapi-controller  ran    2026-12-30T10:00:00Z  v0.7.0\n\n\x1b[1;38;2;255;209;0mweb-01:\x1b[0m\n  \x1b[38;2;176;143;0mAddress:\x1b[0m     192.0.2.11\n  \x1b[38;2;176;143;0mMachine ID:\x1b[0m  d530664edc1c431eb5ef1e9dfd6617a5\n  \x1b[38;2;176;143;0mAgent:\x1b[0m       yes\n\n\x1b[1;38;2;69;174;23mMigrations (1):\x1b[0m\n  \x1b[38;2;58;143;20mNUMBER  \x1b[0m\x1b[38;2;58;143;20mNAME            \x1b[0m\x1b[38;2;58;143;20mMODULE                     \x1b[0m\x1b[38;2;58;143;20mDOC                                                        \x1b[0m\x1b[38;2;58;143;20mSTOPS             \x1b[0m\x1b[38;2;58;143;20mSTATE    \x1b[0m\x1b[38;2;58;143;20mWHY\x1b[0m\n  5       \x1b[1mmove-audit-log\x1b[0m  github.com/osapi-io/osapi  Move the audit log of the controller to its own directory  osapi-controller  pending  the install did not run it yet\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"host\": \"ops-01\",\n      \"address\": \"192.0.2.10\",\n      \"machine_id\": \"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\n      \"agent\": true,\n      \"migrations\": [\n        {\n          \"number\": 5,\n          \"name\": \"move-audit-log\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"state\": \"ran\",\n          \"time\": \"2026-12-30T10:00:00Z\",\n          \"build\": \"v0.7.0\"\n        }\n      ]\n    },\n    {\n      \"host\": \"web-01\",\n      \"address\": \"192.0.2.11\",\n      \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n      \"agent\": true,\n      \"migrations\": [\n        {\n          \"number\": 5,\n          \"name\": \"move-audit-log\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"state\": \"pending\",\n          \"why\": \"the install did not run it yet\"\n        }\n      ]\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.SubKey:     "migration",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster migration list\n  osapi client cluster migration list --json",
+	Long:    "Each migration of the build of the controller, by module and by number, has its\nstate on each host: ran, pending, or failed with the error. A pending migration\nafter a failed one waits for it. The state comes from the ledger that the agent\nof each host sends with its registration. Thus it needs no cluster file and no\nSSH. osapi client cluster migration get shows what one pending migration changes.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "migrations", cluster.MigrationsInput{})
+	},
+	Short: "List the state of each migration on each host",
+	Use:   "list",
+}
+
+var clusterMigrationCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "install:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster migration get --name move-audit-log\n\x1b[1;38;2;0;213;255mCluster:\x1b[0m\n  \x1b[38;2;176;48;176mName:\x1b[0m  move-audit-log\n\n\x1b[1;38;2;255;0;255mweb-01:\x1b[0m\n  \x1b[38;2;176;48;176mAddress:\x1b[0m     192.0.2.11\n  \x1b[38;2;176;48;176mMachine ID:\x1b[0m  d530664edc1c431eb5ef1e9dfd6617a5\n  \x1b[38;2;176;48;176mAgent:\x1b[0m       yes\n\n\x1b[1;38;2;255;209;0mMigrations (1):\x1b[0m\n  \x1b[38;2;176;143;0mNUMBER  \x1b[0m\x1b[38;2;176;143;0mNAME            \x1b[0m\x1b[38;2;176;143;0mMODULE                     \x1b[0m\x1b[38;2;176;143;0mDOC                                                        \x1b[0m\x1b[38;2;176;143;0mSTOPS             \x1b[0m\x1b[38;2;176;143;0mSTATE    \x1b[0m\x1b[38;2;176;143;0mWHY                             \x1b[0m\x1b[38;2;176;143;0mCHANGES\x1b[0m\n  5       \x1b[1mmove-audit-log\x1b[0m  github.com/osapi-io/osapi  Move the audit log of the controller to its own directory  osapi-controller  pending  the install did not run it yet  /var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"move-audit-log\",\n  \"hosts\": [\n    {\n      \"host\": \"web-01\",\n      \"address\": \"192.0.2.11\",\n      \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n      \"agent\": true,\n      \"migrations\": [\n        {\n          \"number\": 5,\n          \"name\": \"move-audit-log\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"state\": \"pending\",\n          \"why\": \"the install did not run it yet\",\n          \"changes\": [\n            \"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log\"\n          ]\n        }\n      ]\n    }\n  ]\n}\n```",
+		command.SubKey:     "migration",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster migration get --name move-audit-log\n  osapi client cluster migration get --name move-audit-log --json",
+	Long:    "The agent of each host where the migration did not run reads its plan, with the\nbuild of the agent, as osapi install --dry-run does. It changes no host. A host\nwhose build does not have the migration has a note: before an upgrade, osapi\ncluster apply --dry-run plans the new build over SSH.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		name, _ := cmd.Flags().GetString("name")
+
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "migration", cluster.MigrationInput{Name: name})
+	},
+	Short: "Get what one migration changes on each host where it is pending",
+	Use:   "get",
+}
+
 func init() {
 	clusterUpdateCmd.Flags().Int("revision", 0, "The revision that the writer read, 0 when the controller has no spec. A different revision is 409")
 	clusterUpdateCmd.Flags().String("file", "", "Path to the local file with the spec, as YAML or JSON")
@@ -150,5 +184,7 @@ func init() {
 	_ = clusterDenyCmd.MarkFlagRequired("reason")
 	clusterResumeCmd.Flags().Int("revision", 0, "The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409")
 	_ = clusterResumeCmd.MarkFlagRequired("revision")
-	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd, clusterRolloutCmd, clusterApproveCmd, clusterDenyCmd, clusterResumeCmd)
+	clusterMigrationCmd.Flags().String("name", "", "The name of the migration, as osapi dsl migration list gives it, such as move-audit-log")
+	_ = clusterMigrationCmd.MarkFlagRequired("name")
+	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd, clusterRolloutCmd, clusterApproveCmd, clusterDenyCmd, clusterResumeCmd, clusterMigrationsCmd, clusterMigrationCmd)
 }

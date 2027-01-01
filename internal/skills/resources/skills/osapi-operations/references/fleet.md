@@ -152,16 +152,18 @@ osapi dsl migration list --json                 # the migrations of this build, 
 osapi dsl migration get --name move-audit-log --json  # its units, the files it reads and writes
 osapi dsl migration validate --json             # the rules of each migration
 sudo osapi install --url https://ops.example.com --dry-run --json  # migrations: ran, pending, failed
-osapi cluster migration status --json           # the state of each migration on each host
+osapi client cluster migration list --json      # the state of each migration on each host
 osapi client agent get --hostname web-01 --json # migrations: the ledger; build_migrations: this build
-osapi cluster migration get --name move-audit-log --json  # what it changes where it is pending
+osapi client cluster migration get --name move-audit-log --json  # what it changes where it is pending
 osapi client cluster rollout get --json         # migrations: the ones of each upgrade of a host
 osapi cluster apply --dry-run --json            # what the upgrade changes on each host
 ```
 
 A `failed` migration has the error in `why`, and each one after it waits for it.
-The next `osapi install` continues from it. A unit does not start while a
-migration that names it is pending. Through the controller, the old broker
+The next `osapi install` continues from it. `get` needs `install:read`. A host
+whose build does not have the migration has a `note`:
+`osapi cluster apply --dry-run` plans the new build. A unit does not start while
+a migration that names it is pending. Through the controller, the old broker
 refuses an upgrade whose pending migration stops the agent, the broker or NATS:
 run `sudo osapi install` with the new binary on the host.
 [The migrations of a release](https://osapi-io.github.io/osapi/sidebar/operate/fleet#the-migrations-of-a-release)
@@ -169,9 +171,9 @@ has the details. The pages of
 [`osapi dsl migration list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/list),
 [`osapi dsl migration get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/get),
 [`osapi dsl migration validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/validate),
-[`osapi cluster migration status`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/status)
+[`osapi client cluster migration list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/migration/list)
 and
-[`osapi cluster migration get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/get)
+[`osapi client cluster migration get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/migration/get)
 have the flags.
 
 ## The audit log

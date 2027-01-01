@@ -175,6 +175,52 @@ type ClusterHostStatus struct {
 	To string `json:"to,omitempty"`
 }
 
+// ClusterMigrationHost is the ClusterMigrationHost of the spec.
+type ClusterMigrationHost struct {
+	// The address of the host in the Cluster spec. Absent for an agent that the
+	// spec does not name.
+	Address string `json:"address,omitempty"`
+
+	// Whether the registry has an agent of the host. A host with no agent has no
+	// state and no plan.
+	Agent bool `json:"agent"`
+
+	// The hostname of the agent of the host, or the address of a host of the spec
+	// with no agent.
+	Host string `json:"host"`
+
+	// The machine ID of the host.
+	MachineID string `json:"machine_id"`
+
+	// Each migration of the build of the controller, by module and by number, with
+	// its state on the host; or the migration of a plan, with what it changes.
+	Migrations []InstallMigration `json:"migrations"`
+
+	// Why the host has no state or no plan of a migration: its agent sends no row
+	// of the ledger, its build does not have the migration, or the read failed.
+	Note string `json:"note,omitempty"`
+}
+
+// ClusterMigrationList is the ClusterMigrationList of the spec.
+type ClusterMigrationList struct {
+	// Each host of the Cluster spec that stays, in its order, then each other
+	// agent of the registry.
+	Items []ClusterMigrationHost `json:"items"`
+
+	// The number of hosts.
+	TotalItems int `json:"total_items"`
+}
+
+// ClusterMigrationPlan is the ClusterMigrationPlan of the spec.
+type ClusterMigrationPlan struct {
+	// Each host where the migration did not run, from the ledger that its agent
+	// sends, with the plan that the install of its agent reads.
+	Hosts []ClusterMigrationHost `json:"hosts"`
+
+	// The name of the migration.
+	Name string `json:"name"`
+}
+
 // ClusterRollout is the ClusterRollout of the spec.
 type ClusterRollout struct {
 	// The batches of the hosts, in order. A batch starts when each host of the

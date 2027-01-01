@@ -1,0 +1,255 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// ErrNoMigration is a name that no migration of the build of the
+// controller has.
+var ErrNoMigration = errors.New("no migration of the build of the controller has the name: " +
+	"osapi dsl migration list has each one")
+
+// installRead is the permission of the plan of a migration: that of install
+// get, which it sends to the agent of each host.
+var installRead = types.NewPermission(install.Behavior.Name(), types.VerbRead)
+
+// The notes of a host with no state or no plan of a migration.
+const (
+	NoteNoRows = "the agent sends no row of the ledger: the host ran no migration, or the " +
+		"agent cannot read the ledger"
+	NoteNotInBuild = "the build of the agent does not have the migration: osapi cluster apply " +
+		"--dry-run plans the new build over SSH"
+)
+
+// fleetHost is a host of the fleet: its row, and its agent, nil when the
+// registry has none.
+type fleetHost struct {
+	row   MigrationHost
+	agent *job.AgentInfo
+}
+
+// fleet is each host of the spec that stays, in its order, with its agent,
+// then each other agent of the registry.
+func fleet(
+	ctx context.Context,
+	d Deps,
+) ([]fleetHost, error) {
+	if d.Store == nil {
+		return nil, ErrOff
+	}
+	spec, _, err := d.Store.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	agents, err := d.Agents.ListAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]*job.AgentInfo{}
+	for i := range agents {
+		byID[agents[i].MachineID] = &agents[i]
+	}
+	var out []fleetHost
+	named := map[string]bool{}
+	for _, h := range spec.Hosts {
+		if h.Remove {
+			continue
+		}
+		named[h.MachineID] = true
+		row := MigrationHost{Host: h.Address, Address: h.Address, MachineID: h.MachineID}
+		a := byID[h.MachineID]
+		if a != nil {
+			row.Host, row.Agent = a.Hostname, true
+		}
+		out = append(out, fleetHost{row: row, agent: a})
+	}
+	for i := range agents {
+		if !named[agents[i].MachineID] {
+			out = append(out, fleetHost{
+				row: MigrationHost{
+					Host: agents[i].Hostname, MachineID: agents[i].MachineID, Agent: true,
+				},
+				agent: &agents[i],
+			})
+		}
+	}
+
+	return out, nil
+}
+
+// buildOf is the migrations of the build of this controller.
+func buildOf(
+	d Deps,
+) []*migration.Migration {
+	if d.Migrations == nil {
+		return nil
+	}
+
+	return d.Migrations()
+}
+
+// statusOf is the state of each migration of ms on the host of a, from the
+// ledger that a sends with its registration.
+func statusOf(
+	ms []*migration.Migration,
+	a *job.AgentInfo,
+) []install.Migration {
+	out := make([]install.Migration, 0, len(ms))
+	for _, s := range migration.StatusOf(ms, migration.Ledger{Rows: a.Migrations}) {
+		out = append(out, install.MigrationOf(s))
+	}
+
+	return out
+}
+
+// Migrations is the state of each migration of the build of this controller
+// on each host, from the ledger that the agent of the host sends with its
+// registration: the same rows that the rollout and the agent give. It sends
+// no job, and changes nothing.
+func Migrations(
+	ctx context.Context,
+	d Deps,
+	_ MigrationsInput,
+) (MigrationList, error) {
+	hosts, err := fleet(ctx, d)
+	if err != nil {
+		return MigrationList{}, err
+	}
+	ms := buildOf(d)
+	out := MigrationList{Items: []MigrationHost{}}
+	for _, h := range hosts {
+		row := h.row
+		row.Migrations = []install.Migration{}
+		if h.agent != nil {
+			if len(h.agent.Migrations) == 0 {
+				row.Note = NoteNoRows
+			}
+			row.Migrations = statusOf(ms, h.agent)
+		}
+		out.Items = append(out.Items, row)
+	}
+	out.TotalItems = len(out.Items)
+
+	return out, nil
+}
+
+// planAnswer is the answer of install get on one host: the row of the host,
+// with the migrations of its plan.
+type planAnswer struct {
+	Results []struct {
+		Error      *string             `json:"error,omitempty"`
+		Migrations []install.Migration `json:"migrations,omitempty"`
+	} `json:"results"`
+}
+
+// Migration is what the migration of in changes on each host where it did
+// not run, from the ledger that the agent of the host sends. To each such
+// agent, it sends install get, the read of the plan of the install, with the
+// build of the agent. A build of the agent that does not have the migration
+// has no plan of it: osapi cluster apply --dry-run plans the new build over
+// SSH. A host of the spec with no agent has no plan. It changes nothing.
+func Migration(
+	ctx context.Context,
+	d Deps,
+	in MigrationInput,
+) (MigrationPlan, error) {
+	ms := buildOf(d)
+	i := slices.IndexFunc(ms, func(m *migration.Migration) bool { return m.Name == in.Name })
+	if i < 0 {
+		return MigrationPlan{}, ErrNoMigration
+	}
+	hosts, err := fleet(ctx, d)
+	if err != nil {
+		return MigrationPlan{}, err
+	}
+	out := MigrationPlan{Name: in.Name, Hosts: []MigrationHost{}}
+	for _, h := range hosts {
+		if h.agent != nil && statusOf(ms, h.agent)[i].State == string(migration.StateRan) {
+			continue
+		}
+		row := h.row
+		row.Migrations = []install.Migration{}
+		out.Hosts = append(out.Hosts, row)
+	}
+	var wg sync.WaitGroup
+	for i := range out.Hosts {
+		if !out.Hosts[i].Agent {
+			continue
+		}
+		wg.Go(func() { planOn(ctx, d, in.Name, &out.Hosts[i]) })
+	}
+	wg.Wait()
+
+	return out, nil
+}
+
+// planOn gives row the migration name of the plan of the install on its
+// host, which install get reads through the agent, or the note of why it
+// has none.
+func planOn(
+	ctx context.Context,
+	d Deps,
+	name string,
+	row *MigrationHost,
+) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.migration.plan",
+		trace.WithAttributes(attribute.String("osapi.install.migration", name)))
+	defer span.End()
+	answer, err := dispatch.Run[planAnswer](ctx, d.Jobs,
+		internalbehavior.Lookup(install.Behavior.Name()), "get", row.Host, false,
+		install.GetInput{Components: []install.Part{install.Agent}})
+	if err == nil && len(answer.Results) > 0 && answer.Results[0].Error != nil {
+		err = errors.New(*answer.Results[0].Error)
+	}
+	if err != nil {
+		row.Note = opspan.Status(span, err).Error()
+
+		return
+	}
+	row.Note = NoteNotInBuild
+	for _, r := range answer.Results {
+		for _, m := range r.Migrations {
+			if m.Name != name {
+				continue
+			}
+			row.Note = ""
+			if m.State != string(migration.StateRan) {
+				row.Migrations = append(row.Migrations, m)
+			}
+		}
+	}
+}

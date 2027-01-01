@@ -1,0 +1,59 @@
+---
+id: list-cluster-migrations
+title: "List the state of each migration on each host"
+description: "Returns the state of each migration of the build of the controller on each host, by module and by number: ran, pending, or failed with the error. The state comes from the ledger that the agent of the host sends with its registration. The list has each host of the Cluster spec that stays, in its order, then each other agent of the registry. A host with no agent in the registry has agent false and no state. An agent that sends no row of the ledger has a note. It sends no job."
+sidebar_label: "List the state of each migration on each host"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the state of each migration on each host"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/cluster/migration"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the state of each migration of the build of the controller on each host, by module and by number: ran, pending, or failed with the error. The state comes from the ledger that the agent of the host sends with its registration. The list has each host of the Cluster spec that stays, in its order, then each other agent of the registry. A host with no agent in the registry has agent false and no state. An agent that sends no row of the ledger has a note. It sends no job.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-cluster-migrations.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-cluster-migrations.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

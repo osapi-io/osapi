@@ -1652,6 +1652,20 @@ const sidebar: SidebarsConfig = {
             },
             {
               type: "doc",
+              id: "gen/api/list-cluster-migrations",
+              label: "List the state of each migration on each host",
+              className: "api-method get",
+              key: "fleet-cluster-api-cluster-gen-api-list-cluster-migrations",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-cluster-migration",
+              label: "Get what one migration changes on each host where it is pending",
+              className: "api-method get",
+              key: "fleet-cluster-api-cluster-gen-api-get-cluster-migration",
+            },
+            {
+              type: "doc",
               id: "gen/api/get-cluster-rollout",
               label: "Get the rollout of the Cluster spec",
               className: "api-method get",

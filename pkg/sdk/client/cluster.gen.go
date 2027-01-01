@@ -47,6 +47,46 @@ func (s *ClusterService) Delete(
 	return sendEmpty(ctx, s.client, http.MethodDelete, "/api/cluster", q, nil)
 }
 
+// Migrations is the operation ListClusterMigrations: list the state of each
+// migration on each host.
+//
+// Returns the state of each migration of the build of the controller on each
+// host, by module and by number: ran, pending, or failed with the error. The
+// state comes from the ledger that the agent of the host sends with its
+// registration. The list has each host of the Cluster spec that stays, in its
+// order, then each other agent of the registry. A host with no agent in the
+// registry has agent false and no state. An agent that sends no row of the
+// ledger has a note. It sends no job.
+//
+// It sends GET /api/cluster/migration, and needs the permission cluster:read.
+func (s *ClusterService) Migrations(
+	ctx context.Context,
+) (*Response[ClusterMigrationList], error) {
+	return send[ClusterMigrationList](ctx, s.client, http.MethodGet, "/api/cluster/migration", nil, nil)
+}
+
+// Migration is the operation GetClusterMigration: get what one migration
+// changes on each host where it is pending.
+//
+// Returns what the migration of the name changes on each host where it did not
+// run, from the ledger that the agent of the host sends. To the agent of each
+// such host, it sends install get, the read of the plan of the install, which
+// reads the plan of the migration with the build of the agent. A host whose
+// build does not have the migration has a note: osapi cluster apply --dry-run
+// plans the new build over SSH. A host of the Cluster spec with no agent in
+// the registry has agent false. It needs install:read, the permission of
+// install get. A name that no migration of the build of the controller has is
+// a 404.
+//
+// It sends GET /api/cluster/migration/{name}, and needs the permission
+// install:read.
+func (s *ClusterService) Migration(
+	ctx context.Context,
+	name string,
+) (*Response[ClusterMigrationPlan], error) {
+	return send[ClusterMigrationPlan](ctx, s.client, http.MethodGet, "/api/cluster/migration/"+url.PathEscape(name), nil, nil)
+}
+
 // Rollout is the operation GetClusterRollout: get the rollout of the Cluster
 // spec.
 //

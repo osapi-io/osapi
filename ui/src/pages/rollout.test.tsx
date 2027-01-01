@@ -75,9 +75,31 @@ const denyClusterGate = mock(
     data: undefined,
   }),
 );
+const migrations = {
+  items: [
+    {
+      host: "web-01",
+      address: "192.0.2.11",
+      machine_id: "d530664edc1c431eb5ef1e9dfd6617a5",
+      agent: true,
+      migrations: [
+        {
+          number: 5,
+          name: "move-audit-log",
+          module: "github.com/osapi-io/osapi",
+          doc: "Move the audit log",
+          state: "failed",
+          why: "the files differ",
+        },
+      ],
+    },
+  ],
+  total_items: 1,
+};
 void mock.module(path, () => ({
   ...real,
   getClusterRollout: async () => ({ status: 200, data: rollout }),
+  listClusterMigrations: async () => ({ status: 200, data: migrations }),
   approveClusterGate,
   denyClusterGate,
   resumeClusterRollout,
@@ -238,6 +260,20 @@ describe("RolloutPage", () => {
     renderPage();
     await screen.findByText("Batch 2 waits for an approval");
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+  });
+
+  test("the Migrations tab shows the state of each migration on each host", async () => {
+    allowed = ["GetClusterRollout", "ListClusterMigrations"];
+    renderPage();
+    fireEvent.click(await screen.findByRole("tab", { name: /^Migrations/ }));
+    expect(await screen.findByText(/the files differ/)).toBeDefined();
+  });
+
+  test("a role that cannot list the migrations has no Migrations tab", async () => {
+    allowed = ["GetClusterRollout"];
+    renderPage();
+    await screen.findByText("Revision 7");
+    expect(screen.queryByRole("tab", { name: /^Migrations/ })).toBeNull();
   });
 
   test("a spec with no plan says so", async () => {

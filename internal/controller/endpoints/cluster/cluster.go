@@ -41,6 +41,8 @@ var Group = endpoint.Register(endpoint.Define(
 		"Read and write the Cluster spec, which the Cluster reconciler makes true on each host."),
 	endpoint.Uses[Deps](),
 	endpoint.SubDoc("rollout", "Read the rollout of the Cluster spec, and decide on its gates"),
+	endpoint.SubDoc("migration",
+		"Read the state of each migration on each host, and what one pending migration changes"),
 	endpoint.Get[GetInput, Detail]("get").
 		Handle(Get).
 		ID("GetCluster").
@@ -229,6 +231,60 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Conflict(ErrStale, "The rollout is of another revision."),
 			endpoint.Conflict(ErrNothing, "The rollout has no failed host, no held host and "+
 				"no denied gate."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
+	endpoint.Get[MigrationsInput, MigrationList]("migrations").
+		Handle(Migrations).
+		Sub("migration").
+		Use("list").
+		ID("ListClusterMigrations").
+		Describe("List the state of each migration on each host").
+		Explain("Returns the state of each migration of the build of the controller on each "+
+			"host, by module and by number: ran, pending, or failed with the error. The state "+
+			"comes from the ledger that the agent of the host sends with its registration. The "+
+			"list has each host of the Cluster spec that stays, in its order, then each other "+
+			"agent of the registry. A host with no agent in the registry has agent false and no "+
+			"state. An agent that sends no row of the ledger has a note. It sends no job.").
+		Returns("The state of each migration on each host.").
+		Command("List the state of each migration on each host",
+			"Each migration of the build of the controller, by module and by number, has its\n"+
+				"state on each host: ran, pending, or failed with the error. A pending migration\n"+
+				"after a failed one waits for it. The state comes from the ledger that the agent\n"+
+				"of each host sends with its registration. Thus it needs no cluster file and no\n"+
+				"SSH. osapi client cluster migration get shows what one pending migration changes.").
+		Example("").
+		Prints(sampleMigrations).
+		Example("--json").
+		Errors(endpoint.Unavailable(ErrOff, "The config names no bucket for the spec.")),
+	endpoint.Get[MigrationInput, MigrationPlan]("migration").
+		Fails("no name", MigrationInput{}).
+		Fails("a name over 255 characters", MigrationInput{Name: strings.Repeat("a", 256)}).
+		Handle(Migration).
+		Sub("migration").
+		Use("get").
+		ID("GetClusterMigration").
+		Permission(installRead).
+		Describe("Get what one migration changes on each host where it is pending").
+		Explain("Returns what the migration of the name changes on each host where it did not "+
+			"run, from the ledger that the agent of the host sends. To the agent of each such host, "+
+			"it sends install get, the read of the plan of the install, which reads the plan of "+
+			"the migration with the build of the agent. A host whose build does not have the "+
+			"migration has a note: osapi cluster apply --dry-run plans the new build over SSH. A "+
+			"host of the Cluster spec with no agent in the registry has agent false. It needs "+
+			"install:read, the permission of install get. A name that no migration of the build "+
+			"of the controller has is a 404.").
+		Returns("What the migration changes on each host where it is pending.").
+		Command("Get what one migration changes on each host where it is pending",
+			"The agent of each host where the migration did not run reads its plan, with the\n"+
+				"build of the agent, as osapi install --dry-run does. It changes no host. A host\n"+
+				"whose build does not have the migration has a note: before an upgrade, osapi\n"+
+				"cluster apply --dry-run plans the new build over SSH.").
+		Example("--name move-audit-log").
+		Prints(sampleMigrationPlan).
+		Example("--name move-audit-log --json").
+		Errors(
+			endpoint.NotFound(ErrNoMigration,
+				"No migration of the build of the controller has the name."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
 		),
 ))

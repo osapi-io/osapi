@@ -33,6 +33,8 @@ var examples = []struct {
 	{"get", "Get the Cluster spec", runGet},
 	{"update", "Write the Cluster spec", runUpdate},
 	{"delete", "Delete the Cluster spec", runDelete},
+	{"migrations", "List the state of each migration on each host", runMigrations},
+	{"migration", "Get what one migration changes on each host where it is pending", runMigration},
 	{"rollout", "Get the rollout of the Cluster spec", runRollout},
 	{"approve", "Approve a gate of the rollout", runApprove},
 	{"deny", "Deny a gate of the rollout", runDeny},
@@ -81,6 +83,32 @@ func runDelete(
 	fmt.Println("done")
 
 	return nil
+}
+
+// runMigrations runs the example migrations: list the state of each migration on each host.
+func runMigrations(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Cluster.Migrations(ctx)
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runMigration runs the example migration: get what one migration changes on each host where it is pending.
+func runMigration(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Cluster.Migration(ctx, "move-audit-log")
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
 }
 
 // runRollout runs the example rollout: get the rollout of the Cluster spec.

@@ -11,14 +11,17 @@ import { Text } from "@/components/ui/text";
 import { Time } from "@/components/ui/time";
 import { Host } from "@/components/domain/host";
 import { RolloutGateCard } from "@/components/domain/rollout-gate-card";
+import { ClusterMigrations } from "@/components/domain/cluster-migrations";
 import type {
   ClusterBatchStatus,
   ClusterHostMigration,
   ClusterHostStatus,
+  ClusterMigrationList,
   ClusterRolloutStatus,
 } from "@/sdk/gen/schemas";
 import {
   getClusterRollout,
+  listClusterMigrations,
   resumeClusterRollout,
 } from "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
 
@@ -140,7 +143,9 @@ function Batch({ batch }: { batch: ClusterBatchStatus }) {
  * cluster rollout get prints it: the state, the failures against the budget,
  * each batch with its gates and its hosts, and the gate that waits, with
  * Approve and Deny for a role that may decide. Resume, which asks first,
- * retries the failed and the held hosts, and puts a denied gate back.
+ * retries the failed and the held hosts, and puts a denied gate back. The
+ * Migrations tab is the state of each migration on each host, as osapi
+ * client cluster migration list prints it.
  */
 export function RolloutPage() {
   const { canCall } = useAuth();
@@ -153,6 +158,15 @@ export function RolloutPage() {
       ),
     [],
     { enabled: canCall("GetClusterRollout") },
+  );
+  const migrations = usePolling(
+    async () =>
+      unwrap<ClusterMigrationList>(
+        await listClusterMigrations(),
+        "Failed to fetch the migrations",
+      ),
+    [],
+    { enabled: canCall("ListClusterMigrations") },
   );
 
   if (!canCall("GetClusterRollout")) {
@@ -255,6 +269,21 @@ export function RolloutPage() {
                   </div>
                 ),
               },
+              ...(migrations.data
+                ? [
+                    {
+                      id: "migrations",
+                      label: "Migrations",
+                      count: migrations.data.total_items,
+                      content: (
+                        <ClusterMigrations
+                          hosts={migrations.data.items}
+                          canPlan={canCall("GetClusterMigration")}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
             ]
           : []
       }

@@ -107,3 +107,27 @@ func decodeResume(
 
 	return in, "", true
 }
+
+// decodeMigrations reads the migrations method's input from the request.
+func decodeMigrations(
+	c *echo.Context,
+) (cluster.MigrationsInput, string, bool) {
+	var in cluster.MigrationsInput
+
+	return in, "", true
+}
+
+// decodeMigration reads the migration method's input from the request.
+func decodeMigration(
+	c *echo.Context,
+) (cluster.MigrationInput, string, bool) {
+	var in cluster.MigrationInput
+	if msg, ok := server.Param(c, "name", &in.Name); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

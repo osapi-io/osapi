@@ -285,6 +285,20 @@ func Services() []ServiceSpec {
 			Name:       "Delete",
 			Permission: "cluster:write",
 		}, {
+			Doc:        "List the state of each migration on each host",
+			Examples:   1,
+			HTTP:       "GET /api/cluster/migration",
+			Name:       "Migrations",
+			Permission: "cluster:read",
+			Result:     "ClusterMigrationList",
+		}, {
+			Doc:        "Get what one migration changes on each host where it is pending",
+			Examples:   1,
+			HTTP:       "GET /api/cluster/migration/{name}",
+			Name:       "Migration",
+			Permission: "install:read",
+			Result:     "ClusterMigrationPlan",
+		}, {
 			Doc:        "Get the rollout of the Cluster spec",
 			Examples:   1,
 			HTTP:       "GET /api/cluster/rollout",

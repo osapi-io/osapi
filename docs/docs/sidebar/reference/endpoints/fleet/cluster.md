@@ -17,26 +17,30 @@ The Cluster spec: the hosts of osapi and what each runs.
 | Description | The Cluster spec: the hosts of osapi and what each runs |
 | Area        | fleet                                                   |
 
-### Methods (7)
+### Methods (9)
 
-| NAME    | VERB   | PATH                                             | PERMISSION    | OPERATION ID         |
-| ------- | ------ | ------------------------------------------------ | ------------- | -------------------- |
-| get     | GET    | /api/cluster                                     | cluster:read  | GetCluster           |
-| update  | PUT    | /api/cluster                                     | cluster:write | PutCluster           |
-| delete  | DELETE | /api/cluster                                     | cluster:write | DeleteCluster        |
-| rollout | GET    | /api/cluster/rollout                             | cluster:read  | GetClusterRollout    |
-| approve | POST   | /api/cluster/rollout/&#123;id&#125;/approve      | cluster:write | ApproveClusterGate   |
-| deny    | POST   | /api/cluster/rollout/&#123;id&#125;/deny         | cluster:write | DenyClusterGate      |
-| resume  | POST   | /api/cluster/rollout/&#123;revision&#125;/resume | cluster:write | ResumeClusterRollout |
+| NAME       | VERB   | PATH                                             | PERMISSION    | OPERATION ID          |
+| ---------- | ------ | ------------------------------------------------ | ------------- | --------------------- |
+| get        | GET    | /api/cluster                                     | cluster:read  | GetCluster            |
+| update     | PUT    | /api/cluster                                     | cluster:write | PutCluster            |
+| delete     | DELETE | /api/cluster                                     | cluster:write | DeleteCluster         |
+| rollout    | GET    | /api/cluster/rollout                             | cluster:read  | GetClusterRollout     |
+| approve    | POST   | /api/cluster/rollout/&#123;id&#125;/approve      | cluster:write | ApproveClusterGate    |
+| deny       | POST   | /api/cluster/rollout/&#123;id&#125;/deny         | cluster:write | DenyClusterGate       |
+| resume     | POST   | /api/cluster/rollout/&#123;revision&#125;/resume | cluster:write | ResumeClusterRollout  |
+| migrations | GET    | /api/cluster/migration                           | cluster:read  | ListClusterMigrations |
+| migration  | GET    | /api/cluster/migration/&#123;name&#125;          | install:read  | GetClusterMigration   |
 
-### Types (7)
+### Types (9)
 
-| NAME    | INPUT                                      | OUTPUT                                                                                               |
-| ------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| get     | GetInput                                   | Detail &#123; revision, spec &#125;                                                                  |
-| update  | UpdateInput &#123; revision, file\* &#125; | UpdateResult &#123; revision &#125;                                                                  |
-| delete  | DeleteInput &#123; revision\* &#125;       |                                                                                                      |
-| rollout | RolloutInput                               | Status &#123; revision, state, failures, max_failures, gate, state_counts, resumable, batches &#125; |
-| approve | GateInput &#123; id\* &#125;               |                                                                                                      |
-| deny    | DenyGateInput &#123; id\*, body\* &#125;   |                                                                                                      |
-| resume  | ResumeInput &#123; revision\* &#125;       |                                                                                                      |
+| NAME       | INPUT                                      | OUTPUT                                                                                               |
+| ---------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| get        | GetInput                                   | Detail &#123; revision, spec &#125;                                                                  |
+| update     | UpdateInput &#123; revision, file\* &#125; | UpdateResult &#123; revision &#125;                                                                  |
+| delete     | DeleteInput &#123; revision\* &#125;       |                                                                                                      |
+| rollout    | RolloutInput                               | Status &#123; revision, state, failures, max_failures, gate, state_counts, resumable, batches &#125; |
+| approve    | GateInput &#123; id\* &#125;               |                                                                                                      |
+| deny       | DenyGateInput &#123; id\*, body\* &#125;   |                                                                                                      |
+| resume     | ResumeInput &#123; revision\* &#125;       |                                                                                                      |
+| migrations | MigrationsInput                            | MigrationList &#123; items, total_items &#125;                                                       |
+| migration  | MigrationInput &#123; name\* &#125;        | MigrationPlan &#123; name, hosts &#125;                                                              |

@@ -1,0 +1,69 @@
+---
+id: get-cluster-migration
+title: "Get what one migration changes on each host where it is pending"
+description: "Returns what the migration of the name changes on each host where it did not run, from the ledger that the agent of the host sends. To the agent of each such host, it sends install get, the read of the plan of the install, which reads the plan of the migration with the build of the agent. A host whose build does not have the migration has a note: osapi cluster apply --dry-run plans the new build over SSH. A host of the Cluster spec with no agent in the registry has agent false. It needs install:read, the permission of install get. A name that no migration of the build of the controller has is a 404."
+sidebar_label: "Get what one migration changes on each host where it is pending"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get what one migration changes on each host where it is pending"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/cluster/migration/{name}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns what the migration of the name changes on each host where it did not run, from the ledger that the agent of the host sends. To the agent of each such host, it sends install get, the read of the plan of the install, which reads the plan of the migration with the build of the agent. A host whose build does not have the migration has a note: osapi cluster apply --dry-run plans the new build over SSH. A host of the Cluster spec with no agent in the registry has agent false. It needs install:read, the permission of install get. A name that no migration of the build of the controller has is a 404.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-cluster-migration.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-cluster-migration.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-cluster-migration.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

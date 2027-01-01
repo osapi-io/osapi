@@ -634,6 +634,7 @@ components:
             - GetBuildSignature
             - GetCatalog
             - GetCluster
+            - GetClusterMigration
             - GetClusterRollout
             - GetDeadLetter
             - GetExtensionApproval
@@ -700,6 +701,7 @@ components:
             - GetTimeline
             - GetTrace
             - ListBuildKeys
+            - ListClusterMigrations
             - ListDeadLetters
             - ListExtensionApprovals
             - ListPKICerts

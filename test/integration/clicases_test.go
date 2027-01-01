@@ -359,8 +359,13 @@ var cliPolicies = map[string]cliPolicy{
 	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
 	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
 	"cluster apply":            {skip: skipCluster, elsewhere: clusterTests},
-	"cluster migration status": {skip: skipCluster, elsewhere: clusterTests},
-	"cluster migration get":    {skip: skipCluster, elsewhere: clusterTests},
+	"client cluster migration get": {
+		skip: "osapi has no migration yet, so the example names the one of ADR 0068, which this " +
+			"build does not have",
+		elsewhere: []by{
+			goTests("internal/controller/endpoints/cluster", "TestMigrationPublicTestSuite"),
+		},
+	},
 	"dsl migration get": {
 		skip: "osapi has no migration yet, so the example names the one of ADR 0068, which this " +
 			"build does not have",

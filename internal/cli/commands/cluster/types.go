@@ -366,37 +366,3 @@ type host struct {
 	// controllerClient reads, or "" for an http URL.
 	pin string
 }
-
-// MigrationStatusInput is the cluster file of osapi cluster migration
-// status.
-type MigrationStatusInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
-}
-
-// MigrationStatusOutput is the state of each migration of this build on
-// each host of the cluster file.
-type MigrationStatusOutput struct {
-	_     struct{}        `title:"Migrations"`
-	Hosts []MigrationHost `                   json:"hosts"`
-}
-
-// MigrationHost is the migrations of this build on one host.
-type MigrationHost struct {
-	Address    string              `json:"address"`
-	Migrations []install.Migration `json:"migrations" none:"none"`
-}
-
-// MigrationGetInput names a migration of this build, and the cluster file.
-type MigrationGetInput struct {
-	Name          string `json:"name"           validate:"required"  doc:"The migration, from osapi dsl migration list"`
-	File          string `json:"file"           validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
-	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build."`
-}
-
-// MigrationGetOutput is what one migration changes on each host where it is
-// pending.
-type MigrationGetOutput struct {
-	_     struct{}        `title:"Migration"`
-	Name  string          `                  json:"name"`
-	Hosts []MigrationHost `                  json:"hosts"`
-}

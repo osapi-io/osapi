@@ -23,6 +23,7 @@ package cluster
 import (
 	"context"
 
+	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
@@ -46,6 +47,9 @@ type Deps struct {
 	// state on each host that upgrades the rollout gives: migration.All. Nil
 	// gives none.
 	Migrations func() []*migration.Migration
+	// Jobs sends install get, the read of the plan of the install, to the
+	// agent of a host where a migration is pending: the job client.
+	Jobs dispatch.Deps
 }
 
 // Agents lists the agents of the registry.
