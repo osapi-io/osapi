@@ -100,6 +100,7 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 func (s *StorePublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 	rescue.ResetAbortTiming()
+	rescue.ResetFstat()
 }
 
 func (s *StorePublicTestSuite) store() *rescue.Store {
@@ -399,7 +400,6 @@ func (s *StorePublicTestSuite) broker() (*privileged.Client, <-chan privileged.R
 			var req privileged.Request
 			if json.NewDecoder(conn).Decode(&req) == nil {
 				got <- req
-				//nolint:errcheck // a response that is lost fails the call of the test
 				_, _ = conn.Write([]byte("{}"))
 			}
 			_ = conn.Close()
@@ -625,7 +625,6 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			setup: func() *rescue.Store {
 				s.begun()
 				f := failfs.New(s.fs)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 					if fn == avfs.FnRename {
 						return &os.LinkError{Op: "rename", Err: fs.ErrPermission}
@@ -2376,7 +2375,6 @@ func (s *StorePublicTestSuite) TestAbort() {
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", tc.applyErr)
 				go func() {
-					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start }).
 						OnPlatform("debian").
 						RescueWhenDue(context.Background(), job, func() {})
@@ -2859,11 +2857,8 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/netplan", 0o755)
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/var/lib/osapi", 0o755)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", got)
@@ -2889,7 +2884,6 @@ func (s *StorePublicTestSuite) failFS() {
 func (s *StorePublicTestSuite) failFSOnly() {
 	s.fail = func(avfs.FnVFS, string) bool { return false }
 	f := failfs.New(memfs.New())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 		if s.fail(fn, p.Path) {
 			return fmt.Errorf("injected %v error", fn)
@@ -3141,6 +3135,21 @@ func (s *StorePublicTestSuite) TestFollowers() {
 		s.ErrorIs(st.Follow(job, follower, nil), rescue.ErrNotPending)
 	})
 
+	s.Run("when the result of a follower does not read, the follower has the error", func() {
+		s.failFS()
+		st := s.begunChange(change())
+		s.Require().NoError(st.Follow(job, follower, []byte("r")))
+		_, _, err := st.Confirm(context.Background(), job)
+		s.Require().NoError(err)
+		s.fail = on(avfs.FnReadFile, "/followers/"+follower)
+
+		got := st.ConfirmFollowers(job)
+
+		s.Require().Len(got, 1)
+		s.Equal(follower, got[0].Job)
+		s.ErrorContains(got[0].Err, "injected")
+	})
+
 	s.Run("when the job has no ID, ConfirmFollowers has none", func() {
 		s.Empty(s.store().ConfirmFollowers("../x"))
 	})
@@ -3263,9 +3272,18 @@ func (s *StorePublicTestSuite) TestWalk() {
 		// the agent controls.
 		hook func(root, part string)
 		// strangers is whether the owner check refuses each owner.
-		strangers    bool
+		strangers bool
+		// fstatErr is the error of the stat of the pending root.
+		fstatErr     error
 		validateFunc func(rescue.Change, error)
 	}{
+		{
+			name:     "when the stat of the pending root fails, the read is refused",
+			fstatErr: errors.New("the stat fails"),
+			validateFunc: func(_ rescue.Change, err error) {
+				s.ErrorContains(err, "the stat fails")
+			},
+		},
 		{
 			name: "when nothing is swapped, the change is read",
 			validateFunc: func(c rescue.Change, err error) {
@@ -3402,6 +3420,9 @@ func (s *StorePublicTestSuite) TestWalk() {
 			s.Require().NoError(err)
 			s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 			s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
+			if tc.fstatErr != nil {
+				rescue.SetFstat(func(int, *unix.Stat_t) error { return tc.fstatErr })
+			}
 			if tc.strangers {
 				st.SetOwnerCheck(func(uint32, uint32) bool { return false })
 			}

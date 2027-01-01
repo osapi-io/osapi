@@ -97,9 +97,7 @@ func (a *Agent) handleDrainDetection(
 	}
 	a.timelineEvent(ctx, hostname, event, message)
 	if event == "drain" {
-		// The ctx of the agent, not of the run: a job can take longer than the
-		// deadline of the run.
-		go a.finishDrain(a.ctx, drained, hostname) //nolint:contextcheck // see above
+		go a.finishDrain(drained, hostname)
 	}
 
 	return nil
@@ -110,11 +108,14 @@ func (a *Agent) handleDrainDetection(
 // drainStuckAfter it logs a warning and sets drainStuck, which the
 // heartbeat reports as the DrainStuck condition, and goes on waiting.
 func (a *Agent) finishDrain(
-	ctx context.Context,
 	set *sync.WaitGroup,
 	hostname string,
 ) {
 	defer a.wg.Done()
+
+	// The ctx of the agent, not of the run: a job can take longer than the
+	// deadline of the run.
+	ctx := a.ctx
 
 	if set != nil {
 		done := make(chan struct{})

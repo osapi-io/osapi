@@ -52,9 +52,7 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll(dir+"/"+bucket, 0o700)
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", fn)

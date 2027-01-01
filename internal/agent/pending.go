@@ -135,7 +135,6 @@ func (a *Agent) processPending(
 		// before the agent lost NATS, finds the change rolled back: the job
 		// that made the change has the failure, so the confirm has nothing
 		// to add and does not fail.
-		//nolint:errcheck // a ConfirmResult always marshals
 		out, _ := json.Marshal(ConfirmResult{JobID: in.JobID})
 
 		return out, nil
@@ -146,7 +145,6 @@ func (a *Agent) processPending(
 	if err := a.finishConfirm(ctx, in.JobID); err != nil {
 		return nil, err
 	}
-	//nolint:errcheck // a ConfirmResult always marshals
 	out, _ := json.Marshal(ConfirmResult{JobID: in.JobID, Confirmed: true})
 
 	return out, nil
@@ -184,6 +182,9 @@ func (a *Agent) finishConfirm(
 			slog.String("job_id", jobID), slog.String("error", err.Error()))
 	}
 	for _, f := range a.pending.ConfirmFollowers(jobID) {
+		if f.Err != nil {
+			return fmt.Errorf("read the result of %s: %w", f.Job, f.Err)
+		}
 		// A repeat of the change is done with it, and changed nothing itself.
 		unchanged := false
 		if err := a.jobClient.WriteJobResponse(ctx, f.Job, a.currentHostname(),
@@ -233,8 +234,12 @@ func (a *Agent) reportPending(
 		if a.pending.Announced(c.JobID) || !a.pending.Handled(c.JobID) {
 			continue
 		}
-		//nolint:errcheck // a result that the handler did not keep, which it logged, is announced with no data
-		result, _ := a.pending.Result(c.JobID)
+		// A result that the handler did not keep is announced with no data.
+		result, err := a.pending.Result(c.JobID)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("the result of the pending change of %s, "+
+				"announced with no data: %w", c.JobID, err))
+		}
 		if err := a.jobClient.WriteJobResponse(
 			ctx,
 			c.JobID,
@@ -251,7 +256,6 @@ func (a *Agent) reportPending(
 
 			continue
 		}
-		//nolint:errcheck // a change that is not marked is announced again by the reporter, which changes nothing
 		_ = a.pending.MarkAnnounced(c.JobID)
 	}
 

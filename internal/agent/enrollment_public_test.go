@@ -208,7 +208,6 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when keypair generation fails returns error",
 			setupFS: func() avfs.VFS {
 				vfs := failfs.New(memfs.New())
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
@@ -737,7 +736,6 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 
 				vfs := failfs.New(baseFs)
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,

@@ -126,6 +126,9 @@ type HandlerPublicTestSuite struct {
 	// that signedJob signs with. A row that gives the agent its own puts
 	// it back.
 	trusted *pki.Manager
+	// appConfig is the config of the test agent, which a row that changes
+	// it puts back.
+	appConfig config.Config
 }
 
 func (s *HandlerPublicTestSuite) SetupTest() {
@@ -142,12 +145,12 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 		processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
 	})
 	s.trusted = agent.GetAgentPKIManager(s.testAgent)
+	s.appConfig = agent.GetAgentAppConfig(s.testAgent)
 
 	// Set up a real MeterProvider so the instrumentation nil-guards are exercised.
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err == nil {
 		port := l.Addr().(*net.TCPAddr).Port
-		//nolint:errcheck // the port is free for the server below, and a close that fails changes nothing
 		_ = l.Close()
 		srv, err := metrics.New("127.0.0.1", port, slog.Default())
 		s.Require().NoError(err)
@@ -160,6 +163,7 @@ func (s *HandlerPublicTestSuite) TearDownSubTest() {
 	agent.ResetInProgressInterval()
 	agent.ResetAgentProcessorFn(s.testAgent)
 	agent.SetAgentPKIManager(s.testAgent, s.trusted)
+	agent.SetAgentAppConfig(s.testAgent, s.appConfig)
 }
 
 func (s *HandlerPublicTestSuite) TearDownTest() {
@@ -763,6 +767,50 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				if "invalid operation type format" != "" {
 					s.Contains(err.Error(), "invalid operation type format")
 				}
+			},
+		},
+		{
+			name: "when a field of the operation has the wrong type",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("bad-field-job"))
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("bad-field-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.bad-field-job").
+					Return(signedJob(`{
+						"id": "bad-field-job",
+						"subject": "jobs.query.host.test-agent",
+						"operation": {
+							"type": "node.hostname.get",
+							"limit": "ten"
+						}
+					}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "invalid operation format: json: cannot unmarshal")
+			},
+		},
+		{
+			name: "when the created time of the job does not parse",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("bad-created-job"))
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("bad-created-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.bad-created-job").
+					Return(signedJob(`{
+						"id": "bad-created-job",
+						"subject": "jobs.query.host.test-agent",
+						"created": "yesterday",
+						"operation": {
+							"type": "node.hostname.get"
+						}
+					}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "invalid job format: created: ")
 			},
 		},
 		{
@@ -2182,6 +2230,7 @@ func (s *HandlerPublicTestSuite) TestKeepAliveInterval() {
 		name     string
 		consumer config.AgentConsumer
 		want     time.Duration
+		wantErr  string
 	}{
 		{
 			name:     "when there is no back_off, half of ack_wait",
@@ -2206,11 +2255,23 @@ func (s *HandlerPublicTestSuite) TestKeepAliveInterval() {
 			consumer: config.AgentConsumer{AckWait: "2m", BackOff: []string{"soon", "0s", "40s"}},
 			want:     20 * time.Second,
 		},
+		{
+			name:     "when ack_wait does not parse, returns its error",
+			consumer: config.AgentConsumer{AckWait: "soon"},
+			wantErr:  "agent.consumer.ack_wait:",
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, agent.ExportKeepAliveInterval(tt.consumer))
+			got, err := agent.ExportKeepAliveInterval(tt.consumer)
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.NoError(err)
+			s.Equal(tt.want, got)
 		})
 	}
 }
@@ -2219,6 +2280,9 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 	tests := []struct {
 		name         string
 		inProgressFn func() error
+		// ackWait is the ack_wait of the consumer of a row with no interval
+		// of its own: the keepalive takes its interval from it.
+		ackWait      string
 		validateFunc func(calls *atomic.Int32)
 	}{
 		{
@@ -2242,6 +2306,14 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 			},
 		},
 		{
+			name:         "when ack_wait does not parse there is no keepalive",
+			inProgressFn: func() error { return nil },
+			ackWait:      "soon",
+			validateFunc: func(calls *atomic.Int32) {
+				s.Zero(calls.Load())
+			},
+		},
+		{
 			name:         "when InProgress fails the keepalive logs and keeps ticking",
 			inProgressFn: func() error { return errors.New("ack deadline extend failed") },
 			validateFunc: func(calls *atomic.Int32) {
@@ -2253,6 +2325,12 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetInProgressInterval(5 * time.Millisecond)
+			if tt.ackWait != "" {
+				agent.SetInProgressInterval(0)
+				cfg := s.appConfig
+				cfg.Agent.Consumer.AckWait = tt.ackWait
+				agent.SetAgentAppConfig(s.testAgent, cfg)
+			}
 
 			// The bubble has its own clock: a wait moves it on at once,
 			// and synctest.Wait returns when the keepalive goroutine waits
@@ -2275,10 +2353,12 @@ func (s *HandlerPublicTestSuite) TestStartInProgressKeepAlive() {
 					s.testAgent,
 					mockMsg,
 				)
-				select {
-				case <-first:
-				case <-time.After(5 * time.Second):
-					s.Fail("the keepalive made no InProgress call")
+				if tt.ackWait == "" {
+					select {
+					case <-first:
+					case <-time.After(5 * time.Second):
+						s.Fail("the keepalive made no InProgress call")
+					}
 				}
 				// The stop comes at a tick: the keepalive can take the tick
 				// or the stop, and stop() must wait until it returns.
@@ -2571,7 +2651,6 @@ func processedByStatus(
 	reader *sdkmetric.ManualReader,
 ) map[string]int64 {
 	var rm metricdata.ResourceMetrics
-	//nolint:errcheck // a manual reader of the test collects with no error
 	_ = reader.Collect(context.Background(), &rm)
 	out := map[string]int64{}
 	for _, sm := range rm.ScopeMetrics {

@@ -21,6 +21,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -96,22 +97,31 @@ func (a *Agent) applyConfig(
 	}
 	level := a.fileLogLevel
 	if cfg.LogLevel != "" {
-		// The controller refuses any other text, so a level that does not
-		// parse keeps the file's.
-		//nolint:errcheck // see above
-		_ = level.UnmarshalText([]byte(string(cfg.LogLevel)))
+		// The controller refuses any other text.
+		if err := level.UnmarshalText([]byte(string(cfg.LogLevel))); err != nil {
+			return fmt.Errorf("refused the config version %d: %w", cfg.Version, err)
+		}
 	}
 
 	// A config of the controller with no interval above zero keeps the
 	// file's.
-	facts := factsIntervalOf(a.fileFactsInterval)
-	if d := factsIntervalOf(cfg.FactsInterval); d > 0 {
+	file, err := configDuration("agent.facts.interval", a.fileFactsInterval)
+	if err != nil {
+		return err
+	}
+	facts := file
+	d, err := configDuration("facts_interval", cfg.FactsInterval)
+	if err != nil {
+		return fmt.Errorf("refused the config version %d: %w", cfg.Version, err)
+	}
+	if d > 0 {
 		facts = d
 	}
 
 	a.lifecycleMu.Lock()
 	a.configVersion = cfg.Version
-	refacts := facts != a.currentFactsInterval()
+	// The interval that the controller's config set, or the file's.
+	refacts := facts != cmp.Or(a.factsInterval, file)
 	if refacts {
 		a.factsInterval = facts
 	}

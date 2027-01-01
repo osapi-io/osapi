@@ -23,6 +23,7 @@ package source
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -36,8 +37,9 @@ import (
 // now, not a fact of the host, so they are not gohai's. The version of
 // systemd is a fact, which src reads.
 type linux struct {
-	exec behavior.Exec
-	src  source.Sources
+	exec   behavior.Exec
+	src    source.Sources
+	logger *slog.Logger
 }
 
 // newLinux is the provider on each Linux host. A container has no journald
@@ -50,17 +52,27 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec, src: h.Sources()}, nil
+	return &linux{
+		exec: h.Exec,
+		src:  h.Sources(),
+		logger: h.Logger.With(
+			slog.String("subsystem", "provider.log.source"),
+		),
+	}, nil
 }
 
 // Sources runs journalctl --field=SYSLOG_IDENTIFIER: each value once, one a
 // line. On systemd 245 or later it reads the namespace of osapi too, where
-// the components of osapi log.
+// the components of osapi log. A version that does not read is a warning,
+// and the read continues.
 func (l *linux) Sources(
 	ctx context.Context,
 ) ([]string, error) {
-	out, err := l.exec.RunCmd(ctx, "journalctl",
-		append(initsys.JournalNamespace(ctx, l.src), "--field=SYSLOG_IDENTIFIER"))
+	ns, nsErr := initsys.JournalNamespace(ctx, l.src)
+	if nsErr != nil {
+		l.logger.WarnContext(ctx, "read the namespace of the journal", slog.Any("error", nsErr))
+	}
+	out, err := l.exec.RunCmd(ctx, "journalctl", append(ns, "--field=SYSLOG_IDENTIFIER"))
 	if err != nil {
 		return nil, fmt.Errorf("read the journal's sources: %w", err)
 	}

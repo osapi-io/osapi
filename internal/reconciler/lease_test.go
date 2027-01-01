@@ -23,6 +23,7 @@ package reconciler
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -151,6 +152,27 @@ func (s *LeaseTestSuite) TestStep() {
 			want: []bool{false, false, false},
 		},
 		{
+			name: "when the lease does not decode, this one takes it after the expiry",
+			setup: func(_ *lease) {
+				bad := mocks.NewMockKeyValueEntry(s.ctrl)
+				bad.EXPECT().Value().Return([]byte("not json")).AnyTimes()
+				bad.EXPECT().Revision().Return(uint64(3)).AnyTimes()
+				gomock.InOrder(
+					s.kv.EXPECT().KVGet(gomock.Any(), "reconcile", "lease.web").Return(bad, nil),
+					s.kv.EXPECT().KVGet(gomock.Any(), "reconcile", "lease.web").DoAndReturn(
+						func(context.Context, string, string) (jetstream.KeyValueEntry, error) {
+							s.now = s.now.Add(15 * time.Second)
+
+							return bad, nil
+						}),
+					s.kv.EXPECT().
+						KVUpdate(gomock.Any(), "reconcile", "lease.web", gomock.Any(), uint64(3)).
+						Return(uint64(4), nil),
+				)
+			},
+			want: []bool{false, true},
+		},
+		{
 			name: "when the holder stops renewing it, this one takes it after the expiry",
 			setup: func(_ *lease) {
 				gomock.InOrder(
@@ -175,6 +197,7 @@ func (s *LeaseTestSuite) TestStep() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			l := &lease{
+				log:    slog.New(slog.DiscardHandler),
 				kv:     s.kv,
 				bucket: "reconcile",
 				key:    "lease.web",

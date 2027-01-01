@@ -214,7 +214,6 @@ func (o *otlp) send(
 	if err != nil {
 		return fmt.Errorf("encode the batch: %w", err)
 	}
-	//nolint:errcheck // the URL parsed in open, so the request is made
 	r, _ := http.NewRequestWithContext(ctx, http.MethodPost, o.url, bytes.NewReader(data))
 	r.Header.Set("Content-Type", "application/x-protobuf")
 	for name, value := range headers {
@@ -230,7 +229,6 @@ func (o *otlp) send(
 		return fmt.Errorf("post to %s: %w", o.destination, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	//nolint:errcheck // the answer is read only so that the connection is used again
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, answerLimit))
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("post to %s: the receiver answered %s", o.destination, resp.Status)
@@ -245,11 +243,11 @@ func (o *otlp) send(
 func (o *otlp) request(
 	batch []sink.Entry,
 ) *collogspb.ExportLogsServiceRequest {
-	now := uint64(time.Now().UnixNano()) //nolint:gosec // a time after 1970 fits a uint64
+	now := uint64(time.Now().UnixNano())
 	records := make([]*logspb.LogRecord, 0, len(batch))
 	for _, e := range batch {
 		records = append(records, &logspb.LogRecord{
-			TimeUnixNano:         uint64(e.Time.UnixNano()), //nolint:gosec // a time after 1970
+			TimeUnixNano:         uint64(e.Time.UnixNano()),
 			ObservedTimeUnixNano: now,
 			SeverityNumber:       logspb.SeverityNumber_SEVERITY_NUMBER_INFO,
 			SeverityText:         "INFO",
@@ -258,7 +256,7 @@ func (o *otlp) request(
 				{Key: "osapi.audit.seq", Value: &commonpb.AnyValue{
 					Value: &commonpb.AnyValue_IntValue{
 						IntValue: int64(e.Seq),
-					}, //nolint:gosec // a sequence fits an int64
+					},
 				}},
 				{Key: "osapi.audit.action", Value: stringValue(e.Action)},
 			},

@@ -41,6 +41,9 @@ type Server struct {
 	readinessFunc func(context.Context) error
 	// tls, when set, makes Start serve HTTPS.
 	tls *tls.Config
+	// errs are the errors of the instruments that a Register method makes,
+	// which Start returns.
+	errs []error
 
 	// stop cancels the context StartConfig.Start is listening on. v5 has no
 	// Shutdown method: cancelling the context is how the server is asked to

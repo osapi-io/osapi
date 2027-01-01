@@ -81,7 +81,6 @@ func failing(
 	match string,
 ) avfs.VFS {
 	vfs := failfs.New(base)
-	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		got avfs.FnVFS,

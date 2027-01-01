@@ -60,7 +60,6 @@ func randomHex(
 	n int,
 ) string {
 	b := make([]byte, n)
-	//nolint:errcheck // crypto/rand.Read does not fail
 	_, _ = rand.Read(b)
 
 	return hex.EncodeToString(b)

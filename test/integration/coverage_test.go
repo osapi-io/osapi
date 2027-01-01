@@ -98,7 +98,6 @@ func readRuns() ([]suiteRun, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the runs: %w", err)
 	}
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	var out []suiteRun
 	sc := bufio.NewScanner(f)
@@ -879,7 +878,6 @@ func missingOf(
 func testSource(
 	dir string,
 ) (string, error) {
-	//nolint:errcheck // a pattern of a directory and *_test.go is never malformed
 	files, _ := filepath.Glob(filepath.Join(repoRootDir(), dir, "*_test.go"))
 	var b strings.Builder
 	for _, f := range files {

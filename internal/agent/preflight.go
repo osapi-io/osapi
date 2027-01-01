@@ -229,7 +229,6 @@ func zyppCheck(
 	appFs avfs.VFS,
 ) PreflightResult {
 	r := PreflightResult{Name: "zypp", Passed: true}
-	//nolint:errcheck // the walk func returns no error, so WalkDir returns none
 	_ = appFs.WalkDir(zyppCache, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil

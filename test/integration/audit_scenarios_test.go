@@ -53,7 +53,6 @@ var syslogReceiver = sync.OnceValue(func() string {
 			}
 			go func() {
 				defer func() { _ = conn.Close() }()
-				//nolint:errcheck // the receiver keeps nothing: the sink's status tells the delivery
 				_, _ = io.Copy(io.Discard, conn)
 			}()
 		}
@@ -68,7 +67,6 @@ var syslogReceiver = sync.OnceValue(func() string {
 // delivery.
 var otlpReceiver = sync.OnceValues(func() (string, string) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		//nolint:errcheck // the receiver keeps nothing
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusOK)
 	}))

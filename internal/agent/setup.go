@@ -130,8 +130,12 @@ func Setup(
 		return nil, nil, err
 	}
 	namespace := cfg.Agent.NATS.Namespace
-	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
-	timeout, _ := time.ParseDuration(cfg.Controller.API.JobTimeout)
+	timeout, terr := configDuration("controller.api.job_timeout", cfg.Controller.API.JobTimeout)
+	execTimeout, eerr := configDuration("agent.exec.timeout", cfg.Agent.Exec.Timeout)
+	delay, derr := configDuration("agent.pending.rescue_after", cfg.Agent.Pending.RescueAfter)
+	if err := errors.Join(terr, eerr, derr); err != nil {
+		return nil, nil, err
+	}
 
 	conn, err := client.Connect(
 		ctx,
@@ -147,8 +151,6 @@ func Setup(
 		return nil, nil, err
 	}
 
-	//nolint:errcheck // the rule positive_duration of the key makes it a duration
-	execTimeout, _ := time.ParseDuration(cfg.Agent.Exec.Timeout)
 	execManager := exec.New(log, execTimeout)
 	e := hostEnv{
 		log:       log,
@@ -195,8 +197,6 @@ func Setup(
 	// containers for an OOM kill as the docker behavior does: as root.
 	a.containers, _ = providers.built[docker.Name].(docker.Provider)
 	a.SetSubComponents(subComponents(cfg))
-	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
-	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
 	// The agent starts and stops the units of the rescue, which run as root,
 	// only through the broker, as calls of the behavior that made the change.
 	// The confirm of a change that keeps a checkpoint of NetworkManager

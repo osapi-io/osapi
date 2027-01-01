@@ -76,17 +76,15 @@ func (s *JoinPublicTestSuite) controller(
 			Token: body.Token, MachineID: body.MachineID, Hostname: body.Hostname,
 			PublicKey: pub, EncryptionKey: body.EncryptionKey, Signature: sig,
 		}
-		s.True(req.Verify(), "the agent signs its request with its own key")
+		s.True(req.Verify())
 		s.Equal("osapi_jt_t1.secret", body.Token)
 		w.Header().Set("Content-Type", "application/json")
 		if status != http.StatusOK {
 			w.WriteHeader(status)
-			//nolint:errcheck // a write that fails is the error of the client
 			_, _ = w.Write([]byte(`{"error":"join token has expired"}`))
 
 			return
 		}
-		//nolint:errcheck // a write that fails is the error of the client
 		_, _ = w.Write([]byte(`{"controller_public_key":"` + key + `"}`))
 	}))
 	s.T().Cleanup(srv.Close)
@@ -95,12 +93,12 @@ func (s *JoinPublicTestSuite) controller(
 }
 
 // joinString is the join string of srv, with fp as its fingerprint.
-func joinString(
+func (s *JoinPublicTestSuite) joinString(
 	srv *httptest.Server,
 	fp string,
 ) string {
-	//nolint:errcheck // the URL of an httptest server parses
-	u, _ := url.Parse(srv.URL)
+	u, err := url.Parse(srv.URL)
+	s.Require().NoError(err)
 	q := url.Values{"token": {"osapi_jt_t1.secret"}, "fp": {fp}}
 
 	return "osapi://" + u.Host + "?" + q.Encode()
@@ -126,7 +124,6 @@ func enrollWithJoin(
 		Join: join,
 		PKI:  config.AgentPKI{KeyDir: "/keys", JoinTimeout: append(timeout, "1m")[0]},
 	}}, slog.New(slog.DiscardHandler), nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nil)
-	//nolint:errcheck // the rows read what the enrollment wrote, also for one that fails
 	_ = agent.ExportHandlePKIEnrollment(context.Background(), a)
 
 	return a, fs
@@ -140,11 +137,11 @@ func (s *JoinPublicTestSuite) TestJoin() {
 	s.Run("when the controller admits, the agent keeps its key and is enrolled", func() {
 		srv := s.controller(good, http.StatusOK)
 
-		a, fs := enrollWithJoin(joinString(srv, fingerprint(srv)))
+		a, fs := enrollWithJoin(s.joinString(srv, fingerprint(srv)))
 
 		s.Equal(ctrlKey, agent.GetAgentPKIManager(a).ControllerPublicKey())
 		_, err := fs.Stat("/keys/" + agent.EnrolledControllerKey)
-		s.NoError(err, "kept for the next start")
+		s.NoError(err)
 	})
 
 	s.Run(
@@ -158,7 +155,7 @@ func (s *JoinPublicTestSuite) TestJoin() {
 			s.T().Cleanup(func() { close(done) })
 			start := time.Now()
 
-			a, _ := enrollWithJoin(joinString(srv, fingerprint(srv)), "100ms")
+			a, _ := enrollWithJoin(s.joinString(srv, fingerprint(srv)), "100ms")
 
 			s.Less(time.Since(start), 10*time.Second)
 			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey())
@@ -171,20 +168,22 @@ func (s *JoinPublicTestSuite) TestJoin() {
 		join func(*httptest.Server) string
 		key  string
 		code int
+		// timeout is the join timeout of the config, when the row sets one.
+		timeout string
 	}{
 		{
 			name: "when the certificate is not the one that the string pins, it does not send the token",
-			join: func(srv *httptest.Server) string { return joinString(srv, "SHA256:00") },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, "SHA256:00") },
 			key:  good, code: http.StatusOK,
 		},
 		{
 			name: "when the controller refuses the token, it asks over NATS",
-			join: func(srv *httptest.Server) string { return joinString(srv, fingerprint(srv)) },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
 			key:  good, code: http.StatusForbidden,
 		},
 		{
 			name: "when the controller's key is not base64, it asks over NATS",
-			join: func(srv *httptest.Server) string { return joinString(srv, fingerprint(srv)) },
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
 			key:  "not base64!", code: http.StatusOK,
 		},
 		{
@@ -197,13 +196,23 @@ func (s *JoinPublicTestSuite) TestJoin() {
 			join: func(*httptest.Server) string { return "osapi://controller:8080?token=x" },
 			key:  good, code: http.StatusOK,
 		},
+		{
+			name: "when the join timeout does not parse, it asks over NATS",
+			join: func(srv *httptest.Server) string { return s.joinString(srv, fingerprint(srv)) },
+			key:  good, code: http.StatusOK, timeout: "soon",
+		},
 	} {
 		s.Run(tc.name, func() {
 			srv := s.controller(tc.key, tc.code)
+			var timeout []string
+			if tc.timeout != "" {
+				timeout = append(timeout, tc.timeout)
+			}
 
-			a, _ := enrollWithJoin(tc.join(srv))
+			a, _ := enrollWithJoin(tc.join(srv), timeout...)
 
-			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey(), "not enrolled")
+			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey())
+			s.Equal(types.AgentPending, a.State())
 		})
 	}
 }

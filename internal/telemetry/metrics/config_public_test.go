@@ -165,7 +165,6 @@ func (s *ConfigPublicTestSuite) TestFromConfig() {
 				context.Background(), tc.cfg, keyDir, "agent.pki.key_dir", "metrics", p,
 			)
 			s.pendingFile = p.File()
-			//nolint:errcheck // a row with no pending entry has no file, which reads as empty
 			pending, _ := os.ReadFile(p.File())
 			tc.validateFunc(got, err, string(pending))
 		})

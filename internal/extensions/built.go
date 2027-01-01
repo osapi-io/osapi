@@ -48,7 +48,6 @@ const PartsVar = "main.parts"
 func PartsFlag(
 	parts []types.ExtensionPart,
 ) string {
-	//nolint:errcheck // a part has no type that does not marshal
 	data, _ := json.Marshal(parts)
 
 	return "-X " + PartsVar + "=" + base64.RawURLEncoding.EncodeToString(data)

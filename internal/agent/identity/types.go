@@ -31,4 +31,8 @@ type Identity struct {
 	// Hostname is the resolved hostname, either from configuration
 	// or system detection.
 	Hostname string `json:"hostname"`
+
+	// HostnameErr is the error of the read of the hostname, when the host
+	// gives no name and Hostname is "unknown".
+	HostnameErr error `json:"-"`
 }

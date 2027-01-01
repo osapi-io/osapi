@@ -301,7 +301,6 @@ func writeJoin(
 	keyDir string,
 	s savedJoin,
 ) error {
-	//nolint:errcheck // a saved join of strings always marshals
 	out, _ := json.Marshal(s)
 
 	return atomicfile.Write(ctx, fs, filepath.Join(keyDir, NATSJoinFile), out, 0o600)
@@ -377,7 +376,6 @@ func joinNow(
 		NATSUserKey:   userKey,
 	}
 	req.Sign(keys.PrivateKey())
-	//nolint:errcheck // a request of strings and keys always marshals
 	data, _ := json.Marshal(req)
 
 	var seen []*x509.Certificate
@@ -508,7 +506,6 @@ func keepJoin(
 		}
 		if err != nil {
 			for _, u := range undo {
-				//nolint:errcheck // best effort: the error of fn is returned
 				_ = u()
 			}
 

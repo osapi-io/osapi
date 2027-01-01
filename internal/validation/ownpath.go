@@ -69,7 +69,6 @@ func OsapiPath(
 ) bool {
 	for p = path.Clean(p); p != "/" && p != "."; p = path.Dir(p) {
 		for _, own := range osapiPaths {
-			//nolint:errcheck // the patterns are constants, and a test matches each one
 			if ok, _ := path.Match(own, p); ok {
 				return true
 			}

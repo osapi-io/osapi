@@ -54,6 +54,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/sinks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -85,6 +86,15 @@ var users = map[string][]string{
 
 func TestSinksPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SinksPublicTestSuite))
+}
+
+// entriesName is the name of the instrument of the entries, which a row
+// replaces.
+var entriesName = instruments.AuditSinkEntries.Name
+
+// TearDownSubTest puts back the name of the instrument of the entries.
+func (s *SinksPublicTestSuite) TearDownSubTest() {
+	instruments.AuditSinkEntries.Name = entriesName
 }
 
 // SetupSubTest starts the NATS server of a row.
@@ -271,7 +281,7 @@ func counting(
 ) []uint64 {
 	out := make([]uint64, 0, n)
 	for i := range n {
-		out = append(out, uint64(i+1)) //nolint:gosec // a small count
+		out = append(out, uint64(i+1))
 	}
 
 	return out
@@ -279,9 +289,12 @@ func counting(
 
 func (s *SinksPublicTestSuite) TestNew() {
 	tests := []struct {
-		name    string
-		c       config.ControllerAudit
-		wantErr string
+		name string
+		c    config.ControllerAudit
+		// badInstrument gives the instrument of the entries a name that a
+		// meter does not make.
+		badInstrument bool
+		wantErr       string
 	}{
 		{
 			name: "when each sink is valid the runner is made",
@@ -370,13 +383,24 @@ func (s *SinksPublicTestSuite) TestNew() {
 			}),
 			wantErr: "the audit sink logs:",
 		},
+		{
+			name:          "when the meter does not make an instrument the runner is not made",
+			c:             settings(),
+			badInstrument: true,
+			wantErr:       "the metrics of the audit sinks:",
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			_, err := sinks.New(sinks.Options{
+			opts := sinks.Options{
 				Logger: slog.New(slog.DiscardHandler), NATS: s.nc, Config: tt.c,
-			})
+			}
+			if tt.badInstrument {
+				instruments.AuditSinkEntries.Name = "a bad name"
+				opts.Meter = sdkmetric.NewMeterProvider().Meter("osapi")
+			}
+			_, err := sinks.New(opts)
 			if tt.wantErr == "" {
 				s.NoError(err)
 
@@ -1387,6 +1411,33 @@ func (s *SinksPublicTestSuite) TestStatus() {
 				s.Contains(err.Error(), "read the status of the audit sink logs")
 				s.ErrorIs(err, jetstream.ErrBucketNotFound)
 				s.NotContains(log.String(), "the status of an audit sink is not written")
+			},
+		},
+		{
+			name: "when the status of a sink does not decode it is empty and logged, and a delivery writes it again",
+			run: func() {
+				_, err := s.nc.KVPut(
+					context.Background(),
+					state,
+					sinks.StateKey("logs"),
+					[]byte("not json"),
+				)
+				s.Require().NoError(err)
+				var log lockedBuffer
+				r := s.runner(settings(config.AuditSink{
+					Name:   "logs",
+					Type:   "syslog",
+					Config: map[string]any{"address": closedAddress(s.T())},
+				}), nil, &log, nil)
+				s.publish(1)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+
+				s.Eventually(func() bool {
+					status, err := r.Status(context.Background())
+					return err == nil && status[0].Error != ""
+				}, 10*time.Second, 20*time.Millisecond)
+				s.Contains(log.String(), "the status of an audit sink does not decode")
 			},
 		},
 		{

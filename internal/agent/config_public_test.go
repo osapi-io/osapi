@@ -61,6 +61,9 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 		// has one, and wantTaken its content after the row, when it is set.
 		taken     string
 		wantTaken string
+		// factsInterval is the facts interval of the file, when the row
+		// sets one.
+		factsInterval string
 		// setup expects the config of the row, and may apply one before it.
 		setup func(a *agent.Agent)
 		// wantErr is the error of the run, which the status of agent-config
@@ -163,6 +166,43 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				expect(job.AgentConfig{Version: 4, Labels: web}, "")
 			},
 			wantErr: "keep the version of the agent's config: ",
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:          "when the facts interval of the file does not parse, it refuses the config",
+			labels:        map[string]string{"group": "db"},
+			factsInterval: "soon",
+			setup: func(*agent.Agent) {
+				expect(job.AgentConfig{Version: 1, Labels: web}, "")
+			},
+			wantErr: "agent.facts.interval: time: invalid duration",
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:   "when the facts interval of the config does not parse, it refuses the config",
+			labels: map[string]string{"group": "db"},
+			setup: func(*agent.Agent) {
+				expect(job.AgentConfig{Version: 1, Labels: web, FactsInterval: "soon"}, "")
+			},
+			wantErr: "refused the config version 1: facts_interval: ",
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:   "when the log level of the config does not parse, it refuses the config",
+			labels: map[string]string{"group": "db"},
+			setup: func(*agent.Agent) {
+				expect(job.AgentConfig{Version: 1, Labels: web, LogLevel: "loud"}, "")
+			},
+			wantErr: "refused the config version 1: ",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -296,7 +336,9 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				)
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				s.Equal(10*time.Minute, agent.ExportFactsInterval(a))
+				got, err := agent.ExportFactsInterval(a)
+				s.NoError(err)
+				s.Equal(10*time.Minute, got)
 			},
 		},
 		{
@@ -316,7 +358,9 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				)
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				s.Equal(time.Minute, agent.ExportFactsInterval(a))
+				got, err := agent.ExportFactsInterval(a)
+				s.NoError(err)
+				s.Equal(time.Minute, got)
 			},
 		},
 		{
@@ -326,7 +370,9 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				expect(job.AgentConfig{Version: 1, Labels: web, FactsInterval: "0s"}, "")
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				s.Equal(time.Minute, agent.ExportFactsInterval(a))
+				got, err := agent.ExportFactsInterval(a)
+				s.NoError(err)
+				s.Equal(time.Minute, got)
 			},
 		},
 		{
@@ -389,7 +435,6 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Require().NoError(s.appFs.MkdirAll(keyDir, 0o700))
-			//nolint:errcheck // the first row has no version file to remove
 			_ = s.appFs.Remove(versionFile)
 			if tt.taken != "" {
 				s.Require().NoError(avfs.WriteFile(s.appFs, versionFile, []byte(tt.taken), 0o640))
@@ -397,6 +442,9 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			s.appConfig.Agent.Labels = tt.labels
 			if tt.maxJobs > 0 {
 				s.appConfig.Agent.MaxJobs = tt.maxJobs
+			}
+			if tt.factsInterval != "" {
+				s.appConfig.Agent.Facts.Interval = tt.factsInterval
 			}
 			a := s.buildAgent()
 			tt.setup(a)

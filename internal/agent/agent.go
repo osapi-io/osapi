@@ -22,6 +22,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -104,27 +105,27 @@ func (a *Agent) IsReady(_ context.Context) error {
 	return nil
 }
 
-// SetMeterProvider creates OTEL instruments for job metrics.
+// SetMeterProvider creates OTEL instruments for job metrics. Start returns
+// the error of an instrument that mp does not create.
 func (a *Agent) SetMeterProvider(
 	mp *sdkmetric.MeterProvider,
 ) {
 	meter := mp.Meter("osapi-agent")
-	//nolint:errcheck // an instrument with a valid name does not fail
-	a.jobsProcessed, _ = meter.Int64Counter(
+	var errs [3]error
+	a.jobsProcessed, errs[0] = meter.Int64Counter(
 		instruments.JobsProcessed.Name,
 		metric.WithDescription(instruments.JobsProcessed.Doc),
 	)
-	//nolint:errcheck // an instrument with a valid name does not fail
-	a.jobsActive, _ = meter.Int64UpDownCounter(
+	a.jobsActive, errs[1] = meter.Int64UpDownCounter(
 		instruments.JobsActive.Name,
 		metric.WithDescription(instruments.JobsActive.Doc),
 	)
-	//nolint:errcheck // an instrument with a valid name does not fail
-	a.jobDuration, _ = meter.Float64Histogram(
+	a.jobDuration, errs[2] = meter.Float64Histogram(
 		instruments.JobDuration.Name,
 		metric.WithDescription(instruments.JobDuration.Doc),
 		metric.WithUnit(instruments.JobDuration.Unit),
 	)
+	a.meterErr = errors.Join(errs[:]...)
 
 	// Behaviors record their calls through the same provider.
 	behavior.SetMeterProvider(mp)

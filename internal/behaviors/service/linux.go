@@ -516,7 +516,8 @@ func (d *linux) settled(
 // died is the error of unit, which did not stay up: its state, and the
 // newest lines of its journal, the oldest of them first. A component of
 // osapi logs into the namespace of osapi, so the read has that namespace
-// for a unit of osapi. A journal that cannot be read is in the error too.
+// for a unit of osapi. A journal that cannot be read, and a namespace that
+// cannot be read, are in the error too.
 func (d *linux) died(
 	ctx context.Context,
 	unit string,
@@ -524,16 +525,20 @@ func (d *linux) died(
 ) error {
 	err := fmt.Errorf("%s did not stay up: it is %s", unit, state)
 	var args []string
+	var nsErr error
 	if strings.HasPrefix(unit, prefix) {
-		args = initsys.JournalNamespace(ctx, d.src)
+		args, nsErr = initsys.JournalNamespace(ctx, d.src)
 	}
 	out, logErr := d.exec.RunCmd(ctx, "journalctl",
 		append(args, "--unit="+unit, "--output=cat", "-n", strconv.Itoa(d.lines)))
 	if logErr != nil {
-		return fmt.Errorf("%w, and its journal: %w", err, logErr)
+		return errors.Join(fmt.Errorf("%w, and its journal: %w", err, logErr), nsErr)
 	}
 
-	return fmt.Errorf("%w; the newest lines of its journal:\n%s", err, strings.TrimSpace(out))
+	return errors.Join(
+		fmt.Errorf("%w; the newest lines of its journal:\n%s", err, strings.TrimSpace(out)),
+		nsErr,
+	)
 }
 
 // done reports whether the service s is where action puts it. restart is

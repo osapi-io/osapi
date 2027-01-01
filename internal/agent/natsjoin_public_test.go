@@ -216,7 +216,6 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 					if !s.NoError(err) {
 						return
 					}
-					//nolint:errcheck // the row checks the answer that comes
 					_ = m.Respond(data)
 				}
 			})

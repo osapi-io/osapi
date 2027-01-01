@@ -91,19 +91,16 @@ func run(
 ) int {
 	found, err := check(vfs, root)
 	if err != nil {
-		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, "hiddendefault:", err)
 
 		return 1
 	}
 	for _, f := range found {
-		//nolint:errcheck // as above
 		fmt.Fprintln(w, f.String())
 	}
 	if len(found) == 0 {
 		return 0
 	}
-	//nolint:errcheck // as above
 	fmt.Fprintln(
 		w,
 		"hiddendefault: give each value a config key, with its default in the owner of its section, "+

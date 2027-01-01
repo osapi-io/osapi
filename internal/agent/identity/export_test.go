@@ -24,7 +24,22 @@ import (
 	"runtime"
 
 	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/job"
 )
+
+// SetGetAgentHostnameFn overrides the getAgentHostnameFn function for
+// testing.
+func SetGetAgentHostnameFn(
+	fn func(string) (string, error),
+) {
+	getAgentHostnameFn = fn
+}
+
+// ResetGetAgentHostnameFn restores the default getAgentHostnameFn function.
+func ResetGetAgentHostnameFn() {
+	getAgentHostnameFn = job.GetAgentHostname
+}
 
 // SetGetMachineIDFn overrides the getMachineIDFn function for testing.
 func SetGetMachineIDFn(

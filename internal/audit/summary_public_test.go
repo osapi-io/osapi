@@ -567,7 +567,7 @@ func (s *SummaryPublicTestSuite) specFiles() []string {
 func (s *SummaryPublicTestSuite) requestBodyProperties(
 	path string,
 ) []string {
-	data, err := os.ReadFile(path) //nolint:gosec // a repository file, named by the walk above
+	data, err := os.ReadFile(path)
 	s.Require().NoError(err)
 
 	var doc map[string]any

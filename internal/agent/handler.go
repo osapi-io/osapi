@@ -162,17 +162,18 @@ var inProgressInterval time.Duration
 // run twice at once.
 func keepAliveInterval(
 	c config.AgentConsumer,
-) time.Duration {
-	// The rule positive_duration of ack_wait makes it a duration above zero.
-	//nolint:errcheck // see above
-	wait, _ := time.ParseDuration(c.AckWait)
+) (time.Duration, error) {
+	wait, err := configDuration("agent.consumer.ack_wait", c.AckWait)
+	if err != nil {
+		return 0, err
+	}
 	for _, b := range c.BackOff {
 		if d, err := time.ParseDuration(b); err == nil && d > 0 && d < wait {
 			wait = d
 		}
 	}
 
-	return wait / 2
+	return wait / 2, nil
 }
 
 // startInProgressKeepAlive periodically calls msg.InProgress() to reset the
@@ -186,7 +187,12 @@ func (a *Agent) startInProgressKeepAlive(
 ) func() {
 	interval := inProgressInterval
 	if interval <= 0 {
-		interval = keepAliveInterval(a.appConfig.Agent.Consumer)
+		var err error
+		if interval, err = keepAliveInterval(a.appConfig.Agent.Consumer); err != nil {
+			a.logger.WarnContext(ctx, "the job has no keepalive", slog.String("error", err.Error()))
+
+			return func() {}
+		}
 	}
 	// The rule of ack_wait makes the interval above zero. A consumer with
 	// none, as a test can make, has no keepalive.
@@ -368,7 +374,6 @@ func (a *Agent) handleJobMessage(
 	defer func() {
 		// A job given back is not a failure: another agent runs it.
 		if errors.Is(err, errGivenBack) {
-			//nolint:errcheck // End returns the nil that it gets
 			_ = opspan.End(span, nil)
 
 			return
@@ -501,13 +506,21 @@ func (a *Agent) handleJobMessage(
 
 	// Convert operation data to job.Request
 	// operationData came from json.Unmarshal, so Marshal always succeeds.
-	//nolint:errcheck // see above
 	operationJSON, _ := json.Marshal(operationData)
 
 	var jobRequest job.Request
-	// operationJSON is valid JSON, Unmarshal into a struct always succeeds.
-	//nolint:errcheck // see above
-	_ = json.Unmarshal(operationJSON, &jobRequest)
+	if err := json.Unmarshal(operationJSON, &jobRequest); err != nil {
+		return a.terminateMessage(msg, "invalid operation",
+			fmt.Errorf("invalid operation format: %w", err))
+	}
+	// A job with no created time has the zero time, which orders no job.
+	var created time.Time
+	if text, _ := jobData["created"].(string); text != "" {
+		if created, err = time.Parse(time.RFC3339, text); err != nil {
+			return a.terminateMessage(msg, "invalid created time",
+				fmt.Errorf("invalid job format: created: %w", err))
+		}
+	}
 
 	// Set the job ID and extract category/operation from operation data
 	jobRequest.JobID = jobID
@@ -585,11 +598,7 @@ func (a *Agent) handleJobMessage(
 		}
 	}
 
-	// Each request to the root broker names the job and who made it. A time
-	// that does not parse is the zero time, which orders no job.
-	createdText, _ := jobData["created"].(string)
-	//nolint:errcheck // see above
-	created, _ := time.Parse(time.RFC3339, createdText)
+	// Each request to the root broker names the job and who made it.
 	ctx = behavior.WithJob(ctx, jobRequest.JobID, jobRequest.RequestedBy, created)
 
 	// Process the job
@@ -833,7 +842,6 @@ func (a *Agent) handleJobMessage(
 	switch response.Status {
 	case types.AgentJobStatusPending:
 		if pj.Follows() == "" {
-			//nolint:errcheck // a change that is not marked is announced again by the reporter, which changes nothing
 			_ = a.pending.MarkAnnounced(jobKey)
 		}
 		if err := a.writeStatusEvent(

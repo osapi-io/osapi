@@ -108,7 +108,6 @@ func (s *ScenarioSuite) runScenario(
 		// The units of an install run the binary as their own users, and the
 		// suite's temporary directory is root's alone.
 		s.Require().NoError(copyFile(binaryPath, serviceBinary, 0o755))
-		//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 		defer func() { _ = os.Remove(serviceBinary) }()
 		r.bin = serviceBinary
 	}
@@ -188,14 +187,12 @@ func lockControllerKey(
 	if syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB) != nil {
 		t.Logf("waits for %s: a different run rotates the controller's key", path)
 		if err := syscall.Flock(fd, syscall.LOCK_EX); err != nil {
-			//nolint:errcheck // the lock failed, and its error tells why
 			_ = f.Close()
 			t.Fatalf("lock the controller's key: %v", err)
 		}
 	}
 
 	return func() {
-		//nolint:errcheck // the close releases the lock, and the run has ended
 		_ = f.Close()
 	}
 }
@@ -217,9 +214,7 @@ func (r *run) cleanup(
 		r.f.stopProc(p)
 	}
 	for _, c := range r.bg {
-		//nolint:errcheck // a background command can end before the cleanup
 		_ = c.Process.Kill()
-		//nolint:errcheck // a command that the cleanup kills ends with an error
 		_ = c.Wait()
 	}
 }
@@ -331,7 +326,6 @@ func (r *run) step(
 		p := r.procs[st.kill]
 		s.T().Logf("no agent %s to kill", st.kill)
 		s.Require().NotNil(p)
-		//nolint:errcheck // an agent that ended refuses the kill, and done tells the end
 		_ = p.cmd.Process.Kill()
 		<-p.done
 		delete(r.procs, st.kill)
@@ -516,7 +510,6 @@ func (r *run) command(
 	if len(st.exec) > 0 {
 		// The checks read the output of an exec step, not its exit: systemctl
 		// is-active exits with 3 for a unit that is not active.
-		//nolint:errcheck // see above
 		out, _ := exec.Command(args[0], args[1:]...).Output()
 
 		return string(out), "", 0

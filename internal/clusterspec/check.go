@@ -157,7 +157,6 @@ func hostKey(
 	name string,
 ) string {
 	for _, k := range hostKeys {
-		//nolint:errcheck // each pattern is of this file, and the test runs each
 		if ok, _ := path.Match(k.pattern, name); ok {
 			return k.why
 		}
@@ -384,7 +383,6 @@ func fileOf(
 		}
 		at[parts[len(parts)-1]] = v
 	}
-	//nolint:errcheck // a map of values that YAML or JSON gave encodes
 	data, _ := yaml.Marshal(root)
 
 	return data

@@ -466,7 +466,6 @@ func repoUnended(
 			return err
 		}
 		for _, problem := range unended(fset, f) {
-			//nolint:errcheck // a path under the root of the repository has a relative path
 			rel, _ := filepath.Rel(repoRoot, problem[:strings.Index(problem, ":")])
 			fn := strings.SplitN(problem, ": ", 3)[1]
 			if _, ok := exceptions[filepath.ToSlash(rel)+":"+fn]; !ok {
@@ -494,7 +493,6 @@ func unended(
 ) []string {
 	local := ""
 	for _, imp := range f.Imports {
-		//nolint:errcheck // the parser gives a quoted import path
 		if p, _ := strconv.Unquote(imp.Path.Value); p == opspanPath {
 			local = "opspan"
 			if imp.Name != nil {

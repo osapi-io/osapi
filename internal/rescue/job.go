@@ -51,12 +51,10 @@ func Delay(
 	if after == "" {
 		return nil
 	}
-	if !ValidDelay(after) {
+	d, err := time.ParseDuration(after)
+	if err != nil || !ValidDelay(after) {
 		return fmt.Errorf("rescue_after %q: %w", after, ErrDelay)
 	}
-	// ValidDelay parsed it.
-	//nolint:errcheck // see above
-	d, _ := time.ParseDuration(after)
 	if j := FromContext(ctx); j != nil {
 		j.mu.Lock()
 		if !j.began {

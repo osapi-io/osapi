@@ -168,17 +168,17 @@ func (s *RolloutPublicTestSuite) keep(
 	s.stored = p
 	s.rollout.EXPECT().Progress(gomock.Any()).
 		DoAndReturn(func(context.Context) (clusterspec.Progress, uint64, error) {
-			return clone(s.stored), 1, nil
+			return s.clone(s.stored), 1, nil
 		}).AnyTimes()
 	s.rollout.EXPECT().ChangeProgress(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(
 			_ context.Context,
 			change func(*clusterspec.Progress) (bool, error),
 		) (clusterspec.Progress, error) {
-			p := clone(s.stored)
+			p := s.clone(s.stored)
 			changed, err := change(&p)
 			if err == nil && changed {
-				s.stored, s.writes = clone(p), s.writes+1
+				s.stored, s.writes = s.clone(p), s.writes+1
 			}
 
 			return p, err
@@ -195,12 +195,13 @@ func (s *RolloutPublicTestSuite) broken(
 }
 
 // clone is a copy of p that shares nothing with it.
-func clone(
+func (s *RolloutPublicTestSuite) clone(
 	p clusterspec.Progress,
 ) clusterspec.Progress {
-	b, _ := json.Marshal(p) //nolint:errcheck // a record always encodes
+	b, err := json.Marshal(p)
+	s.Require().NoError(err)
 	var out clusterspec.Progress
-	_ = json.Unmarshal(b, &out) //nolint:errcheck // see above
+	s.Require().NoError(json.Unmarshal(b, &out))
 
 	return out
 }
@@ -668,8 +669,8 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 						_ context.Context,
 						change func(*clusterspec.Progress) (bool, error),
 					) (clusterspec.Progress, error) {
-						lost := clone(open)
-						_, _ = change(&lost) //nolint:errcheck // the write lost to another one
+						lost := s.clone(open)
+						_, _ = change(&lost)
 						won := record(func(p *clusterspec.Progress) {
 							started(p, 0, s.clock)
 							ended(p, canaryID, clusterspec.HostFailed)
@@ -845,7 +846,7 @@ func (s *RolloutPublicTestSuite) TestQueue() {
 		{
 			name: "when no batch started, it is the hosts of the first batch",
 			value: func() []byte {
-				b, _ := json.Marshal(record(func(*clusterspec.Progress) {})) //nolint:errcheck
+				b, _ := json.Marshal(record(func(*clusterspec.Progress) {}))
 				return b
 			}(),
 			want: []string{canaryID},
@@ -853,7 +854,7 @@ func (s *RolloutPublicTestSuite) TestQueue() {
 		{
 			name: "when the first batch ended, it is the hosts of the next batch",
 			value: func() []byte {
-				b, _ := json.Marshal(record(func(p *clusterspec.Progress) { //nolint:errcheck
+				b, _ := json.Marshal(record(func(p *clusterspec.Progress) {
 					p.Batches[0].Started = time.Now()
 					p.Hosts[canaryID] = clusterspec.HostEnd{State: clusterspec.HostDone}
 				}))

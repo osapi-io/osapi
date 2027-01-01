@@ -78,7 +78,6 @@ func RotateKey(
 		At:            renewNow().Unix(),
 	}
 	req.Sign(keys.PrivateKey(), next.PrivateKey())
-	//nolint:errcheck // a request of strings and keys always marshals
 	data, _ := json.Marshal(req)
 
 	if s, err := readJoin(fs, keyDir); err == nil {

@@ -30,6 +30,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// fstat is the stat of an open descriptor. A test replaces it.
+var fstat = unix.Fstat
+
 // readNoFollow reads the file name of the snapshot on the file system of the
 // host, which the agent owns, so that no link in it can send root elsewhere.
 // It opens the pending root, then the directory of the job, then each
@@ -50,10 +53,11 @@ func (s *Store) readNoFollow(
 		return nil, fmt.Errorf("open %s: %w", s.dir, err)
 	}
 	var st unix.Stat_t
-	// A stat that fails leaves the owner as root, so only root-owned entries
-	// pass the owner check below: it fails closed.
-	//nolint:errcheck // see above
-	_ = unix.Fstat(fd, &st)
+	if err := fstat(fd, &st); err != nil {
+		_ = unix.Close(fd)
+
+		return nil, fmt.Errorf("stat %s: %w", s.dir, err)
+	}
 	rootUID := st.Uid
 
 	for i, part := range parts {
@@ -68,14 +72,12 @@ func (s *Store) readNoFollow(
 			flags |= unix.O_NONBLOCK
 		}
 		next, err := unix.Openat(fd, part, flags, 0)
-		//nolint:errcheck // a close of a directory that was only opened has nothing to tell
 		_ = unix.Close(fd)
 		if err != nil {
 			return nil, fmt.Errorf("open %s: %w", name, err)
 		}
 		fd = next
 		if err := unix.Fstat(fd, &st); err != nil || !s.trustedOwner(st.Uid, rootUID) {
-			//nolint:errcheck // best effort: the refusal of the owner is returned
 			_ = unix.Close(fd)
 
 			return nil, fmt.Errorf("refuse %s: owned by user %d", name, st.Uid)
@@ -83,7 +85,6 @@ func (s *Store) readNoFollow(
 	}
 
 	f := os.NewFile(uintptr(fd), name)
-	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	if st.Mode&unix.S_IFMT != unix.S_IFREG || st.Size > maxFile {
 		return nil, fmt.Errorf("refuse %s: not a regular file of a size that a snapshot has", name)

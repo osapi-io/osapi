@@ -214,13 +214,15 @@ func (t Type) Decode(
 ) (any, error) {
 	out := reflect.New(t.Config)
 	var md mapstructure.Metadata
-	//nolint:errcheck // Result is a pointer
-	dec, _ := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+	dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Metadata:         &md,
 		WeaklyTypedInput: true,
 		Result:           out.Interface(),
 	})
-	if err := dec.Decode(raw); err != nil {
+	if err == nil {
+		err = dec.Decode(raw)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if len(md.Unused) > 0 {

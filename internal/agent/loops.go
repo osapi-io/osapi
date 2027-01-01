@@ -24,7 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/nats-io/nats.go"
 
@@ -76,8 +75,7 @@ func (a *Agent) startLoops(
 	}
 	err := reconciler.Provide(reconciler.Lookup(agentfacts.Reconciler.Name()),
 		func() agentfacts.Deps { return agentfacts.Deps{Collect: a.collectFacts} })
-	//nolint:errcheck // the rule min_duration of the key makes it a duration
-	resync, _ := time.ParseDuration(a.appConfig.Agent.Reconcilers.Resync)
+	resync, rerr := configDuration("agent.reconcilers.resync", a.appConfig.Agent.Reconcilers.Resync)
 	loops, merr := newManagerFn(reconciler.Config{
 		Resync:      resync,
 		Workers:     a.appConfig.Agent.Reconcilers.Workers,
@@ -85,7 +83,7 @@ func (a *Agent) startLoops(
 		Definitions: []*reconciler.Definition{reconciler.Lookup(agentfacts.Reconciler.Name())},
 		Log:         a.logger,
 	}, steps)
-	if err := errors.Join(err, merr); err != nil {
+	if err := errors.Join(err, rerr, merr); err != nil {
 		return fmt.Errorf("make the loops of the agent: %w", err)
 	}
 	a.loops = loops
@@ -107,7 +105,6 @@ func (a *Agent) wake(
 	}
 	ended, cancel := context.WithCancel(ctx)
 	cancel()
-	//nolint:errcheck // the error is the end of the ctx, or a loop that does not run
 	_ = a.loops.Wake(ended, name)
 }
 
@@ -122,7 +119,6 @@ func (a *Agent) wakeForRenames(
 		case <-ctx.Done():
 			return
 		case done := <-a.renamed:
-			//nolint:errcheck // the error is the end of ctx, or an agent with no registry
 			_ = a.loops.Wake(ctx, agentheartbeat.Reconciler.Name())
 			close(done)
 		}

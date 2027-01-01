@@ -85,6 +85,8 @@ type Follower struct {
 	Job string
 	// Result is what the repeat returned.
 	Result []byte
+	// Err is the error of the read of Result, when it does not read.
+	Err error
 }
 
 // RolledBack is a change that the rescue rolled back, and what it did.

@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -55,6 +56,7 @@ type leaseValue struct {
 // and a time from the clock of the controller that watches, not from the
 // clocks of two hosts. Thus it needs no TTL on the key.
 type lease struct {
+	log    *slog.Logger
 	kv     KV
 	bucket string
 	key    string
@@ -85,9 +87,10 @@ func (l *lease) step(
 	if err != nil {
 		return false
 	}
+	// A lease that does not decode has no holder: this controller takes it
+	// when its expiry passes.
 	var v leaseValue
-	//nolint:errcheck // a lease that does not parse has no holder
-	_ = json.Unmarshal(entry.Value(), &v)
+	decode(l.log, l.key, entry.Value(), &v)
 	if v.Holder == l.holder {
 		_, err := l.kv.KVUpdate(ctx, l.bucket, l.key, l.value(v.Count+1), entry.Revision())
 
@@ -111,7 +114,6 @@ func (l *lease) step(
 func (l *lease) value(
 	count uint64,
 ) []byte {
-	//nolint:errcheck // a lease of strings and a number always marshals
 	data, _ := json.Marshal(leaseValue{Holder: l.holder, Host: l.host, Count: count})
 
 	return data

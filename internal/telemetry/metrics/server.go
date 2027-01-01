@@ -54,8 +54,8 @@ import (
 var prometheusNewFn = prometheusExporter.New
 
 // New creates a new metrics server on the given port with an isolated
-// Prometheus registry and OTEL MeterProvider. An exporter that cannot be
-// made is the error.
+// Prometheus registry and OTEL MeterProvider. An exporter or an instrument
+// that cannot be made is the error.
 func New(
 	host string,
 	port int,
@@ -85,8 +85,7 @@ func New(
 	}
 
 	meter := mp.Meter("osapi")
-	//nolint:errcheck // a valid name gives no error
-	_, _ = meter.Float64ObservableGauge(
+	_, err = meter.Float64ObservableGauge(
 		instruments.ComponentUp.Name,
 		metric.WithDescription(instruments.ComponentUp.Doc),
 		metric.WithFloat64Callback(func(ctx context.Context, o metric.Float64Observer) error {
@@ -102,6 +101,10 @@ func New(
 			return nil
 		}),
 	)
+	if err != nil {
+		return nil, fmt.Errorf("metrics server: the instrument %s: %w",
+			instruments.ComponentUp.Name, err)
+	}
 
 	e := echo.New()
 	// Echo writes its start and shutdown lines, and the errors of the HTTP
@@ -145,8 +148,7 @@ func (s *Server) RegisterSubsystems(
 	subsystems []SubsystemStatus,
 ) {
 	meter := s.meterProvider.Meter("osapi")
-	//nolint:errcheck // a valid name gives no error
-	_, _ = meter.Float64ObservableGauge(
+	_, err := meter.Float64ObservableGauge(
 		instruments.SubsystemUp.Name,
 		metric.WithDescription(instruments.SubsystemUp.Doc),
 		metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
@@ -162,6 +164,7 @@ func (s *Server) RegisterSubsystems(
 			return nil
 		}),
 	)
+	s.errs = append(s.errs, err)
 }
 
 // RegisterHeartbeatAge registers an osapi_heartbeat_age_seconds gauge that
@@ -171,8 +174,7 @@ func (s *Server) RegisterHeartbeatAge(
 	timeFn func() time.Time,
 ) {
 	meter := s.meterProvider.Meter("osapi")
-	//nolint:errcheck // a valid name gives no error
-	_, _ = meter.Float64ObservableGauge(
+	_, err := meter.Float64ObservableGauge(
 		instruments.HeartbeatAge.Name,
 		metric.WithDescription(instruments.HeartbeatAge.Doc),
 		metric.WithUnit(instruments.HeartbeatAge.Unit),
@@ -186,6 +188,7 @@ func (s *Server) RegisterHeartbeatAge(
 			return nil
 		}),
 	)
+	s.errs = append(s.errs, err)
 }
 
 // RegisterLimits registers an osapi_resource_limit gauge: each resource
@@ -197,8 +200,7 @@ func (s *Server) RegisterLimits(
 	path string,
 ) {
 	meter := s.meterProvider.Meter("osapi")
-	//nolint:errcheck // a valid name gives no error
-	_, _ = meter.Float64ObservableGauge(
+	_, err := meter.Float64ObservableGauge(
 		instruments.ResourceLimit.Name,
 		metric.WithDescription(instruments.ResourceLimit.Doc),
 		metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
@@ -218,6 +220,7 @@ func (s *Server) RegisterLimits(
 			return nil
 		}),
 	)
+	s.errs = append(s.errs, err)
 }
 
 // RegisterCgroup registers the gauges of the use of each systemd slice under
@@ -229,8 +232,7 @@ func (s *Server) RegisterCgroup(
 ) {
 	meter := s.meterProvider.Meter("osapi")
 	gauge := func(in instruments.Instrument, observe func(*job.Cgroup, metric.Float64Observer)) {
-		//nolint:errcheck // a valid name gives no error
-		_, _ = meter.Float64ObservableGauge(
+		_, err := meter.Float64ObservableGauge(
 			in.Name,
 			metric.WithDescription(in.Doc),
 			metric.WithUnit(in.Unit),
@@ -242,6 +244,7 @@ func (s *Server) RegisterCgroup(
 				return nil
 			}),
 		)
+		s.errs = append(s.errs, err)
 	}
 	point := func(o metric.Float64Observer, v float64, kv ...string) {
 		attrs := make([]attribute.KeyValue, 0, len(kv)/2)
@@ -327,8 +330,12 @@ func (s *Server) MeterProvider() *sdkmetric.MeterProvider {
 const shutdownGracePeriod = 10 * time.Second
 
 // Start listens on the server's address, then serves the metrics without
-// blocking. A listen that fails, such as on a port in use, is the error.
+// blocking. An instrument that a Register method did not make, and a listen
+// that fails, such as on a port in use, is the error.
 func (s *Server) Start() error {
+	if err := errors.Join(s.errs...); err != nil {
+		return fmt.Errorf("metrics server: the instruments: %w", err)
+	}
 	ln, err := listenFn(context.Background(), "tcp", s.addr)
 	if err != nil {
 		return fmt.Errorf("metrics server: listen on %s: %w", s.addr, err)

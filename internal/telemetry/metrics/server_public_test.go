@@ -51,10 +51,21 @@ type ServerPublicTestSuite struct {
 	suite.Suite
 }
 
+// The names of the instruments that a row replaces.
+var (
+	componentUpName = instruments.ComponentUp.Name
+	subsystemUpName = instruments.SubsystemUp.Name
+)
+
+// TearDownSubTest puts back the names of the instruments.
+func (s *ServerPublicTestSuite) TearDownSubTest() {
+	instruments.ComponentUp.Name = componentUpName
+	instruments.SubsystemUp.Name = subsystemUpName
+}
+
 func (s *ServerPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
-	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -115,6 +126,23 @@ func (s *ServerPublicTestSuite) TestNew() {
 			tc.validateFunc(srv)
 		})
 	}
+
+	instrumentErrorTests := []struct {
+		name string
+	}{
+		{name: "when the meter does not make the gauge of the component, it is the error"},
+	}
+
+	for _, tc := range instrumentErrorTests {
+		s.Run(tc.name, func() {
+			instruments.ComponentUp.Name = "a bad name"
+
+			srv, err := metrics.New("127.0.0.1", s.getFreePort(), slog.Default())
+
+			s.ErrorContains(err, "metrics server: the instrument a bad name:")
+			s.Nil(srv)
+		})
+	}
 }
 
 func (s *ServerPublicTestSuite) TestStart() {
@@ -123,7 +151,9 @@ func (s *ServerPublicTestSuite) TestStart() {
 		name    string
 		// listen returns the port to serve on and a function releasing
 		// anything the row held open.
-		listen       func() (int, func())
+		listen func() (int, func())
+		// register, when set, registers instruments on the server.
+		register     func(*metrics.Server)
 		validateFunc func(port int)
 	}{
 		{
@@ -134,7 +164,7 @@ func (s *ServerPublicTestSuite) TestStart() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -153,7 +183,7 @@ func (s *ServerPublicTestSuite) TestStart() {
 			validateFunc: func(port int) {
 				url := fmt.Sprintf("http://127.0.0.1:%d/unknown", port)
 
-				resp, err := http.Get(url) //nolint:gosec
+				resp, err := http.Get(url)
 				s.Require().NoError(err)
 				defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -167,10 +197,21 @@ func (s *ServerPublicTestSuite) TestStart() {
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				s.Require().NoError(err)
 
-				//nolint:errcheck // the test is done with the listener
 				return l.Addr().(*net.TCPAddr).Port, func() { _ = l.Close() }
 			},
 			wantErr:      "metrics server: listen on 127.0.0.1:",
+			validateFunc: func(_ int) {},
+		},
+		{
+			name: "an instrument that a Register method did not make is the error of Start",
+			listen: func() (int, func()) {
+				return s.getFreePort(), func() {}
+			},
+			register: func(srv *metrics.Server) {
+				instruments.SubsystemUp.Name = "a bad name"
+				srv.RegisterSubsystems(nil)
+			},
+			wantErr:      "metrics server: the instruments:",
 			validateFunc: func(_ int) {},
 		},
 	}
@@ -184,6 +225,9 @@ func (s *ServerPublicTestSuite) TestStart() {
 
 			s.Require().NoError(err)
 			s.Require().NotNil(srv)
+			if tc.register != nil {
+				tc.register(srv)
+			}
 			if tc.wantErr != "" {
 				s.ErrorContains(srv.Start(), tc.wantErr)
 
@@ -282,7 +326,6 @@ func (s *ServerPublicTestSuite) TestStart() {
 			s.Require().NoError(srv.Start())
 			s.Eventually(logged("metrics server started"), 2*time.Second, 10*time.Millisecond)
 			if tt.closeLn {
-				//nolint:errcheck // the row closes the listener under the server, and reads what the server logs
 				_ = ln.Close()
 			}
 			if tt.wantLog != "" {
@@ -325,12 +368,10 @@ func (s *ServerPublicTestSuite) TestStop() {
 			setup: func(_ *metrics.Server, port int) {
 				// Start a request that holds a connection open.
 				go func() {
-					//nolint:gosec
 					resp, err := http.Get(
 						fmt.Sprintf("http://127.0.0.1:%d/slow", port),
 					)
 					if err == nil {
-						//nolint:errcheck // a close of a body that was read has nothing to tell
 						_ = resp.Body.Close()
 					}
 				}()
@@ -392,7 +433,7 @@ func (s *ServerPublicTestSuite) TestComponentUpGauge() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -466,7 +507,7 @@ func (s *ServerPublicTestSuite) TestRegisterSubsystems() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -589,7 +630,7 @@ func (s *ServerPublicTestSuite) TestRegisterLimits() {
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 
-			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 			s.Require().NoError(err)
 			body, err := io.ReadAll(resp.Body)
 			s.Require().NoError(err)
@@ -678,7 +719,7 @@ func (s *ServerPublicTestSuite) TestRegisterCgroup() {
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 
-			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 			s.Require().NoError(err)
 			body, err := io.ReadAll(resp.Body)
 			s.Require().NoError(err)
@@ -696,7 +737,7 @@ func (s *ServerPublicTestSuite) TestRegisterHeartbeatAge() {
 	scrapeMetrics := func(port int) string {
 		url := fmt.Sprintf("http://127.0.0.1:%d/metrics", port)
 
-		resp, err := http.Get(url) //nolint:gosec
+		resp, err := http.Get(url)
 		s.Require().NoError(err)
 		defer func() { s.NoError(resp.Body.Close()) }()
 
@@ -780,7 +821,7 @@ func (s *ServerPublicTestSuite) TestBehaviorMetricNames() {
 		srv.Stop(ctx)
 	}()
 
-	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port))
 	s.Require().NoError(err)
 	defer func() { s.NoError(resp.Body.Close()) }()
 	body, err := io.ReadAll(resp.Body)

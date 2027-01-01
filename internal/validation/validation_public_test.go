@@ -2273,7 +2273,7 @@ func (s *ValidationPublicTestSuite) TestAtLeastOneField() {
 	}
 
 	type unexportedOnly struct {
-		hidden *string //nolint:unused
+		_ *string
 	}
 
 	str := "bash"

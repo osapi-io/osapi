@@ -21,6 +21,7 @@
 package initsys_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -38,6 +39,9 @@ func TestReadbackPublicTestSuite(t *testing.T) {
 
 // gib8 is the bytes of the memory of a host with 8 GiB.
 const gib8 = 8 << 30
+
+// huge is a number that does not fit in 64 bits.
+var huge = strings.Repeat("9", 400)
 
 func (s *ReadbackPublicTestSuite) TestMemoryHigh() {
 	tests := []struct {
@@ -80,6 +84,22 @@ func (s *ReadbackPublicTestSuite) TestMemoryHigh() {
 		{
 			name: "when MemoryHigh is infinity, there is none",
 			d:    initsys.Directives{"MemoryHigh": "infinity"},
+			validateFunc: func(got uint64, ok bool) {
+				s.False(ok)
+				s.Zero(got)
+			},
+		},
+		{
+			name: "when MemoryHigh is a number that does not fit in 64 bits, there is none",
+			d:    initsys.Directives{"MemoryHigh": "99999999999999999999K"},
+			validateFunc: func(got uint64, ok bool) {
+				s.False(ok)
+				s.Zero(got)
+			},
+		},
+		{
+			name: "when the bytes of MemoryHigh do not fit in 64 bits, there is none",
+			d:    initsys.Directives{"MemoryHigh": "17179869184T"},
 			validateFunc: func(got uint64, ok bool) {
 				s.False(ok)
 				s.Zero(got)
@@ -209,6 +229,14 @@ func (s *ReadbackPublicTestSuite) TestDiffers() {
 			},
 		},
 		{
+			name: "when a percent does not fit in 64 bits, it differs",
+			r:    initsys.Readback{Directive: "MemoryMax", Set: huge + "%"},
+			read: "1024",
+			validateFunc: func(got string) {
+				s.Equal("set "+huge+"%, read 1024", got)
+			},
+		},
+		{
 			name:         "when a weight reads back the same, it agrees",
 			r:            back(initsys.Directives{"CPUWeight": 100}),
 			read:         "100",
@@ -240,6 +268,14 @@ func (s *ReadbackPublicTestSuite) TestDiffers() {
 			read: "soon",
 			validateFunc: func(got string) {
 				s.Equal("set 30s, read soon", got)
+			},
+		},
+		{
+			name: "when a time reads back as a number that does not fit in 64 bits, it differs",
+			r:    back(initsys.Directives{"LogRateLimitIntervalSec": "30s"}),
+			read: huge + "s",
+			validateFunc: func(got string) {
+				s.Equal("set 30s, read "+huge+"s", got)
 			},
 		},
 		{

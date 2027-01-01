@@ -42,6 +42,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -64,6 +65,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
@@ -203,7 +205,6 @@ func (s *AgentPublicTestSuite) registryAgent(
 func (s *AgentPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
-	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -231,7 +232,7 @@ func (s *AgentPublicTestSuite) SetupTest() {
 			Hostname: "test-agent",
 			MaxJobs:  5,
 			PKI:      config.AgentPKI{KeyDir: keyDir},
-			Facts:    config.AgentFacts{Interval: "60s"},
+			Facts:    config.AgentFacts{Interval: testFactsInterval},
 			Consumer: config.AgentConsumer{
 				AckWait:       "30s",
 				BackOff:       []string{"1s", "2s", "5s"},
@@ -271,7 +272,17 @@ func (s *AgentPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
+// testFactsInterval is the interval of the facts of the config of the tests,
+// which a row that changes it puts back.
+const testFactsInterval = "60s"
+
+// jobsActiveName is the name of the jobs-active instrument, which a row that
+// breaks it puts back.
+var jobsActiveName = instruments.JobsActive.Name
+
 func (s *AgentPublicTestSuite) TearDownSubTest() {
+	s.appConfig.Agent.Facts.Interval = testFactsInterval
+	instruments.JobsActive.Name = jobsActiveName
 	agent.ResetLookPath()
 	agent.ResetJoinNATSFns()
 	agent.ResetRenewFns()
@@ -639,6 +650,20 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when a job instrument has a bad name, returns its error",
+			setupFunc: func() *agent.Agent {
+				instruments.JobsActive.Name = "a bad name"
+				a := s.buildAgent()
+				a.SetMeterProvider(sdkmetric.NewMeterProvider())
+
+				return a
+			},
+			wantErr: "the job metrics:",
+			stopFunc: func(a *agent.Agent) {
+				s.Error(a.IsReady(context.Background()))
+			},
+		},
+		{
 			name: "returns early when identity resolution fails",
 			setupFunc: func() *agent.Agent {
 				agent.SetGetIdentityFn(func(_ avfs.VFS, _ string) (*identity.Identity, error) {
@@ -671,7 +696,6 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 				// Use failfs to make the key directory creation fail.
 				ffs := failfs.New(memfs.New())
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = ffs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
@@ -762,8 +786,15 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
-			name: "returns early when preflight fails",
+			name: "returns early when preflight fails, and logs a host with no name",
 			setupFunc: func() *agent.Agent {
+				agent.SetGetIdentityFn(func(_ avfs.VFS, _ string) (*identity.Identity, error) {
+					return &identity.Identity{
+						MachineID:   "test-machine-id",
+						Hostname:    "unknown",
+						HostnameErr: errors.New("read the hostname: it is empty"),
+					}, nil
+				})
 				// The agent runs as its own user, and its status cannot be
 				// read: a fatal check.
 				mockExecMgr := execmocks.NewMockManager(s.mockCtrl)
@@ -801,6 +832,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 			wantErr: "a preflight check failed, so the agent cannot start",
 			stopFunc: func(a *agent.Agent) {
+				s.Contains(s.startLog.String(), "read the hostname: it is empty")
 				// Agent should not have started consumers, so IsReady fails.
 				err := a.IsReady(context.Background())
 				s.Error(err)
@@ -942,6 +974,36 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the resync of the loops does not parse, it is the error",
+			setupFunc: func() *agent.Agent {
+				s.SetupTest()
+				s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(job.AgentConfig{}, nil)
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(4)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(4)
+				s.appConfig.Agent.Reconcilers = config.Reconcilers{Resync: "soon"}
+				agent.SetNewManagerFn(func(
+					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
+				) (*reconciler.Manager, error) {
+					return nil, nil
+				})
+
+				return s.buildAgent()
+			},
+			wantErr: "make the loops of the agent: agent.reconcilers.resync: time: invalid duration",
+			stopFunc: func(a *agent.Agent) {
+				s.Error(a.IsReady(context.Background()))
+				a.Stop(context.Background())
+			},
+		},
+		{
 			name: "when the deny list does not read at the start, the agent runs no extension",
 			setupFunc: func() *agent.Agent {
 				// New mocks: the rows above allow each read of the deny list.
@@ -1061,7 +1123,6 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				read := make(chan struct{})
 				go func() {
 					defer close(read)
-					//nolint:errcheck // the row reads that IsReady ran, not its answer
 					_ = a.IsReady(context.Background())
 				}()
 				s.Require().NoError(a.Start())
@@ -1319,16 +1380,14 @@ func newTestAgent(
 	return a
 }
 
-// testControllerKey signs the jobs of the tests, as the controller does.
-//
-//nolint:errcheck // a key from crypto/rand does not fail
+// testControllerKey signs the jobs of the tests, as the controller does. A key
+// from crypto/rand does not fail.
 var testControllerPub, testControllerPriv, _ = pki.GenerateKey()
 
 // trustedPKI is the keys of an enrolled agent, which trusts
 // testControllerKey.
 func trustedPKI() *pki.Manager {
 	m := pki.New(memfs.New(), keyDir, "agent", pki.WithEncryptionKey())
-	//nolint:errcheck // a new key pair on memfs does not fail
 	_ = m.LoadOrGenerate(context.Background())
 	m.SetControllerPublicKey(testControllerPub)
 
@@ -1340,7 +1399,6 @@ func trustedPKI() *pki.Manager {
 func signedJob(
 	payload string,
 ) []byte {
-	//nolint:errcheck // an envelope of strings and bytes always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     []byte(payload),
 		Signature:   pki.Sign(testControllerPriv, []byte(payload)),
@@ -1360,11 +1418,8 @@ func enroll(
 	fs avfs.VFS,
 	jobClient *mocks.MockJobClient,
 ) {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	ctrlPub, _, _ := pki.GenerateKey()
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = fs.MkdirAll(keyDir, 0o700)
-	//nolint:errcheck // memfs writes a file with no error
 	_ = fs.WriteFile(keyDir+"/enrolled-controller.pub", pki.PublicKeyPEM(ctrlPub), 0o644)
 	jobClient.EXPECT().SetPKISigner(gomock.Any()).AnyTimes()
 	jobClient.EXPECT().SetMachineID(gomock.Any()).AnyTimes()

@@ -103,10 +103,11 @@ func (a *Agent) followNATSCert(
 	if rec.Rotating() {
 		want = append(want, rec.Next...)
 	}
-	// A file that does not read holds no certificate that the agent trusts:
-	// that is the error below, and the agent keeps what it has.
-	//nolint:errcheck // see above
-	have, _ := avfs.ReadFile(a.appFs, file)
+	have, err := avfs.ReadFile(a.appFs, file)
+	if err != nil {
+		return "", fmt.Errorf("read the NATS certificates that the agent trusts: "+
+			"the agent keeps them: %w", err)
+	}
 	if !holds(have, rec.Current) && !holds(have, rec.Next) {
 		return "", fmt.Errorf("the NATS certificate record names %s and %q, and the agent "+
 			"trusts neither: the agent keeps the certificate that it trusts",
