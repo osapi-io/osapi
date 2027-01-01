@@ -738,6 +738,36 @@ func machineID(
 	return sha256Hex(address)[:32]
 }
 
+// oldRow is a row of the ledger of an earlier run, whose entry that run
+// kept.
+const oldRow = `{"name":"move-audit-log","number":5,"module":"m","build":"v0.9.0",` +
+	`"result":"old disk"}`
+
+// twoMigrations are the migrations 5 and 6 of a build.
+func twoMigrations() []*migration.Migration {
+	return []*migration.Migration{
+		migration.Define(5, "move-audit-log", "v1.0.0", "Move the log", nil, nil),
+		migration.Define(6, "move-keys", "v1.0.0", "Move the keys", nil, nil),
+	}
+}
+
+// ranAt is h, whose ledger is before until osapi install runs on it, and
+// after from then.
+func ranAt(
+	h *fakeHost,
+	before string,
+	after string,
+) *fakeHost {
+	h.answers["migrations.json"] = sshexec.Result{Stdout: []byte(before)}
+	h.on = func(cmd string) {
+		if strings.Contains(cmd, "osapi install --json") {
+			h.answers["migrations.json"] = sshexec.Result{Stdout: []byte(after)}
+		}
+	}
+
+	return h
+}
+
 // run answers cmd as the host does.
 func (h *fakeHost) run(
 	_ context.Context,
@@ -4681,6 +4711,115 @@ telemetry:
 				s.ErrorContains(err, "no disk")
 				s.Contains(lines.String(), "install: 192.0.2.10 running, restarts nats at once\n"+
 					"install: 192.0.2.10 migration 0005 move-audit-log failed: no disk\n")
+			},
+		},
+		{
+			name: "when the install of a host with no controller fails at a migration, the run " +
+				"keeps the entry install.migrate of each row that the install added to the ledger",
+			hosts: func() map[string]*fakeHost {
+				agent := &fakeHost{answers: map[string]sshexec.Result{
+					"/usr/local/bin/osapi install --json --agent": {
+						Code: 1, Stderr: []byte("the migration 0006 move-keys: no disk"),
+					},
+				}}
+				ranAt(agent, `{"rows":[`+oldRow+`]}`, `{"rows":[`+oldRow+`,`+
+					`{"name":"move-audit-log","number":5,"module":"m","build":"v1.0.0","result":"ok"},`+
+					`{"name":"move-keys","number":6,"module":"m","build":"v1.0.0","result":"no disk"}]}`)
+
+				return map[string]*fakeHost{"192.0.2.11": agent}
+			}(),
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				d.Migrations = twoMigrations
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "no disk")
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Equal(2, strings.Count(string(data), `"action":"install.migrate"`))
+				s.Contains(string(data), "host=192.0.2.11 number=5 module= build=v1.0.0")
+				s.Contains(string(data), `"target":"move-keys"`)
+				s.Contains(string(data), "no disk")
+				s.NotContains(string(data), "old disk")
+			},
+		},
+		{
+			name: "when the install of NATS on its own host fails at a migration, the run keeps " +
+				"the entry install.migrate of the migration that failed",
+			file: splitFile + tlsFiles,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(nil)
+				hosts["192.0.2.10"].answers = map[string]sshexec.Result{
+					"--nats --nats-url": {
+						Code: 1, Stderr: []byte("the migration 0005 move-audit-log: no disk"),
+					},
+				}
+				ranAt(hosts["192.0.2.10"], "", `{"rows":[{"name":"move-audit-log","number":5,`+
+					`"module":"m","build":"v1.0.0","result":"no disk"}]}`)
+
+				return hosts
+			}(),
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				d.Migrations = twoMigrations
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "no disk")
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Equal(1, strings.Count(string(data), `"action":"install.migrate"`))
+				s.Contains(string(data), "host=192.0.2.10 number=5 module= build=v1.0.0")
+				s.Contains(string(data), "error=no disk")
+			},
+		},
+		{
+			name: "when the install of NATS on its own host ran a migration and a unit does not " +
+				"start again, the run keeps one entry install.migrate of it",
+			file: splitFile + tlsFiles,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(nil)
+				hosts["192.0.2.10"].answers = map[string]sshexec.Result{
+					"osapi-nats.service.d": {Stdout: []byte("again\n")},
+					"--nats --nats-url": {Stdout: []byte(`{"changed":true,"migrations":[` +
+						`{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
+						`"build":"v1.0.0"}]}`)},
+				}
+				hosts["192.0.2.10"].fail = map[string]error{"try-restart": errBoom}
+				ranAt(hosts["192.0.2.10"], "", `{"rows":[{"name":"move-audit-log","number":5,`+
+					`"module":"m","build":"v1.0.0","result":"ok"}]}`)
+
+				return hosts
+			}(),
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				d.Migrations = twoMigrations
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Equal(1, strings.Count(string(data), `"action":"install.migrate"`))
+			},
+		},
+		{
+			name: "when the ledger of a host with no controller does not read before its " +
+				"install, it is the error, and no install runs",
+			hosts: map[string]*fakeHost{"192.0.2.11": {
+				fail: map[string]error{"migrations.json": errors.New("the connection closed")},
+			}},
+			edit: func(d *cluster.Deps) { d.Migrations = twoMigrations },
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the connection closed")
+				s.NotContains(strings.Join(hosts["192.0.2.11"].got, "\n"), "osapi install --json")
 			},
 		},
 		{

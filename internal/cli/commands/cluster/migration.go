@@ -427,14 +427,53 @@ func (s *store) show(
 	}
 }
 
+// install runs osapi install on host with runInstall, and keeps the
+// migrations that it ran with ran, or with stop when it fails. audit is
+// whether host has no controller, as ran has it: for such a host, install
+// first reads how many rows the ledger of host has.
+func (s *store) install(
+	ctx context.Context,
+	sh Shell,
+	host string,
+	args []string,
+	stdin []byte,
+	again []string,
+	audit bool,
+) (bool, error) {
+	from := -1
+	if audit && s.d.Migrations != nil {
+		l, err := ledgerOf(ctx, sh, host)
+		if err != nil {
+			return false, err
+		}
+		from = len(l.Rows)
+	}
+	installed, ran, err := runInstall(ctx, sh, host, args, stdin, again)
+	s.ran(host, ran, audit)
+	if err == nil {
+		return installed, nil
+	}
+	if len(ran) > 0 {
+		// The install printed its result: ran kept the entry of each migration.
+		from = -1
+	}
+
+	return false, errors.Join(err, s.stop(ctx, sh, host, from))
+}
+
 // stop keeps, for the view, the migration that failed on host and each one
 // that waits, from the ledger of the host, whose install failed: an install
-// that fails prints no result. The install keeps their audit entries on the
-// host. It is the error of a ledger that does not read.
+// that fails prints no result. The install of the host of the controller
+// writes the audit entry of each migration that it ran. A host with no
+// controller keeps no audit log: from is the number of rows of its ledger
+// before the install, and stop keeps, for their audit entries, the
+// migration of each row after from, which the install ran or that failed.
+// A from below 0 keeps none. It is the error of a ledger that does not read.
 func (s *store) stop(
 	ctx context.Context,
 	sh Shell,
 	host string,
+	from int,
 ) error {
 	if s.d.Migrations == nil {
 		return nil
@@ -451,6 +490,19 @@ func (s *store) stop(
 	}
 	if len(ms) > 0 {
 		s.shown = append(s.shown, hostMigrations{host: host, migrations: ms})
+	}
+	if from < 0 {
+		return nil
+	}
+	var ran []install.Migration
+	run := migration.Ledger{Rows: l.Rows[min(from, len(l.Rows)):]}
+	for _, st := range migration.StatusOf(s.d.Migrations(), run) {
+		if st.State != migration.StatePending {
+			ran = append(ran, install.MigrationOf(st))
+		}
+	}
+	if len(ran) > 0 {
+		s.migrated = append(s.migrated, hostMigrations{host: host, migrations: ran})
 	}
 
 	return nil

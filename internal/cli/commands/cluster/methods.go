@@ -613,11 +613,10 @@ func apply(
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
 	args = append(args, st.unsignedArgs()...)
-	installed, ran, err := runInstall(ctx, sh, h.Address, args, stdin, again)
-	st.ran(h.Address, ran, controller != nil)
+	installed, err := st.install(ctx, sh, h.Address, args, stdin, again, controller != nil)
 	switch {
 	case err != nil:
-		return "", errors.Join(err, st.stop(ctx, sh, h.Address))
+		return "", err
 	case !joined:
 		return HostInstalled, nil
 	case copied || dropped || installed:

@@ -156,15 +156,14 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				"wait: 192.0.2.11 done\n",
 		},
 		{
-			name:       "when the spec has no plan and the list of the agents does not read, it reads again",
+			name: "when the spec has no plan and the list of the agents does not read, " +
+				"it ends done with no migration",
 			answers:    []results{{"web-01": done, "web-02": done}},
 			agentsDown: true,
-			wantReads:  5,
-			wantLate: map[string]string{
-				"192.0.2.10": "the controller gave no result of it: api error (status 503): NATS restarts",
-				"192.0.2.11": "the controller gave no result of it: api error (status 503): NATS restarts",
-			},
-			wantErr: command.Fail(),
+			wantReads:  1,
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 done\n",
 		},
 		{
 			name:      "when each host that stays is done at the revision or a later one, it ends",

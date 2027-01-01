@@ -202,9 +202,7 @@ func (w *hostWait) read(
 	if err != nil {
 		return err
 	}
-	if err := w.readBuilt(ctx); err != nil {
-		return err
-	}
+	w.readBuilt(ctx)
 	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
 	for _, h := range w.hosts {
 		if st, ok := staged[h.MachineID]; ok {
@@ -309,25 +307,25 @@ func upgradeOf(
 	return v
 }
 
-// readBuilt reads the list of the agents for a spec with no plan, whose
-// hosts have no rollout, and keeps the state of each migration of the build
-// of the controller on each host. A spec with a plan reads none.
+// readBuilt reads the list of the agents for a live view of a spec with no
+// plan, whose hosts have no rollout, and keeps the state of each migration
+// of the build of the controller on each host. A spec with a plan, and a
+// read with no live view, read none. A list that does not read keeps the
+// last state: the view only shows it, so it does not fail the read.
 func (w *hostWait) readBuilt(
 	ctx context.Context,
-) error {
-	if w.planned {
-		return nil
+) {
+	if w.planned || w.live == nil {
+		return
 	}
 	got, err := w.c.Agent.List(ctx, client.AgentListParams{})
 	if err != nil {
-		return err
+		return
 	}
 	w.built = map[string][]cli.MigrationView{}
 	for _, a := range got.Data.Items {
 		w.built[a.MachineID] = viewsOf(a.BuildMigrations)
 	}
-
-	return nil
 }
 
 // migrationsOf is each migration of the upgrade of h, a host of the plan,
