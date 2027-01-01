@@ -97,7 +97,7 @@ func buildVersion() string {
 
 // failedMigration is the error of a migration that failed, as migrate writes
 // it, in the error of an install: the number, the name and the error.
-var failedMigration = pattern.New(`(?s)the migration (\d{4}) ([^\s:]+): (.+)$`)
+var failedMigration = pattern.New(`(?s)the migration (\d+) ([^\s:]+): (.+)$`)
 
 // FailedMigration is the migration that failed in msg, the error of an
 // install that the controller gets in place of its result.
@@ -108,7 +108,7 @@ func FailedMigration(
 	if m == nil {
 		return Migration{}, false
 	}
-	// The pattern gives four digits, which always parse.
+	// The pattern gives only digits, so the number parses.
 	n, _ := strconv.Atoi(m[1])
 
 	return Migration{Number: n, Name: m[2], State: string(migration.StateFailed), Why: m[3]}, true
