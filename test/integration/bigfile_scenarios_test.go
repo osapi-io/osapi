@@ -112,7 +112,7 @@ func bigfileScenarios() []scenario {
 					// The answer has the result only when the agent ends within
 					// the controller's job_timeout. A slow link, such as a relay
 					// of the lab, streams 64 MiB in more, so the job has it.
-					name:    "the deploy copies the file through a staged file",
+					name:    "the deploy",
 					cli:     deploy,
 					capture: map[string]string{"deploy": "job_id"},
 				},
