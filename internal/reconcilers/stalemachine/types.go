@@ -38,6 +38,11 @@ type Deps struct {
 	Seen admission.Seen
 	// After is controller.pki.delete_after.
 	After time.Duration
+	// Names frees the record of a name that no admitted machine has: the
+	// controller's admission watcher.
+	Names Freer
+	// Grace is controller.pki.name_grace_period.
+	Grace time.Duration
 }
 
 // Deleter deletes an admitted machine that has not reported for after, and
@@ -48,5 +53,16 @@ type Deleter interface {
 		seen admission.Seen,
 		machineID string,
 		after time.Duration,
+	) (time.Duration, error)
+}
+
+// Freer frees the record of a name, key, that no admitted machine has, when
+// the record is older than grace, and returns the time until it is.
+type Freer interface {
+	FreeStaleName(
+		ctx context.Context,
+		principal string,
+		key string,
+		grace time.Duration,
 	) (time.Duration, error)
 }

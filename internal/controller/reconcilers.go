@@ -155,8 +155,9 @@ func newReconcilers(
 		revoke.Revoker = enrolled.revoker
 	}
 	// A machine that went away without a delete keeps its key until an
-	// operator removes it, unless delete_after removes it.
-	stale := stalemachine.Deps{Seen: conn.Jobs}
+	// operator removes it, unless delete_after removes it. The record of a
+	// name that no admitted machine has is freed after name_grace_period.
+	stale := stalemachine.Deps{Seen: conn.Jobs, Names: enrolled.watcher, Grace: d.nameGrace}
 	if after, err := time.ParseDuration(cfg.Controller.PKI.DeleteAfter); err == nil && after > 0 {
 		stale.Admission, stale.After = enrolled.watcher, after
 	}

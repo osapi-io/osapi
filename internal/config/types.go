@@ -884,6 +884,10 @@ type ControllerPKI struct {
 	// DeleteAfter deletes an admitted machine that has not reported for
 	// this long. Empty is never. Uses Go duration format.
 	DeleteAfter string `mapstructure:"delete_after" doc:"Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format." validate:"omitempty,go_duration" choice:"empty keeps a machine that stops reporting"`
+	// NameGracePeriod is how old the record of a name that no admitted
+	// machine has is before the stale-machine reconciler frees it. Uses Go
+	// duration format.
+	NameGracePeriod string `mapstructure:"name_grace_period" validate:"positive_duration" doc:"How old the record of a name that no admitted machine has must be before the stale-machine reconciler frees it, as a Go duration. A join, an admit or a rename writes its admitted record in this time after it claims the name."`
 }
 
 // AgentConfig configuration settings.

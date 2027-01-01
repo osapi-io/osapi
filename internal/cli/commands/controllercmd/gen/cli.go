@@ -22,6 +22,6 @@ var controllerStartCmd = &cobra.Command{
 }
 
 func init() {
-	command.BindFlags(controllerStartCmd.Flags(), "controller.api.port", "controller.extensions.separate_approver", "controller.audit.store_timeout", "controller.cluster.quiet_timeout", "controller.audit.batch", "controller.audit.wait", "controller.audit.timeout", "controller.audit.retry_min", "controller.audit.retry_max", "controller.audit.behind", "controller.secrets.timeout")
+	command.BindFlags(controllerStartCmd.Flags(), "controller.api.port", "controller.extensions.separate_approver", "controller.audit.store_timeout", "controller.cluster.quiet_timeout", "controller.pki.name_grace_period", "controller.audit.batch", "controller.audit.wait", "controller.audit.timeout", "controller.audit.retry_min", "controller.audit.retry_max", "controller.audit.behind", "controller.secrets.timeout")
 	command.AddCommands(controllercmd.Group, controllerStartCmd)
 }

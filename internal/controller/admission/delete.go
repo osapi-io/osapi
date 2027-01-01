@@ -28,10 +28,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -47,6 +49,10 @@ type Seen interface {
 // AdmittedKeys is the pattern of the record of each admitted machine in the
 // enrollment bucket: accepted.<machine ID>.
 const AdmittedKeys = AcceptedKVPrefix + "*"
+
+// NameKeys is the pattern of the record of each name that an admitted machine
+// holds in the enrollment bucket: name.<the name in base64>.
+const NameKeys = NameKVPrefix + "*"
 
 // Delete removes a machine from admission, in an admission.delete span: its
 // key, and each record of it. Unlike revoke, it keeps no record, so a machine
@@ -214,6 +220,68 @@ func (w *Watcher) DeleteStale(
 		"deleted: not seen since "+at.UTC().Format(time.RFC3339),
 		job.Actor{Kind: job.ActorSystem, Name: "delete_after"})
 	w.recordDelete(ctx, audit.ActorSystem, "delete_after", machineID, summary, nil)
+
+	return 0, nil
+}
+
+// FreeStaleName frees the record of a name, key, in an admission.name_cleanup
+// span, when the admitted record of its machine does not have the name, or the
+// machine has no admitted record: a claim that no change wrote or freed
+// (claimName). The audit entry of the free names principal, a reconciler such
+// as reconciler:stale-machine. A record that is younger than grace stays,
+// because a claim writes its admitted record after its create, and the wait is
+// the time until it is older. The free is a delete at the revision that it
+// read, so a claim that changes the record after the read keeps the name.
+func (w *Watcher) FreeStaleName(
+	ctx context.Context,
+	principal string,
+	key string,
+	grace time.Duration,
+) (wait time.Duration, err error) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.name_cleanup")
+	defer span.End()
+	freed := 0
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.admission.freed", freed))
+		err = opspan.Status(span, err)
+	}()
+
+	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read the name record %s: %w", key, err)
+	}
+	machineID := string(entry.Value())
+	span.SetAttributes(attribute.String("osapi.agent.machine_id", machineID))
+	stored, _, err := w.readAgentKey(ctx, machineID)
+	if err != nil && !errors.Is(err, ErrAgentKeyNotFound) {
+		return 0, err
+	}
+	if stored != nil && (key == nameKey(stored.Hostname) || key == nameKey(machineID)) {
+		return 0, nil
+	}
+	if left := grace - nowFn().Sub(entry.Created()); left > 0 {
+		return left, nil
+	}
+	// A claim that changed the record after the read keeps it. Its write puts
+	// the key in the queue again.
+	err = w.enrollmentKV.KVDeleteRevision(ctx, w.enrollmentBucket, key, entry.Revision())
+	if kvconflict.Is(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("free the name record %s: %w", key, err)
+	}
+	freed = 1
+	name := nameOf(key)
+	w.logger.Info("freed a name that no admitted machine has",
+		slog.String("machine_id", machineID),
+		slog.String("name", name),
+	)
+	w.record(ctx, audit.Change(ctx, audit.ActorReconciler, principal,
+		"agent.name.free", machineID, http.StatusOK, "name="+name))
 
 	return 0, nil
 }

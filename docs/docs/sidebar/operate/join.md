@@ -79,7 +79,9 @@ A name is for one host. The controller refuses a join with a hostname that a
 different admitted host has, online or offline, and the token keeps its use. The
 error names the host that holds the name. Give the new host a different
 hostname, or delete the admission of the old host. A host that joins again with
-its own machine ID keeps its name.
+its own machine ID keeps its name. A name that a join took and did not keep,
+such as when the controller stopped during the join, is free again after
+`controller.pki.name_grace_period`, 5 minutes by default.
 
 ### What the host keeps
 

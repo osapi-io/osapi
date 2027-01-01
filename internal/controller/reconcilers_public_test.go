@@ -68,6 +68,7 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 	revoke := revocation.Deps{Revoker: revocationmocks.NewMockSender(ctrl)}
 	stale := stalemachine.Deps{
 		Admission: stalemachinemocks.NewMockDeleter(ctrl), After: time.Hour,
+		Names: stalemachinemocks.NewMockFreer(ctrl), Grace: 5 * time.Minute,
 	}
 	key := controllerkey.Deps{Rotation: controllerkeymocks.NewMockStepper(ctrl)}
 	cert := natscert.Deps{Rotation: natscertmocks.NewMockStepper(ctrl)}

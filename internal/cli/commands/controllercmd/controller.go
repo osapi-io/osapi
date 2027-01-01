@@ -43,6 +43,7 @@ var Group = command.Register(command.Define(
 		Flag("controller.api.port", "controller.extensions.separate_approver").
 		Flag("controller.audit.store_timeout").
 		Flag("controller.cluster.quiet_timeout").
+		Flag("controller.pki.name_grace_period").
 		Flag("controller.audit.batch").
 		Flag("controller.audit.wait").
 		Flag("controller.audit.timeout").

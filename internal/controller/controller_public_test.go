@@ -814,6 +814,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.Equal(tc.wantStaleAfter, got.StaleMachine.After)
 			s.Equal(tc.wantStaleAfter > 0, got.StaleMachine.Admission != nil)
 			s.NotNil(got.StaleMachine.Seen)
+			s.NotNil(got.StaleMachine.Names)
 			s.NotNil(got.ControllerKey.Rotation)
 			s.NotNil(got.NATSCert.Rotation)
 			s.Equal(tc.wantNotify, got.Conditions.Notifier != nil)

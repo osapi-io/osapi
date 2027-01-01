@@ -363,3 +363,258 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 		})
 	}
 }
+
+func (s *StorePublicTestSuite) TestFreeStaleName() {
+	ctx := context.Background()
+	grace := 5 * time.Minute
+	// holder is the machine that the record of name gives, or "" with none.
+	holder := func(name string) string {
+		return string(s.kv.data[admission.NameKey(name)])
+	}
+
+	tests := []struct {
+		name string
+		// key is the record that the reconciler frees: the record of web-09
+		// when it is empty.
+		key string
+		// machineID is the machine that the span names, when it is not empty.
+		machineID string
+		// setup stores the records.
+		setup        func()
+		validateFunc func(wait time.Duration, err error, log *joinLog, freed int64)
+	}{
+		{
+			name:      "when the admitted record of its machine does not have the name, it is freed, with an audit entry",
+			machineID: "m-1",
+			setup: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-1")
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Equal(int64(1), freed)
+				s.Empty(holder("web-09"))
+				s.Require().Len(log.entries, 1)
+				s.Equal(audit.ActorReconciler, log.entries[0].Actor)
+				s.Equal("reconciler:stale-machine", log.entries[0].User)
+				s.Equal("agent.name.free", log.entries[0].Action)
+				s.Equal("m-1", log.entries[0].Target)
+				s.Equal(http.StatusOK, log.entries[0].ResponseCode)
+				s.Equal("name=web-09", log.entries[0].RequestSummary)
+			},
+		},
+		{
+			name: "when its machine has no admitted record, the name is freed",
+			setup: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-9")
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Equal(int64(1), freed)
+				s.Empty(holder("web-09"))
+				s.Len(log.entries, 1)
+			},
+		},
+		{
+			name: "when the admitted record has the name as its hostname, it stays",
+			key:  admission.NameKey("web-m-1"),
+			setup: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-m-1")] = []byte("m-1")
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(freed)
+				s.Equal("m-1", holder("web-m-1"))
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the admitted record has the name as its machine ID, it stays",
+			key:  admission.NameKey("m-1"),
+			setup: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("m-1")] = []byte("m-1")
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(freed)
+				s.Equal("m-1", holder("m-1"))
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the record is younger than the grace period, it stays until it is older",
+			setup: func() {
+				s.kv.now = func() time.Time { return s.at.Add(-time.Minute) }
+				_, err := s.kv.KVCreate(
+					ctx,
+					"enrollment",
+					admission.NameKey("web-09"),
+					[]byte("m-9"),
+				)
+				s.Require().NoError(err)
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Equal(4*time.Minute, wait)
+				s.Zero(freed)
+				s.Equal("m-9", holder("web-09"))
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when a different machine claims the name after the read, it keeps the name",
+			setup: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-9")
+				s.kv.beforeDelete = func() {
+					s.kv.data[admission.NameKey("web-09")] = []byte("m-2")
+				}
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(freed)
+				s.Equal("m-2", holder("web-09"))
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when its machine claims the name again after the read, it keeps the name",
+			setup: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-1")
+				s.kv.beforeDelete = func() {
+					s.kv.beforeDelete = nil
+					s.Require().NoError(s.other().RenameAgentKey(ctx, "m-1", "web-09"))
+				}
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(freed)
+				s.Equal("m-1", holder("web-09"))
+				s.Empty(log.entries)
+				record, err := s.watcher.LookupAgentKey(ctx, "m-1")
+				s.Require().NoError(err)
+				s.Equal("web-09", record.Hostname)
+			},
+		},
+		{
+			name: "when the key is not the key of a name, it is freed, and the audit entry has the key",
+			key:  admission.NameKVPrefix + "!!",
+			setup: func() {
+				s.kv.data[admission.NameKVPrefix+"!!"] = []byte("m-9")
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Equal(int64(1), freed)
+				s.Require().Len(log.entries, 1)
+				s.Equal("name=name.!!", log.entries[0].RequestSummary)
+			},
+		},
+		{
+			name:  "when the record is gone, nothing is freed",
+			setup: func() {},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, freed int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(freed)
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the record does not read, it returns the error",
+			setup: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-9")
+				s.kv.failGet = admission.NameKVPrefix
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.ErrorContains(
+					err,
+					"read the name record "+admission.NameKey("web-09")+": kv: down",
+				)
+				s.Zero(freed)
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the admitted record does not read, nothing is freed",
+			setup: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-1")
+				s.kv.failGet = admission.AcceptedKVPrefix
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.ErrorContains(err, "kv: down")
+				s.Zero(freed)
+				s.Equal("m-1", holder("web-09"))
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the delete fails, it returns the error, with no audit entry",
+			setup: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-9")
+				s.kv.failDelete = admission.NameKVPrefix
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, freed int64) {
+				s.ErrorContains(
+					err,
+					"free the name record "+admission.NameKey("web-09")+": kv: down",
+				)
+				s.Zero(freed)
+				s.Equal("m-9", holder("web-09"))
+				s.Empty(log.entries)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			tt.setup()
+			log := &joinLog{}
+			s.watcher.SetAudit(log.writer(s.ctrl))
+			key := tt.key
+			if key == "" {
+				key = admission.NameKey("web-09")
+			}
+			reconcileCtx, reconcile := otel.Tracer("test").Start(ctx, "reconciler.reconcile")
+
+			wait, err := s.watcher.FreeStaleName(
+				reconcileCtx,
+				"reconciler:stale-machine",
+				key,
+				grace,
+			)
+			reconcile.End()
+
+			var span sdktrace.ReadOnlySpan
+			for _, sp := range recorder.Ended() {
+				if sp.Name() == "admission.name_cleanup" {
+					span = sp
+				}
+			}
+			s.Require().NotNil(span)
+			s.Equal(reconcile.SpanContext().SpanID(), span.Parent().SpanID())
+			if tt.machineID != "" {
+				s.Contains(
+					span.Attributes(),
+					attribute.String("osapi.agent.machine_id", tt.machineID),
+				)
+			}
+			var freed int64 = -1
+			for _, a := range span.Attributes() {
+				if a.Key == "osapi.admission.freed" {
+					freed = a.Value.AsInt64()
+				}
+			}
+			tt.validateFunc(wait, err, log, freed)
+		})
+	}
+}

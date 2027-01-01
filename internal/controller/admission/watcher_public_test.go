@@ -1412,6 +1412,19 @@ func (s *WatcherPublicTestSuite) TestOperations() {
 			},
 		},
 		{
+			name: "when the record of a name is looked at opens admission.name_cleanup",
+			span: "admission.name_cleanup",
+			call: func(w *admission.Watcher, ctx context.Context) error {
+				_, err := w.FreeStaleName(
+					ctx,
+					"reconciler:stale-machine",
+					admission.NameKey("web-09"),
+					time.Hour,
+				)
+				return err
+			},
+		},
+		{
 			name: "when a machine is revoked opens admission.revoke",
 			span: "admission.revoke",
 			call: func(w *admission.Watcher, ctx context.Context) error {
