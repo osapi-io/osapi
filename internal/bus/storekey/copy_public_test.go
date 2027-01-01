@@ -376,6 +376,21 @@ func (s *CopyPublicTestSuite) TestCopy() {
 			fail:         "end",
 			validateFunc: fails("$JS.SNAPSHOT.RESTORE."),
 		},
+		{
+			name:         "an end that the restore answers with an error is not sent again",
+			fail:         "end error",
+			validateFunc: fails("$JS.SNAPSHOT.RESTORE."),
+		},
+		{
+			name:         "a stop of the new server that does not end is an error",
+			fail:         "stop",
+			validateFunc: fails("the server of the new store did not stop in 1ms"),
+		},
+		{
+			name:         "a slow stop of the new server with JetStream that runs is not an error",
+			fail:         "slow stop",
+			validateFunc: copied,
+		},
 	}
 
 	for _, tt := range tests {
@@ -401,8 +416,8 @@ func (s *CopyPublicTestSuite) TestCopy() {
 
 			got, err := storekey.Copy(ctx, fsys, from, to)
 
-			// A copy that fails ends its restore: its servers stop before the
-			// restore stalls.
+			// Each copy returns before a restore stalls: a copy that fails
+			// ends its restore.
 			s.Less(time.Since(began), restoreStall)
 			tt.validateFunc(to, got, err)
 		})

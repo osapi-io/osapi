@@ -25,6 +25,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
@@ -54,7 +56,13 @@ var (
 	origRequest   = requestFn
 	origNext      = nextFn
 	origRespond   = respondFn
+	origStop      = stopFn
+	origTimeout   = stopTimeout
 )
+
+// release ends the stop that SetFail("stop") holds, and returns when the
+// server stopped. It does nothing for each other call.
+var release = func() {}
 
 // restoreSubject starts the subject of each part of a restore.
 const restoreSubject = "$JS.SNAPSHOT.RESTORE."
@@ -62,8 +70,12 @@ const restoreSubject = "$JS.SNAPSHOT.RESTORE."
 // SetFail makes the call of a copy that call names fail: "new server",
 // "connect 2" for the second connection, "subscribe", "request <subject>" for
 // the first request whose subject starts with it, "end" for the first request
-// that ends a restore, "next", "status" for a snapshot that ends with the
-// status 500, or "respond". An empty call changes nothing. A connect with no
+// that ends a restore, "end error" for an end that the server answers with an
+// error and a second end with no answer, "next", "status" for a snapshot that
+// ends with the status 500, "respond", "stop" for a stop of the new server
+// that stops JetStream and ends only at ResetFail, with a stopTimeout of
+// 1 ms, or "slow stop" for a stop with JetStream that runs for 200 ms, with
+// a stopTimeout of 100 ms. An empty call changes nothing. A connect with no
 // number is the error.
 func SetFail(
 	call string,
@@ -132,13 +144,66 @@ func SetFail(
 		respondFn = func(*natsclient.Client, context.Context, *nats.Msg, []byte) error {
 			return ErrInjected
 		}
+	case call == "end error":
+		ends := 0
+		requestFn = func(
+			c *natsclient.Client,
+			ctx context.Context,
+			subject string,
+			data []byte,
+		) (*nats.Msg, error) {
+			if !strings.HasPrefix(subject, restoreSubject) || len(data) > 0 {
+				return c.Request(ctx, subject, data)
+			}
+			// A second end that comes before the server removes the restore
+			// has no answer.
+			if ends++; ends > 1 {
+				<-ctx.Done()
+
+				return nil, ctx.Err()
+			}
+			if _, err := c.Request(ctx, subject, data); err != nil {
+				return nil, err
+			}
+
+			return &nats.Msg{Data: []byte(`{"error":{"code":500,"description":"injected"}}`)}, nil
+		}
+	case call == "stop":
+		var called atomic.Bool
+		held, stopped := make(chan struct{}), make(chan struct{})
+		stopTimeout = time.Millisecond
+		// As the stop in the window of a restore, the stop stops JetStream
+		// and then waits.
+		stopFn = func(srv *natsserver.Server) {
+			called.Store(true)
+			_ = srv.ShutdownJetStream()
+			<-held
+			stop(srv)
+			close(stopped)
+		}
+		release = func() {
+			close(held)
+			if called.Load() {
+				<-stopped
+			}
+		}
+	case call == "slow stop":
+		stopTimeout = 100 * time.Millisecond
+		stopFn = func(srv *natsserver.Server) {
+			time.Sleep(200 * time.Millisecond)
+			stop(srv)
+		}
 	}
 
 	return nil
 }
 
-// ResetFail puts back each call of a copy that SetFail replaced.
+// ResetFail ends a stop that SetFail holds, and puts back each call of a
+// copy that SetFail replaced.
 func ResetFail() {
-	newServerFn, connectFn, subscribeFn, requestFn, nextFn, respondFn =
-		origNewServer, origConnect, origSubscribe, origRequest, origNext, origRespond
+	release()
+	release = func() {}
+	newServerFn, connectFn, subscribeFn, requestFn, nextFn, respondFn, stopFn, stopTimeout =
+		origNewServer, origConnect, origSubscribe, origRequest, origNext, origRespond,
+		origStop, origTimeout
 }
