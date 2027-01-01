@@ -63,8 +63,9 @@ osapi-operations:
   # The migrations of a release (ADR 0068): the commands of the state of each
   # migration on a host and on a cluster, with the link of each page. The
   # cordon of an upgrade, its audit entries, the flags of its waits, the cut
-  # of a job and the host fields of rollout get.
-  references: 115300
+  # of a job and the host fields of rollout get. The events of a host that
+  # upgrades and of its migrations, and the migrations of rollout get.
+  references: 115600
   tasks:
     - task: check the health of osapi
       steps: 2

@@ -614,11 +614,7 @@ func apply(
 	args = append(args, tracingArgs(f.Tracing)...)
 	args = append(args, st.unsignedArgs()...)
 	installed, ran, err := runInstall(ctx, sh, h.Address, args, stdin, again)
-	if controller != nil {
-		// The install of the host of the controller writes the entry of each
-		// of its migrations to the audit log of that controller.
-		st.ran(h.Address, ran)
-	}
+	st.ran(h.Address, ran, controller != nil)
 	switch {
 	case err != nil:
 		return "", errors.Join(err, st.stop(ctx, sh, h.Address))
@@ -826,10 +822,12 @@ type store struct {
 	// the run, by platform.
 	unsigned bool
 	pre      *client.Client
-	// migrated are the migrations that the install of each host ran, and
-	// stopped those that failed or wait on a host whose install failed.
+	// migrated are the migrations that the install of each host with no
+	// controller ran, for their audit entries, and shown those of the view:
+	// each one that ran, and each one that failed or waits on a host whose
+	// install failed.
 	migrated   []hostMigrations
-	stopped    []hostMigrations
+	shown      []hostMigrations
 	signatures map[string]types.BuildSignature
 }
 

@@ -28,7 +28,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -416,7 +415,7 @@ func (s *store) show(
 	live *cli.Live,
 	host string,
 ) {
-	for _, h := range append(slices.Clone(s.migrated), s.stopped...) {
+	for _, h := range s.shown {
 		if h.host != host {
 			continue
 		}
@@ -451,19 +450,26 @@ func (s *store) stop(
 		}
 	}
 	if len(ms) > 0 {
-		s.stopped = append(s.stopped, hostMigrations{host: host, migrations: ms})
+		s.shown = append(s.shown, hostMigrations{host: host, migrations: ms})
 	}
 
 	return nil
 }
 
-// ran keeps the migrations that the install of host ran, for their audit
-// entries.
+// ran keeps the migrations that the install of host ran, for the view, and
+// for their audit entries when audit: the install of the host of the
+// controller writes the entry of each of its migrations to the audit log of
+// that controller.
 func (s *store) ran(
 	host string,
 	ms []install.Migration,
+	audit bool,
 ) {
-	if len(ms) > 0 {
+	if len(ms) == 0 {
+		return
+	}
+	s.shown = append(s.shown, hostMigrations{host: host, migrations: ms})
+	if audit {
 		s.migrated = append(s.migrated, hostMigrations{host: host, migrations: ms})
 	}
 }
