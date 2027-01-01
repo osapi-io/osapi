@@ -74,6 +74,12 @@ var extensionSpec = guide.Spec{
 		},
 		{
 			Kind: specPart,
+			Name: kindMigration,
+			Does: "A migration of a state of the module on a host, written on pkg/sdk/extension/migration as a migration of osapi is: its number, its name, its release, a sentence, its plan and its apply, the units that it stops and the files that it reads and writes. osapi install runs each pending one one time, as root, in a transient unit of its own SELinux domain and AppArmor profile, which write only what it declares. osapi dsl migration spec get has each part of the DSL.",
+			When: "When a new release of the module keeps a state of a host in a new place, such as a file that moves to its own directory.",
+		},
+		{
+			Kind: specPart,
 			Name: kindCollector,
 			Does: "A gohai extension: a collector whose fact the agent keeps next to its built-in facts. Its module pins gohai, and go tool gohai extension spec get has each part of it.",
 			When: "To read a fact of a host that no collector of gohai has.",

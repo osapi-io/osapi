@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"go/format"
 	"go/token"
+	gotypes "go/types"
 	"io/fs"
 	"path"
 	"path/filepath"
@@ -62,14 +63,16 @@ var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 
 // reserved are the names that the files of a new module use beside the
 // package of the part: the packages that its test imports, the locals of
-// the test and of the gen files that generate writes, and the builtins
-// that they call. A part with such a name does not compile, and no
-// package can import a part named main or init. generate skips each
-// package named gen, so a part named gen has no gen package.
+// the test and of the gen files that generate writes. Create refuses a
+// predeclared name of Go, such as new or string, apart. A part with such
+// a name does not compile, and no package can import a part named main or
+// init. generate skips each package named gen, so a part named gen has no
+// gen package.
 var reserved = []string{
-	"c", "cmd", "context", "ctx", "d", "error", "extensiontest", "gen", "in",
-	"init", "input", "main", "new", "o", "params", "reconciler", "s", "sink",
-	"string", "suite", "target", "tc", "testing", "tests", "vault",
+	"avfs", "c", "cmd", "context", "ctx", "d", "extensiontest", "gen", "in", "init",
+	"input", "main", "memfs", "migration", "migrationtest", "o", "osfs", "params",
+	"plan", "reconciler", "s", "sink", "suite", "target", "tc", "testing", "tests",
+	"vault", "vfs",
 }
 
 // goVersion is runtime.Version, which a test replaces.
@@ -114,6 +117,13 @@ func Create(
 		return CreateOutput{}, fmt.Errorf(
 			"%q is a Go keyword, so it cannot be the Go package of the part: choose another name",
 			name)
+	}
+	// A test of a part names types and constants of Go, such as bool and
+	// true, which a package of the same name hides.
+	if gotypes.Universe.Lookup(name) != nil {
+		return CreateOutput{}, fmt.Errorf(
+			"%q is a predeclared name of Go, such as bool or true, so it cannot be the Go "+
+				"package of the part: choose another name", name)
 	}
 	if slices.Contains(reserved, name) {
 		return CreateOutput{}, fmt.Errorf(

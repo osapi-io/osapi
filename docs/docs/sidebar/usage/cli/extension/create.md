@@ -16,7 +16,9 @@ of a development build of osapi: give --osapi-path for a checkout of osapi, or
 A collector is a gohai extension, so gohai extension create writes its module,
 which pins gohai. A sink is a sink type of the audit log, which a sink of
 controller.audit.sinks names. A vault is a vault type, a backend of the secrets
-of the fleet, which a vault of controller.secrets.vaults names.
+of the fleet, which a vault of controller.secrets.vaults names. A migration
+moves a state of the module on a host, in the file of its number: osapi install
+runs it in a unit of its own domain.
 
 ```bash
 osapi extension create [flags]
@@ -29,6 +31,7 @@ osapi extension create --name acme.hello --kind behavior
 osapi extension create --name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json
 osapi extension create --name acme.relay --kind sink --dir ./osapi-relay --json
 osapi extension create --name acme.store --kind vault --dir ./osapi-store --json
+osapi extension create --name acme.shift --kind migration --dir ./osapi-shift --json
 ```
 
 ## Result

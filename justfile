@@ -439,7 +439,7 @@ extension-generate-check:
     # osapi extension create writes a module of each kind of osapi, which
     # generates, passes its tests and builds with no change.
     withs=()
-    for part in behavior:motd endpoint:ping reconciler:beat sink:tap vault:safe; do
+    for part in behavior:motd endpoint:ping reconciler:beat sink:tap vault:safe migration:shift; do
         name=${part#*:}
         go tool osapi extension create --name "acme.$name" --kind "${part%%:*}" \
             --dir "$tmp/$name" --osapi-path "$root" >/dev/null
@@ -461,9 +461,9 @@ extension-generate-check:
         exit 1
     }
     "$tmp/osapi" extension validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
-    # The five parts of acme and the five that create wrote.
+    # The five parts of acme and the six that create wrote.
     "$tmp/osapi" extension list --json >"$tmp/list.out"
-    [ "$(grep -o '"kind":' "$tmp/list.out" | wc -l | tr -d ' ')" = 10 ] || { cat "$tmp/list.out"; exit 1; }
+    [ "$(grep -o '"kind":' "$tmp/list.out" | wc -l | tr -d ' ')" = 11 ] || { cat "$tmp/list.out"; exit 1; }
     "$tmp/osapi" client node acme.hello get --help >/dev/null
     "$tmp/osapi" client node acme.hello update --help >/dev/null
     # acme.hello requires managedfile, which the chain of the binary has.
@@ -473,6 +473,7 @@ extension-generate-check:
     "$tmp/osapi" dsl reconciler get --name acme.tick >/dev/null
     "$tmp/osapi" extension get --name acme.relay --json | grep -q '"kind": *"sink"'
     "$tmp/osapi" extension get --name acme.store --json | grep -q '"kind": *"vault"'
+    "$tmp/osapi" extension get --name acme.shift --json | grep -q '"kind": *"migration"'
 
 # Fail when a behavior's own code is not fully covered
 #

@@ -287,6 +287,23 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			},
 		},
 		{
+			name: "when the module has only a migration, generate lists it, and there is nothing " +
+				"to generate",
+			setup: func() {
+				s.answers["pass parts"] = `{"behaviors":[],"groups":[],"reconcilers":[],` +
+					`"migrations":["acme.move-store"]}`
+				s.lists = []string{parts, parts}
+			},
+			validateFunc: func(out extensioncmd.GenerateOutput) {
+				s.Equal(
+					[]extensioncmd.Part{{Kind: "migration", Name: "acme.move-store"}},
+					out.Parts,
+				)
+				s.Equal([]string{}, out.Generated)
+				s.NotContains(s.calls, "pass groups")
+			},
+		},
+		{
 			name: "when the first pass writes the typed steps, the module requires their modules",
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll(dir+"/gen/step", 0o755))
@@ -816,7 +833,10 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 					parts = append(parts, t.Name)
 				}
 				s.Equal(
-					[]string{"behavior", "endpoint", "reconciler", "sink", "vault", "collector"},
+					[]string{
+						"behavior", "endpoint", "reconciler", "sink", "vault", "migration",
+						"collector",
+					},
 					parts,
 				)
 			},

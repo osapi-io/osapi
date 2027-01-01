@@ -446,8 +446,8 @@ func Generate(
 	if len(out.Parts) == 0 {
 		return GenerateOutput{}, fmt.Errorf(
 			"the module %s registers no part of osapi: register a behavior, an endpoint "+
-				"group, a reconciler, a sink type or a vault type in the init of a package of the "+
-				"module", module)
+				"group, a reconciler, a sink type, a vault type or a migration in the init of a "+
+				"package of the module", module)
 	}
 	xbuildStep := Step{Step: "osapi xbuild --with " + module + "=" + dir}
 	if pkgs, err = packages(ctx, r, dir); err != nil {
@@ -501,6 +501,7 @@ func partsOf(
 		{kindReconciler, found.Reconcilers},
 		{kindSink, found.Sinks},
 		{kindVault, found.Vaults},
+		{kindMigration, found.Migrations},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

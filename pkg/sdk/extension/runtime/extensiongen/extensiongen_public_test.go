@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 )
 
@@ -89,7 +90,8 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			},
 		},
 		{
-			name: "when the module registers only a reconciler, a sink type and a vault type, the parts have them",
+			name: "when the module registers only a reconciler, a sink type, a vault type and a " +
+				"migration, the parts have them",
 			args: func(root string) []string {
 				return []string{
 					"--root",
@@ -112,17 +114,20 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 					vault.Define[struct{}]("acme.store", "Each secret in the store.", nil, nil),
 					testPackage,
 				)
+				migration.Register(migration.Define(1, "acme.move-store", "v0.1.0", "Move",
+					nil, nil, migration.Writes("/var/lib/acme/store/*")))
 			},
 			wantCode: 0,
 			validateFunc: func(_ string, stdout string, _ string) {
 				s.JSONEq(
 					`{"behaviors":[],"groups":[],"reconcilers":["acme.tick"],"sinks":["acme.relay"],`+
-						`"vaults":["acme.store"]}`,
+						`"vaults":["acme.store"],"migrations":["acme.move-store"]}`,
 					stdout,
 				)
 				reconciler.Unregister("acme.tick")
 				sink.Unregister("acme.relay")
 				vault.Unregister("acme.store")
+				migration.Unregister("acme.move-store")
 			},
 		},
 		{
@@ -158,7 +163,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			wantCode: 0,
 			validateFunc: func(_ string, stdout string, _ string) {
 				s.JSONEq(
-					`{"behaviors":[],"groups":[],"reconcilers":[],"sinks":[],"vaults":[]}`,
+					`{"behaviors":[],"groups":[],"reconcilers":[],"sinks":[],"vaults":[],"migrations":[]}`,
 					stdout,
 				)
 			},

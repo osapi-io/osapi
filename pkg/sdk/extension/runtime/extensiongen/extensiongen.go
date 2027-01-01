@@ -53,6 +53,7 @@ import (
 	// The validators register, which the examples of a behavior check.
 	_ "github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // The passes of Main. The second pass reads the endpoint group of each
@@ -77,6 +78,7 @@ type Parts struct {
 	Reconcilers []string `json:"reconcilers"`
 	Sinks       []string `json:"sinks"`
 	Vaults      []string `json:"vaults"`
+	Migrations  []string `json:"migrations"`
 }
 
 // Main runs one pass of the generators on the parts of the module --module,
@@ -157,7 +159,7 @@ func partsOf(
 	}
 	out := Parts{
 		Behaviors: []string{}, Groups: []string{}, Reconcilers: []string{}, Sinks: []string{},
-		Vaults: []string{},
+		Vaults: []string{}, Migrations: []string{},
 	}
 	for _, b := range behavior.All() {
 		if len(b.Methods) > 0 && in(b.Methods[0].In.PkgPath()) {
@@ -182,6 +184,11 @@ func partsOf(
 	for _, t := range vault.Types() {
 		if in(vault.RegisteredBy(t.Name)) {
 			out.Vaults = append(out.Vaults, t.Name)
+		}
+	}
+	for _, m := range migration.All() {
+		if in(m.By) {
+			out.Migrations = append(out.Migrations, m.Name)
 		}
 	}
 

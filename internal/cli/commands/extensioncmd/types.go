@@ -33,6 +33,7 @@ const (
 	kindReconciler = string(types.ExtensionReconciler)
 	kindSink       = string(types.ExtensionSink)
 	kindVault      = string(types.ExtensionVault)
+	kindMigration  = string(types.ExtensionMigration)
 	kindCollector  = string(types.ExtensionCollector)
 )
 
