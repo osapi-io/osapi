@@ -20,6 +20,30 @@ type Averages struct {
 	Min5 float64 `json:"5min"`
 }
 
+// ClusterHostMigration is the ClusterHostMigration of the spec.
+type ClusterHostMigration struct {
+	// The Go module of the migration: osapi, or the module of an extension.
+	Module string `json:"module"`
+
+	// The name of the migration, such as move-audit-log, or acme.move-store of an
+	// extension.
+	Name string `json:"name"`
+
+	// The order of the migration in its module.
+	Number int `json:"number"`
+
+	// The state of the migration on the host: ran, pending or failed.
+	State string `json:"state"`
+
+	// When the install ran the migration, or when it failed. Absent for a pending
+	// migration.
+	Time time.Time `json:"time,omitzero"`
+
+	// Why the migration did not run: the error of its last run, or the migration
+	// that failed before it.
+	Why string `json:"why,omitempty"`
+}
+
 // CryptoAlgorithm is the CryptoAlgorithm of the spec.
 type CryptoAlgorithm struct {
 	// The algorithm, with its key size or curve.

@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -225,7 +226,10 @@ func extensionDeps(
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
-	deps := agent.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}}
+	deps := agent.Deps{
+		Jobs: d.jobs, Extensions: extensions.Binary{},
+		Migrations: migration.All, Build: install.BuildVersion(),
+	}
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission

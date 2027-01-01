@@ -212,6 +212,7 @@ schema AgentDetail.registered! = string
 schema AgentInfo.architecture = string
 schema AgentInfo.binary_sha256 = string
 schema AgentInfo.build = string
+schema AgentInfo.build_migrations = [ClusterHostMigration]
 schema AgentInfo.conditions = [NodeCondition]
 schema AgentInfo.config_behind = boolean
 schema AgentInfo.config_version = integer

@@ -193,7 +193,11 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
 - `osapi client cluster rollout get --json` gives each host that upgrades the
   migrations of its upgrade in `migrations`: each migration of the build of the
   controller that did not run on the host before its upgrade started.
-  `osapi cluster apply` and `osapi cluster status --watch` show them.
+  `osapi cluster apply` and `osapi cluster status --watch` show them, and the
+  rollout page of the UI. With no `rollout` block, they show `build_migrations`
+  of each agent of `osapi client agent list --json`: each migration of the build
+  of the controller that did not run on the host, and each one that this build
+  ran.
 
 [Migration DSL](../development/dsl/migration.md) tells how to write a migration.
 

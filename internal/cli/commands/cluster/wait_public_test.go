@@ -136,7 +136,36 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 		// wantLines are the plain lines of the live view, when the row
 		// checks them.
 		wantLines string
+		// built are the agents of the list of the agents, which a spec with no
+		// plan reads, and agentsDown answers the list with 503.
+		built      []client.AgentInfo
+		agentsDown bool
 	}{
+		{
+			name:    "when the spec has no plan, the view shows each migration of the build on each host",
+			answers: []results{{"web-01": done, "web-02": done}},
+			built: []client.AgentInfo{{
+				MachineID: "web-01", BuildMigrations: []client.ClusterHostMigration{
+					{Number: 5, Name: "move-audit-log", State: "ran"},
+				},
+			}},
+			wantReads: 1,
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.10 migration 0005 move-audit-log ran\n" +
+				"wait: 192.0.2.11 done\n",
+		},
+		{
+			name:       "when the spec has no plan and the list of the agents does not read, it reads again",
+			answers:    []results{{"web-01": done, "web-02": done}},
+			agentsDown: true,
+			wantReads:  5,
+			wantLate: map[string]string{
+				"192.0.2.10": "the controller gave no result of it: api error (status 503): NATS restarts",
+				"192.0.2.11": "the controller gave no result of it: api error (status 503): NATS restarts",
+			},
+			wantErr: command.Fail(),
+		},
 		{
 			name:      "when each host that stays is done at the revision or a later one, it ends",
 			answers:   []results{{"web-01": done, "web-02": at("done", 4, "")}},
@@ -434,6 +463,10 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 							body = *answer
 						}
 						rolloutReads++
+					case "/api/agent":
+						if !tc.agentsDown {
+							body = client.ListAgentsResponse{Items: tc.built}
+						}
 					default:
 						s.Equal("/api/reconciler/cluster", r.URL.Path)
 						answer := tc.answers[min(reads, len(tc.answers)-1)]

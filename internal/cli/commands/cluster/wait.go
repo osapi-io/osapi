@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -151,8 +152,11 @@ type hostWait struct {
 	planned bool
 	rollout *client.ClusterRolloutStatus
 	// states is the state of each host that stays at the last read, by its
-	// address, and live shows them.
+	// address, and live shows them. built is the state of each migration of
+	// the build of the controller on each host of a spec with no plan, by
+	// machine ID, from the list of the agents.
 	states map[string]hostState
+	built  map[string][]cli.MigrationView
 	live   *cli.Live
 	// watching is whether a gate that waits for an admin keeps the wait, and
 	// the wait has no stall: osapi cluster status --watch.
@@ -196,6 +200,9 @@ func (w *hostWait) read(
 	}
 	staged, err := w.readRollout(ctx)
 	if err != nil {
+		return err
+	}
+	if err := w.readBuilt(ctx); err != nil {
 		return err
 	}
 	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
@@ -265,7 +272,7 @@ func (w *hostWait) show() {
 			v := st.up
 			v.State, v.Reason = string(st.state), st.reason
 			w.live.HostAt(h.Address, v)
-			for _, m := range st.migrations {
+			for _, m := range append(slices.Clone(st.migrations), w.built[h.MachineID]...) {
 				w.live.Migration(h.Address, m)
 			}
 		}
@@ -302,13 +309,41 @@ func upgradeOf(
 	return v
 }
 
+// readBuilt reads the list of the agents for a spec with no plan, whose
+// hosts have no rollout, and keeps the state of each migration of the build
+// of the controller on each host. A spec with a plan reads none.
+func (w *hostWait) readBuilt(
+	ctx context.Context,
+) error {
+	if w.planned {
+		return nil
+	}
+	got, err := w.c.Agent.List(ctx, client.AgentListParams{})
+	if err != nil {
+		return err
+	}
+	w.built = map[string][]cli.MigrationView{}
+	for _, a := range got.Data.Items {
+		w.built[a.MachineID] = viewsOf(a.BuildMigrations)
+	}
+
+	return nil
+}
+
 // migrationsOf is each migration of the upgrade of h, a host of the plan,
 // with its state and why it did not run.
 func migrationsOf(
 	h client.ClusterHostStatus,
 ) []cli.MigrationView {
-	out := make([]cli.MigrationView, 0, len(h.Migrations))
-	for _, m := range h.Migrations {
+	return viewsOf(h.Migrations)
+}
+
+// viewsOf is each migration of ms, as the live view shows it.
+func viewsOf(
+	ms []client.ClusterHostMigration,
+) []cli.MigrationView {
+	out := make([]cli.MigrationView, 0, len(ms))
+	for _, m := range ms {
 		out = append(out, cli.MigrationView{
 			Number: m.Number, Name: m.Name, State: m.State, Reason: m.Why,
 		})

@@ -261,6 +261,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `Architecture`      | `string`                     | CPU architecture.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `BinarySHA256`      | `string`                     | The SHA-256 of the binary of the agent. Absent for an agent that does not report it.                                                                                                                                                                                                                                                                                                                       |
 | `Build`             | `string`                     | Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures.                                                                          |
+| `BuildMigrations`   | `[]ClusterHostMigration`     | The state of each migration of the build of the controller on the host, from its ledger: each one that did not run, and each one that the build of the controller ran. Absent when there is none.                                                                                                                                                                                                          |
 | `Conditions`        | `[]NodeCondition`            | The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list.                                                                                                                                                                                                                                                                                                         |
 | `ConfigBehind`      | `bool`                       | The agent has not applied the newest config that the controller holds for it yet: it applies it in 10 seconds, or it cannot reach the controller's config.                                                                                                                                                                                                                                                 |
 | `ConfigVersion`     | `int`                        | The version of the controller's config of the agent that the agent applied. Absent when it applied none.                                                                                                                                                                                                                                                                                                   |
@@ -346,6 +347,17 @@ The scheduling state of an agent: Ready, Draining, Cordoned or Pending. A drain
 that the agent has not applied yet is Draining.
 
 A `string`, one of `Ready`, `Draining`, `Cordoned`, `Pending`, `Refused`.
+
+### ClusterHostMigration
+
+| Field    | Type        | Description                                                                                       |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `Module` | `string`    | The Go module of the migration: osapi, or the module of an extension.                             |
+| `Name`   | `string`    | The name of the migration, such as move-audit-log, or acme.move-store of an extension.            |
+| `Number` | `int`       | The order of the migration in its module.                                                         |
+| `State`  | `string`    | The state of the migration on the host: ran, pending or failed.                                   |
+| `Time`   | `time.Time` | When the install ran the migration, or when it failed. Absent for a pending migration.            |
+| `Why`    | `string`    | Why the migration did not run: the error of its last run, or the migration that failed before it. |
 
 ### ConditionType
 

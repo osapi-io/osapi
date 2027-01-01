@@ -4603,7 +4603,7 @@ telemetry:
 		},
 		{
 			name: "when the install of a host fails and its ledger does not read, " +
-				"the live view shows no migration",
+				"the error has the two errors, and the live view shows no migration",
 			hosts: map[string]*fakeHost{"192.0.2.10": {
 				answers: map[string]sshexec.Result{
 					"/usr/local/bin/osapi install --json --url": {Code: 1},
@@ -4619,7 +4619,8 @@ telemetry:
 				}
 			},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.Require().Error(err)
+				s.ErrorContains(err, "exited 1")
+				s.ErrorContains(err, "the connection closed")
 				s.NotContains(lines.String(), "migration")
 			},
 		},

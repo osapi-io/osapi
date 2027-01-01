@@ -431,19 +431,18 @@ func (s *store) show(
 // stop keeps, for the view, the migration that failed on host and each one
 // that waits, from the ledger of the host, whose install failed: an install
 // that fails prints no result. The install keeps their audit entries on the
-// host. A ledger that does not read keeps none: the error of the install is
-// the error of the run.
+// host. It is the error of a ledger that does not read.
 func (s *store) stop(
 	ctx context.Context,
 	sh Shell,
 	host string,
-) {
+) error {
 	if s.d.Migrations == nil {
-		return
+		return nil
 	}
 	l, err := ledgerOf(ctx, sh, host)
 	if err != nil {
-		return
+		return err
 	}
 	var ms []install.Migration
 	for _, st := range migration.StatusOf(s.d.Migrations(), l) {
@@ -454,6 +453,8 @@ func (s *store) stop(
 	if len(ms) > 0 {
 		s.stopped = append(s.stopped, hostMigrations{host: host, migrations: ms})
 	}
+
+	return nil
 }
 
 // ran keeps the migrations that the install of host ran, for their audit

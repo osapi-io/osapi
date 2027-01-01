@@ -328,6 +328,8 @@ func (s *StatusPublicTestSuite) TestStatus() {
 							body = *answer
 						}
 						rolloutReads++
+					case "/api/agent":
+						body = client.ListAgentsResponse{Items: []client.AgentInfo{}}
 					default:
 						answer := tc.answers[min(reads, len(tc.answers)-1)]
 						if reads++; reads == tc.stopAt {

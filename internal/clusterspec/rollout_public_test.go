@@ -286,6 +286,23 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 			},
 		},
 		{
+			name: "when the agent of a host that upgrades is not in the registry, " +
+				"the host has no migrations",
+			spec: planned(),
+			progress: progress(func(p *clusterspec.Progress) {
+				p.Batches[0].Started = at
+				p.Runs = map[string]clusterspec.HostRun{
+					hostA: {Step: clusterspec.StepRestart, Started: at, Ledger: 2},
+				}
+				p.Hosts[hostB] = clusterspec.HostEnd{State: clusterspec.HostDone, Started: at}
+			}),
+			agents: map[string]clusterspec.Agent{},
+			validateFunc: func(st clusterspec.Status) {
+				s.Nil(st.Batches[0].Hosts[0].Migrations)
+				s.Nil(st.Batches[1].Hosts[0].Migrations)
+			},
+		},
+		{
 			name: "when an admin denied a gate, the rollout stopped",
 			spec: planned(),
 			progress: progress(func(p *clusterspec.Progress) {
@@ -307,6 +324,56 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 				tc.agents = agents
 			}
 			tc.validateFunc(clusterspec.StatusOf(tc.spec, 7, tc.progress, tc.agents, ms))
+		})
+	}
+}
+
+func (s *RolloutPublicTestSuite) TestBuildMigrations() {
+	at := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	ms := []*migration.Migration{
+		migration.Define(1, "move-a", "v0.2.0", "Move a", nil, nil),
+		migration.Define(2, "move-b", "v0.3.0", "Move b", nil, nil),
+		migration.Define(3, "move-c", "v0.3.0", "Move c", nil, nil),
+	}
+	tests := []struct {
+		name         string
+		rows         []migration.Row
+		validateFunc func([]clusterspec.HostMigration)
+	}{
+		{
+			name: "when the build ran a migration, it is ran, and one that did not run is pending",
+			rows: []migration.Row{
+				{Name: "move-a", Number: 1, Time: at, Build: "v0.2.0", Result: migration.ResultOK},
+				{Name: "move-b", Number: 2, Time: at, Build: "v0.3.0", Result: migration.ResultOK},
+			},
+			validateFunc: func(got []clusterspec.HostMigration) {
+				s.Equal([]clusterspec.HostMigration{
+					{Number: 2, Name: "move-b", State: "ran", Time: at},
+					{
+						Number: 3,
+						Name:   "move-c",
+						State:  "pending",
+						Why:    "the install did not run it yet",
+					},
+				}, got)
+			},
+		},
+		{
+			name: "when a migration failed, it is failed, with its error",
+			rows: []migration.Row{
+				{Name: "move-a", Number: 1, Time: at, Build: "v0.3.0", Result: "the files differ"},
+			},
+			validateFunc: func(got []clusterspec.HostMigration) {
+				s.Len(got, 3)
+				s.Equal("failed", got[0].State)
+				s.Equal("the files differ", got[0].Why)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(clusterspec.BuildMigrations(ms, tc.rows, "v0.3.0"))
 		})
 	}
 }

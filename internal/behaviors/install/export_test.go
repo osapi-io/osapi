@@ -261,7 +261,3 @@ func SetReadBuildInfo(
 func ResetReadBuildInfo() {
 	readBuildInfo = debug.ReadBuildInfo
 }
-
-// BuildVersion is the version of the build that runs, as a row of the
-// ledger names it.
-var BuildVersion = buildVersion

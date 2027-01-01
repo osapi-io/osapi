@@ -27,6 +27,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -48,6 +49,11 @@ type Deps struct {
 	// key of an agent. Nil is a controller that keeps no spec: each key
 	// belongs to a person.
 	Spec Spec
+	// Migrations are the migrations of the build of the controller, and
+	// Build its version as a row of the ledger names it, whose state on each
+	// host the agent gives: migration.All. Nil gives none.
+	Migrations func() []*migration.Migration
+	Build      string
 }
 
 // Spec reads the stored Cluster spec.

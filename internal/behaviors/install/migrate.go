@@ -88,9 +88,9 @@ var migrations = migration.All
 // readBuildInfo is debug.ReadBuildInfo, which a test replaces.
 var readBuildInfo = debug.ReadBuildInfo
 
-// buildVersion is the version of the build that runs, as a row of the
+// BuildVersion is the version of the build that runs, as a row of the
 // ledger names it.
-func buildVersion() string {
+func BuildVersion() string {
 	info, _ := readBuildInfo()
 
 	return cmp.Or(info, &debug.BuildInfo{}).Main.Version
@@ -211,7 +211,7 @@ func (r *run) migrate(
 		stopped = append(stopped, units...)
 		row := migration.Row{
 			Name: m.Name, Number: m.Number, Module: m.Module(), Time: r.l.now().UTC(),
-			Build: buildVersion(), Result: migration.ResultOK,
+			Build: BuildVersion(), Result: migration.ResultOK,
 		}
 		if err != nil {
 			row.Result = err.Error()

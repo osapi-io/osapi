@@ -614,10 +614,12 @@ of `osapi cluster apply` makes it.
 - The status beside the title is the state of the rollout: `none`, `running`,
   `waiting`, `stopped` or `done`. The line under it has the revision, the failed
   hosts of `max_failures`, and the count of the hosts in each state.
-- **Batches** has a section for each batch, with its state, its start, its gates
-  and a table of its hosts: the state, the host with a link to its agent, the
-  error of a failed or a held host, and when the host ended. **Raw** shows the
-  JSON that the API returned.
+- **Batches** has a section for each batch, with its state, its start, its end,
+  its gates and a table of its hosts: the state, the host with a link to its
+  agent, the versions of its upgrade, its step with the count of the jobs that
+  the drain waits for, the start of its upgrade, the error of a failed or a held
+  host, when the host ended, and each migration of its upgrade with its state
+  and why it did not run. **Raw** shows the JSON that the API returned.
 - Above the batches, a card has the gate that waits for an admin, with Approve
   and Deny. Deny asks for a reason. Approve starts the batch, and Deny stops the
   rollout.

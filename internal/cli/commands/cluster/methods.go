@@ -621,9 +621,7 @@ func apply(
 	}
 	switch {
 	case err != nil:
-		st.stop(ctx, sh, h.Address)
-
-		return "", err
+		return "", errors.Join(err, st.stop(ctx, sh, h.Address))
 	case !joined:
 		return HostInstalled, nil
 	case copied || dropped || installed:
