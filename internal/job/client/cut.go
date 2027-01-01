@@ -28,8 +28,10 @@ import (
 	"strings"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -53,9 +55,14 @@ func (c *Client) WriteCut(
 	machineID string,
 	operation string,
 ) (err error) {
-	ctx, span := opspan.Root(ctx, tracerName, "job.cut",
-		attribute.String("osapi.job.id", jobID), attribute.String("osapi.job.operation", operation))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "job.cut",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", jobID),
+			attribute.String("osapi.job.operation", operation),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	if _, err := c.natsClient.KVPut(
 		ctx, c.jobsBucket, cutPrefix+jobID+"."+machineID, []byte(operation),
 	); err != nil {
@@ -74,17 +81,14 @@ func (c *Client) SettleCut(
 	key string,
 ) (err error) {
 	jobID, machineID, _ := strings.Cut(strings.TrimPrefix(key, cutPrefix), ".")
-	ctx, span := opspan.Start(
-		ctx,
-		tracerName,
-		"job.settle_cut",
-		attribute.String(
-			"osapi.job.id",
-			jobID,
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.settle_cut",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", jobID),
+			attribute.String("osapi.agent.machine_id", machineID),
 		),
-		attribute.String("osapi.agent.machine_id", machineID),
 	)
-	defer func() { err = opspan.End(span, err) }()
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil

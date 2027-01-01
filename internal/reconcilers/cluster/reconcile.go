@@ -246,13 +246,15 @@ func quiet(
 	machineID string,
 	version string,
 ) (ours bool, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.quiet",
-		attribute.String("osapi.agent.machine_id", machineID))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.quiet",
+		trace.WithAttributes(attribute.String("osapi.agent.machine_id", machineID)),
+	)
+	defer span.End()
 	quieted := false
 	defer func() {
 		span.SetAttributes(attribute.Bool("osapi.cluster.cordon.own", ours),
 			attribute.Bool("osapi.cluster.quiet.done", quieted))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	if ours, err = d.Cordon.Cordon(ctx, machineID); err != nil {
 		return false, err
@@ -339,9 +341,11 @@ func started(
 	machineID string,
 	before time.Time,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.restart",
-		attribute.String("osapi.agent.machine_id", machineID))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.restart",
+		trace.WithAttributes(attribute.String("osapi.agent.machine_id", machineID)),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	return poll(ctx, agents, machineID, "the agent did not start again",
 		func(a *job.AgentInfo) bool {
