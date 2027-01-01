@@ -188,9 +188,9 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   the controller, the controller writes the entry from the answer of the host,
   as the actor of the job: the user of the request, or `reconciler:cluster` for
   a rollout. A failed migration has the code 500, and its summary has the host,
-  the number and the error. A failed install answers no result, so the
-  migrations that ran before it in the same run have no entry. A request with
-  `--no-wait`, and an answer after the timeout, have no entry.
+  the number and the error. Through the controller, a failed install answers no
+  result, so the migrations that ran before it in the same run have no entry. A
+  request with `--no-wait`, and an answer after the timeout, have no entry.
 - `osapi client cluster rollout get --json` gives each host that upgrades the
   migrations of its upgrade in `migrations`: each migration of the build of the
   controller that did not run on the host before its upgrade started.
