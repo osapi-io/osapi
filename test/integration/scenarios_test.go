@@ -1448,7 +1448,8 @@ func upgradeScenarios() []scenario {
 }
 
 // upgradeDir is the directory of the upgrade on the target: the release,
-// and the copy of the build that the target ran. The cleanup removes it.
+// and the copies of the build and of the config of the agent that the
+// target ran. The cleanup removes it.
 const upgradeDir = "/var/tmp/osapi-integration-upgrade"
 
 // agentOnly prints agent when the target runs only the agent of osapi, as a
@@ -1466,11 +1467,16 @@ fi`
 const keepBuild = `mkdir -p "$1" && cp "$2" "$1/build" && cp -p "$3" "$1/agent.yaml" && echo ok`
 
 // restoreBuild puts $1/build in place of $2 and installs the agent with it
-// again, when a step copied it, puts $1/agent.yaml back in place of the
-// config of the agent $3, and removes $1. The install sets the labels and the
-// tracing of the config, so the target gets its own config back.
-const restoreBuild = `if [ -f "$1/build" ]; then
-	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --json
+// again, when a step copied it and the agent does not run it, puts
+// $1/agent.yaml back in place of the config of the agent $3, and removes $1.
+// A new copy of the same build in place of the one that the agent runs would
+// leave the agent on a deleted file, which agentOnly does not take. The
+// install sets the labels and the tracing of the config, so the target gets
+// its own config back.
+const restoreBuild = `pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
+if [ -f "$1/build" ] && { ! cmp -s "$1/build" "$2" ||
+	[ "$(readlink "/proc/$pid/exe" 2> /dev/null)" != "$2" ]; }; then
+	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --restart --json
 fi
 if [ -f "$1/agent.yaml" ] && ! cmp -s "$1/agent.yaml" "$3"; then
 	cp -p "$1/agent.yaml" "$3" && systemctl restart osapi-agent

@@ -158,6 +158,10 @@ const (
 	// OSAPI_INTEGRATION_HOST_SHELL, such as the lab's ssh to a VM: an exec
 	// step runs its words, and a cli step runs serviceBinary on the target.
 	onTarget
+	// onDirect is a command against the suite's controller, as onSuite is,
+	// through the proxy with no check of the spec: a refusal whose request
+	// breaks the spec, such as an update with an empty body.
+	onDirect
 )
 
 // shellWords is words as one line of a shell, each word in single quotes:
@@ -734,6 +738,11 @@ func (s *ScenarioTestSuite) checkStep(
 		s.T().Logf("%s: %s: an onTarget step in a scenario that is not a target scenario",
 			sc.name, st.name)
 		s.True(sc.target)
+	}
+	if st.on == onDirect {
+		// runDirect reaches the suite's controller, not the fixture's.
+		s.T().Logf("%s: %s: an onDirect step in a fixture scenario", sc.name, st.name)
+		s.False(sc.fixture)
 	}
 	if sc.target && len(st.exec) > 0 {
 		// The host of the suite is not the target.
