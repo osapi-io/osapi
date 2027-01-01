@@ -24,7 +24,7 @@ func Routes(
 		},
 		{
 			Method:      http.MethodPost,
-			Path:        "/api/file",
+			Path:        "/api/file/:name",
 			OperationID: "PostFile",
 			Permission:  "file:write",
 			Handler:     server.Serve(s, endpoint.Lookup("file"), "upload", file.Upload, decodeUpload),
