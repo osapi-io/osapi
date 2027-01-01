@@ -23,19 +23,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The labeler labels the pull request, so only its job has a token that
+  # can write to the pull request. The job lint runs code of third parties.
+  triage:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+
   lint:
     name: lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # The labeler labels the pull request.
-      pull-requests: write
+      # Conventional Commits reads the commits of the pull request.
+      pull-requests: read
     steps:
       # On a pull request the checkout is the merge of the pull request into
       # main. Its first parent is main, so the diff of the two is the change.
+      # No step uses git credentials, so the token stays out of .git/config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+          persist-credentials: false
       - name: Find whether the change is to the site
         id: changes
         env:
@@ -84,11 +97,6 @@ jobs:
         if: github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-      - name: triage
-        id: triage
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
       - name: just-lint
         id: just
         continue-on-error: true
@@ -127,7 +135,6 @@ jobs:
           RESULTS: |
             Conventional Commits|${{ steps.commits.outcome }}
             dependency-review|${{ steps.deps.outcome }}
-            triage|${{ steps.triage.outcome }}
             just-lint|${{ steps.just.outcome }}
             markdown-lint|${{ steps.md.outcome }}
             docusaurus-lint|${{ steps.site.outcome }}

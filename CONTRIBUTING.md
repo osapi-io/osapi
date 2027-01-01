@@ -675,10 +675,12 @@ different number.
 
 The checks that need no Go build are steps of one job, `lint` of
 `.github/workflows/lint.yml`: the commit messages, the dependency review, the
-labels, the justfiles, the markdown, the format and the prose of the site, and
-the build of the site. The site builds only when a path that it reads changes.
-Each check runs also after a check before it fails, and the last step fails the
-job when a check failed. Branch protection requires two jobs, `go-ok` and `lint`
+justfiles, the markdown, the format and the prose of the site, and the build of
+the site. The site builds only when a path that it reads changes. Each check
+runs also after a check before it fails, and the last step fails the job when a
+check failed. The labeler has a job of its own, `triage`, because only it needs
+a token that can write to the pull request, and `lint` runs code of third
+parties. Branch protection requires two jobs, `go-ok` and `lint`
 (`.github/repos.json`). `.github/scripts/changes.sh selftest` checks the paths
 of the two filters.
 
