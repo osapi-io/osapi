@@ -107,7 +107,6 @@ func (p served) Install(
 		if err := p.stage(ctx, in); err != nil {
 			return Result{}, err
 		}
-		//nolint:errcheck // the next stage writes over a binary that stays
 		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
 	}
 	si.Later = p.h.Root != nil
@@ -240,8 +239,10 @@ func (p served) signed(
 	if err != nil {
 		return err
 	}
-	//nolint:errcheck // a binary with no build information has no module, and the step refuses it
-	info, _ := p.h.ReadBuildInfo(bytes.NewReader(content))
+	info, err := p.h.ReadBuildInfo(bytes.NewReader(content))
+	if err != nil {
+		return fmt.Errorf("read the build information: %w", err)
+	}
 
 	return buildkey.Check(sig, keys, sum, extensions.Built(info))
 }

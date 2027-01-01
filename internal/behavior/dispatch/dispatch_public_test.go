@@ -711,12 +711,10 @@ func sortedBody(
 	data []byte,
 ) string {
 	var a answer
-	//nolint:errcheck // the body is the JSON that the server answered, which the row checks
 	_ = json.Unmarshal(data, &a)
 	sort.SliceStable(a.Results, func(i, j int) bool {
 		return fmt.Sprint(a.Results[i]["hostname"]) < fmt.Sprint(a.Results[j]["hostname"])
 	})
-	//nolint:errcheck // the rows came from JSON, so they encode again
 	out, _ := json.Marshal(a)
 
 	return string(out)

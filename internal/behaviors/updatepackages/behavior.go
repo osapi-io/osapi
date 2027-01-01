@@ -20,8 +20,6 @@
 
 // Package updatepackages is the updates behavior: the updates that the
 // package index has for the host.
-//
-//nolint:goconst // the example data of the definition
 package updatepackages
 
 import (
@@ -30,6 +28,10 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exCurl = "curl"
 )
 
 // mirrorPublishes is why a refresh that changes nothing is not run on a live
@@ -67,7 +69,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"RHEL family. It reads the index that the host has. Refresh the index first "+
 			"for what the repositories have now.").
 		Example("Two updates", ListInput{}, []Available{
-			{Name: "curl", CurrentVersion: "8.5.0-2ubuntu10", NewVersion: "8.5.0-2ubuntu10.1"},
+			{Name: exCurl, CurrentVersion: "8.5.0-2ubuntu10", NewVersion: "8.5.0-2ubuntu10.1"},
 			{Name: "openssl", CurrentVersion: "3.0.13-0ubuntu3", NewVersion: "3.0.13-0ubuntu3.1"},
 		},
 			behavior.OnPlatform(behavior.PlatformDebian),
@@ -76,7 +78,7 @@ var Behavior = behavior.Register(behavior.Define(
 				"openssl/noble-updates 3.0.13-0ubuntu3.1 amd64 [upgradable from: 3.0.13-0ubuntu3]\n"),
 		).
 		Example("Two updates on SUSE", ListInput{}, []Available{
-			{Name: "curl", CurrentVersion: "8.14.1-160000.9.1", NewVersion: "8.22.0-160000.1.1"},
+			{Name: exCurl, CurrentVersion: "8.14.1-160000.9.1", NewVersion: "8.22.0-160000.1.1"},
 			{
 				Name:           "libcurl4",
 				CurrentVersion: "8.14.1-160000.9.1",
@@ -98,7 +100,7 @@ var Behavior = behavior.Register(behavior.Define(
 				CurrentVersion: "1:1.52.0-1.fc42",
 				NewVersion:     "1:1.52.2-1.fc42",
 			},
-			{Name: "curl", CurrentVersion: "8.11.1-4.fc42", NewVersion: "8.11.1-6.fc42"},
+			{Name: exCurl, CurrentVersion: "8.11.1-4.fc42", NewVersion: "8.11.1-6.fc42"},
 		},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(`dnf -q -C repoquery --upgrades --qf %{name} %{arch} %{evr}\n`,

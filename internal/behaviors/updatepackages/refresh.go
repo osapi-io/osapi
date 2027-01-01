@@ -22,6 +22,7 @@ package updatepackages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -44,28 +45,31 @@ func refresh(
 	program string,
 	args ...string,
 ) (bool, error) {
-	before := snapshot(fs, pattern)
+	before, beforeErr := snapshot(fs, pattern)
 	if err := packages.RunManager(ctx, exec, program, args); err != nil {
 		return false, fmt.Errorf("refresh the package index: %w", err)
 	}
 
-	return snapshot(fs, pattern) != before, nil
+	after, afterErr := snapshot(fs, pattern)
+
+	return after != before, errors.Join(beforeErr, afterErr)
 }
 
-// snapshot is each file that pattern names, by name, with its contents. A
-// file it cannot read is left out.
+// snapshot is each file that pattern names, by name, with its contents,
+// and the error of each file that it cannot read.
 func snapshot(
 	fs avfs.VFS,
 	pattern string,
-) string {
+) (string, error) {
 	var sb strings.Builder
-	//nolint:errcheck // the pattern is fixed and valid
-	names, _ := fs.Glob(pattern)
+	names, err := fs.Glob(pattern)
+	errs := make([]error, 0, 1+len(names))
+	errs = append(errs, err)
 	for _, name := range names {
-		//nolint:errcheck // a file that does not read is left out
-		data, _ := fs.ReadFile(name)
+		data, err := fs.ReadFile(name)
+		errs = append(errs, err)
 		sb.WriteString(name + "\n" + string(data) + "\n")
 	}
 
-	return sb.String()
+	return sb.String(), errors.Join(errs...)
 }

@@ -22,8 +22,6 @@
 // store to a host, through the object and managedfile behaviors, and
 // reads how a deployed file is against what osapi wrote. The controller's
 // file endpoints upload, list and delete the objects.
-//
-//nolint:goconst // the example data of the definition
 package file
 
 import (
@@ -34,6 +32,11 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exConf     = "example.conf"
+	exTemplate = "example.conf.tmpl"
 )
 
 // notAContentType is a content type that the behavior refuses, for its
@@ -56,9 +59,9 @@ const (
 )
 
 var (
-	stored   = behavior.Stored("example.conf", raw, types.ContentRaw)
-	template = behavior.Stored("example.conf.tmpl", tmpl, types.ContentTemplate)
-	deployed = UpdateInput{ObjectName: "example.conf", Path: path}
+	stored   = behavior.Stored(exConf, raw, types.ContentRaw)
+	template = behavior.Stored(exTemplate, tmpl, types.ContentTemplate)
+	deployed = UpdateInput{ObjectName: exConf, Path: path}
 )
 
 // Behavior is the file definition.
@@ -131,44 +134,44 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateResult{Path: path, SHA256: rawSHA, Changed: true},
 			stored,
 			behavior.Wrote(path, raw),
-			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: path}, Status{Path: path, State: InSync, SHA256: rawSHA}),
 		).
 		Example("Render a template",
 			UpdateInput{
-				ObjectName: "example.conf.tmpl",
+				ObjectName: exTemplate,
 				Path:       path,
 				Vars:       map[string]string{"port": "8080"},
 			},
 			UpdateResult{Path: path, SHA256: tmplSHA, Changed: true},
 			template,
 			behavior.Wrote(path, rendered),
-			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}),
+			behavior.Reads(StatusInput{Path: path}, Status{Path: path, State: InSync}),
 		).
 		Example("A file that holds the object", deployed,
 			UpdateResult{Path: path, SHA256: rawSHA},
 			stored,
 			behavior.After(deployed),
-			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: path}, Status{Path: path, State: InSync, SHA256: rawSHA}),
 		).
 		Example("Deploy content with no object",
 			UpdateInput{Content: raw, Path: path, Mode: "0600"},
 			UpdateResult{Path: path, SHA256: rawSHA, Changed: true},
 			behavior.Wrote(path, raw),
-			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: path}, Status{Path: path, State: InSync, SHA256: rawSHA}),
 		).
-		Fails("A relative path", UpdateInput{ObjectName: "example.conf", Path: "etc/x"}, "clean_path").
+		Fails("A relative path", UpdateInput{ObjectName: exConf, Path: "etc/x"}, "clean_path").
 		Fails("A path that is not clean",
-			UpdateInput{ObjectName: "example.conf", Path: "/etc/../example.conf"}, "clean_path").
+			UpdateInput{ObjectName: exConf, Path: "/etc/../example.conf"}, "clean_path").
 		Fails("A path of osapi",
 			UpdateInput{
-				ObjectName: "example.conf",
+				ObjectName: exConf,
 				Path:       "/etc/osapi/osapi.yaml",
 			}, "not_osapi_path").
 		Fails("A path outside the write allowlist",
-			UpdateInput{ObjectName: "example.conf", Path: "/usr/bin/example"}, tagWrites).
+			UpdateInput{ObjectName: exConf, Path: "/usr/bin/example"}, tagWrites).
 		Fails("No object and no content", UpdateInput{Path: path}, "required_without").
 		Fails("An object and content",
-			UpdateInput{ObjectName: "example.conf", Content: raw, Path: path}, "excluded_with").
+			UpdateInput{ObjectName: exConf, Content: raw, Path: path}, "excluded_with").
 		Fails("Content over 1 MiB",
 			UpdateInput{Content: strings.Repeat("a", 1048577), Path: path}, "max").
 		Fails("A template that reads the facts as a whole",
@@ -190,31 +193,31 @@ var Behavior = behavior.Register(behavior.Define(
 				Path:        path,
 			}, "template").
 		Fails("A mode that is not octal",
-			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "rw-r--r--"}, "file_mode").
+			UpdateInput{ObjectName: exConf, Path: path, Mode: "rw-r--r--"}, "file_mode").
 		Fails("A mode with a setuid bit",
-			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "4755"}, "plain_mode").
+			UpdateInput{ObjectName: exConf, Path: path, Mode: "4755"}, "plain_mode").
 		Fails("An object name longer than 255 characters",
 			UpdateInput{ObjectName: strings.Repeat("a", 256), Path: path}, "max").
 		Fails("A group that is an option",
-			UpdateInput{ObjectName: "example.conf", Path: path, Group: "-r"}, "account_name").
+			UpdateInput{ObjectName: exConf, Path: path, Group: "-r"}, "account_name").
 		Fails("An owner that is an option",
-			UpdateInput{ObjectName: "example.conf", Path: path, Owner: "-r"}, "account_name").
+			UpdateInput{ObjectName: exConf, Path: path, Owner: "-r"}, "account_name").
 		Fails("A content type that is neither",
 			UpdateInput{
-				ObjectName:  "example.conf",
+				ObjectName:  exConf,
 				Path:        path,
 				ContentType: notAContentType,
 			}, "enum").
 		Fails("A var with a line break, which would add a line to the file",
 			UpdateInput{
-				ObjectName: "example.conf.tmpl",
+				ObjectName: exTemplate,
 				Path:       path,
 				Vars:       map[string]string{"port": "8080\nlisten = 0.0.0.0"},
 			},
 			"line breaks").
 		Fails("A var name with a line break, which would add a line to the file",
 			UpdateInput{
-				ObjectName: "example.conf.tmpl",
+				ObjectName: exTemplate,
 				Path:       path,
 				Vars:       map[string]string{"port\nlisten = 0.0.0.0": "8080"},
 			},
@@ -231,11 +234,11 @@ var Behavior = behavior.Register(behavior.Define(
 			stored,
 			behavior.After(deployed),
 			behavior.Removed(path),
-			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "missing"}, "path", "state"),
+			behavior.Reads(StatusInput{Path: path}, Status{Path: path, State: "missing"}, "path", "state"),
 		).
 		Example("A path that osapi did not deploy", DeleteInput{Path: path},
 			DeleteResult{Path: path},
-			behavior.ReadsNone(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}, "path", "state"),
+			behavior.ReadsNone(StatusInput{Path: path}, Status{Path: path, State: InSync}, "path", "state"),
 		).
 		Fails("A relative path", DeleteInput{Path: "etc/x"}, "clean_path").
 		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi/osapi.yaml"}, "not_osapi_path").

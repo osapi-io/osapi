@@ -386,9 +386,9 @@ func (s *PrivilegedStep) Check(
 				return err
 			}
 			for _, r := range s.Refused {
-				//nolint:errcheck // the check of the step refuses a pattern that does not parse
-				if ok, _ := path.Match(r, value); ok && !arg.Data {
-					return fmt.Errorf("%s: the step refuses %s", f.name, value)
+				// A pattern that does not parse refuses each value.
+				if ok, err := path.Match(r, value); (err != nil || ok) && !arg.Data {
+					return errors.Join(err, fmt.Errorf("%s: the step refuses %s", f.name, value))
 				}
 			}
 		}

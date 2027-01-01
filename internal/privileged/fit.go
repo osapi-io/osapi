@@ -73,10 +73,12 @@ func keep(
 	room int,
 ) string {
 	dropped := 0
+	// A count that does not parse is not the line of internal/exec: it is
+	// output that the stream keeps.
 	if m := notKept.FindStringSubmatchIndex(s); m != nil {
-		//nolint:errcheck // the pattern holds digits only
-		dropped, _ = strconv.Atoi(s[m[2]:m[3]])
-		s = s[:m[0]]
+		if n, err := strconv.Atoi(s[m[2]:m[3]]); err == nil {
+			dropped, s = n, s[:m[0]]
+		}
 	}
 	// The line, its JSON and the quotes of the string.
 	room -= 64

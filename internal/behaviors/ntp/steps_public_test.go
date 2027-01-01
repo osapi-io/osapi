@@ -48,14 +48,11 @@ func fsWith(
 	dir bool,
 ) avfs.VFS {
 	vfs := memfs.New()
-	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc", 0o755)
 	if content != "" {
-		//nolint:errcheck // memfs writes a file with no error
 		_ = vfs.WriteFile(ntp.ChronyConf, []byte(content), 0o644)
 	}
 	if dir {
-		//nolint:errcheck // memfs makes a directory with no error
 		_ = vfs.MkdirAll(ntp.ConfDir, 0o755)
 	}
 
@@ -70,7 +67,6 @@ func failOn(
 ) func() avfs.VFS {
 	return func() avfs.VFS {
 		vfs := failfs.New(fsWith(content, dir))
-		//nolint:errcheck // a new failfs takes the func with no error
 		_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 			if got == fn {
 				return fmt.Errorf("injected %v error", got)

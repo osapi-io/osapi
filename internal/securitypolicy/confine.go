@@ -18,7 +18,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -56,14 +55,14 @@ func (k Kind) String() string {
 // trustSteps are the steps of install that write the files of the trust:
 // the install puts them on the host, and the uninstall removes them.
 var trustSteps = map[string]map[string]Kind{
-	"install": {"install": Trust, "uninstall": Trust},
+	install: {install: Trust, "uninstall": Trust},
 }
 
 // trustReaders are the only other steps that read the files of the trust:
 // compare of install, a Narrow step that gives the plan the state of each
 // one, so the plan, which runs each program, reads none (ADR 0069).
 var trustReaders = map[string][]string{
-	"install": {"compare"},
+	install: {"compare"},
 }
 
 // Unit is the transient unit of the declared calls of one behavior that run
@@ -297,27 +296,27 @@ func migrationUnits() []Unit {
 // with it.
 var rootNeeds = map[string][]Rule{
 	// docker as root asks dockerd on its socket.
-	"docker": {{Access: Connect, Target: "/run/docker.sock"}},
+	"docker": {{Access: Connect, Target: dockerSocket}},
 	// ip changes and removes a link through netlink.
-	"ip": {{Access: Network, Target: "netlink-admin"}},
+	"ip": {{Access: Network, Target: netlinkAdmin}},
 	// netplan apply has udev read the links again, restarts
 	// systemd-networkd and has it read its config again. It renames links
 	// and sets their state with ip.
-	"netplan": {
+	netplan: {
 		{Access: Run, Target: "ethtool"},
 		{Access: Run, Target: "ip"},
-		{Access: Run, Target: "systemctl"},
+		{Access: Run, Target: systemctl},
 		{Access: Run, Target: "udevadm"},
 		{Access: Manage, Target: "systemd"},
 	},
 	// shutdown is systemctl. With a time, it asks logind to shut the host
 	// down then.
-	"shutdown": {
-		{Access: Run, Target: "systemctl"},
-		{Access: Bus, Target: "org.freedesktop.login1"},
+	shutdown: {
+		{Access: Run, Target: systemctl},
+		{Access: Bus, Target: busLogind},
 	},
 	// systemctl as root asks systemd on its private socket, not on the bus.
-	"systemctl": {
+	systemctl: {
 		{Access: Connect, Target: "/run/systemd/private"},
 		{Access: Manage, Target: "systemd"},
 	},
@@ -327,7 +326,7 @@ var rootNeeds = map[string][]Rule{
 	"udevadm": {
 		{Access: Connect, Target: "/run/udev/control"},
 		{Access: Connect, Target: "/run/udev/io.systemd.Udev"},
-		{Access: Network, Target: "udp"},
+		{Access: Network, Target: udp},
 	},
 }
 
@@ -389,9 +388,9 @@ func UnitModel(
 		add(Bus, b, from)
 		add(Connect, busSocket, from)
 	}
-	add(Write, "/tmp", "the private /tmp of the unit of "+from)
+	add(Write, dirTmp, "the private /tmp of the unit of "+from)
 	add(Write, agent.Streams, "the standard input, output and error of the unit of "+from)
-	add(Network, "unix", "the sockets of the unit of "+from)
+	add(Network, unix, "the sockets of the unit of "+from)
 	add(Network, "netlink", "the sockets of the unit of "+from)
 	for _, r := range u.Relaxed {
 		for _, t := range relaxWrites[r] {
@@ -432,7 +431,7 @@ func programTypes(
 		return t
 	}
 
-	return []string{"bin_t"}
+	return []string{binType}
 }
 
 // ownDomainsOf are the programs that u runs that have their own SELinux

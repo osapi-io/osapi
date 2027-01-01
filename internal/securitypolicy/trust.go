@@ -18,7 +18,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -47,8 +46,8 @@ const (
 // of the modules, and the config of the policy. A host whose policy has no
 // such type loads the rest.
 var policyTypes = []string{
-	"default_context_t", "file_context_t", "policy_config_t", "security_t",
-	"selinux_config_t", "semanage_store_t",
+	"default_context_t", "file_context_t", "policy_config_t", securityType,
+	selinuxConfigType, "semanage_store_t",
 }
 
 // fileClasses are the classes of SELinux of a file.
@@ -58,13 +57,13 @@ var fileClasses = []string{
 
 // readPerms are the permissions of a read of each class of a file.
 var readPerms = map[string]string{
-	"blk_file":  "getattr",
-	"chr_file":  "getattr",
+	"blk_file":  permGetattr,
+	"chr_file":  permGetattr,
 	"dir":       "getattr open read search ioctl lock",
-	"fifo_file": "getattr",
+	"fifo_file": permGetattr,
 	"file":      "getattr open read map ioctl lock execute execute_no_trans",
 	"lnk_file":  "getattr read",
-	"sock_file": "getattr",
+	"sock_file": permGetattr,
 }
 
 // broadRules are the rules of osapi_broad_domain, the attribute of each

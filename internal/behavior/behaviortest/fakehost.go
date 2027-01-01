@@ -399,10 +399,9 @@ func (h *fakeHost) checkWrite(
 // declare what they read that only root can read, with
 // collector.NeedsPrivilege, and read it only when they can: the users
 // collector and /etc/shadow, the ssh collector and the authorized_keys of
-// other users. A list of the collectors that does not read declares none.
-var privilegedCollectors = sync.OnceValue(func() []string {
-	//nolint:errcheck // see above
-	specs, _ := collectors.List()
+// other users.
+var privilegedCollectors = sync.OnceValues(func() ([]string, error) {
+	specs, err := collectors.List()
 	var out []string
 	for _, s := range specs {
 		if s.Privilege.Needs != "" {
@@ -410,7 +409,7 @@ var privilegedCollectors = sync.OnceValue(func() []string {
 		}
 	}
 
-	return out
+	return out, err
 })
 
 // checkRead records a read, as the agent, of a file that only root can
@@ -421,8 +420,17 @@ func (h *fakeHost) checkRead(
 	p string,
 ) {
 	p = path.Clean(p)
-	if h.setup || h.inStep || !behavior.RootOnly(p) ||
-		slices.ContainsFunc(privilegedCollectors(), calledFrom) {
+	if h.setup || h.inStep || !behavior.RootOnly(p) {
+		return
+	}
+	privileged, err := privilegedCollectors()
+	if err != nil {
+		h.report(behavior.TestFailure(behavior.TestReads, fmt.Sprintf(
+			"reads %s, and the collectors of gohai do not list: %v", p, err)))
+
+		return
+	}
+	if slices.ContainsFunc(privileged, calledFrom) {
 		return
 	}
 	h.report(behavior.TestFailure(behavior.TestReads, fmt.Sprintf(
@@ -525,7 +533,6 @@ func (h *fakeHost) next() error {
 // commands and the store's.
 func (h *fakeHost) filesystem() avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
 		switch fn {
 		case avfs.FnOpenFile:

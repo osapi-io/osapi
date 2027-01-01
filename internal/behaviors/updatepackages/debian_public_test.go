@@ -39,34 +39,94 @@ type DebianPublicTestSuite struct {
 
 func (s *DebianPublicTestSuite) TestRefresh() {
 	const release = "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_noble_InRelease"
-	for name, tc := range map[string]struct {
-		before string
-		after  string
-		want   bool
+	// write puts text at release, and dir puts a directory there, which the
+	// agent cannot read as a file.
+	write := func(text string) func(*memfs.MemFS) error {
+		return func(fs *memfs.MemFS) error {
+			if err := fs.RemoveAll(release); err != nil {
+				return err
+			}
+
+			return fs.WriteFile(release, []byte(text), 0o644)
+		}
+	}
+	dir := func(fs *memfs.MemFS) error {
+		if err := fs.RemoveAll(release); err != nil {
+			return err
+		}
+
+		return fs.Mkdir(release, 0o755)
+	}
+	tests := []struct {
+		name string
+		// before is the index before the refresh; nil is none.
+		before func(*memfs.MemFS) error
+		// after is what apt-get update writes.
+		after        func(*memfs.MemFS) error
+		validateFunc func(got bool, err error)
 	}{
-		"when a repository publishes new data": {before: "Date: Mon\n", after: "Date: Tue\n", want: true},
-		"when a repository is first fetched":   {after: "Date: Tue\n", want: true},
-		"when each repository is unchanged":    {before: "Date: Mon\n", after: "Date: Mon\n"},
-	} {
-		s.Run(name, func() {
+		{
+			name:   "when a repository publishes new data",
+			before: write("Date: Mon\n"),
+			after:  write("Date: Tue\n"),
+			validateFunc: func(got bool, err error) {
+				s.NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name:  "when a repository is first fetched",
+			after: write("Date: Tue\n"),
+			validateFunc: func(got bool, err error) {
+				s.NoError(err)
+				s.True(got)
+			},
+		},
+		{
+			name:   "when each repository is unchanged",
+			before: write("Date: Mon\n"),
+			after:  write("Date: Mon\n"),
+			validateFunc: func(got bool, err error) {
+				s.NoError(err)
+				s.False(got)
+			},
+		},
+		{
+			name:   "when a file of the index cannot be read before the refresh",
+			before: dir,
+			after:  write("Date: Tue\n"),
+			validateFunc: func(_ bool, err error) {
+				s.ErrorContains(err, release)
+			},
+		},
+		{
+			name:   "when a file of the index cannot be read after the refresh",
+			before: write("Date: Mon\n"),
+			after:  dir,
+			validateFunc: func(_ bool, err error) {
+				s.ErrorContains(err, release)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/var/lib/apt/lists", 0o755))
-			if tc.before != "" {
-				s.Require().NoError(fs.WriteFile(release, []byte(tc.before), 0o644))
+			if tc.before != nil {
+				s.Require().NoError(tc.before(fs))
 			}
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), "apt-get", []string{"update"}, "").
 				DoAndReturn(func(context.Context, string, []string, string) (string, string, int, error) {
 					// apt-get prints Get: on each run; only the file tells.
 					return "Get:1 http://archive.ubuntu.com/ubuntu noble InRelease\n", "", 0,
-						fs.WriteFile(release, []byte(tc.after), 0o644)
+						tc.after(fs)
 				})
 			p, err := updatepackages.ExportNewDebian(behavior.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
 			got, err := p.Refresh(context.Background())
-			s.NoError(err)
-			s.Equal(tc.want, got)
+			tc.validateFunc(got, err)
 		})
 	}
 }

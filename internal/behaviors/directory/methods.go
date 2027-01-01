@@ -22,6 +22,7 @@ package directory
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 )
 
@@ -40,9 +41,10 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
-	// file_mode holds it to three or four octal digits.
-	//nolint:errcheck // see above
-	mode, _ := strconv.ParseUint(in.Mode, 8, 32)
+	mode, err := strconv.ParseUint(in.Mode, 8, 32)
+	if err != nil {
+		return Result{}, fmt.Errorf("the mode %s: %w", in.Mode, err)
+	}
 	changed, err := p.Set(ctx, Dir{
 		Path: in.Path, Mode: uint32(mode), Owner: in.Owner, Group: in.Group,
 	})

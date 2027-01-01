@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 
@@ -168,13 +169,14 @@ func deleteInput(
 	del *behavior.Method,
 	input any,
 ) (any, bool, error) {
-	// The input of an example is JSON data, which marshals and unmarshals
-	// again.
-	//nolint:errcheck // see above
-	data, _ := json.Marshal(input)
+	data, err := json.Marshal(input)
 	var fields map[string]any
-	//nolint:errcheck // see above
-	_ = json.Unmarshal(data, &fields)
+	if err == nil {
+		err = json.Unmarshal(data, &fields)
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("the input of %s: %w", del.Name, err)
+	}
 	keep := map[string]any{}
 	for i := range del.In.NumField() {
 		name := jsontag.Name(del.In.Field(i))
@@ -191,7 +193,6 @@ func deleteInput(
 	if len(keep) == 0 && del.In.NumField() > 0 {
 		return nil, false, nil
 	}
-	//nolint:errcheck // keep is the JSON of input
 	key, _ := json.Marshal(keep)
 	in := reflect.New(del.In)
 	if err := json.Unmarshal(key, in.Interface()); err != nil {
@@ -221,7 +222,6 @@ func (r Runner) store(
 			return false
 		}
 		name := file.Name()
-		//nolint:errcheck // the upload read the file, or failed
 		defer func() { _ = hostFS.Remove(name) }()
 		// CreateTemp made the file of this run only, and WriteFile fills it.
 		err = errors.Join(file.Close(), hostFS.WriteFile(name, []byte(g.Content), 0o600))
@@ -277,7 +277,6 @@ func (r Runner) restore(
 				continue
 			}
 			// A row is JSON data, which marshals again.
-			//nolint:errcheck // see above
 			data, _ := json.Marshal(row)
 			in := reflect.New(update.In)
 			if err := json.Unmarshal(data, in.Interface()); err != nil {

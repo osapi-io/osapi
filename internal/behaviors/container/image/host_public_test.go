@@ -95,6 +95,15 @@ func (s *HostPublicTestSuite) TestProvider() {
 			},
 		},
 		{
+			name: "an inspect whose size is not a number is the error",
+			validateFunc: func() {
+				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
+				m.EXPECT().RunCmd(gomock.Any(), "docker", inspect).Return("sha256:x big\n", nil)
+				_, err := s.throughSteps(m).Delete(ctx, "alpine", true)
+				s.ErrorContains(err, "docker image inspect alpine: the size")
+			},
+		},
+		{
 			name: "delete with force runs docker rmi -f, and its failure is the error",
 			validateFunc: func() {
 				m := hostmocks.NewMockExec(gomock.NewController(s.T()))

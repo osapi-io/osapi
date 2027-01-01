@@ -18,7 +18,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -39,39 +38,39 @@ var pathLabels = map[string][]string{
 	"/.dockerinit":      {"root_t"},
 	"/boot":             {"boot_t"},
 	"/dev":              {"device_t"},
-	"/etc":              {"etc_t"},
-	"/etc/default/grub": {"bootloader_etc_t", "etc_t"},
-	"/etc/group":        {"passwd_file_t"},
-	"/etc/hostname":     {"hostname_etc_t", "etc_t"},
-	"/etc/hosts":        {"net_conf_t"},
-	"/etc/localtime":    {"locale_t"},
-	"/etc/machine-id":   {"machineid_t", "etc_t"},
+	"/etc":              {etcType},
+	"/etc/default/grub": {"bootloader_etc_t", etcType},
+	"/etc/group":        {passwdFileType},
+	"/etc/hostname":     {"hostname_etc_t", etcType},
+	fileHosts:           {netConfType},
+	"/etc/localtime":    {localeType},
+	"/etc/machine-id":   {"machineid_t", etcType},
 	// NetworkManager writes its profiles, and osapi its keyfiles, in
 	// system-connections.
 	"/etc/NetworkManager":                    {"NetworkManager_etc_t"},
 	"/etc/NetworkManager/system-connections": {"NetworkManager_etc_rw_t"},
-	"/etc/passwd":                            {"passwd_file_t"},
-	"/etc/pki":                               {"cert_t"},
-	"/etc/resolv.conf":                       {"net_conf_t"},
-	"/etc/selinux":                           {"selinux_config_t"},
+	"/etc/passwd":                            {passwdFileType},
+	"/etc/pki":                               {certType},
+	"/etc/resolv.conf":                       {netConfType},
+	"/etc/selinux":                           {selinuxConfigType},
 	"/etc/systemd/system":                    {"systemd_unit_file_t"},
-	"/etc/ssh":                               {"sshd_key_t", "etc_t"},
-	"/etc/ssl":                               {"cert_t"},
-	"/etc/timezone":                          {"locale_t", "etc_t"},
+	"/etc/ssh":                               {"sshd_key_t", etcType},
+	"/etc/ssl":                               {certType},
+	"/etc/timezone":                          {localeType, etcType},
 	"/home":                                  {"home_root_t", "user_home_dir_t", "user_home_t"},
 	"/lib":                                   {"lib_t"},
-	"/opt":                                   {"usr_t"},
+	"/opt":                                   {usrType},
 	// The /proc/<pid> of each process has the domain of the process.
 	"/proc":        {"proc_t", "domain"},
-	"/proc/1":      {"init_t"},
-	"/proc/1/ns":   {"nsfs_t"},
+	"/proc/1":      {unitDomain},
+	dirProc1NS:     {nsfsType},
 	"/proc/irq":    {"sysctl_irq_t"},
 	"/proc/mdstat": {"proc_mdstat_t"},
 	"/proc/net":    {"proc_net_t"},
 	// Fedora labels the files of the pressure of the host proc_psi_t.
 	"/proc/pressure": {"proc_psi_t", "proc_t"},
 	"/proc/self":     {"self"},
-	"/proc/self/ns":  {"nsfs_t"},
+	dirProcSelfNS:    {nsfsType},
 	// sysctl_type is each type of /proc/sys, such as sysctl_vm_t.
 	"/proc/sys":                        {"sysctl_t", "sysctl_type"},
 	"/proc/sys/crypto":                 {"sysctl_crypto_t"},
@@ -82,36 +81,36 @@ var pathLabels = map[string][]string{
 	"/proc/xen":                        {"proc_xen_t"},
 	"/run":                             {"var_run_t"},
 	"/run/dbus":                        {"system_dbusd_var_run_t"},
-	"/run/docker.sock":                 {"container_var_run_t"},
+	dockerSocket:                       {"container_var_run_t"},
 	"/run/log/journal":                 {"syslogd_var_run_t"},
 	"/run/mount":                       {"mount_var_run_t"},
 	"/run/netns":                       {"ifconfig_var_run_t"},
 	"/run/systemd":                     {"init_var_run_t"},
 	"/run/systemd/resolve":             {"systemd_resolved_var_run_t"},
-	"/run/systemd/userdb":              {"systemd_userdbd_runtime_t"},
+	dirUserdb:                          {"systemd_userdbd_runtime_t"},
 	"/run/udev":                        {"udev_var_run_t"},
 	"/run/user":                        {"user_tmp_t"},
 	"/srv":                             {"var_t"},
 	"/sys":                             {"sysfs_t"},
 	"/sys/fs/cgroup":                   {"cgroup_t"},
-	"/sys/fs/selinux":                  {"security_t"},
-	"/sys/kernel/security":             {"security_t"},
-	"/tmp":                             {"tmp_t"},
-	"/usr":                             {"usr_t"},
-	"/usr/bin":                         {"bin_t"},
-	"/usr/lib/os-release":              {"etc_t", "usr_t"},
-	"/usr/lib/sysimage/rpm":            {"rpm_var_lib_t"},
-	"/usr/local/share/ca-certificates": {"cert_t", "usr_t"},
-	"/usr/sbin":                        {"bin_t"},
-	"/usr/share/ca-certificates":       {"cert_t", "usr_t"},
+	"/sys/fs/selinux":                  {securityType},
+	"/sys/kernel/security":             {securityType},
+	dirTmp:                             {"tmp_t"},
+	"/usr":                             {usrType},
+	"/usr/bin":                         {binType},
+	"/usr/lib/os-release":              {etcType, usrType},
+	dirRPMSysimage:                     {"rpm_var_lib_t"},
+	"/usr/local/share/ca-certificates": {certType, usrType},
+	"/usr/sbin":                        {binType},
+	"/usr/share/ca-certificates":       {certType, usrType},
 	"/usr/share/hwdata":                {"hwdata_t"},
-	"/usr/share/pki":                   {"cert_t"},
+	"/usr/share/pki":                   {certType},
 	"/var":                             {"var_t"},
 	"/var/cache/zypp":                  {"rpm_var_cache_t"},
 	"/var/lib":                         {"var_lib_t"},
 	"/var/lib/dbus":                    {"system_dbusd_var_lib_t"},
 	"/var/lib/dhcp":                    {"dhcpc_state_t"},
-	"/var/lib/rpm":                     {"rpm_var_lib_t"},
+	dirRPM:                             {"rpm_var_lib_t"},
 	"/var/lib/selinux":                 {"semanage_store_t"},
 	"/var/log":                         {"var_log_t"},
 	"/var/run":                         {"var_run_t"},
@@ -129,7 +128,7 @@ var programLabels = map[string][]string{
 	AnyProgram:   {"exec_type"},
 	"chpasswd":   {"passwd_exec_t"},
 	"chronyc":    {"chronyc_exec_t"},
-	"dnf":        {"rpm_exec_t"},
+	"dnf":        {rpmExecType},
 	"docker":     {"container_runtime_exec_t"},
 	"gpg":        {"gpg_exec_t"},
 	"gpgsm":      {"gpg_exec_t"},
@@ -138,15 +137,15 @@ var programLabels = map[string][]string{
 	"journalctl": {"journalctl_exec_t"},
 	"mdadm":      {"mdadm_exec_t"},
 	"passwd":     {"passwd_exec_t"},
-	"rpm":        {"rpm_exec_t"},
+	"rpm":        {rpmExecType},
 	"sh":         {"shell_exec_t"},
 	// shutdown is a link to systemctl.
-	"shutdown":  {"systemd_systemctl_exec_t"},
-	"sshd":      {"sshd_exec_t"},
-	"systemctl": {"systemd_systemctl_exec_t"},
-	"tc":        {"ifconfig_exec_t"},
-	"virsh":     {"virsh_exec_t"},
-	"zypper":    {"rpm_exec_t"},
+	shutdown:  {"systemd_systemctl_exec_t"},
+	"sshd":    {"sshd_exec_t"},
+	systemctl: {"systemd_systemctl_exec_t"},
+	"tc":      {"ifconfig_exec_t"},
+	"virsh":   {"virsh_exec_t"},
+	"zypper":  {rpmExecType},
 }
 
 // homeLabels are the types of the homes of the users that a collector reads
@@ -235,18 +234,18 @@ func fromExtension(
 var socketPeers = map[string][]string{
 	// The root broker. systemd makes its socket with the domain of the
 	// broker, or with its own when it cannot find that domain.
-	"/run/osapi":       {"init_t", "unconfined_service_t"},
-	"/run/dbus":        {"system_dbusd_t"},
-	"/run/docker.sock": {"container_runtime_t"},
+	"/run/osapi": {unitDomain, "unconfined_service_t"},
+	"/run/dbus":  {"system_dbusd_t"},
+	dockerSocket: {"container_runtime_t"},
 	// systemd serves the users that it makes from PID 1, which was kernel_t
 	// when it made the socket, and systemd-userdbd and systemd-homed serve
 	// the others.
-	"/run/systemd/userdb": {"init_t", "kernel_t", "systemd_homed_t", "systemd_userdbd_t"},
+	dirUserdb: {unitDomain, "kernel_t", "systemd_homed_t", "systemd_userdbd_t"},
 	// systemd serves systemctl of root on its private socket,
 	// systemd-networkd serves networkctl on its Varlink socket, and udev
 	// serves udevadm on its control socket and on its Varlink socket.
 	"/run/systemd/netif":        {"systemd_networkd_t"},
-	"/run/systemd/private":      {"init_t"},
+	"/run/systemd/private":      {unitDomain},
 	"/run/udev/control":         {"udev_t"},
 	"/run/udev/io.systemd.Udev": {"udev_t"},
 }
@@ -313,15 +312,15 @@ func dirOf(
 // of its target.
 var agentPerms = map[Access][]string{
 	Read: {
-		"dir (getattr open read search)",
+		classDirRead,
 		"file (getattr open read map ioctl)",
-		"lnk_file (getattr read)",
+		classLinkRead,
 		"sock_file (getattr)",
 	},
 	Lock: {
-		"dir (getattr open read search)",
+		classDirRead,
 		"file (getattr open read map ioctl lock)",
-		"lnk_file (getattr read)",
+		classLinkRead,
 		"sock_file (getattr)",
 	},
 	// A rename of a directory is a write of it: the confirm of a pending
@@ -334,19 +333,19 @@ var agentPerms = map[Access][]string{
 	// A client lists a directory of sockets, such as /run/systemd/userdb,
 	// and follows its links to find the socket that it connects to.
 	Connect: {
-		"dir (getattr open read search)",
-		"lnk_file (getattr read)",
+		classDirRead,
+		classLinkRead,
 		"sock_file (getattr write)",
 	},
 }
 
 // networkRules are the rules of each family of Network.
 var networkRules = map[string][]string{
-	"tcp": {
+	tcp: {
 		"(allow osapi_agent_t self (tcp_socket (create connect getattr getopt setopt read write shutdown)))",
 		"(allow osapi_agent_t port_type (tcp_socket (name_connect)))",
 	},
-	"udp": {
+	udp: {
 		"(allow osapi_agent_t self (udp_socket (create connect getattr setopt read write)))",
 	},
 	// An ICMP datagram socket, which pings with no root.
@@ -354,7 +353,7 @@ var networkRules = map[string][]string{
 		"(allow osapi_agent_t self (icmp_socket (create bind connect getattr getopt setopt read write)))",
 		"(allow osapi_agent_t node_t (icmp_socket (node_bind)))",
 	},
-	"unix": {
+	unix: {
 		"(allow osapi_agent_t self (unix_dgram_socket (create bind connect getattr ioctl read write)))",
 		"(allow osapi_agent_t self (unix_stream_socket (connectto)))",
 	},
@@ -362,7 +361,7 @@ var networkRules = map[string][]string{
 		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr getopt setopt read write nlmsg_read)))",
 	},
 	// A change of a link, as ip link delete makes as root.
-	"netlink-admin": {
+	netlinkAdmin: {
 		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr getopt setopt read write nlmsg_read nlmsg_write)))",
 	},
 }
@@ -386,7 +385,7 @@ var manageRules = []string{
 // metrics server is a setting: a port that the policy gives to a service,
 // such as 8080, is not unreserved_port_t.
 var listenRules = map[string][]string{
-	"tcp": {
+	tcp: {
 		"(allow osapi_agent_t self (tcp_socket (create bind listen accept getattr getopt setopt read write shutdown)))",
 		"(allow osapi_agent_t node_t (tcp_socket (node_bind)))",
 		"(allow osapi_agent_t unreserved_port_t (tcp_socket (name_bind)))",
@@ -411,7 +410,7 @@ var statfsRules = []string{
 // busRules are the rules of each service of D-Bus that the agent calls: the
 // call, the reply, and what the service checks of the caller.
 var busRules = map[string][]string{
-	"org.freedesktop.NetworkManager": {
+	busNetworkManager: {
 		"(allow osapi_agent_t NetworkManager_t (dbus (send_msg)))",
 		"(allow NetworkManager_t osapi_agent_t (dbus (send_msg)))",
 	},
@@ -419,21 +418,21 @@ var busRules = map[string][]string{
 		"(allow osapi_agent_t systemd_hostnamed_t (dbus (send_msg)))",
 		"(allow systemd_hostnamed_t osapi_agent_t (dbus (send_msg)))",
 	},
-	"org.freedesktop.network1": {
+	busNetworkd: {
 		"(allow osapi_agent_t systemd_networkd_t (dbus (send_msg)))",
 		"(allow systemd_networkd_t osapi_agent_t (dbus (send_msg)))",
 	},
-	"org.freedesktop.login1": {
+	busLogind: {
 		"(allow osapi_agent_t systemd_logind_t (dbus (send_msg)))",
 		"(allow systemd_logind_t osapi_agent_t (dbus (send_msg)))",
 	},
-	"org.freedesktop.resolve1": {
+	busResolved: {
 		"(allow osapi_agent_t systemd_resolved_t (dbus (send_msg)))",
 		"(allow systemd_resolved_t osapi_agent_t (dbus (send_msg)))",
 	},
 	// systemd checks the status of the manager and of each unit that a
 	// read names.
-	"org.freedesktop.systemd1": {
+	busSystemd: {
 		"(allow osapi_agent_t init_t (dbus (send_msg)))",
 		"(allow init_t osapi_agent_t (dbus (send_msg)))",
 		"(allow osapi_agent_t init_t (system (status)))",
@@ -575,7 +574,7 @@ func selinuxRules(
 				)
 			}
 			if types == nil {
-				types = []string{"bin_t"}
+				types = []string{binType}
 			}
 		case Read, Lock, Write, Connect:
 			if r.Access == Read && r.Target == AnyPath {
@@ -583,7 +582,7 @@ func selinuxRules(
 				// trust. nsfs_t, the namespaces in /proc/<pid>/ns, is the type
 				// of a filesystem and not a file_type. A program of systemd
 				// compares its namespaces with those of PID 1.
-				types = []string{"osapi_readable_file", "nsfs_t"}
+				types = []string{"osapi_readable_file", nsfsType}
 
 				break
 			}

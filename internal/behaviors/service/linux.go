@@ -202,8 +202,14 @@ func newLinux(
 		return newReader(h)
 	}
 	cfg := behavior.Settings[Settings](h)
-	//nolint:errcheck // config validate refuses a settle that is not a duration; a host with no settings, as a test builds, watches nothing
-	settle, _ := time.ParseDuration(cfg.Settle)
+	// A host with no settings, as a test build, waits for nothing.
+	var settle time.Duration
+	if cfg.Settle != "" {
+		var err error
+		if settle, err = time.ParseDuration(cfg.Settle); err != nil {
+			return nil, fmt.Errorf("the settle of the settings: %w", err)
+		}
+	}
 
 	return &linux{
 		reader:  &reader{src: h.Sources()},

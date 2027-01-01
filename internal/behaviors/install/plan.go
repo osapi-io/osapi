@@ -75,7 +75,10 @@ func (l *linux) Plan(
 	if err := r.planMigrations(ctx); err != nil {
 		return r.result, err
 	}
-	sums := l.sums()
+	sums, err := l.sums()
+	if err != nil {
+		return r.result, err
+	}
 	// The step plan takes the state of each file of the trust from the step
 	// compare. In this process, as osapi install runs it, the plan compares
 	// them itself.
@@ -151,8 +154,10 @@ func (r *run) signsAgain() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	//nolint:errcheck // NATS with no config gets a new one, which has the defaults
-	data, _ := r.l.fs.ReadFile(NATSConfig)
+	data, err := r.l.natsConfig()
+	if err != nil {
+		return false, err
+	}
 	c, err := config.Decode(data)
 
 	return err == nil && makesOperator(c) && account != Same, nil
@@ -616,7 +621,6 @@ func (l *linux) uninstallLater(
 	if err != nil {
 		return r.result, fmt.Errorf("find the binary that runs: %w", err)
 	}
-	//nolint:errcheck // a list of strings and a bool marshal with no error
 	data, _ := json.Marshal(UninstallStepInput{
 		Components: names(in.Components), Purge: in.Purge,
 	})

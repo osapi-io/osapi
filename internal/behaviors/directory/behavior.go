@@ -21,8 +21,6 @@
 // Package directory is the directory behavior: it makes a directory with
 // its owner, its group and its mode, such as the state directories that
 // osapi install makes, reads one, and removes one.
-//
-//nolint:goconst // the example data of the definition
 package directory
 
 import (
@@ -30,6 +28,11 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exRoot     = "root"
+	exRelative = "var/lib/x"
 )
 
 // The directory of the examples. The integration test runs the write
@@ -46,8 +49,8 @@ const (
 )
 
 var (
-	made     = UpdateInput{Path: dir, Mode: "2750", Owner: "root", Group: "root"}
-	madeRead = Entry{Path: dir, Exists: true, Mode: "2750", Owner: "root", Group: "root"}
+	made     = UpdateInput{Path: dir, Mode: "2750", Owner: exRoot, Group: exRoot}
+	madeRead = Entry{Path: dir, Exists: true, Mode: "2750", Owner: exRoot, Group: exRoot}
 	passwd   = behavior.Exists("/etc/passwd", etcPasswd)
 	group    = behavior.Exists("/etc/group", etcGroup)
 )
@@ -91,7 +94,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(made),
 		).
 		Example("A path with no directory", GetInput{Path: dir}, Entry{Path: dir}).
-		Fails("A relative path", GetInput{Path: "var/lib/x"}, "clean_path"),
+		Fails("A relative path", GetInput{Path: exRelative}, "clean_path"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Make a directory, or give it its mode, owner and group").
 		Explain("Makes the directory, with the parents that are not there, or keeps the one "+
@@ -124,7 +127,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.MadeDir(dir, "0700"),
 			behavior.Reads(GetInput{Path: dir}, Entry{Path: dir, Exists: true, Mode: "0700"}),
 		).
-		Fails("A relative path", UpdateInput{Path: "var/lib/x", Mode: "0755"}, "clean_path").
+		Fails("A relative path", UpdateInput{Path: exRelative, Mode: "0755"}, "clean_path").
 		Fails("A path of osapi", UpdateInput{Path: "/var/lib/osapi", Mode: "0755"}, "not_osapi_path").
 		Fails("A directory of the system", UpdateInput{Path: "/srv", Mode: "0700"}, "not_system_dir").
 		Fails("A path outside the write allowlist", UpdateInput{Path: "/mnt/example", Mode: "0755"},
@@ -166,7 +169,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A path with no directory", DeleteInput{Path: dir}, Result{Path: dir},
 			behavior.ReadsNone(GetInput{Path: dir}, Entry{Path: dir, Exists: true}, "exists"),
 		).
-		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "clean_path").
+		Fails("A relative path", DeleteInput{Path: exRelative}, "clean_path").
 		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi"}, "not_osapi_path").
 		Fails("A path outside the write allowlist", DeleteInput{Path: "/mnt/example"}, tagWrites).
 		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "not_system_dir").

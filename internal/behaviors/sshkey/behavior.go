@@ -19,8 +19,6 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package sshkey is the sshkey behavior: the authorized SSH keys of a user.
-//
-//nolint:goconst // the example data of the definition
 package sshkey
 
 import (
@@ -30,6 +28,14 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exOsapitest = "osapitest"
+	exKeyType   = "ssh-ed25519"
+	exComment   = "osapitest@example"
+	exNobody    = "nobody"
+	exBadName   = "Bad;name"
 )
 
 // The examples' keys, made with ssh-keygen -t ed25519, and their
@@ -76,7 +82,7 @@ func with(
 	more ...behavior.ExampleOption,
 ) []behavior.ExampleOption {
 	return append(
-		append(slices.Clone(osapitest), behavior.After(user.CreateInput{Name: "osapitest"})),
+		append(slices.Clone(osapitest), behavior.After(user.CreateInput{Name: exOsapitest})),
 		more...)
 }
 
@@ -114,11 +120,11 @@ var Behavior = behavior.Register(behavior.Define(
 			"root, so a file that only the user can read has no keys there, and each key "+
 			"it reads carries a warning that says so. A user with "+
 			"no file has no keys. A user that the host does not have is not found.").
-		Example("A user with keys", ListInput{Name: "osapitest"},
+		Example("A user with keys", ListInput{Name: exOsapitest},
 			[]Key{
-				{Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example"},
+				{Type: exKeyType, Fingerprint: fp1, Comment: exComment},
 				{
-					Type:        "ssh-ed25519",
+					Type:        exKeyType,
 					Fingerprint: fp2,
 					Comment:     "other@example",
 					Options:     `from="192.0.2.0/24"`,
@@ -129,28 +135,28 @@ var Behavior = behavior.Register(behavior.Define(
 					authorizedKeys,
 					key1+"\n# a comment\n"+`from="192.0.2.0/24" `+key2+"\n",
 				), behavior.Live("name", behavior.FactUser))...).
-		Example("A user outside /home with keys, read as the agent", ListInput{Name: "osapitest"},
+		Example("A user outside /home with keys, read as the agent", ListInput{Name: exOsapitest},
 			[]Key{{
-				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
+				Type: exKeyType, Fingerprint: fp1, Comment: exComment,
 				Warnings: agentWarnings,
 			}},
 			append(slices.Clone(outsideHome),
 				behavior.Exists(outsideKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
-		Example("A user with no keys", ListInput{Name: "osapitest"}, []Key{},
+		Example("A user with no keys", ListInput{Name: exOsapitest}, []Key{},
 			append(slices.Clone(osapitest), behavior.Live("name", behavior.FactUser))...).
-		Fails("A user that the host does not have", ListInput{Name: "nobody"}, "not found",
+		Fails("A user that the host does not have", ListInput{Name: exNobody}, "not found",
 			osapitest...).
-		Example("A host key that gohai cannot read", ListInput{Name: "osapitest"},
+		Example("A host key that gohai cannot read", ListInput{Name: exOsapitest},
 			[]Key{{
-				Type: "ssh-ed25519", Fingerprint: fp1, Comment: "osapitest@example",
+				Type: exKeyType, Fingerprint: fp1, Comment: exComment,
 				Warnings: agentWarnings,
 			}},
 			append(slices.Clone(outsideHome),
-				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519"),
+				behavior.Exists("/etc/ssh/ssh_host_ed25519_key.pub", exKeyType),
 				behavior.Exists(outsideKeys, key1+"\n"),
 				behavior.Live("name", behavior.FactUser))...).
-		Fails("A name that is not a user name", ListInput{Name: "Bad;name"}, "name").
+		Fails("A name that is not a user name", ListInput{Name: exBadName}, "name").
 		Fails("A name over 32 characters", ListInput{Name: strings.Repeat("a", 33)}, "max"),
 	behavior.Write("create", Create).
 		AdminOnly().
@@ -161,45 +167,45 @@ var Behavior = behavior.Register(behavior.Define(
 			"the user. A key that the file has already, by its fingerprint, does not change "+
 			"it. A line with no public key is refused. A user that the host does not have is "+
 			"not found.").
-		Example("Add a key", CreateInput{Name: "osapitest", Key: key1},
+		Example("Add a key", CreateInput{Name: exOsapitest, Key: key1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(
 				behavior.Wrote(authorizedKeys, key1+"\n"),
-				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk", Comment: "osapitest@example"}),
+				behavior.Reads(ListInput{Name: exOsapitest}, Key{Fingerprint: fp1, Comment: exComment}),
 			)...,
 		).
-		Example("Add a second key", CreateInput{Name: "osapitest", Key: key2},
+		Example("Add a second key", CreateInput{Name: exOsapitest, Key: key2},
 			Result{Fingerprint: fp2, Changed: true},
 			with(
-				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
+				behavior.After(CreateInput{Name: exOsapitest, Key: key1}),
 				behavior.Wrote(authorizedKeys, key1+"\n"+key2+"\n"),
-				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE", Comment: "other@example"}),
+				behavior.Reads(ListInput{Name: exOsapitest}, Key{Fingerprint: fp2, Comment: "other@example"}),
 			)...,
 		).
-		Example("A key after a last line with no line break", CreateInput{Name: "osapitest", Key: key2},
+		Example("A key after a last line with no line break", CreateInput{Name: exOsapitest, Key: key2},
 			Result{Fingerprint: fp2, Changed: true},
 			with(
 				behavior.Exists(authorizedKeys, key1),
 				behavior.Wrote(authorizedKeys, key1+"\n"+key2+"\n"),
-				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE"}),
+				behavior.Reads(ListInput{Name: exOsapitest}, Key{Fingerprint: fp2}),
 			)...,
 		).
-		Example("A key the user has", CreateInput{Name: "osapitest", Key: key1},
+		Example("A key the user has", CreateInput{Name: exOsapitest, Key: key1},
 			Result{Fingerprint: fp1},
 			with(
-				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
-				behavior.Reads(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk"}),
+				behavior.After(CreateInput{Name: exOsapitest, Key: key1}),
+				behavior.Reads(ListInput{Name: exOsapitest}, Key{Fingerprint: fp1}),
 			)...,
 		).
-		Fails("A line with no public key", CreateInput{Name: "osapitest", Key: "not a key"},
+		Fails("A line with no public key", CreateInput{Name: exOsapitest, Key: "not a key"},
 			"not an SSH public key", with()...).
-		Fails("A key that is not base64", CreateInput{Name: "osapitest", Key: "ssh-ed25519 !!!"},
+		Fails("A key that is not base64", CreateInput{Name: exOsapitest, Key: "ssh-ed25519 !!!"},
 			"not an SSH public key", with()...).
-		Fails("A user that the host does not have", CreateInput{Name: "nobody", Key: key1},
+		Fails("A user that the host does not have", CreateInput{Name: exNobody, Key: key1},
 			"not found", with()...).
-		Fails("A name that is not a user name", CreateInput{Name: "Bad;name", Key: key1}, "name").
+		Fails("A name that is not a user name", CreateInput{Name: exBadName, Key: key1}, "name").
 		Fails("A name over 32 characters", CreateInput{Name: strings.Repeat("a", 33), Key: key1}, "max").
-		Fails("A key with a line break", CreateInput{Name: "osapitest", Key: key1 + "\n" + key2},
+		Fails("A key with a line break", CreateInput{Name: exOsapitest, Key: key1 + "\n" + key2},
 			"no_linebreak"),
 	behavior.Write("delete", Delete).
 		AdminOnly().
@@ -212,32 +218,32 @@ var Behavior = behavior.Register(behavior.Define(
 			"such as a system user, with no such key changes nothing, and one with the key "+
 			"is an error. The file that it writes is owned by the user again, so that sshd "+
 			"reads it.").
-		Example("Remove a key", DeleteInput{Name: "osapitest", Fingerprint: fp1},
+		Example("Remove a key", DeleteInput{Name: exOsapitest, Fingerprint: fp1},
 			Result{Fingerprint: fp1, Changed: true},
 			with(
-				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
-				behavior.After(CreateInput{Name: "osapitest", Key: key2}),
+				behavior.After(CreateInput{Name: exOsapitest, Key: key1}),
+				behavior.After(CreateInput{Name: exOsapitest, Key: key2}),
 				behavior.Wrote(authorizedKeys, key2+"\n"),
-				behavior.ReadsNone(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk"}, "fingerprint"),
+				behavior.ReadsNone(ListInput{Name: exOsapitest}, Key{Fingerprint: fp1}, "fingerprint"),
 			)...,
 		).
-		Example("A key the user does not have", DeleteInput{Name: "osapitest", Fingerprint: fp2},
+		Example("A key the user does not have", DeleteInput{Name: exOsapitest, Fingerprint: fp2},
 			Result{Fingerprint: fp2},
 			with(
-				behavior.After(CreateInput{Name: "osapitest", Key: key1}),
-				behavior.ReadsNone(ListInput{Name: "osapitest"}, Key{Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE"}, "fingerprint"),
+				behavior.After(CreateInput{Name: exOsapitest, Key: key1}),
+				behavior.ReadsNone(ListInput{Name: exOsapitest}, Key{Fingerprint: fp2}, "fingerprint"),
 			)...,
 		).
-		Example("A user that the host does not have", DeleteInput{Name: "nobody", Fingerprint: fp1},
+		Example("A user that the host does not have", DeleteInput{Name: exNobody, Fingerprint: fp1},
 			Result{Fingerprint: fp1}, with(
 				behavior.NoReadBack("the user nobody has no keys of osapi, and the read of a user that has no home fails"),
 			)...,
 		).
-		Fails("A fingerprint that is not SHA256", DeleteInput{Name: "osapitest", Fingerprint: "MD5:aa"},
+		Fails("A fingerprint that is not SHA256", DeleteInput{Name: exOsapitest, Fingerprint: "MD5:aa"},
 			"fingerprint").
 		Fails("A fingerprint with a line break",
-			DeleteInput{Name: "osapitest", Fingerprint: fp1 + "\n" + fp2}, "no_linebreak").
-		Fails("A name that is not a user name", DeleteInput{Name: "Bad;name", Fingerprint: fp1}, "name").
+			DeleteInput{Name: exOsapitest, Fingerprint: fp1 + "\n" + fp2}, "no_linebreak").
+		Fails("A name that is not a user name", DeleteInput{Name: exBadName, Fingerprint: fp1}, "name").
 		Fails("A name over 32 characters",
 			DeleteInput{Name: strings.Repeat("a", 33), Fingerprint: fp1}, "max"),
 ))

@@ -22,8 +22,6 @@
 // osapi install runs in its own process to put NATS, the controller and the
 // agent on a host as services, and that osapi uninstall runs to take them
 // away.
-//
-//nolint:goconst // the example data of the definition
 package install
 
 import (
@@ -36,12 +34,23 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+const (
+	groupBehavior     = "group"
+	exOsapi           = "osapi"
+	directoryBehavior = "directory"
+	fileBehavior      = "file"
+	serviceBehavior   = "service"
+	exSocket          = "privileged.socket"
+	exWeb             = "web"
+	exRelease         = "osapi-1.1.0"
+)
+
 // The host of the examples: the binary, at the path of the install and at
 // the path of the binary that runs, which the plan reads, a kernel whose
 // range of ping holds each group, and systemd with no unit of osapi.
 var exampleHost = []behavior.ExampleOption{
-	behavior.Exists("/usr/local/bin/osapi", "osapi"),
-	behavior.Exists(runningBinary(), "osapi"),
+	behavior.Exists(Binary, exOsapi),
+	behavior.Exists(runningBinary(), exOsapi),
 	behavior.Exists("/proc/sys/net/ipv4/ping_group_range", "0\t2147483647\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapi:x:999:\n"),
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/sh\n"),
@@ -64,7 +73,7 @@ func runningBinary() string {
 		return p
 	}
 
-	return "/usr/local/bin/osapi"
+	return Binary
 }
 
 // noReadBack is why no read shows what an install or an uninstall wrote:
@@ -120,7 +129,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Requires(requires...),
 	// The sum of the binary that a caller names, at the path where the
 	// install puts it.
-	behavior.ReadsFiles("/usr/local/bin/osapi"),
+	behavior.ReadsFiles(Binary),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// Root runs the chain of the install in the step of each method.
 	behavior.Options(steps()...),
@@ -152,53 +161,88 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("What the install of the agent would change on a new host",
 			GetInput{Components: []Part{Agent}},
 			Result{Changed: true, Steps: []Step{
-				{Behavior: "group", Method: "create", Item: "osapi", Changed: false},
-				{Behavior: "user", Method: "create", Item: "osapi", Changed: true},
-				{Behavior: "group", Method: "create", Item: Admin, Changed: true},
-				{Behavior: "directory", Method: "update", Item: StateDir, Changed: true},
-				{Behavior: "directory", Method: "update", Item: AgentDir, Changed: true},
-				{Behavior: "directory", Method: "update", Item: AgentKeyDir, Changed: true},
+				{Behavior: groupBehavior, Method: methodCreate, Item: exOsapi, Changed: false},
+				{Behavior: "user", Method: methodCreate, Item: exOsapi, Changed: true},
+				{Behavior: groupBehavior, Method: methodCreate, Item: Admin, Changed: true},
+				{Behavior: directoryBehavior, Method: methodUpdate, Item: StateDir, Changed: true},
+				{Behavior: directoryBehavior, Method: methodUpdate, Item: AgentDir, Changed: true},
 				{
-					Behavior: "directory",
-					Method:   "update",
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
+					Item:     AgentKeyDir,
+					Changed:  true,
+				},
+				{
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
 					Item:     "/var/lib/osapi/privileged",
 					Changed:  true,
 				},
 				{
-					Behavior: "directory",
-					Method:   "update",
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
 					Item:     "/etc/osapi/privileged",
 					Changed:  true,
 				},
 				{
-					Behavior: "file",
-					Method:   "update",
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
 					Item:     "/etc/osapi/privileged/enabled",
 					Changed:  true,
 				},
-				{Behavior: "sysctl", Method: "create", Item: pingRange, Changed: false},
-				{Behavior: "file", Method: "update", Item: AgentConfig, Changed: true},
-				{Behavior: "file", Method: "update", Item: componentSlice.path, Changed: true},
-				{Behavior: "file", Method: "update", Item: workSlice(nil).path, Changed: true},
-				{Behavior: "service", Method: "create", Item: "privileged.socket", Changed: true},
-				{Behavior: "service", Method: "create", Item: "privileged@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "rescue-boot", Changed: true},
-				{Behavior: "service", Method: "create", Item: "rescue@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "netplan-check@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "agent", Changed: true},
-				{Behavior: "service", Method: "enable", Item: "rescue-boot", Changed: true},
-				{Behavior: "service", Method: "enable", Item: "privileged.socket", Changed: true},
-				{Behavior: "service", Method: "start", Item: "privileged.socket", Changed: true},
-				{Behavior: "service", Method: "enable", Item: "agent", Changed: true},
-				{Behavior: "service", Method: "start", Item: "agent", Changed: true},
-				{Behavior: "file", Method: "update", Item: BinarySum, Changed: true},
+				{Behavior: "sysctl", Method: methodCreate, Item: pingRange, Changed: false},
+				{Behavior: fileBehavior, Method: methodUpdate, Item: AgentConfig, Changed: true},
+				{
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
+					Item:     componentSlice.path,
+					Changed:  true,
+				},
+				{
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
+					Item:     workSlice(nil).path,
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: exSocket, Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     "privileged@",
+					Changed:  true,
+				},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     rescueBootUnit,
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: "rescue@", Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     "netplan-check@",
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: agentUnit, Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodEnable,
+					Item:     rescueBootUnit,
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodEnable, Item: exSocket, Changed: true},
+				{Behavior: serviceBehavior, Method: methodStart, Item: exSocket, Changed: true},
+				{Behavior: serviceBehavior, Method: methodEnable, Item: agentUnit, Changed: true},
+				{Behavior: serviceBehavior, Method: methodStart, Item: agentUnit, Changed: true},
+				{Behavior: fileBehavior, Method: methodUpdate, Item: BinarySum, Changed: true},
 			}}, exampleHost...).
 		Fails("No component", GetInput{}, "components").
 		Fails("An empty list of components", GetInput{
 			Components: []Part{},
 		}, "min").
 		Fails("A component that is not one", GetInput{
-			Components: []Part{"web"},
+			Components: []Part{exWeb},
 		}, "enum").
 		Fails("A URL that is not one of HTTP", GetInput{
 			Components: []Part{
@@ -263,152 +307,191 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Upgrade the agent to a development build from the object store, which no key "+
 			"of the fleet signed, on a host that has its config",
 			UpdateInput{
-				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
-				SHA256: newSum, Labels: map[string]string{"group": "web"}, AllowUnsigned: true,
+				Components:    []Part{Agent},
+				Binary:        Binary,
+				Object:        exRelease,
+				SHA256:        newSum,
+				Labels:        map[string]string{groupBehavior: exWeb},
+				AllowUnsigned: true,
 			},
 			Result{Changed: true, Restarted: []string{"osapi-agent"}, Steps: []Step{
-				{Behavior: "file", Method: "update", Item: "/usr/local/bin/osapi", Changed: true},
-				{Behavior: "group", Method: "create", Item: "osapi", Changed: false},
-				{Behavior: "user", Method: "create", Item: "osapi", Changed: false},
-				{Behavior: "group", Method: "create", Item: Admin, Changed: false},
-				{Behavior: "directory", Method: "update", Item: StateDir, Changed: true},
-				{Behavior: "directory", Method: "update", Item: AgentDir, Changed: true},
-				{Behavior: "directory", Method: "update", Item: AgentKeyDir, Changed: true},
+				{Behavior: fileBehavior, Method: methodUpdate, Item: Binary, Changed: true},
+				{Behavior: groupBehavior, Method: methodCreate, Item: exOsapi, Changed: false},
+				{Behavior: "user", Method: methodCreate, Item: exOsapi, Changed: false},
+				{Behavior: groupBehavior, Method: methodCreate, Item: Admin, Changed: false},
+				{Behavior: directoryBehavior, Method: methodUpdate, Item: StateDir, Changed: true},
+				{Behavior: directoryBehavior, Method: methodUpdate, Item: AgentDir, Changed: true},
 				{
-					Behavior: "directory",
-					Method:   "update",
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
+					Item:     AgentKeyDir,
+					Changed:  true,
+				},
+				{
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
 					Item:     "/var/lib/osapi/privileged",
 					Changed:  true,
 				},
 				{
-					Behavior: "directory",
-					Method:   "update",
+					Behavior: directoryBehavior,
+					Method:   methodUpdate,
 					Item:     "/etc/osapi/privileged",
 					Changed:  true,
 				},
 				{
-					Behavior: "file",
-					Method:   "update",
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
 					Item:     "/etc/osapi/privileged/enabled",
 					Changed:  true,
 				},
-				{Behavior: "file", Method: "update", Item: AgentConfig, Changed: true},
-				{Behavior: "file", Method: "update", Item: componentSlice.path, Changed: true},
-				{Behavior: "file", Method: "update", Item: workSlice(nil).path, Changed: true},
-				{Behavior: "service", Method: "create", Item: "privileged.socket", Changed: true},
-				{Behavior: "service", Method: "create", Item: "privileged@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "rescue-boot", Changed: true},
-				{Behavior: "service", Method: "create", Item: "rescue@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "netplan-check@", Changed: true},
-				{Behavior: "service", Method: "create", Item: "agent", Changed: true},
-				{Behavior: "service", Method: "enable", Item: "rescue-boot", Changed: false},
-				{Behavior: "service", Method: "enable", Item: "privileged.socket", Changed: false},
-				{Behavior: "service", Method: "start", Item: "privileged.socket", Changed: false},
-				{Behavior: "service", Method: "enable", Item: "agent", Changed: false},
-				{Behavior: "service", Method: "start", Item: "agent", Changed: false},
-				{Behavior: "service", Method: "restart", Item: "agent", Changed: true},
-				{Behavior: "file", Method: "update", Item: BinarySum, Changed: true},
+				{Behavior: fileBehavior, Method: methodUpdate, Item: AgentConfig, Changed: true},
+				{
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
+					Item:     componentSlice.path,
+					Changed:  true,
+				},
+				{
+					Behavior: fileBehavior,
+					Method:   methodUpdate,
+					Item:     workSlice(nil).path,
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: exSocket, Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     "privileged@",
+					Changed:  true,
+				},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     rescueBootUnit,
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: "rescue@", Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodCreate,
+					Item:     "netplan-check@",
+					Changed:  true,
+				},
+				{Behavior: serviceBehavior, Method: methodCreate, Item: agentUnit, Changed: true},
+				{
+					Behavior: serviceBehavior,
+					Method:   methodEnable,
+					Item:     rescueBootUnit,
+					Changed:  false,
+				},
+				{Behavior: serviceBehavior, Method: methodEnable, Item: exSocket, Changed: false},
+				{Behavior: serviceBehavior, Method: methodStart, Item: exSocket, Changed: false},
+				{Behavior: serviceBehavior, Method: methodEnable, Item: agentUnit, Changed: false},
+				{Behavior: serviceBehavior, Method: methodStart, Item: agentUnit, Changed: false},
+				{Behavior: serviceBehavior, Method: "restart", Item: agentUnit, Changed: true},
+				{Behavior: fileBehavior, Method: methodUpdate, Item: BinarySum, Changed: true},
 			}},
 			append(installHost,
-				behavior.Stored("osapi-1.1.0", "osapi 1.1.0", types.ContentRaw),
-				behavior.Wrote("/usr/local/bin/osapi", "osapi 1.1.0"),
+				behavior.Stored(exRelease, "osapi 1.1.0", types.ContentRaw),
+				behavior.Wrote(Binary, "osapi 1.1.0"),
 				behavior.Wrote(BinarySum, "agent "+newSum+"\n"))...).
-		Fails("No component", UpdateInput{Binary: "/usr/local/bin/osapi"}, "components").
+		Fails("No component", UpdateInput{Binary: Binary}, "components").
 		Fails("An empty list of components", UpdateInput{
-			Components: []Part{}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{}, Binary: Binary,
 		}, "min").
 		Fails("A component that is not one", UpdateInput{
-			Components: []Part{"web"}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{exWeb}, Binary: Binary,
 		}, "enum").
 		Fails("A behavior name over 64 characters", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Privileged: []string{"install", strings.Repeat("a", 65)},
 		}, "max").
 		Fails("An enabled list without install", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Privileged: []string{"sysctl"},
 		}, "has_install").
 		Fails("A relative binary", UpdateInput{
-			Components: []Part{NATS}, Binary: "osapi",
+			Components: []Part{NATS}, Binary: exOsapi,
 		}, "startswith").
 		Fails("A URL that is not one of HTTP", UpdateInput{
 			Components: []Part{
 				Controller,
 			},
-			Binary: "/usr/local/bin/osapi",
+			Binary: Binary,
 			URL:    "ops.example.com",
 		}, "http_url").
 		Fails("A join string on two lines", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Join: "a\nb",
+			Components: []Part{Agent}, Binary: Binary, Join: "a\nb",
 		}, "no_linebreak").
 		Fails("A tracing endpoint on two lines", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Tracing: "collector.example.com:4317\nx",
 		}, "no_linebreak").
 		Fails("A tracing endpoint over 255 characters", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Tracing: strings.Repeat("a", 256),
 		}, "max").
 		Fails("A server name of the collector on two lines", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			TracingServerName: "collector.example.com\nx",
 		}, "no_linebreak").
 		Fails("A server name of the collector over 255 characters", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			TracingServerName: strings.Repeat("a", 256),
 		}, "max").
 		Fails("A relative CA file of the collector", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			TracingCAFile: "ca.pem",
 		}, "startswith").
 		Fails("A CA file of the collector on two lines", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			TracingCAFile: "/etc/ssl/ca.pem\nx",
 		}, "no_linebreak").
 		Fails("A CA file of the collector over 4096 characters", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			TracingCAFile: "/" + strings.Repeat("a", 4096),
 		}, "max").
 		Fails("An empty behavior name", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Privileged: []string{"install", ""},
 		}, "min").
 		Fails("Over 256 keys of NATS", UpdateInput{
-			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{NATS}, Binary: Binary, Managed: true,
 			NATSKeys: manyKeys(),
 		}, "max").
 		Fails("Over 256 keys of the controller", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{Controller}, Binary: Binary, Managed: true,
 			ControllerKeys: manyKeys(),
 		}, "max").
 		Fails("Over 256 keys of the agent", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{Agent}, Binary: Binary, Managed: true,
 			AgentKeys: manyKeys(),
 		}, "max").
 		Fails("A key of NATS that osapi does not have", UpdateInput{
-			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{NATS}, Binary: Binary, Managed: true,
 			NATSKeys: map[string]any{"nats.example": "x"},
 		}, "nats_config_key").
 		Fails("A key of the controller that each host keeps", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{Controller}, Binary: Binary, Managed: true,
 			ControllerKeys: map[string]any{"controller.api.port": "8080"},
 		}, "controller_config_key").
 		Fails("A key of the controller in the keys of the agent", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+			Components: []Part{Agent}, Binary: Binary, Managed: true,
 			AgentKeys: map[string]any{"controller.api.port": "8080"},
 		}, "agent_config_key").
 		Fails("An object name over 255 characters", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Components: []Part{Agent}, Binary: Binary,
 			Object: strings.Repeat("a", 256), SHA256: newSum,
 		}, "max").
 		Fails("Six labels, more than the agent takes", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Labels: sixLabels,
+			Components: []Part{Agent}, Binary: Binary, Labels: sixLabels,
 		}, "max").
 		Fails("An object with no SHA-256", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+			Components: []Part{Agent}, Binary: Binary, Object: exRelease,
 		}, "required_with").
 		Fails("A SHA-256 in capitals", UpdateInput{
-			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+			Components: []Part{Agent}, Binary: Binary, Object: exRelease,
 			SHA256: strings.ToUpper(newSum),
 		}, "sha256_hex"),
 	behavior.Write("delete", Delete).AdminOnly().
@@ -430,13 +513,23 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Remove a NATS server that the host does not have",
 			DeleteInput{Components: []Part{NATS}, Purge: true},
 			Result{Steps: []Step{
-				{Behavior: "service", Method: "delete", Item: "nats", Changed: false},
-				{Behavior: "file", Method: "delete", Item: NATSConfig, Changed: false},
-				{Behavior: "directory", Method: "delete", Item: NATSStoreDir, Changed: false},
-				{Behavior: "file", Method: "delete", Item: componentSlice.path, Changed: false},
+				{Behavior: serviceBehavior, Method: methodDelete, Item: "nats", Changed: false},
+				{Behavior: fileBehavior, Method: methodDelete, Item: NATSConfig, Changed: false},
+				{
+					Behavior: directoryBehavior,
+					Method:   methodDelete,
+					Item:     NATSStoreDir,
+					Changed:  false,
+				},
+				{
+					Behavior: fileBehavior,
+					Method:   methodDelete,
+					Item:     componentSlice.path,
+					Changed:  false,
+				},
 			}}, exampleHost...).
 		Fails("No component", DeleteInput{}, "components").
 		Fails("An empty list of components", DeleteInput{Components: []Part{}}, "min").
-		Fails("A component that is not one", DeleteInput{Components: []Part{"web"}},
+		Fails("A component that is not one", DeleteInput{Components: []Part{exWeb}},
 			"enum"),
 ))

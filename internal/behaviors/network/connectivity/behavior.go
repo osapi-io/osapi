@@ -20,13 +20,15 @@
 
 // Package connectivity is the connectivity behavior: whether the host
 // reaches an address, by ICMP ping.
-//
-//nolint:goconst // the example data of the definition
 package connectivity
 
 import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exLatency = "0.00ms"
 )
 
 // Behavior is the connectivity definition. The routes, the agent's
@@ -56,7 +58,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A host that answers", PingInput{Address: "127.0.0.1"},
 			PingResult{
 				PacketsSent: 3, PacketsReceived: 3,
-				MinRTT: "0.00ms", AvgRTT: "0.00ms", MaxRTT: "0.00ms",
+				MinRTT: exLatency, AvgRTT: exLatency, MaxRTT: exLatency,
 			},
 		).
 		Example("A host that does not answer", PingInput{Address: "192.0.2.1"},

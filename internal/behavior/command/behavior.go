@@ -360,10 +360,11 @@ func Print(
 	traceID string,
 ) {
 	var r Result
-	//nolint:errcheck // out is decoded JSON, which encodes again
 	data, _ := json.Marshal(out)
-	//nolint:errcheck // a body that is not a Result gives no job ID
-	_ = json.Unmarshal(data, &r)
+	if err := json.Unmarshal(data, &r); err != nil {
+		// A body that is not a Result gives no job ID.
+		r = Result{}
+	}
 
 	// A request that did not wait answers with its job and no rows.
 	if len(r.Results) == 0 && r.JobID != "" {

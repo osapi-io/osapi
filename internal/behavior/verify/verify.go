@@ -80,7 +80,6 @@ func Binary(
 			stderr.WriteString(err.Error())
 		}
 		span.SetAttributes(attribute.Int("osapi.exit_code", code))
-		//nolint:errcheck // the exit code and the standard error carry the error
 		_ = opspan.End(span, err)
 
 		return stdout.String(), stderr.String(), code

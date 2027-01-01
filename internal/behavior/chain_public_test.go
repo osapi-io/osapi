@@ -22,6 +22,7 @@ package behavior_test
 
 import (
 	"context"
+	"math"
 	"sync"
 	"testing"
 
@@ -192,6 +193,13 @@ func (s *ChainPublicTestSuite) TestRedact() {
 		{name: "a struct with no secret is unchanged", in: getIn{Key: "k"}, want: getIn{Key: "k"}},
 		{name: "a value that is not a struct is unchanged", in: "text", want: "text"},
 		{name: "nil is nil"},
+		{
+			name: "a value with a secret that JSON cannot encode records nothing",
+			in: struct {
+				Password secret.Value `json:"password"`
+				Ratio    float64      `json:"ratio"`
+			}{Password: "hunter2", Ratio: math.NaN()},
+		},
 	}
 
 	for _, tc := range tests {

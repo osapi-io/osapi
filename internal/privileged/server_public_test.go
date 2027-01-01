@@ -264,7 +264,6 @@ func body(
 	req privileged.Request,
 ) string {
 	req.Hash = hash()
-	//nolint:errcheck // a request always marshals
 	data, _ := json.Marshal(req)
 
 	return string(data)

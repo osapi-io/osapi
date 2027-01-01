@@ -296,7 +296,6 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 			s.esc.EXPECT().Escalate(gomock.Any(), "certificate", "write", gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
 					w := in.(managedfile.WriteInput)
-					//nolint:errcheck // a file that is not there yet reads as empty
 					old, _ := s.fs.ReadFile(w.Path)
 					if string(old) == string(w.Content) {
 						return []byte(`{"changed":false}`), nil

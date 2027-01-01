@@ -84,7 +84,6 @@ func (p *pinger) Ping(
 		return PingResult{}, fmt.Errorf("ping %s: open an ICMP datagram socket: %w; on "+
 			"Linux, the group of the agent must be in net.ipv4.ping_group_range", address, err)
 	}
-	//nolint:errcheck // a close of a socket that is done has nothing to tell
 	defer func() { _ = conn.Close() }()
 
 	r := PingResult{PacketsSent: count}
@@ -127,7 +126,6 @@ func (p *pinger) echo(
 	reply icmp.Type,
 	seq int,
 ) (time.Duration, bool, error) {
-	//nolint:errcheck // an echo message of the ICMP types marshals with no error
 	msg, _ := (&icmp.Message{
 		Type: request,
 		Body: &icmp.Echo{Seq: seq, Data: []byte("osapi connectivity ping")},

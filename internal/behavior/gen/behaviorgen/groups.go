@@ -224,7 +224,11 @@ func commands(
 	for _, bm := range b.Methods {
 		m := g.Method(bm.Name)
 		for _, ex := range bm.Examples {
-			path, body, _, err := endpointcommand.Build(g, m, requestOf(m.In, "server1", ex.Input))
+			req, err := requestOf(m.In, "server1", ex.Input)
+			if err != nil {
+				return fmt.Errorf("%s example %q: %w", bm.Name, ex.Doc, err)
+			}
+			path, body, _, err := endpointcommand.Build(g, m, req)
 			if err != nil {
 				return fmt.Errorf("%s example %q: %w", bm.Name, ex.Doc, err)
 			}
@@ -296,13 +300,14 @@ func requestOf(
 	t reflect.Type,
 	target string,
 	input any,
-) any {
+) (any, error) {
 	in := reflect.ValueOf(input)
 	req := reflect.New(t).Elem()
 	// The flag of a field with a default tag sends its default, as the
 	// route then has it.
-	//nolint:errcheck // the DSL checks each default tag when the group registers
-	_, _ = server.Defaults(req.Addr().Interface())
+	if msg, ok := server.Defaults(req.Addr().Interface()); !ok {
+		return nil, fmt.Errorf("the defaults of %s: %s", t, msg)
+	}
 	req.FieldByName("Hostname").SetString(target)
 	from := func(dst reflect.Value, dt reflect.Type) {
 		for i := range dt.NumField() {
@@ -324,7 +329,7 @@ func requestOf(
 		}
 	}
 
-	return req.Interface()
+	return req.Interface(), nil
 }
 
 // newGroupsFile is a new generated file of the package at path.

@@ -18,7 +18,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -148,21 +147,21 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/var/cache/apt"},
 		{Access: Read, Target: "/var/lib/apt/extended_states"},
 		{Access: Run, Target: "dpkg"},
-		{Access: Write, Target: "/tmp"},
+		{Access: Write, Target: dirTmp},
 	},
 	// chronyc asks chronyd on its UDP port of localhost, then on its socket.
 	"chronyc": {
-		{Access: Network, Target: "udp"},
-		{Access: Network, Target: "unix"},
+		{Access: Network, Target: udp},
+		{Access: Network, Target: unix},
 	},
 	"df":         {{Access: Statfs, Target: "/"}},
 	"dpkg":       {{Access: Read, Target: "/etc/dpkg"}},
 	"dpkg-query": {{Access: Read, Target: "/var/lib/dpkg"}},
 	// ethtool asks the kernel with an ioctl on an inet datagram socket when
 	// its netlink does not have the request.
-	"ethtool": {{Access: Network, Target: "udp"}},
+	"ethtool": {{Access: Network, Target: udp}},
 	// getent asks systemd for the users and the groups that it makes.
-	"getent":      {{Access: Connect, Target: "/run/systemd/userdb"}},
+	"getent":      {{Access: Connect, Target: dirUserdb}},
 	"hostnamectl": {{Access: Bus, Target: "org.freedesktop.hostname1"}},
 	// ip drops its capabilities, and reads the names of its tables and of
 	// the network namespaces.
@@ -177,7 +176,7 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/var/log/journal"},
 		{Access: Statfs, Target: "/"},
 	},
-	"loginctl": {{Access: Bus, Target: "org.freedesktop.login1"}},
+	"loginctl": {{Access: Bus, Target: busLogind}},
 	"lscpu": {
 		{Access: Read, Target: "/sys/devices/system/cpu"},
 		{Access: Read, Target: "/sys/kernel/cpu_byteorder"},
@@ -196,8 +195,8 @@ var programNeeds = map[string][]Rule{
 	// netplan is Python: it reads its modules and the path of Python. Its
 	// status asks systemd-networkd, on D-Bus, through networkctl and through
 	// busctl.
-	"netplan": {
-		{Access: Bus, Target: "org.freedesktop.network1"},
+	netplan: {
+		{Access: Bus, Target: busNetworkd},
 		{Access: Read, Target: "/run/systemd/netif"},
 		{Access: Read, Target: "/usr/local/lib"},
 		{Access: Read, Target: "/usr/share/netplan"},
@@ -208,8 +207,8 @@ var programNeeds = map[string][]Rule{
 	// systemd-networkd on its Varlink socket, not on D-Bus.
 	"networkctl": {{Access: Connect, Target: "/run/systemd/netif/io.systemd.Network"}},
 	// nmcli reads the profiles and the devices of NetworkManager.
-	"nmcli":      {{Access: Bus, Target: "org.freedesktop.NetworkManager"}},
-	"resolvectl": {{Access: Bus, Target: "org.freedesktop.resolve1"}},
+	"nmcli":      {{Access: Bus, Target: busNetworkManager}},
+	"resolvectl": {{Access: Bus, Target: busResolved}},
 	// sshd -T reads its config, for AuthorizedKeysFile.
 	"sshd": {
 		{Access: Read, Target: "/etc/ssh/sshd_config"},
@@ -218,28 +217,28 @@ var programNeeds = map[string][]Rule{
 	// rpm locks its database to read it: with flock on SUSE, and with the
 	// locks of SQLite on Fedora and RHEL.
 	"rpm": {
-		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
-		{Access: Lock, Target: "/var/lib/rpm"},
+		{Access: Lock, Target: dirRPMSysimage},
+		{Access: Lock, Target: dirRPM},
 	},
 	// systemctl and timedatectl, as each program of systemd, compare the
 	// namespaces of their process and of PID 1, and read the type of the
 	// filesystem of the cgroups.
-	"systemctl": {
-		{Access: Bus, Target: "org.freedesktop.systemd1"},
-		{Access: Read, Target: "/proc/1/ns"},
-		{Access: Read, Target: "/proc/self/ns"},
+	systemctl: {
+		{Access: Bus, Target: busSystemd},
+		{Access: Read, Target: dirProc1NS},
+		{Access: Read, Target: dirProcSelfNS},
 		{Access: Statfs, Target: "/"},
 	},
 	// systemd-detect-virt compares the namespaces of the agent and of PID 1.
 	"systemd-detect-virt": {
-		{Access: Read, Target: "/proc/1/ns"},
-		{Access: Read, Target: "/proc/self/ns"},
+		{Access: Read, Target: dirProc1NS},
+		{Access: Read, Target: dirProcSelfNS},
 		{Access: Read, Target: "/sys/devices/virtual/dmi"},
 	},
 	"timedatectl": {
 		{Access: Bus, Target: "org.freedesktop.timedate1"},
-		{Access: Read, Target: "/proc/1/ns"},
-		{Access: Read, Target: "/proc/self/ns"},
+		{Access: Read, Target: dirProc1NS},
+		{Access: Read, Target: dirProcSelfNS},
 		{Access: Statfs, Target: "/"},
 	},
 	// zypper reads its cache and the database of rpm, the free space of
@@ -248,16 +247,16 @@ var programNeeds = map[string][]Rule{
 	// /var/tmp of the unit, which has the type of /tmp. It also runs gpgsm
 	// for its version.
 	"zypper": {
-		{Access: Bus, Target: "org.freedesktop.NetworkManager"},
-		{Access: Network, Target: "unix"},
+		{Access: Bus, Target: busNetworkManager},
+		{Access: Network, Target: unix},
 		{Access: Run, Target: "gpg"},
 		{Access: Run, Target: "gpgsm"},
-		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
+		{Access: Lock, Target: dirRPMSysimage},
 		{Access: Read, Target: "/var/cache/zypp"},
-		{Access: Lock, Target: "/var/lib/rpm"},
+		{Access: Lock, Target: dirRPM},
 		{Access: Statfs, Target: "/"},
 		{Access: Watch, Target: "/etc/sysconfig"},
-		{Access: Write, Target: "/tmp"},
+		{Access: Write, Target: dirTmp},
 	},
 }
 
@@ -266,7 +265,7 @@ var programNeeds = map[string][]Rule{
 var nameService = []string{
 	"/etc/gai.conf",
 	"/etc/host.conf",
-	"/etc/hosts",
+	fileHosts,
 	"/etc/nsswitch.conf",
 }
 
@@ -317,11 +316,11 @@ func Model(
 	add(Read, agent.Config, "the config of the agent")
 	add(Write, agent.State, "the state of the agent")
 	add(Connect, agent.Socket, "the socket of the root broker")
-	add(Network, "tcp", "the NATS server")
-	add(Network, "udp", "the name of the NATS server")
+	add(Network, tcp, "the NATS server")
+	add(Network, udp, "the name of the NATS server")
 	add(Network, "netlink", "the interfaces of the host")
 	add(Network, "icmp", "the ping of the connectivity behavior")
-	add(Listen, "tcp", "the metrics server of the agent")
+	add(Listen, tcp, "the metrics server of the agent")
 	add(Read, "/sys/fs/cgroup", "the CPU limit of the unit, which the Go runtime reads")
 	add(Read, agent.Enabled, "the behaviors that the root broker runs")
 	add(Read, agent.Rescue, "the rescues of the root broker")

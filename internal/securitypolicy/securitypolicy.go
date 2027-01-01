@@ -25,8 +25,6 @@
 // and the domain and the profile of each unit of a declared call. One model
 // of what the agent or a unit does gives both, so that the two policies let
 // it do the same things. Both are in enforce mode.
-//
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -75,44 +73,44 @@ type label struct {
 // of each directory above one. A path that has no label here is an error,
 // so a new path in the allowlist of the units comes with its label.
 var etcLabels = map[string]label{
-	"/etc/alternatives":    {dir, []string{"etc_t"}},
-	"/etc/ca-certificates": {dir, []string{"etc_t", "cert_t"}},
-	"/etc/crypto-policies": {dir, []string{"etc_t"}},
-	"/etc/default":         {dir, []string{"etc_t"}},
-	"/etc/default/locale":  {file, []string{"etc_t", "locale_t"}},
-	"/etc/gai.conf":        {file, []string{"etc_t"}},
-	"/etc/group":           {file, []string{"passwd_file_t"}},
-	"/etc/host.conf":       {file, []string{"etc_t", "net_conf_t"}},
-	"/etc/hostname":        {file, []string{"hostname_etc_t", "etc_t"}},
-	"/etc/hosts":           {file, []string{"net_conf_t"}},
-	"/etc/iproute2":        {dir, []string{"etc_t", "net_conf_t"}},
-	"/etc/ld.so.cache":     {file, []string{"ld_so_cache_t", "etc_t"}},
-	"/etc/ld.so.conf":      {file, []string{"etc_t"}},
-	"/etc/ld.so.conf.d":    {dir, []string{"etc_t"}},
-	"/etc/locale.conf":     {file, []string{"locale_t", "etc_t"}},
-	"/etc/localtime":       {file, []string{"locale_t"}},
-	"/etc/login.defs":      {file, []string{"etc_t"}},
-	"/etc/machine-id":      {file, []string{"machineid_t", "etc_t"}},
-	"/etc/netplan":         {dir, []string{"etc_t", "net_conf_t"}},
-	"/etc/nsswitch.conf":   {file, []string{"etc_t"}},
-	"/etc/os-release":      {file, []string{"etc_t"}},
-	"/etc/passwd":          {file, []string{"passwd_file_t"}},
-	"/etc/pki":             {dir, []string{"cert_t"}},
-	"/etc/pki/ca-trust":    {dir, []string{"cert_t"}},
-	"/etc/pki/tls":         {dir, []string{"cert_t"}},
-	"/etc/pki/tls/certs":   {dir, []string{"cert_t"}},
-	"/etc/pki/trust":       {dir, []string{"cert_t"}},
-	"/etc/protocols":       {file, []string{"etc_t", "net_conf_t"}},
-	"/etc/resolv.conf":     {file, []string{"net_conf_t"}},
-	"/etc/selinux":         {dir, []string{"selinux_config_t"}},
-	"/etc/services":        {file, []string{"etc_t", "net_conf_t"}},
-	"/etc/ssl":             {dir, []string{"cert_t"}},
-	"/etc/ssl/certs":       {dir, []string{"cert_t"}},
-	"/etc/ssl/openssl.cnf": {file, []string{"cert_t", "etc_t"}},
-	"/etc/systemd":         {dir, []string{"etc_t"}},
-	"/etc/systemd/network": {dir, []string{"etc_t", "systemd_networkd_unit_file_t"}},
-	"/etc/timezone":        {file, []string{"locale_t", "etc_t"}},
-	"/etc/udev":            {dir, []string{"etc_t", "udev_etc_t"}},
+	"/etc/alternatives":    {dir, []string{etcType}},
+	"/etc/ca-certificates": {dir, []string{etcType, certType}},
+	"/etc/crypto-policies": {dir, []string{etcType}},
+	"/etc/default":         {dir, []string{etcType}},
+	"/etc/default/locale":  {file, []string{etcType, localeType}},
+	"/etc/gai.conf":        {file, []string{etcType}},
+	"/etc/group":           {file, []string{passwdFileType}},
+	"/etc/host.conf":       {file, []string{etcType, netConfType}},
+	"/etc/hostname":        {file, []string{"hostname_etc_t", etcType}},
+	fileHosts:              {file, []string{netConfType}},
+	"/etc/iproute2":        {dir, []string{etcType, netConfType}},
+	"/etc/ld.so.cache":     {file, []string{"ld_so_cache_t", etcType}},
+	"/etc/ld.so.conf":      {file, []string{etcType}},
+	"/etc/ld.so.conf.d":    {dir, []string{etcType}},
+	"/etc/locale.conf":     {file, []string{localeType, etcType}},
+	"/etc/localtime":       {file, []string{localeType}},
+	"/etc/login.defs":      {file, []string{etcType}},
+	"/etc/machine-id":      {file, []string{"machineid_t", etcType}},
+	"/etc/netplan":         {dir, []string{etcType, netConfType}},
+	"/etc/nsswitch.conf":   {file, []string{etcType}},
+	"/etc/os-release":      {file, []string{etcType}},
+	"/etc/passwd":          {file, []string{passwdFileType}},
+	"/etc/pki":             {dir, []string{certType}},
+	"/etc/pki/ca-trust":    {dir, []string{certType}},
+	"/etc/pki/tls":         {dir, []string{certType}},
+	"/etc/pki/tls/certs":   {dir, []string{certType}},
+	"/etc/pki/trust":       {dir, []string{certType}},
+	"/etc/protocols":       {file, []string{etcType, netConfType}},
+	"/etc/resolv.conf":     {file, []string{netConfType}},
+	"/etc/selinux":         {dir, []string{selinuxConfigType}},
+	"/etc/services":        {file, []string{etcType, netConfType}},
+	"/etc/ssl":             {dir, []string{certType}},
+	"/etc/ssl/certs":       {dir, []string{certType}},
+	"/etc/ssl/openssl.cnf": {file, []string{certType, etcType}},
+	"/etc/systemd":         {dir, []string{etcType}},
+	"/etc/systemd/network": {dir, []string{etcType, "systemd_networkd_unit_file_t"}},
+	"/etc/timezone":        {file, []string{localeType, etcType}},
+	"/etc/udev":            {dir, []string{etcType, "udev_etc_t"}},
 }
 
 // unitDomain is the domain of systemd, which makes each unit of the root
@@ -120,6 +118,9 @@ var etcLabels = map[string]label{
 // unconfined_service_t. The agent has its own domain, osapi_agent_t, with no
 // transition, so a program that it runs stays in it.
 const unitDomain = "init_t"
+
+// dockerSocket is the socket of the API of the Docker daemon.
+const dockerSocket = "/run/docker.sock"
 
 // SELinux is the module of osapi for behaviors, the collectors of specs and
 // the files of agent, in CIL, which semodule -i

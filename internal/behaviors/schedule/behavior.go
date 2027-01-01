@@ -20,8 +20,6 @@
 
 // Package schedule is the schedule behavior: the commands that osapi runs
 // at the times of a calendar, with systemd timers.
-//
-//nolint:goconst // the example data of the definition
 package schedule
 
 import (
@@ -32,6 +30,17 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exOsapitest = "osapitest"
+	exCmd       = "osapitest.cmd"
+	exSpaced    = "a b"
+	exNow       = "--now"
+	exNobody    = "nobody"
+	exTemplate  = "osapitest.tmpl"
+	exTarget    = "target"
+	exDir       = "/srv"
 )
 
 // notAContentType is a content type that the behavior refuses, for its
@@ -72,21 +81,21 @@ var limits = types.Limits{
 func withLimits(
 	l types.Limits,
 ) CreateInput {
-	return CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, Limits: l}
+	return CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily, Limits: l}
 }
 
 var (
-	stored   = behavior.Stored("osapitest.cmd", backupText, types.ContentRaw)
+	stored   = behavior.Stored(exCmd, backupText, types.ContentRaw)
 	storedV2 = behavior.Stored("osapitest-v2.cmd", backupV2Text, types.ContentRaw)
 	deployed = behavior.After(
-		CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
+		CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily},
 	)
 	// theirs is a unit at the path that osapi did not deploy.
 	theirs = behavior.Exists(timerPath, timerText)
 )
 
 // entry is the schedule that the examples deploy, as a read gives it.
-var entry = Entry{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, User: "root"}
+var entry = Entry{Name: exOsapitest, Object: exCmd, Schedule: daily, User: "root"}
 
 // unitPaths are the unit files of a schedule, which service writes.
 var unitPaths = []string{
@@ -131,10 +140,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get one schedule that osapi deployed").
 		Explain("Reads the record of the timer unit of the schedule. A schedule that "+
 			"osapi did not deploy is not found.").
-		Example("A schedule that osapi deployed", GetInput{Name: "osapitest"}, entry, stored, deployed).
-		Fails("A schedule that osapi did not deploy", GetInput{Name: "osapitest"}, "not found", theirs).
-		Fails("A name with a space", GetInput{Name: "a b"}, "name").
-		Fails("A name that is an option", GetInput{Name: "--now"}, "no_option").
+		Example("A schedule that osapi deployed", GetInput{Name: exOsapitest}, entry, stored, deployed).
+		Fails("A schedule that osapi did not deploy", GetInput{Name: exOsapitest}, "not found", theirs).
+		Fails("A name with a space", GetInput{Name: exSpaced}, "name").
+		Fails("A name that is an option", GetInput{Name: exNow}, "no_option").
 		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "name"),
 	behavior.Write("create", Create).
 		AdminOnly().
@@ -155,82 +164,82 @@ var Behavior = behavior.Register(behavior.Define(
 			"or that the service behavior deployed, is refused. A schedule runs as its "+
 			"user, root included, so only admin can deploy one.").
 		Example("A schedule",
-			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
-			Result{Name: "osapitest", Changed: true},
+			CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily},
+			Result{Name: exOsapitest, Changed: true},
 			stored,
 			behavior.Wrote(servicePath, serviceText),
 			behavior.Wrote(timerPath, timerText),
 			behavior.Ran("systemctl", "daemon-reload"),
 			behavior.Ran("systemctl", "enable", "osapi-osapitest.timer"),
 			behavior.Ran("systemctl", "start", "osapi-osapitest.timer"),
-			behavior.Reads(GetInput{Name: "osapitest"}, entry),
+			behavior.Reads(GetInput{Name: exOsapitest}, entry),
 		).
 		Example("A schedule with a user",
 			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cmd",
+				Name:     exOsapitest,
+				Object:   exCmd,
 				Schedule: daily,
-				User:     "nobody",
+				User:     exNobody,
 			},
-			Result{Name: "osapitest", Changed: true},
+			Result{Name: exOsapitest, Changed: true},
 			stored,
 			behavior.Wrote(servicePath, strings.Replace(serviceText, "User=root", "User=nobody", 1)),
-			behavior.Reads(GetInput{Name: "osapitest"},
-				Entry{Name: "osapitest", Schedule: daily, User: "nobody"}),
+			behavior.Reads(GetInput{Name: exOsapitest},
+				Entry{Name: exOsapitest, Schedule: daily, User: exNobody}),
 		).
 		Example("A calendar with a time zone",
 			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cmd",
+				Name:     exOsapitest,
+				Object:   exCmd,
 				Schedule: "Mon..Fri 08:00 America/Los_Angeles",
 			},
-			Result{Name: "osapitest", Changed: true},
+			Result{Name: exOsapitest, Changed: true},
 			stored,
 			behavior.Wrote(timerPath, strings.Replace(timerText,
 				daily, "Mon..Fri 08:00 America/Los_Angeles", 1)),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{
-				Name:     "osapitest",
-				Object:   "osapitest.cmd",
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{
+				Name:     exOsapitest,
+				Object:   exCmd,
 				Schedule: "Mon..Fri 08:00 America/Los_Angeles",
 				User:     "root",
 			}),
 		).
 		Example("A command with % and $, which systemd runs as they are",
-			CreateInput{Name: "osapitest", Object: "osapitest.date", Schedule: daily},
-			Result{Name: "osapitest", Changed: true},
+			CreateInput{Name: exOsapitest, Object: "osapitest.date", Schedule: daily},
+			Result{Name: exOsapitest, Changed: true},
 			behavior.Stored("osapitest.date", "/bin/sh -c 'date +%F > $HOME/day'\n", types.ContentRaw),
 			behavior.Wrote(servicePath, strings.Replace(serviceText,
 				"ExecStart=/usr/local/bin/backup", "ExecStart=/bin/sh -c 'date +%%F > $$HOME/day'", 1),
 			),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.date"}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest, Object: "osapitest.date"}),
 		).
 		Example("A template, rendered with its vars",
 			CreateInput{
-				Name:        "osapitest",
-				Object:      "osapitest.tmpl",
+				Name:        exOsapitest,
+				Object:      exTemplate,
 				Schedule:    daily,
 				ContentType: types.ContentTemplate,
-				Vars:        map[string]string{"target": "/srv"},
+				Vars:        map[string]string{exTarget: exDir},
 			},
-			Result{Name: "osapitest", Changed: true},
-			behavior.Stored("osapitest.tmpl", templateText, types.ContentRaw),
+			Result{Name: exOsapitest, Changed: true},
+			behavior.Stored(exTemplate, templateText, types.ContentRaw),
 			behavior.Wrote(servicePath, strings.Replace(serviceText,
 				"ExecStart=/usr/local/bin/backup", "ExecStart=/usr/local/bin/backup /srv", 1)),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.tmpl"}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest, Object: exTemplate}),
 		).
 		Example("A schedule with resource limits, which its service unit has",
 			withLimits(limits),
-			Result{Name: "osapitest", Changed: true, Limits: limits},
+			Result{Name: exOsapitest, Changed: true, Limits: limits},
 			stored,
 			behavior.Wrote(servicePath, serviceText+limitsText),
 			behavior.Wrote(timerPath, timerText),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: limits}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest, Limits: limits}),
 		).
 		Example("A schedule that has the content",
-			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
-			Result{Name: "osapitest"},
+			CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily},
+			Result{Name: exOsapitest},
 			stored, deployed,
-			behavior.Reads(GetInput{Name: "osapitest"}, entry),
+			behavior.Reads(GetInput{Name: exOsapitest}, entry),
 		).
 		Fails("A memory that is not a size", withLimits(types.Limits{Memory: "512MB"}), "limit_size").
 		Fails("A memory reservation over the memory",
@@ -242,89 +251,89 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("Tasks under 1", withLimits(types.Limits{Tasks: -1}), "min").
 		Fails("An IO weight over 10000", withLimits(types.Limits{IOWeight: 10001}), "max").
 		Fails("An object the store does not have",
-			CreateInput{Name: "osapitest", Object: "nosuch", Schedule: daily}, "not found").
+			CreateInput{Name: exOsapitest, Object: "nosuch", Schedule: daily}, "not found").
 		Fails("A template that reads a var the request does not give",
 			CreateInput{
-				Name: "osapitest", Object: "osapitest.tmpl", Schedule: daily,
+				Name: exOsapitest, Object: exTemplate, Schedule: daily,
 				ContentType: types.ContentTemplate,
 			},
 			"render template",
-			behavior.Stored("osapitest.tmpl", templateText, types.ContentRaw)).
+			behavior.Stored(exTemplate, templateText, types.ContentRaw)).
 		Fails("A unit that osapi did not deploy",
-			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily},
 			"osapi did not deploy it", stored, theirs).
 		Fails("A calendar that systemd does not take",
-			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: "*-*-* 25:00"},
+			CreateInput{Name: exOsapitest, Object: exCmd, Schedule: "*-*-* 25:00"},
 			"systemd does not take it",
 			stored, behavior.Exits("systemd-analyze calendar -- *-*-* 25:00", 1)).
 		Fails("An object of more than one line",
-			CreateInput{Name: "osapitest", Object: "osapitest.two", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: "osapitest.two", Schedule: daily},
 			"one command line",
 			behavior.Stored("osapitest.two", "/bin/a\n/bin/b\n", types.ContentRaw)).
 		Fails("A command that is not an absolute path",
-			CreateInput{Name: "osapitest", Object: "osapitest.rel", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: "osapitest.rel", Schedule: daily},
 			"absolute path",
 			behavior.Stored("osapitest.rel", "-backup\n", types.ContentRaw)).
 		Fails("A command with a ; word",
-			CreateInput{Name: "osapitest", Object: "osapitest.semi", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: "osapitest.semi", Schedule: daily},
 			"no ; word",
 			behavior.Stored("osapitest.semi", "/bin/true ; /bin/false\n", types.ContentRaw)).
 		Fails("A command with a \\",
-			CreateInput{Name: "osapitest", Object: "osapitest.bs", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: "osapitest.bs", Schedule: daily},
 			`has no \`,
 			behavior.Stored("osapitest.bs", "/bin/echo a\\b\n", types.ContentRaw)).
 		Fails("A command with a quote with no end",
-			CreateInput{Name: "osapitest", Object: "osapitest.quote", Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: "osapitest.quote", Schedule: daily},
 			"end to each quote",
 			behavior.Stored("osapitest.quote", "/bin/echo \"a b\n", types.ContentRaw)).
-		Fails("No object", CreateInput{Name: "osapitest", Schedule: daily}, "object").
-		Fails("No calendar", CreateInput{Name: "osapitest", Object: "osapitest.cmd"}, "schedule").
+		Fails("No object", CreateInput{Name: exOsapitest, Schedule: daily}, "object").
+		Fails("No calendar", CreateInput{Name: exOsapitest, Object: exCmd}, "schedule").
 		Fails("A calendar that starts with a dash",
 			CreateInput{
-				Name:     "osapitest",
-				Object:   "osapitest.cmd",
+				Name:     exOsapitest,
+				Object:   exCmd,
 				Schedule: "--help",
 			}, "schedule").
 		Fails("A calendar with a line break",
 			CreateInput{
-				Name: "osapitest", Object: "osapitest.cmd", Schedule: "daily\nExecStart=/bin/x",
+				Name: exOsapitest, Object: exCmd, Schedule: "daily\nExecStart=/bin/x",
 			}, "schedule").
 		Fails("A name with a slash",
-			CreateInput{Name: "a/b", Object: "osapitest.cmd", Schedule: daily}, "name").
+			CreateInput{Name: "a/b", Object: exCmd, Schedule: daily}, "name").
 		Fails("A name that is an option",
-			CreateInput{Name: "--now", Object: "osapitest.cmd", Schedule: daily},
+			CreateInput{Name: exNow, Object: exCmd, Schedule: daily},
 			"no_option").
 		Fails("A name over 64 characters",
-			CreateInput{Name: strings.Repeat("a", 65), Object: "osapitest.cmd", Schedule: daily},
+			CreateInput{Name: strings.Repeat("a", 65), Object: exCmd, Schedule: daily},
 			"name").
 		Fails("An object name over 255 characters",
-			CreateInput{Name: "osapitest", Object: strings.Repeat("a", 256), Schedule: daily},
+			CreateInput{Name: exOsapitest, Object: strings.Repeat("a", 256), Schedule: daily},
 			"object").
 		Fails("A user that is not an account name",
-			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, User: "a b"},
+			CreateInput{Name: exOsapitest, Object: exCmd, Schedule: daily, User: exSpaced},
 			"user").
 		Fails("A content type that is not one",
 			CreateInput{
-				Name: "osapitest", Object: "osapitest.cmd", Schedule: daily,
+				Name: exOsapitest, Object: exCmd, Schedule: daily,
 				ContentType: notAContentType,
 			},
 			"content_type").
 		Fails("A var with a line break, which would add a line to the unit",
 			CreateInput{
-				Name:        "osapitest",
-				Object:      "osapitest.tmpl",
+				Name:        exOsapitest,
+				Object:      exTemplate,
 				Schedule:    daily,
 				ContentType: types.ContentTemplate,
-				Vars:        map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
+				Vars:        map[string]string{exTarget: "/srv\nExecStartPost=/tmp/x"},
 			},
 			"line breaks").
 		Fails("A var name with a line break, which would add a line to the unit",
 			CreateInput{
-				Name:        "osapitest",
-				Object:      "osapitest.tmpl",
+				Name:        exOsapitest,
+				Object:      exTemplate,
 				Schedule:    daily,
 				ContentType: types.ContentTemplate,
-				Vars:        map[string]string{"target\nExecStartPost=/tmp/x": "/srv"},
+				Vars:        map[string]string{"target\nExecStartPost=/tmp/x": exDir},
 			},
 			"line breaks"),
 	behavior.Write("update", Update).Key("name").
@@ -335,92 +344,92 @@ var Behavior = behavior.Register(behavior.Define(
 			"changed, so the timer uses the new calendar. A unit that has the content does "+
 			"not change. A schedule that osapi did not deploy is not found.").
 		Example("A new object",
-			UpdateInput{Name: "osapitest", Object: "osapitest-v2.cmd"},
-			Result{Name: "osapitest", Changed: true},
+			UpdateInput{Name: exOsapitest, Object: "osapitest-v2.cmd"},
+			Result{Name: exOsapitest, Changed: true},
 			stored, deployed, storedV2,
 			behavior.Wrote(servicePath, strings.Replace(serviceText,
 				"ExecStart=/usr/local/bin/backup", "ExecStart=/usr/local/bin/backup --full", 1)),
 			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
-			behavior.Reads(GetInput{Name: "osapitest"},
-				Entry{Name: "osapitest", Object: "osapitest-v2.cmd"}),
+			behavior.Reads(GetInput{Name: exOsapitest},
+				Entry{Name: exOsapitest, Object: "osapitest-v2.cmd"}),
 		).
 		Example("A new calendar, with the same object",
-			UpdateInput{Name: "osapitest", Schedule: "Mon..Fri 08:00"},
-			Result{Name: "osapitest", Changed: true},
+			UpdateInput{Name: exOsapitest, Schedule: "Mon..Fri 08:00"},
+			Result{Name: exOsapitest, Changed: true},
 			stored, deployed,
 			behavior.Wrote(timerPath, strings.Replace(timerText,
 				"OnCalendar=*-*-* 02:00:00", "OnCalendar=Mon..Fri 08:00", 1)),
 			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
-			behavior.Reads(GetInput{Name: "osapitest"},
-				Entry{Name: "osapitest", Schedule: "Mon..Fri 08:00"}),
+			behavior.Reads(GetInput{Name: exOsapitest},
+				Entry{Name: exOsapitest, Schedule: "Mon..Fri 08:00"}),
 		).
 		Example("A new user",
-			UpdateInput{Name: "osapitest", User: "nobody"},
-			Result{Name: "osapitest", Changed: true},
+			UpdateInput{Name: exOsapitest, User: exNobody},
+			Result{Name: exOsapitest, Changed: true},
 			stored, deployed,
 			behavior.Wrote(servicePath, strings.Replace(serviceText, "User=root", "User=nobody", 1)),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", User: "nobody"}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest, User: exNobody}),
 		).
 		Example("New resource limits",
-			UpdateInput{Name: "osapitest", Limits: limits},
-			Result{Name: "osapitest", Changed: true, Limits: limits},
+			UpdateInput{Name: exOsapitest, Limits: limits},
+			Result{Name: exOsapitest, Changed: true, Limits: limits},
 			stored, deployed,
 			behavior.Wrote(servicePath, serviceText+limitsText),
 			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: limits}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest, Limits: limits}),
 		).
 		Example("A new user, with the limits of the schedule",
-			UpdateInput{Name: "osapitest", User: "nobody"},
-			Result{Name: "osapitest", Changed: true, Limits: limits},
+			UpdateInput{Name: exOsapitest, User: exNobody},
+			Result{Name: exOsapitest, Changed: true, Limits: limits},
 			stored, behavior.After(withLimits(limits)),
 			behavior.Wrote(servicePath,
 				strings.Replace(serviceText, "User=root", "User=nobody", 1)+limitsText),
-			behavior.Reads(GetInput{Name: "osapitest"},
-				Entry{Name: "osapitest", User: "nobody", Limits: limits}),
+			behavior.Reads(GetInput{Name: exOsapitest},
+				Entry{Name: exOsapitest, User: exNobody, Limits: limits}),
 		).
 		Example("A schedule that has the content",
-			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"},
-			Result{Name: "osapitest"},
+			UpdateInput{Name: exOsapitest, Object: exCmd},
+			Result{Name: exOsapitest},
 			stored, deployed,
-			behavior.Reads(GetInput{Name: "osapitest"}, entry),
+			behavior.Reads(GetInput{Name: exOsapitest}, entry),
 		).
 		Fails("A memory that is not a size",
-			UpdateInput{Name: "osapitest", Limits: types.Limits{Memory: "-1"}}, "limit_size").
+			UpdateInput{Name: exOsapitest, Limits: types.Limits{Memory: "-1"}}, "limit_size").
 		Fails("A memory reservation over the memory",
 			UpdateInput{
-				Name:   "osapitest",
+				Name:   exOsapitest,
 				Limits: types.Limits{Memory: "1G", MemoryReservation: "2G"},
 			},
 			"limit_reserve").
 		Fails("CPUs that are not a number",
-			UpdateInput{Name: "osapitest", Limits: types.Limits{CPUs: "two"}}, "limit_cpus").
+			UpdateInput{Name: exOsapitest, Limits: types.Limits{CPUs: "two"}}, "limit_cpus").
 		Fails("A CPU weight over 10000",
-			UpdateInput{Name: "osapitest", Limits: types.Limits{CPUWeight: 10001}}, "max").
-		Fails("Tasks under 1", UpdateInput{Name: "osapitest", Limits: types.Limits{Tasks: -1}}, "min").
+			UpdateInput{Name: exOsapitest, Limits: types.Limits{CPUWeight: 10001}}, "max").
+		Fails("Tasks under 1", UpdateInput{Name: exOsapitest, Limits: types.Limits{Tasks: -1}}, "min").
 		Fails("An IO weight under 1",
-			UpdateInput{Name: "osapitest", Limits: types.Limits{IOWeight: -1}}, "min").
+			UpdateInput{Name: exOsapitest, Limits: types.Limits{IOWeight: -1}}, "min").
 		Fails("A schedule that osapi did not deploy",
-			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"}, "not found").
+			UpdateInput{Name: exOsapitest, Object: exCmd}, "not found").
 		Fails("A calendar that starts with a dash",
-			UpdateInput{Name: "osapitest", Schedule: "-1"}, "schedule").
-		Fails("A name with a space", UpdateInput{Name: "a b"}, "name").
-		Fails("A name that is an option", UpdateInput{Name: "--now"}, "no_option").
+			UpdateInput{Name: exOsapitest, Schedule: "-1"}, "schedule").
+		Fails("A name with a space", UpdateInput{Name: exSpaced}, "name").
+		Fails("A name that is an option", UpdateInput{Name: exNow}, "no_option").
 		Fails("A name over 64 characters", UpdateInput{Name: strings.Repeat("a", 65)}, "name").
 		Fails("An object name over 255 characters",
-			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "object").
-		Fails("A user that is not an account name", UpdateInput{Name: "osapitest", User: "a b"}, "user").
-		Fails("A content type that is not one", UpdateInput{Name: "osapitest", ContentType: notAContentType},
+			UpdateInput{Name: exOsapitest, Object: strings.Repeat("a", 256)}, "object").
+		Fails("A user that is not an account name", UpdateInput{Name: exOsapitest, User: exSpaced}, "user").
+		Fails("A content type that is not one", UpdateInput{Name: exOsapitest, ContentType: notAContentType},
 			"content_type").
 		Fails("A var with a line break, which would add a line to the unit",
 			UpdateInput{
-				Name: "osapitest",
-				Vars: map[string]string{"target": "/srv\nExecStartPost=/tmp/x"},
+				Name: exOsapitest,
+				Vars: map[string]string{exTarget: "/srv\nExecStartPost=/tmp/x"},
 			},
 			"line breaks").
 		Fails("A var name with a line break, which would add a line to the unit",
 			UpdateInput{
-				Name: "osapitest",
-				Vars: map[string]string{"target\nExecStartPost=/tmp/x": "/srv"},
+				Name: exOsapitest,
+				Vars: map[string]string{"target\nExecStartPost=/tmp/x": exDir},
 			},
 			"line breaks"),
 	behavior.Write("delete", Delete).Key("name").
@@ -430,18 +439,18 @@ var Behavior = behavior.Register(behavior.Define(
 			"which can run the command now, and removes its unit, and reloads systemd. A "+
 			"schedule that osapi did not deploy does not change, and a unit that osapi did "+
 			"not deploy stays.").
-		Example("Remove a schedule", DeleteInput{Name: "osapitest"},
-			Result{Name: "osapitest", Changed: true},
+		Example("Remove a schedule", DeleteInput{Name: exOsapitest},
+			Result{Name: exOsapitest, Changed: true},
 			stored, deployed,
 			behavior.Removed(timerPath),
 			behavior.Removed(servicePath),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
+			behavior.ReadsNone(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest}, "name"),
 		).
-		Example("A schedule that osapi did not deploy", DeleteInput{Name: "osapitest"},
-			Result{Name: "osapitest"},
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
+		Example("A schedule that osapi did not deploy", DeleteInput{Name: exOsapitest},
+			Result{Name: exOsapitest},
+			behavior.ReadsNone(GetInput{Name: exOsapitest}, Entry{Name: exOsapitest}, "name"),
 		).
-		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
-		Fails("A name that is an option", DeleteInput{Name: "--now"}, "no_option").
+		Fails("A name with a space", DeleteInput{Name: exSpaced}, "name").
+		Fails("A name that is an option", DeleteInput{Name: exNow}, "no_option").
 		Fails("A name over 64 characters", DeleteInput{Name: strings.Repeat("a", 65)}, "name"),
 ))

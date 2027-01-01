@@ -239,7 +239,6 @@ func checkRefusal(
 	// provider need not check it again. Otherwise the provider refuses it: a
 	// rule no tag can say, or a check it makes as well, such as of a
 	// program's argument.
-	//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
 	data, _ := json.Marshal(secret.Plain(r.Input))
 	if err := m.Check(
 		context.Background(),
@@ -361,7 +360,6 @@ func call(
 			out, err = nil, panicked{value: r}
 		}
 	}()
-	//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
 	data, _ := json.Marshal(secret.Plain(input))
 
 	return m.Invoke(context.Background(), p, data)
@@ -414,6 +412,9 @@ func checkNoStores(
 	return ""
 }
 
+// decodeInput decodes the JSON of the input of an example. Tests swap it.
+var decodeInput = json.Unmarshal
+
 // checkAbsent runs an update that has a key on the host of ex, with the key
 // changed to name an item that the host does not have. The update must
 // return behavior.ErrNotFound and change no file and no record.
@@ -427,10 +428,14 @@ func checkAbsent(
 		return ""
 	}
 	var in map[string]any
-	//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
-	data, _ := json.Marshal(secret.Plain(ex.Input))
-	//nolint:errcheck // the input of a method is a struct, which is a JSON object
-	_ = json.Unmarshal(data, &in)
+	data, err := json.Marshal(secret.Plain(ex.Input))
+	if err == nil {
+		err = decodeInput(data, &in)
+	}
+	if err != nil {
+		return behavior.TestFailure(behavior.TestAbsent, fmt.Sprintf(
+			"the JSON of the input of the example: %v", err))
+	}
 	key, ok := in[m.KeyField].(string)
 	if !ok {
 		return ""
@@ -443,7 +448,7 @@ func checkAbsent(
 		return ""
 	}
 	before, revision := files(h), h.revision
-	_, err := call(m, p, in)
+	_, err = call(m, p, in)
 	switch {
 	case !errors.Is(err, behavior.ErrNotFound):
 		return behavior.TestFailure(behavior.TestAbsent, fmt.Sprintf(
@@ -553,7 +558,6 @@ func dirMode(
 func jsonOf(
 	v any,
 ) string {
-	//nolint:errcheck // a value that does not encode prints as empty in the message
 	data, _ := json.Marshal(v)
 
 	return string(data)
@@ -573,7 +577,6 @@ func checkRefusalChecked(
 	}
 	// An input that JSON cannot encode has no schema, which behavior
 	// validate refuses first.
-	//nolint:errcheck // see above
 	data, _ := json.Marshal(secret.Plain(r.Input))
 	if m.Check(context.Background(), data) == nil {
 		return behavior.TestFailure(behavior.TestRefusal, fmt.Sprintf(

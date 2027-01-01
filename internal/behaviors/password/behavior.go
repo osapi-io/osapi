@@ -21,8 +21,6 @@
 // Package password is the password behavior: the password of a user, under
 // the user. It sets the password on each Linux family. The controller
 // hashes the password, so the job data and NATS have only its hash.
-//
-//nolint:goconst // the example data of the definition
 package password
 
 import (
@@ -31,6 +29,11 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exOsapitest = "osapitest"
+	exAlice     = "alice"
 )
 
 // The files of the examples: a host with root and alice.
@@ -93,27 +96,27 @@ var Behavior = behavior.Register(behavior.Define(
 			"user that the host does not have is not found.").
 		Example("Set a password",
 			UpdateInput{
-				Name:         "osapitest",
+				Name:         exOsapitest,
 				Password:     "osapi-test-password",
 				PasswordHash: testHash,
 			},
-			Result{Name: "osapitest", Changed: true},
+			Result{Name: exOsapitest, Changed: true},
 			withHost(newUser,
-				behavior.After(user.CreateInput{Name: "osapitest"}),
+				behavior.After(user.CreateInput{Name: exOsapitest}),
 				behavior.Ran("osapi", behavior.PrivilegedArgs(user.Name, "password")...),
 				behavior.Ran("chpasswd", "-e"),
 			)...,
 		).
-		Fails("No password", UpdateInput{Name: "alice"}, "give the password", withHost()...).
+		Fails("No password", UpdateInput{Name: exAlice}, "give the password", withHost()...).
 		Fails("A user that the host does not have",
 			UpdateInput{Name: "nobody", PasswordHash: testHash}, "not found", withHost()...).
 		Fails("A hash that is not a crypt hash",
-			UpdateInput{Name: "alice", PasswordHash: "plain"}, "crypt hash", withHost()...).
+			UpdateInput{Name: exAlice, PasswordHash: "plain"}, "crypt hash", withHost()...).
 		Fails("A name that is an option", UpdateInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
 			UpdateInput{Name: strings.Repeat("a", 33)}, "max").
 		Fails("A password with a line break",
-			UpdateInput{Name: "alice", Password: "a\nb"}, "no_linebreak").
+			UpdateInput{Name: exAlice, Password: "a\nb"}, "no_linebreak").
 		Fails("The user root", UpdateInput{Name: "root", PasswordHash: testHash}, "refuses",
 			withHost()...).
 		Fails("A user whose ID is 0", UpdateInput{Name: "toor", PasswordHash: testHash},

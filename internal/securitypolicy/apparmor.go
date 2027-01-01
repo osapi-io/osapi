@@ -18,7 +18,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
@@ -27,6 +26,43 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+)
+
+const (
+	netplan           = "netplan"
+	shutdown          = "shutdown"
+	tcp               = "tcp"
+	udp               = "udp"
+	unix              = "unix"
+	netlinkAdmin      = "netlink-admin"
+	busNetworkd       = "org.freedesktop.network1"
+	busResolved       = "org.freedesktop.resolve1"
+	busSystemd        = "org.freedesktop.systemd1"
+	install           = "install"
+	systemctl         = "systemctl"
+	busLogind         = "org.freedesktop.login1"
+	binType           = "bin_t"
+	dirTmp            = "/tmp"
+	dirUserdb         = "/run/systemd/userdb"
+	busNetworkManager = "org.freedesktop.NetworkManager"
+	dirRPMSysimage    = "/usr/lib/sysimage/rpm"
+	dirRPM            = "/var/lib/rpm"
+	dirProc1NS        = "/proc/1/ns"
+	dirProcSelfNS     = "/proc/self/ns"
+	fileHosts         = "/etc/hosts"
+	etcType           = "etc_t"
+	certType          = "cert_t"
+	localeType        = "locale_t"
+	passwdFileType    = "passwd_file_t"
+	netConfType       = "net_conf_t"
+	selinuxConfigType = "selinux_config_t"
+	usrType           = "usr_t"
+	nsfsType          = "nsfs_t"
+	securityType      = "security_t"
+	rpmExecType       = "rpm_exec_t"
+	classDirRead      = "dir (getattr open read search)"
+	classLinkRead     = "lnk_file (getattr read)"
+	permGetattr       = "getattr"
 )
 
 // Profile is the name of the AppArmor profile of the agent. The unit of the
@@ -47,25 +83,25 @@ const binDirs = "/{,usr/,usr/local/}{,s}bin/"
 var apparmorLinks = map[string][]string{
 	"df": {"/usr/bin/gnudf"},
 	"id": {"/usr/bin/gnuid", "/usr/lib/cargo/bin/coreutils/id"},
-	"netplan": {
+	netplan: {
 		"/usr/share/netplan/netplan.script",
 		"/usr/libexec/netplan/configure",
 		"/usr/libexec/netplan/generate",
 	},
-	"sh":       {binDirs + "dash"},
-	"shutdown": {binDirs + "systemctl"},
-	"uname":    {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
+	"sh":     {binDirs + "dash"},
+	shutdown: {binDirs + systemctl},
+	"uname":  {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
 }
 
 // apparmorNetwork are the network rules of each family of Network and of
 // Listen. An ICMP socket that pings with no root is a datagram socket.
 var apparmorNetwork = map[string][]string{
-	"tcp":           {"network inet stream,", "network inet6 stream,"},
-	"udp":           {"network inet dgram,", "network inet6 dgram,"},
-	"icmp":          {"network inet dgram,", "network inet6 dgram,"},
-	"unix":          {"network unix dgram,", "network unix stream,"},
-	"netlink":       {"network netlink raw,"},
-	"netlink-admin": {"network netlink raw,"},
+	tcp:          {"network inet stream,", "network inet6 stream,"},
+	udp:          {"network inet dgram,", "network inet6 dgram,"},
+	"icmp":       {"network inet dgram,", "network inet6 dgram,"},
+	unix:         {"network unix dgram,", "network unix stream,"},
+	"netlink":    {"network netlink raw,"},
+	netlinkAdmin: {"network netlink raw,"},
 }
 
 // apparmorPath is p in a profile: /proc is @{PROC}, and the /proc/self of
@@ -92,9 +128,9 @@ const readProperties = "interface=org.freedesktop.DBus.Properties member={Get,Ge
 // networkctl, and the DNS delegates that resolvectl of systemd 258 and later
 // lists. The profile refuses a call that is not here.
 var busMethods = map[string][]string{
-	"org.freedesktop.network1": {"interface=org.freedesktop.network1.Manager member=Describe"},
-	"org.freedesktop.resolve1": {"interface=org.freedesktop.resolve1.Manager member=ListDelegates"},
-	"org.freedesktop.systemd1": {
+	busNetworkd: {"interface=org.freedesktop.network1.Manager member=Describe"},
+	busResolved: {"interface=org.freedesktop.resolve1.Manager member=ListDelegates"},
+	busSystemd: {
 		"interface=org.freedesktop.systemd1.Manager " +
 			"member={GetUnit,GetUnitFileState,ListUnitFiles,ListUnitFilesByPatterns," +
 			"ListUnits,ListUnitsByPatterns,ListUnitsFiltered,LoadUnit}",

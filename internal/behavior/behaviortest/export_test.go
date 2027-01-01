@@ -54,12 +54,26 @@ func ResetSourceDir() {
 	sourceDir = origSourceDir
 }
 
+// SetDecodeInput sets the decode of the input of an example.
+func SetDecodeInput(
+	fn func(data []byte, v any) error,
+) {
+	decodeInput = fn
+}
+
+// ResetDecodeInput puts back what SetDecodeInput replaced.
+func ResetDecodeInput() {
+	decodeInput = origDecodeInput
+}
+
 // SetPrivilegedCollectors sets the packages of the collectors of gohai that
-// declare what they read that only root can read.
+// declare what they read that only root can read, and the error of their
+// list.
 func SetPrivilegedCollectors(
 	packages []string,
+	err error,
 ) {
-	privilegedCollectors = func() []string { return packages }
+	privilegedCollectors = func() ([]string, error) { return packages, err }
 }
 
 // ResetPrivilegedCollectors puts back what SetPrivilegedCollectors replaced.
@@ -90,4 +104,5 @@ var ExportListenEcho = listenEcho
 var (
 	origSourceDir            = sourceDir
 	origPrivilegedCollectors = privilegedCollectors
+	origDecodeInput          = decodeInput
 )

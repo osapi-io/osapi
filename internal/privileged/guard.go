@@ -452,8 +452,8 @@ func (g *guard) Chmod(
 	return g.change(name, os.O_RDONLY, true,
 		func(fd int) error {
 			if setgid {
-				if !isDirFd(fd) {
-					return ErrSetgidFile
+				if isDir, err := isDirFd(fd); err != nil || !isDir {
+					return errors.Join(err, ErrSetgidFile)
 				}
 			}
 

@@ -23,8 +23,6 @@
 // platform, and on Linux adds and removes the ones that osapi deploys, from
 // the Object Store, into the family's local directory, then rebuilds the
 // trust store.
-//
-//nolint:goconst // the example data of the definition
 package certificate
 
 import (
@@ -35,6 +33,14 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exCA      = "internal-ca"
+	exLocal   = "local"
+	exCAFile  = "internal-ca.pem"
+	exSpaced  = "a b"
+	exCAFile2 = "internal-ca-2.pem"
 )
 
 // pem is the certificate authority of the examples, and pem2 a second one
@@ -95,28 +101,28 @@ var (
 		Subject: subject, Fingerprint: fingerprint, NotAfter: notAfter,
 	}
 	debManaged = Entry{
-		Name: "internal-ca", Path: debPath, Source: "local", Enabled: true,
+		Name: exCA, Path: debPath, Source: exLocal, Enabled: true,
 		Subject: subject, Fingerprint: fingerprint, NotAfter: notAfter,
-		Managed: true, Object: "internal-ca.pem",
+		Managed: true, Object: exCAFile,
 	}
 	rhelManaged = Entry{
-		Name: "internal-ca", Path: rhelPath, Source: "local", Enabled: true,
+		Name: exCA, Path: rhelPath, Source: exLocal, Enabled: true,
 		Subject: subject, Fingerprint: fingerprint, NotAfter: notAfter,
-		Managed: true, Object: "internal-ca.pem",
+		Managed: true, Object: exCAFile,
 	}
 	suseManaged = Entry{
-		Name: "internal-ca", Path: susePath, Source: "local", Enabled: true,
+		Name: exCA, Path: susePath, Source: exLocal, Enabled: true,
 		Subject: subject, Fingerprint: fingerprint, NotAfter: notAfter,
-		Managed: true, Object: "internal-ca.pem",
+		Managed: true, Object: exCAFile,
 	}
 )
 
 // stored is the PEM that a person uploads once with osapi client file
 // upload, and deployed the CA that create deployed from it.
 var (
-	stored   = behavior.Stored("internal-ca.pem", pem, types.ContentRaw)
-	stored2  = behavior.Stored("internal-ca-2.pem", pem2, types.ContentRaw)
-	deployed = behavior.After(CreateInput{Name: "internal-ca", Object: "internal-ca.pem"})
+	stored   = behavior.Stored(exCAFile, pem, types.ContentRaw)
+	stored2  = behavior.Stored(exCAFile2, pem2, types.ContentRaw)
+	deployed = behavior.After(CreateInput{Name: exCA, Object: exCAFile})
 )
 
 // Behavior is the certificate authorities that the host trusts. gohai reads
@@ -187,17 +193,17 @@ var Behavior = behavior.Register(behavior.Define(
 			"that the host does not trust is not found. A name with a slash, such as "+
 			"a system CA of the Debian family, is in list only.").
 		Example("A CA that osapi deployed, by the name it was deployed with",
-			GetInput{Name: "internal-ca"}, debManaged,
+			GetInput{Name: exCA}, debManaged,
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
 		).
 		Example("A CA that osapi deployed on the RHEL family",
-			GetInput{Name: "internal-ca"}, rhelManaged,
+			GetInput{Name: exCA}, rhelManaged,
 			behavior.OnPlatform(behavior.PlatformLinux),
 			stored, deployed,
 		).
 		Example("A CA that osapi deployed on SUSE",
-			GetInput{Name: "internal-ca"}, suseManaged,
+			GetInput{Name: exCA}, suseManaged,
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			stored, deployed,
 		).
@@ -218,85 +224,85 @@ var Behavior = behavior.Register(behavior.Define(
 			"false. A file of that name that osapi did not write is refused. "+
 			"A CA in the trust store is trusted by each program of "+
 			"the host, thus to enable certificate is the same as to give root.").
-		Example("Add a CA", CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Add a CA", CreateInput{Name: exCA, Object: exCAFile},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored,
 			behavior.Wrote(debPath, pem),
 			behavior.Ran("update-ca-certificates"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile}),
 		).
-		Example("Add a CA on the RHEL family", CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Add a CA on the RHEL family", CreateInput{Name: exCA, Object: exCAFile},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			stored,
 			behavior.Wrote(rhelPath, pem),
 			behavior.Ran("update-ca-trust"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile}),
 		).
-		Example("Add a CA on SUSE", CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Add a CA on SUSE", CreateInput{Name: exCA, Object: exCAFile},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			stored,
 			behavior.Wrote(susePath, pem),
 			behavior.Ran("update-ca-certificates"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile}),
 		).
 		Example("A CA that osapi deployed with the same content",
-			CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
-			Result{Name: "internal-ca"},
+			CreateInput{Name: exCA, Object: exCAFile},
+			Result{Name: exCA},
 			stored, deployed,
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile}),
 		).
-		Fails("A file that osapi did not write", CreateInput{Name: "internal-ca", Object: "internal-ca.pem"},
+		Fails("A file that osapi did not write", CreateInput{Name: exCA, Object: exCAFile},
 			"osapi did not deploy it",
 			stored, behavior.Exists(debPath, pem), behavior.Exists(rhelPath, pem),
 			behavior.Exists(susePath, pem),
 		).
-		Fails("A name that is an option", CreateInput{Name: "-r", Object: "internal-ca.pem"},
+		Fails("A name that is an option", CreateInput{Name: "-r", Object: exCAFile},
 			"no_option").
-		Fails("No object", CreateInput{Name: "internal-ca"}, "required").
-		Fails("A name with a space", CreateInput{Name: "a b", Object: "internal-ca.pem"}, "resource_name"),
+		Fails("No object", CreateInput{Name: exCA}, "required").
+		Fails("A name with a space", CreateInput{Name: exSpaced, Object: exCAFile}, "resource_name"),
 	behavior.Write("update", Update).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
 		Describe("Write a certificate authority that osapi deployed again").
 		Explain("Writes the CA from the object, or from the one that it was deployed from "+
 			"when the object is empty, and rebuilds the trust store when the file "+
 			"changed. A CA that osapi did not deploy is not found.").
-		Example("Write a CA from a new object", UpdateInput{Name: "internal-ca", Object: "internal-ca-2.pem"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Write a CA from a new object", UpdateInput{Name: exCA, Object: exCAFile2},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, stored2, deployed,
 			behavior.Wrote(debPath, pem2),
 			behavior.Ran("update-ca-certificates"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca-2.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile2}),
 		).
 		Example("Write a CA from a new object on the RHEL family",
-			UpdateInput{Name: "internal-ca", Object: "internal-ca-2.pem"},
-			Result{Name: "internal-ca", Changed: true},
+			UpdateInput{Name: exCA, Object: exCAFile2},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			stored, stored2, deployed,
 			behavior.Wrote(rhelPath, pem2),
 			behavior.Ran("update-ca-trust"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca-2.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile2}),
 		).
 		Example("Write a CA from a new object on SUSE",
-			UpdateInput{Name: "internal-ca", Object: "internal-ca-2.pem"},
-			Result{Name: "internal-ca", Changed: true},
+			UpdateInput{Name: exCA, Object: exCAFile2},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			stored, stored2, deployed,
 			behavior.Wrote(susePath, pem2),
 			behavior.Ran("update-ca-certificates"),
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true, Object: "internal-ca-2.pem"}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true, Object: exCAFile2}),
 		).
-		Example("The object that it was deployed from", UpdateInput{Name: "internal-ca"},
-			Result{Name: "internal-ca"},
+		Example("The object that it was deployed from", UpdateInput{Name: exCA},
+			Result{Name: exCA},
 			stored, deployed,
-			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}),
+			behavior.Reads(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true}),
 		).
 		Fails("A CA that osapi did not deploy", UpdateInput{Name: "nothing"}, "not found").
 		Fails("A name that is an option", UpdateInput{Name: "-r"}, "no_option").
-		Fails("A name with a space", UpdateInput{Name: "a b"}, "resource_name"),
+		Fails("A name with a space", UpdateInput{Name: exSpaced}, "resource_name"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
 		Describe("Remove a certificate authority that osapi deployed").
@@ -306,34 +312,34 @@ var Behavior = behavior.Register(behavior.Define(
 			"family. A CA that osapi "+
 			"did not deploy does not change and reports changed: false: a system CA is "+
 			"not osapi's to remove.").
-		Example("Remove a CA", DeleteInput{Name: "internal-ca"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Remove a CA", DeleteInput{Name: exCA},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			stored, deployed,
 			behavior.Removed(debPath),
 			behavior.Ran("update-ca-certificates --fresh"),
-			behavior.ReadsNone(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}, "name", "managed"),
+			behavior.ReadsNone(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true}, "name", "managed"),
 		).
-		Example("Remove a CA on the RHEL family", DeleteInput{Name: "internal-ca"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Remove a CA on the RHEL family", DeleteInput{Name: exCA},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			stored, deployed,
 			behavior.Removed(rhelPath),
 			behavior.Ran("update-ca-trust"),
-			behavior.ReadsNone(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}, "name", "managed"),
+			behavior.ReadsNone(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true}, "name", "managed"),
 		).
-		Example("Remove a CA on SUSE", DeleteInput{Name: "internal-ca"},
-			Result{Name: "internal-ca", Changed: true},
+		Example("Remove a CA on SUSE", DeleteInput{Name: exCA},
+			Result{Name: exCA, Changed: true},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			stored, deployed,
 			behavior.Removed(susePath),
 			behavior.Ran("update-ca-certificates --fresh"),
-			behavior.ReadsNone(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}, "name", "managed"),
+			behavior.ReadsNone(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true}, "name", "managed"),
 		).
-		Example("A CA that osapi did not deploy", DeleteInput{Name: "internal-ca"},
-			Result{Name: "internal-ca"},
-			behavior.ReadsNone(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}, "name", "managed"),
+		Example("A CA that osapi did not deploy", DeleteInput{Name: exCA},
+			Result{Name: exCA},
+			behavior.ReadsNone(GetInput{Name: exCA}, Entry{Name: exCA, Managed: true}, "name", "managed"),
 		).
 		Fails("A name that is an option", DeleteInput{Name: "-r"}, "no_option").
-		Fails("A name with a space", DeleteInput{Name: "a b"}, "resource_name"),
+		Fails("A name with a space", DeleteInput{Name: exSpaced}, "resource_name"),
 ))

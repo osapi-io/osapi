@@ -346,7 +346,7 @@ func (r *run) startAgain(
 		if blocked {
 			continue
 		}
-		//nolint:errcheck // the install fails with the error of the migration
+		// The install fails with the error of the migration.
 		_ = r.act(ctx, methodStart, bare(u))
 	}
 }
@@ -396,13 +396,15 @@ func (r *run) checkUpgrade(
 	ctx context.Context,
 	data []byte,
 ) error {
-	// A directory that stays from a stop goes, so the new one has this mode.
-	//nolint:errcheck // MkdirAll fails on a directory that does not go
-	_ = r.l.fs.RemoveAll(PlanDir)
+	// A directory that stays from a stop goes, so the new one has this mode:
+	// MkdirAll keeps the mode of a directory that is there.
+	if err := r.l.fs.RemoveAll(PlanDir); err != nil {
+		return fmt.Errorf("remove the directory of the plan of the upgrade: %w", err)
+	}
 	if err := r.l.fs.MkdirAll(PlanDir, 0o700); err != nil {
 		return fmt.Errorf("make the directory of the plan of the upgrade: %w", err)
 	}
-	//nolint:errcheck // a copy that stays is in /run, which a boot clears
+	// A copy that stays is in /run, which a boot clears.
 	defer func() { _ = r.l.fs.RemoveAll(PlanDir) }()
 	if err := atomicfile.Write(ctx, r.l.fs, PlanCopy, data, 0o700); err != nil {
 		return fmt.Errorf("copy the binary of the upgrade to plan it: %w", err)

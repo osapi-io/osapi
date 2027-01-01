@@ -745,6 +745,19 @@ func (s *BehaviorcmdPublicTestSuite) TestPrint() {
 			},
 		},
 		{
+			name: "a print of a body that is not a Result shows no job",
+			validateFunc: func() {
+				b := behavior.Define("kv", "Key values", behavior.Node, behavior.Read("list", read))
+				out := map[string]any{"job_id": "job-1", "results": "not a list"}
+
+				got := cli.Capture(
+					func() { command.Print(b, "list", out, "4bf92f3577b34da6a3ce929d0e0e4736") },
+				)
+
+				s.NotContains(got, "osapi client job get")
+			},
+		},
+		{
 			name: "a print of a request that did not wait shows the job and how to read it",
 			validateFunc: func() {
 				b := behavior.Define("kv", "Key values", behavior.Node, behavior.Read("list", read))

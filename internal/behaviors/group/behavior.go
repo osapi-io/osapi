@@ -20,8 +20,6 @@
 
 // Package group is the group behavior: the groups of the host. It reads them
 // through gohai, and adds, changes and removes them, on each Linux family.
-//
-//nolint:goconst // the example data of the definition
 package group
 
 import (
@@ -29,6 +27,13 @@ import (
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+const (
+	exDevelopers = "developers"
+	exAlice      = "alice"
+	exNobody     = "nobody"
+	exOsapitest  = "osapitest"
 )
 
 // etcGroup is the /etc/group of the examples: a host with the group
@@ -47,7 +52,7 @@ func ran(
 // cannot read.
 var unreadable = []string{"read /etc/passwd: read /etc/passwd: is a directory"}
 
-var developers = Account{Name: "developers", GID: 1500, Members: []string{"alice", "bob"}}
+var developers = Account{Name: exDevelopers, GID: 1500, Members: []string{exAlice, "bob"}}
 
 // added is /etc/group once groupadd has added osapitest.
 var added = behavior.ExistsAfter(
@@ -91,7 +96,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A host whose users the agent cannot read", ListInput{},
 			[]Account{
 				{
-					Name: "developers", GID: 1500, Members: []string{"alice", "bob"},
+					Name: exDevelopers, GID: 1500, Members: []string{exAlice, "bob"},
 					Warnings: unreadable,
 				},
 				{Name: "root", GID: 0, Warnings: unreadable},
@@ -105,11 +110,11 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Get one group").
 		Explain("Reads one group from the same list. A group that the host does not "+
 			"have is not found.").
-		Example("A group", GetInput{Name: "developers"}, developers,
+		Example("A group", GetInput{Name: exDevelopers}, developers,
 			behavior.Exists("/etc/group", etcGroup),
 			behavior.Live("name", behavior.FactAdminGroup),
 		).
-		Fails("A group that the host does not have", GetInput{Name: "nobody"}, "not found",
+		Fails("A group that the host does not have", GetInput{Name: exNobody}, "not found",
 			behavior.NotLive("a real host can have a group nobody, as Fedora does")).
 		Fails("A name that is an option", GetInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
@@ -122,38 +127,38 @@ var Behavior = behavior.Register(behavior.Define(
 			"such a group. A group "+
 			"that the host has already does not change and reports changed: false, "+
 			"whatever its ID.").
-		Example("Add a group", CreateInput{Name: "osapitest"},
-			Result{Name: "osapitest", Changed: true},
+		Example("Add a group", CreateInput{Name: exOsapitest},
+			Result{Name: exOsapitest, Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
 			added,
 			ran("add"),
-			behavior.Ran("groupadd", "--", "osapitest"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}),
+			behavior.Ran("groupadd", "--", exOsapitest),
+			behavior.Reads(GetInput{Name: exOsapitest}, Account{Name: exOsapitest}),
 		).
-		Example("Add a system group with its ID", CreateInput{Name: "osapitest", GID: 1999, System: true},
-			Result{Name: "osapitest", Changed: true},
+		Example("Add a system group with its ID", CreateInput{Name: exOsapitest, GID: 1999, System: true},
+			Result{Name: exOsapitest, Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
 			behavior.ExistsAfter("groupadd -g 1999 -r -- osapitest", "/etc/group",
 				etcGroup+"osapitest:x:1999:\n"),
 			ran("add"),
-			behavior.Ran("groupadd", "-g", "1999", "-r", "--", "osapitest"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", GID: 1999}),
+			behavior.Ran("groupadd", "-g", "1999", "-r", "--", exOsapitest),
+			behavior.Reads(GetInput{Name: exOsapitest}, Account{Name: exOsapitest, GID: 1999}),
 		).
-		Example("A group that the host has", CreateInput{Name: "osapitest"},
-			Result{Name: "osapitest"},
+		Example("A group that the host has", CreateInput{Name: exOsapitest},
+			Result{Name: exOsapitest},
 			behavior.Exists("/etc/group", etcGroup),
 			added,
-			behavior.After(CreateInput{Name: "osapitest"}),
-			behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}),
+			behavior.After(CreateInput{Name: exOsapitest}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Account{Name: exOsapitest}),
 		).
 		Fails("A name that is an option", CreateInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
 			CreateInput{Name: strings.Repeat("a", 33)}, "max").
-		Fails("A negative ID", CreateInput{Name: "osapitest", GID: -1}, "min").
+		Fails("A negative ID", CreateInput{Name: exOsapitest, GID: -1}, "min").
 		Fails("A group that gives root to its members", CreateInput{Name: "docker"},
 			"not_root_group").
 		Fails("The ID of a group that gives root to its members",
-			CreateInput{Name: "osapitest", GID: 27}, "refuses",
+			CreateInput{Name: exOsapitest, GID: 27}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")),
 	behavior.Write("update", Update).AdminOnly().Key("name").
 		Describe("Set the members of a group").
@@ -163,44 +168,44 @@ var Behavior = behavior.Register(behavior.Define(
 			"the name of a group that gives root. The same members, in any order, do not change "+
 			"it and report changed: "+
 			"false. A group that the host does not have is not found.").
-		Example("Set the members", UpdateInput{Name: "osapitest", Members: []string{"nobody"}},
-			Result{Name: "osapitest", Changed: true},
+		Example("Set the members", UpdateInput{Name: exOsapitest, Members: []string{exNobody}},
+			Result{Name: exOsapitest, Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
 			added,
 			behavior.ExistsAfter("gpasswd -M nobody -- osapitest", "/etc/group",
 				etcGroup+"osapitest:x:1501:nobody\n"),
-			behavior.After(CreateInput{Name: "osapitest"}),
+			behavior.After(CreateInput{Name: exOsapitest}),
 			ran("members"),
-			behavior.Ran("gpasswd", "-M", "nobody", "--", "osapitest"),
-			behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Members: []string{"nobody"}}),
+			behavior.Ran("gpasswd", "-M", exNobody, "--", exOsapitest),
+			behavior.Reads(GetInput{Name: exOsapitest}, Account{Name: exOsapitest, Members: []string{exNobody}}),
 		).
-		Example("The members it has", UpdateInput{Name: "osapitest", Members: []string{"nobody"}},
-			Result{Name: "osapitest"},
+		Example("The members it has", UpdateInput{Name: exOsapitest, Members: []string{exNobody}},
+			Result{Name: exOsapitest},
 			behavior.Exists("/etc/group", etcGroup),
 			added,
 			behavior.ExistsAfter("gpasswd -M nobody -- osapitest", "/etc/group",
 				etcGroup+"osapitest:x:1501:nobody\n"),
-			behavior.After(CreateInput{Name: "osapitest"}),
-			behavior.After(UpdateInput{Name: "osapitest", Members: []string{"nobody"}}),
-			behavior.Reads(GetInput{Name: "osapitest"}, Account{Name: "osapitest", Members: []string{"nobody"}}),
+			behavior.After(CreateInput{Name: exOsapitest}),
+			behavior.After(UpdateInput{Name: exOsapitest, Members: []string{exNobody}}),
+			behavior.Reads(GetInput{Name: exOsapitest}, Account{Name: exOsapitest, Members: []string{exNobody}}),
 		).
-		Fails("A group that the host does not have", UpdateInput{Name: "nobody"}, "not found").
+		Fails("A group that the host does not have", UpdateInput{Name: exNobody}, "not found").
 		Fails("A name that is an option", UpdateInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
 			UpdateInput{Name: strings.Repeat("a", 33)}, "max").
 		Fails("A member that is an option",
-			UpdateInput{Name: "developers", Members: []string{"-r"}}, "account_name").
+			UpdateInput{Name: exDevelopers, Members: []string{"-r"}}, "account_name").
 		Fails("A member longer than 32 characters",
-			UpdateInput{Name: "developers", Members: []string{strings.Repeat("a", 33)}}, "max").
+			UpdateInput{Name: exDevelopers, Members: []string{strings.Repeat("a", 33)}}, "max").
 		Fails("A group that gives root to its members",
-			UpdateInput{Name: "sudo", Members: []string{"alice"}}, "not_root_group").
+			UpdateInput{Name: "sudo", Members: []string{exAlice}}, "not_root_group").
 		Fails("The group wheel, which gives root on the RHEL family and SUSE",
-			UpdateInput{Name: "wheel", Members: []string{"alice"}}, "not_root_group").
+			UpdateInput{Name: "wheel", Members: []string{exAlice}}, "not_root_group").
 		Fails("A group with the ID 0",
-			UpdateInput{Name: "toor", Members: []string{"alice"}}, "refuses",
+			UpdateInput{Name: "toor", Members: []string{exAlice}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"toor:x:0:\n")).
 		Fails("A member with the name of a group that gives root",
-			UpdateInput{Name: "developers", Members: []string{"docker"}}, "refuses",
+			UpdateInput{Name: exDevelopers, Members: []string{"docker"}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup)),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		Describe("Remove a group").
@@ -208,20 +213,20 @@ var Behavior = behavior.Register(behavior.Define(
 			"A group that gives root to its members is refused, and the step refuses a group with "+
 			"the ID 0. A group that the host does not have "+
 			"does not change and reports changed: false.").
-		Example("Remove a group", DeleteInput{Name: "osapitest"},
-			Result{Name: "osapitest", Changed: true},
+		Example("Remove a group", DeleteInput{Name: exOsapitest},
+			Result{Name: exOsapitest, Changed: true},
 			behavior.Exists("/etc/group", etcGroup),
 			added,
 			behavior.ExistsAfter("groupdel -- osapitest", "/etc/group", etcGroup),
-			behavior.After(CreateInput{Name: "osapitest"}),
+			behavior.After(CreateInput{Name: exOsapitest}),
 			ran("remove"),
-			behavior.Ran("groupdel", "--", "osapitest"),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}, "name"),
+			behavior.Ran("groupdel", "--", exOsapitest),
+			behavior.ReadsNone(GetInput{Name: exOsapitest}, Account{Name: exOsapitest}, "name"),
 		).
-		Example("A group that the host does not have", DeleteInput{Name: "osapitest"},
-			Result{Name: "osapitest"},
+		Example("A group that the host does not have", DeleteInput{Name: exOsapitest},
+			Result{Name: exOsapitest},
 			behavior.Exists("/etc/group", etcGroup),
-			behavior.ReadsNone(GetInput{Name: "osapitest"}, Account{Name: "osapitest"}, "name"),
+			behavior.ReadsNone(GetInput{Name: exOsapitest}, Account{Name: exOsapitest}, "name"),
 		).
 		Fails("A name that is an option", DeleteInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
