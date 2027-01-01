@@ -51,7 +51,14 @@ const requestTimeout = 30 * time.Second
 // statusEnd is the status of the last message of a snapshot that completed.
 const statusEnd = "204"
 
-// The calls of a copy to its servers (injectable for testing).
+// stopPoll is the interval of the checks of JetStream of the new server
+// while the server stops.
+const stopPoll = 10 * time.Millisecond
+
+// The calls of a copy to its servers, and the time that the stop of the new
+// server can take after JetStream stopped (injectable for testing).
+// stopTimeout is longer than the 5 s after which nats-server ends a restore
+// that gets no part.
 var (
 	newServerFn = natsserver.NewServer
 	connectFn   = connect
@@ -59,6 +66,8 @@ var (
 	requestFn   = (*natsclient.Client).Request
 	nextFn      = next
 	respondFn   = (*natsclient.Client).Respond
+	stopFn      = stop
+	stopTimeout = 30 * time.Second
 )
 
 // apiResponse is a response of the JetStream API, whose error is ToError.
@@ -74,13 +83,14 @@ type apiResponse interface {
 // directory of from, because NATS derives the key of a stream from the name
 // of its account, and one user for the copy in each. The snapshot of a
 // stream goes from one server to the other in memory, because it has each
-// message in clear text.
+// message in clear text. A stop of the new server that does not end in
+// stopTimeout after it stopped JetStream is an error of the copy.
 func Copy(
 	ctx context.Context,
 	fsys avfs.VFS,
 	from Store,
 	to Store,
-) ([]Count, error) {
+) (out []Count, err error) {
 	entries, err := fsys.ReadDir(filepath.Join(from.Dir, StreamsDir))
 	if err != nil {
 		return nil, fmt.Errorf("read the accounts of %s: %w", from.Dir, err)
@@ -111,9 +121,8 @@ func Copy(
 	if err != nil {
 		return nil, fmt.Errorf("start a server on the new store: %w", err)
 	}
-	defer stop(dst)
+	defer func() { err = errors.Join(err, stopNew(dst)) }()
 
-	var out []Count
 	for _, account := range accounts {
 		counts, err := copyAccount(ctx, src, dst, account, password, want[account])
 		if err != nil {
@@ -177,6 +186,41 @@ func stop(
 ) {
 	srv.Shutdown()
 	srv.WaitForShutdown()
+}
+
+// stopNew stops srv, the server of the new store, and is an error when the
+// stop does not end in stopTimeout after JetStream of srv stopped. In
+// nats-server v2.15.4 the stop never ends when it starts in a window of a
+// restore, and a restore request that failed on the client cannot end that
+// restore. That stop stops JetStream before it waits for the restore. While
+// JetStream of srv runs, stopNew waits with no limit: the undo of the
+// rotation moves the old store to the path of the new store, where JetStream
+// of srv writes. A stop that does not end leaks its goroutine, the goroutine
+// of the restore and the server until the process ends.
+func stopNew(
+	srv *natsserver.Server,
+) error {
+	done := make(chan struct{})
+	go func() {
+		stopFn(srv)
+		close(done)
+	}()
+	poll := time.NewTicker(stopPoll)
+	defer poll.Stop()
+	// wait is nil, and never ready, until JetStream of srv stopped.
+	var wait <-chan time.Time
+	for {
+		select {
+		case <-done:
+			return nil
+		case <-poll.C:
+			if wait == nil && !srv.JetStreamEnabled() {
+				wait = time.After(stopTimeout)
+			}
+		case <-wait:
+			return fmt.Errorf("the server of the new store did not stop in %s", stopTimeout)
+		}
+	}
 }
 
 // connect is a connection in the process to srv, as user. Its log is
@@ -297,6 +341,19 @@ func copyStream(
 	// The server reads each part of a restore as raw bytes, headers too: a
 	// part goes with no trace context.
 	plain := trace.ContextWithSpanContext(ctx, trace.SpanContext{})
+	// The shutdown of a server waits until each restore on the server ends.
+	// In nats-server v2.15.4 the shutdown waits forever when it starts before
+	// the server watches the restore. Thus an error ends the restore before
+	// the copy stops the server, also when ctx ends. A restore that answered
+	// its end is not open: the server can get a second end before it removes
+	// the restore, and then nothing answers it.
+	open := true
+	defer func() {
+		if err != nil && open {
+			_ = request(context.WithoutCancel(plain), to, restore.DeliverSubject, []byte{},
+				&natsserver.JSApiStreamCreateResponse{})
+		}
+	}()
 	for {
 		msg, err := nextFn(ctx, parts)
 		if err != nil {
@@ -321,9 +378,13 @@ func copyStream(
 			}
 		}
 	}
-	// A message with no data ends the restore, and its reply is the stream.
+	// A message with no data ends the restore, and its reply is the stream, or
+	// the error of the restore.
 	var done natsserver.JSApiStreamCreateResponse
-	if err := request(plain, to, restore.DeliverSubject, []byte{}, &done); err != nil {
+	err = request(plain, to, restore.DeliverSubject, []byte{}, &done)
+	var answer *natsserver.ApiError
+	open = err != nil && !errors.As(err, &answer)
+	if err != nil {
 		return err
 	}
 
