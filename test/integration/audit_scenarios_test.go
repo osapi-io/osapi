@@ -75,9 +75,14 @@ func syslogReceiver(
 	if err != nil {
 		return downSink
 	}
-	receivers.addr[name] = l.Addr().String()
 	receivers.actions[name] = []string{}
-	writeSinkActions()
+	if err := writeSinkActions(); err != nil {
+		_ = l.Close()
+		delete(receivers.actions, name)
+
+		return downSink
+	}
+	receivers.addr[name] = l.Addr().String()
 	go func() {
 		for {
 			conn, err := l.Accept()
@@ -90,7 +95,8 @@ func syslogReceiver(
 					receivers.Lock()
 					defer receivers.Unlock()
 					receivers.actions[name] = append(receivers.actions[name], action)
-					writeSinkActions()
+					// A file that is not written fails the step that reads it.
+					_ = writeSinkActions()
 				})
 			}()
 		}
@@ -123,19 +129,25 @@ func keepActions(
 			Action      string `json:"action"`
 			OperationID string `json:"operation_id"`
 		}
-		//nolint:errcheck // an entry that does not parse is kept as "", which no filter takes
-		_ = json.Unmarshal([]byte(data), &e)
+		if err := json.Unmarshal([]byte(data), &e); err != nil {
+			// An entry that does not parse has no action: no filter takes it.
+			keep("")
+
+			continue
+		}
 		keep(cmp.Or(e.Action, e.OperationID))
 	}
 }
 
 // writeSinkActions writes the actions of receivers to sinkActions. The caller
 // holds the lock of receivers.
-func writeSinkActions() {
-	//nolint:errcheck // a map of strings marshals
-	data, _ := json.Marshal(receivers.actions)
-	//nolint:errcheck // a file that is not written fails the step that reads it
-	_ = os.WriteFile(sinkActions, data, 0o600)
+func writeSinkActions() error {
+	data, err := json.Marshal(receivers.actions)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(sinkActions, data, 0o600)
 }
 
 // otlpReceiver is the URL of the logs of a fake OTLP receiver over TLS, which
