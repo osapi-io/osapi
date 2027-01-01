@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // scenarios is each flow that the suite runs as a table of steps.
@@ -1467,14 +1468,24 @@ fi`
 // $3 to $1/agent.yaml.
 const keepBuild = `mkdir -p "$1" && cp "$2" "$1/build" && cp -p "$3" "$1/agent.yaml" && echo ok`
 
-// restoreBuild puts $1/build in place of $2 and installs the agent with it
-// again, when a step copied it and the agent does not run it, puts
-// $1/agent.yaml back in place of the config of the agent $3, and removes $1.
-// A new copy of the same build in place of the one that the agent runs would
-// leave the agent on a deleted file, which agentOnly does not take. The
-// install sets the labels and the tracing of the config, so the target gets
-// its own config back.
-const restoreBuild = `pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
+// restoreBuild puts the target back after a scenario of the target. It
+// waits, at most 60 s, for an uninstall of the agent that a delete started:
+// the unit osapi-uninstall removes the agent 5 s after the job. It then puts
+// $1/build in place of $2 and installs the agent with it again, when a step
+// copied it and the agent does not run it. A new copy of the same build in
+// place of the one that the agent runs would leave the agent on a deleted
+// file, which agentOnly does not take. It puts $1/agent.yaml back in place of
+// the config of the agent $3, because the install sets its labels and its
+// tracing, and removes $1.
+const restoreBuild = `i=0
+while [ "$i" -lt 60 ] && {
+	[ "$(systemctl show -P SubState osapi-uninstall.timer 2> /dev/null)" = waiting ] ||
+		systemctl is-active -q osapi-uninstall.service
+}; do
+	sleep 1
+	i=$((i + 1))
+done
+pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
 if [ -f "$1/build" ] && { ! cmp -s "$1/build" "$2" ||
 	[ "$(readlink "/proc/$pid/exe" 2> /dev/null)" != "$2" ]; }; then
 	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --restart --json
@@ -1484,9 +1495,14 @@ if [ -f "$1/agent.yaml" ] && ! cmp -s "$1/agent.yaml" "$3"; then
 fi
 rm -rf "$1"`
 
-// unitGone prints gone when the unit file $1 is not on the host, and else
-// there.
-const unitGone = `if [ -e "$1" ]; then echo there; else echo gone; fi`
+// uninstalled prints done when the unit file $1 is not on the host and the
+// unit of the uninstall, osapi-uninstall, does not run, and else waits. The
+// unit removes the agent first, and then the root broker and its socket.
+const uninstalled = `if [ ! -e "$1" ] && ! systemctl is-active -q osapi-uninstall.service; then
+	echo done
+else
+	echo waits
+fi`
 
 // The steps of the agent of the target that its scenarios share.
 var (
@@ -1590,11 +1606,12 @@ func targetUpgradeScenario() scenario {
 // targetInstallScenario runs install update and install delete of the agent
 // of the target through the controller, as the upgrade of the target does
 // over OSAPI_INTEGRATION_HOST_SHELL: the agent runs each job on itself. The
-// update restarts the agent, and the delete removes it. Then the target
-// installs the agent again with its build, and keeps its config and its
-// keys, because the delete does not purge them. The cleanup puts the build
-// and the config back, also when a step fails. A target that also runs the
-// controller skips: the delete of the controller refuses it.
+// update restarts the agent, and the delete removes it and its root broker
+// in the unit osapi-uninstall. When that unit is done, the target installs
+// the agent again with its build, and keeps its config and its keys, because
+// the delete does not purge them. The cleanup puts the build and the config
+// back, also when a step fails. A target that also runs the controller
+// skips, as for the upgrade of the target.
 func targetInstallScenario() scenario {
 	mainPID := step{
 		name: "read the process of the agent", on: onTarget,
@@ -1648,11 +1665,11 @@ func targetInstallScenario() scenario {
 			},
 			{
 				// A timer removes the agent five seconds after its result.
-				name: "the unit of the agent is gone", on: onTarget,
-				exec:   []string{"sh", "-c", unitGone, "sh", install.AgentUnit},
+				name: "the uninstall of the agent is done", on: onTarget,
+				exec:   []string{"sh", "-c", uninstalled, "sh", install.AgentUnit},
 				wait:   60 * time.Second,
 				pause:  time.Second,
-				checks: []check{{path: "", op: "==", want: "gone"}},
+				checks: []check{{path: "", op: "==", want: "done"}},
 			},
 			{
 				name: "install the agent again", on: onTarget,
@@ -1661,6 +1678,12 @@ func targetInstallScenario() scenario {
 			},
 			agentActive,
 			agentAnswers,
+			{
+				// Each write of the agent goes through the root broker.
+				name: "the socket of the root broker is active", on: onTarget,
+				exec:   []string{"systemctl", "is-active", initsys.BrokerSocketName},
+				checks: []check{{path: "", op: "==", want: "active"}},
+			},
 		},
 		cleanup: []step{putBuildBack},
 	}
