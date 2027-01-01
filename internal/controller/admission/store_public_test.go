@@ -74,6 +74,8 @@ type fakeKV struct {
 	afterDelete func(key string)
 	// beforeDelete runs at the start of each delete at a revision.
 	beforeDelete func()
+	// beforePut runs at the start of each write, with the key.
+	beforePut func(key string)
 }
 
 // revisionOf is the revision of a value: a hash of it, so that a value that a
@@ -85,7 +87,11 @@ func revisionOf(value []byte) uint64 {
 	return h.Sum64()
 }
 
-func (f *fakeKV) KVGet(_ context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
+// KVGet, put and remove fail when ctx ended, as a call of NATS does.
+func (f *fakeKV) KVGet(ctx context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	v, ok := f.data[key]
 	f.mu.Unlock()
@@ -108,10 +114,17 @@ func (f *fakeKV) KVGet(_ context.Context, _ string, key string) (jetstream.KeyVa
 
 // put stores value at key when check, which gets the stored value, passes.
 func (f *fakeKV) put(
+	ctx context.Context,
 	key string,
 	value []byte,
 	check func(stored []byte, ok bool) error,
 ) (uint64, error) {
+	if f.beforePut != nil {
+		f.beforePut(key)
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	if f.failPut != "" && strings.HasPrefix(key, f.failPut) {
 		return 0, errors.New("kv: full")
 	}
@@ -129,9 +142,13 @@ func (f *fakeKV) put(
 
 // remove deletes key when check, which gets the stored value, passes.
 func (f *fakeKV) remove(
+	ctx context.Context,
 	key string,
 	check func(stored []byte, ok bool) error,
 ) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if f.failDelete != "" && strings.HasPrefix(key, f.failDelete) {
 		return errors.New("kv: down")
 	}
@@ -166,17 +183,17 @@ func atRevision(
 	}
 }
 
-func (f *fakeKV) KVPut(_ context.Context, _ string, key string, value []byte) (uint64, error) {
-	return f.put(key, value, always)
+func (f *fakeKV) KVPut(ctx context.Context, _ string, key string, value []byte) (uint64, error) {
+	return f.put(ctx, key, value, always)
 }
 
 func (f *fakeKV) KVCreate(
-	_ context.Context,
+	ctx context.Context,
 	_ string,
 	key string,
 	value []byte,
 ) (uint64, error) {
-	return f.put(key, value, func(_ []byte, ok bool) error {
+	return f.put(ctx, key, value, func(_ []byte, ok bool) error {
 		if ok {
 			return jetstream.ErrKeyExists
 		}
@@ -186,21 +203,21 @@ func (f *fakeKV) KVCreate(
 }
 
 func (f *fakeKV) KVUpdate(
-	_ context.Context,
+	ctx context.Context,
 	_ string,
 	key string,
 	value []byte,
 	revision uint64,
 ) (uint64, error) {
-	return f.put(key, value, atRevision(revision))
+	return f.put(ctx, key, value, atRevision(revision))
 }
 
-func (f *fakeKV) KVDelete(_ context.Context, _ string, key string) error {
-	return f.remove(key, always)
+func (f *fakeKV) KVDelete(ctx context.Context, _ string, key string) error {
+	return f.remove(ctx, key, always)
 }
 
 func (f *fakeKV) KVDeleteRevision(
-	_ context.Context,
+	ctx context.Context,
 	_ string,
 	key string,
 	revision uint64,
@@ -209,7 +226,7 @@ func (f *fakeKV) KVDeleteRevision(
 		f.beforeDelete()
 	}
 
-	return f.remove(key, atRevision(revision))
+	return f.remove(ctx, key, atRevision(revision))
 }
 
 func (f *fakeKV) KVKeys(_ context.Context, _ string, _ ...string) ([]string, error) {
@@ -1197,8 +1214,8 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 
 // TestChangesAtOnce runs changes of the admitted records at the same time, on
 // one controller or on two controllers of one bucket. m-1 is admitted as
-// web-01 and m-6 as web-06, with no records of their names, as a fleet that
-// starts with the records of names. Each join and rename asks for web-09.
+// web-01 and m-6 as web-06, with no records of their names. Each join and
+// rename asks for web-09.
 func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	ctx := context.Background()
 	oldPub, oldPriv, err := pki.GenerateKey()
@@ -1352,8 +1369,8 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 }
 
 // TestNames checks the record of each name, which makes a name the name of one
-// machine on each controller. s.admitted gives a machine no record of its name,
-// as a fleet that starts with the records of names.
+// machine on each controller. A machine that s.admitted writes has no record of
+// its name.
 func (s *StorePublicTestSuite) TestNames() {
 	ctx := context.Background()
 	join := func(w *admission.Watcher, id string, hostname string) error {
@@ -1457,6 +1474,25 @@ func (s *StorePublicTestSuite) TestNames() {
 
 				s.ErrorContains(join(s.watcher, "m-2", "web-09"), "store accepted agent m-2")
 
+				s.Empty(holder("web-09"))
+				s.Empty(holder("m-2"))
+			},
+		},
+		{
+			name: "when the context of a join ends at the write, its names are free",
+			validateFunc: func() {
+				ended, cancel := context.WithCancel(ctx)
+				s.kv.beforePut = func(key string) {
+					if key == admission.AcceptedKVPrefix+"m-2" {
+						cancel()
+					}
+				}
+				s.watcher.SetJoinTokens(tokensOf{}.mock(s.ctrl))
+
+				_, err := s.watcher.Join(ended,
+					joinRequestOf("m-2", "web-09", "osapi_jt_t1.secret", testEncryptionKey))
+
+				s.ErrorIs(err, context.Canceled)
 				s.Empty(holder("web-09"))
 				s.Empty(holder("m-2"))
 			},
@@ -1593,9 +1629,12 @@ func (s *StorePublicTestSuite) TestNames() {
 			name: "when a name changes before it is freed, it stays with its new holder",
 			validateFunc: func() {
 				s.Require().NoError(join(s.watcher, "m-2", "web-09"))
-				s.kv.beforeDelete = func() {
-					s.kv.beforeDelete = nil
-					s.kv.data[admission.NameKey("web-09")] = []byte("m-3")
+				// The read of the free gets m-2, and then m-3 takes the name.
+				s.kv.beforeGet = func(key string) {
+					if key == admission.NameKey("web-09") {
+						s.kv.beforeGet = nil
+						s.kv.data[key] = []byte("m-3")
+					}
 				}
 
 				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-2"))

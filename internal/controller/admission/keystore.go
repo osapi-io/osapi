@@ -173,7 +173,7 @@ func (w *Watcher) recordAgentKey(
 		return &next, nil
 	})
 	if err != nil {
-		w.releaseNames(ctx, pending.MachineID, claimed)
+		w.releaseNames(context.WithoutCancel(ctx), pending.MachineID, claimed)
 	}
 
 	return err
@@ -414,7 +414,7 @@ func (w *Watcher) RenameAgentKey(
 		return stored, nil
 	})
 	if err != nil {
-		w.releaseNames(ctx, machineID, claimed)
+		w.releaseNames(context.WithoutCancel(ctx), machineID, claimed)
 	}
 
 	return err
@@ -500,13 +500,16 @@ func (w *Watcher) freeName(
 
 // releaseNames frees the names that a change claimed and then did not write.
 // A name that the stored record of machineID has stays, because a change of a
-// different controller can have written it.
+// different controller can have written it. A caller gives it a context that
+// does not end with the change, because a change can fail at the end of its
+// context.
 //
 // shortcut: a controller that stops between a claim and the write, or that
 // cannot free a claim here, leaves a name with a machine that does not have
 // it. That machine takes the name at its next join, and a different machine
-// gets a job.HostnameHeldError. Add a reconcile of the records of names if
-// that occurs.
+// gets a job.HostnameHeldError. A removal does not free it, because it frees
+// the names of the admitted record. Add a reconcile of the records of names
+// if that occurs.
 func (w *Watcher) releaseNames(
 	ctx context.Context,
 	machineID string,
@@ -543,7 +546,7 @@ func (w *Watcher) releaseNames(
 //
 // The record of a name (claimName) decides between changes at the same time.
 // This check also finds a name of an admitted record that has no record of the
-// name, such as a record that a controller wrote before the records of names.
+// name, such as the old hostname of a rename that failed at its write.
 func (w *Watcher) refuseHeldName(
 	ctx context.Context,
 	machineID string,
