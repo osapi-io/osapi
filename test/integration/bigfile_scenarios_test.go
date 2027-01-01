@@ -94,6 +94,7 @@ func bigfileScenarios() []scenario {
 						"--file", "{dir:bigfile}/empty", "--json",
 					},
 					fails:  true,
+					direct: true,
 					checks: []check{{path: "!stderr", op: "contains", want: "the file is empty"}},
 				},
 				{

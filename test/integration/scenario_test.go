@@ -213,6 +213,10 @@ type step struct {
 	exits bool
 	// fails is that the command must exit with an error.
 	fails bool
+	// direct, with fails on the suite, sends the command to the controller
+	// as runDirect does, not through the spec proxy: a refusal of a request
+	// that breaks the spec, such as an empty body.
+	direct bool
 	// anyExit is a command whose exit is not judged, such as a change that
 	// cuts the agent off: whether its answer comes back first is a race.
 	anyExit bool
@@ -703,6 +707,11 @@ func (s *ScenarioTestSuite) checkStep(
 	if st.background {
 		s.T().Logf("%s: %s: a background step runs on the fixture", sc.name, st.name)
 		s.Equal(onFixture, st.on)
+	}
+	if st.direct {
+		s.T().Logf("%s: %s: a direct step is a refusal of a cli step on the suite",
+			sc.name, st.name)
+		s.True(len(st.cli) > 0 && st.on == onSuite && st.fails)
 	}
 	if st.on == onFixture || st.start != "" || st.stop != "" ||
 		st.kill != "" || st.logs != "" || st.machine != "" {
