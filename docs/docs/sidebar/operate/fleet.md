@@ -183,14 +183,15 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   keeps it in `/var/lib/osapi/install.audit`, and the next install sends it. The
   host of an agent or of NATS keeps no audit log, so its install only logs the
   action. `osapi cluster apply` gives the entry of each migration of such a host
-  to the controller. After an install of such a host that failed, it gives the
-  entry of each row that the install added to the ledger of the host. Through
-  the controller, the controller writes the entry from the answer of the host,
-  as the actor of the job: the user of the request, or `reconciler:cluster` for
-  a rollout. A failed migration has the code 500, and its summary has the host,
-  the number and the error. Through the controller, a failed install answers no
-  result, so the migrations that ran before it in the same run have no entry. A
-  request with `--no-wait`, and an answer after the timeout, have no entry.
+  to the controller, with the URL of the cluster first in its summary. After an
+  install of such a host that failed, it gives the entry of each row that the
+  install added to the ledger of the host. Through the controller, the
+  controller writes the entry from the answer of the host, as the actor of the
+  job: the user of the request, or `reconciler:cluster` for a rollout. A failed
+  migration has the code 500, and its summary has the host, the number and the
+  error. Through the controller, a failed install answers no result, so the
+  migrations that ran before it in the same run have no entry. A request with
+  `--no-wait`, and an answer after the timeout, have no entry.
 - `osapi client cluster rollout get --json` gives each host that upgrades the
   migrations of its upgrade in `migrations`: each migration of the build of the
   controller that did not run on the host before its upgrade started.

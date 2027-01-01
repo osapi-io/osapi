@@ -151,6 +151,9 @@ type controllerAPI struct {
 	refused string
 	// signs is each request of a signature of a build.
 	signs []client.BuildSignInput
+	// posted is the action and the target of each entry that the controller
+	// took from POST /api/audit/local.
+	posted []string
 }
 
 // newControllerAPI starts the API of a test.
@@ -209,6 +212,9 @@ func newControllerAPI() *controllerAPI {
 			return
 		}
 		if kind == "audit" {
+			var in client.AuditLocalInput
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			a.posted = append(a.posted, string(in.Action)+" "+in.Target)
 			w.WriteHeader(http.StatusNoContent)
 
 			return
@@ -399,7 +405,7 @@ func (a *controllerAPI) reset() {
 	a.files = map[string]string{}
 	a.got, a.late = nil, nil
 	a.refused = ""
-	a.signs = nil
+	a.signs, a.posted = nil, nil
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -4541,9 +4547,39 @@ telemetry:
 				s.Require().NoError(rerr)
 				s.Contains(string(data), `"action":"install.migrate"`)
 				s.Contains(string(data), `"target":"move-audit-log"`)
-				s.Contains(string(data), "host=192.0.2.11 number=5 module=m build=v1.0.0 changes=1")
+				s.Contains(
+					string(data),
+					"cluster=https://ops.example.com host=192.0.2.11 number=5 "+
+						"module=m build=v1.0.0 changes=1",
+				)
 				s.Contains(string(data), `"target":"move-keys"`)
 				s.Contains(string(data), "no disk")
+			},
+		},
+		{
+			name: "when the install of a host with no controller runs a migration and the " +
+				"controller answers, it gets the entry install.migrate of each migration once, " +
+				"and no entry stays",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"/usr/local/bin/osapi install --json --agent": {Stdout: []byte(`{"changed":true,` +
+					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
+					`"build":"v1.0.0"},{"number":6,"name":"move-keys","module":"m",` +
+					`"state":"failed","build":"v1.0.0","why":"no disk"}]}`)},
+			}}},
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"cluster.apply https://ops.example.com",
+					"install.migrate move-audit-log",
+					"install.migrate move-keys",
+				}, s.api.posted)
+				_, serr := apply.FS.Stat("/home/alice/osapi-cluster.audit")
+				s.Error(serr)
 			},
 		},
 		{
@@ -4744,6 +4780,39 @@ telemetry:
 				s.Contains(string(data), `"target":"move-keys"`)
 				s.Contains(string(data), "no disk")
 				s.NotContains(string(data), "old disk")
+			},
+		},
+		{
+			name: "when the install of a host with no controller fails at a migration and the " +
+				"controller answers, it gets the entry install.migrate of each row that the " +
+				"install added once, and no entry stays",
+			hosts: func() map[string]*fakeHost {
+				agent := &fakeHost{answers: map[string]sshexec.Result{
+					"/usr/local/bin/osapi install --json --agent": {
+						Code: 1, Stderr: []byte("the migration 0006 move-keys: no disk"),
+					},
+				}}
+				ranAt(agent, `{"rows":[`+oldRow+`]}`, `{"rows":[`+oldRow+`,`+
+					`{"name":"move-audit-log","number":5,"module":"m","build":"v1.0.0","result":"ok"},`+
+					`{"name":"move-keys","number":6,"module":"m","build":"v1.0.0","result":"no disk"}]}`)
+
+				return map[string]*fakeHost{"192.0.2.11": agent}
+			}(),
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				d.Migrations = twoMigrations
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "no disk")
+				s.Equal([]string{
+					"cluster.apply https://ops.example.com",
+					"install.migrate move-audit-log",
+					"install.migrate move-keys",
+				}, s.api.posted)
+				_, serr := apply.FS.Stat("/home/alice/osapi-cluster.audit")
+				s.Error(serr)
 			},
 		},
 		{

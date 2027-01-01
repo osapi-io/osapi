@@ -48,6 +48,10 @@ const keptFile = "osapi-cluster.audit"
 // of a run.
 const maxSummary = 2048
 
+// clusterKey starts the summary of an entry whose target is not the URL of
+// its cluster, such as install.migrate, before that URL.
+const clusterKey = "cluster="
+
 // dirKey is the key of the directory of the cluster file of a run in the
 // context of its entry.
 type dirKey struct{}
@@ -116,7 +120,9 @@ func record(
 
 // send gives each kept entry of url in dir, the directory of the cluster
 // file, to c, the client of the controller of url, and keeps each entry of
-// a different cluster and each one that c does not take. A nil c, a
+// a different cluster and each one that c does not take. An entry of url
+// has url as its target, or its summary starts with clusterKey and url,
+// as install.migrate does. A nil c, a
 // controller that did not answer, keeps each entry. It waits at most
 // storedWait, also after ctx ended: the run made its change.
 func send(
@@ -138,7 +144,7 @@ func send(
 	}
 	left := make([]audit.Entry, 0, len(kept))
 	for _, e := range kept {
-		if e.Target != url {
+		if e.Target != url && !strings.HasPrefix(e.RequestSummary, clusterKey+url+" ") {
 			left = append(left, e)
 
 			continue

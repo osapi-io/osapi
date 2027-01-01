@@ -174,13 +174,15 @@ type hostMigrations struct {
 
 // recordMigrations keeps, with d.Audit, the entry install.migrate of each
 // migration that the install of a host with no controller ran, as the user
-// of this computer, in dir, the directory of the cluster file. send gives
-// them to the controller with the entry of the run. Such a host keeps no
-// audit log, and the host of the controller writes its own.
+// of this computer, in dir, the directory of the cluster file. Its summary
+// starts with url, the URL of the cluster, so send gives it to the
+// controller of url with the entry of the run. Such a host keeps no audit
+// log, and the host of the controller writes its own.
 func recordMigrations(
 	ctx context.Context,
 	d Deps,
 	dir string,
+	url string,
 	ran []hostMigrations,
 ) {
 	if d.Audit == nil {
@@ -189,8 +191,8 @@ func recordMigrations(
 	ctx = withDir(context.WithoutCancel(ctx), dir)
 	for _, h := range ran {
 		for _, m := range h.migrations {
-			summary := fmt.Sprintf("host=%s number=%d module=%s build=%s changes=%d",
-				h.host, m.Number, m.Module, m.Build, len(m.Changes))
+			summary := fmt.Sprintf("%s%s host=%s number=%d module=%s build=%s changes=%d",
+				clusterKey, url, h.host, m.Number, m.Module, m.Build, len(m.Changes))
 			if m.State == string(migration.StateFailed) {
 				audit.RecordLocalFailure(ctx, d.Audit, string(types.LocalActionInstallMigrate),
 					m.Name, summary, errors.New(m.Why))

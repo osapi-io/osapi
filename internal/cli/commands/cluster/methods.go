@@ -158,7 +158,7 @@ func Apply(
 	defer func() {
 		record(ctx, d, types.LocalActionClusterApply, filepath.Dir(path), f, err)
 		if st != nil {
-			recordMigrations(ctx, d, filepath.Dir(path), st.migrated)
+			recordMigrations(ctx, d, filepath.Dir(path), f.URL, st.migrated)
 		}
 		send(ctx, d, cmp.Or(c, stored), filepath.Dir(path), f.URL)
 	}()

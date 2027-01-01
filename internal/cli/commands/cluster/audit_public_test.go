@@ -260,6 +260,12 @@ func (s *AuditPublicTestSuite) TestSend() {
 			Target: target, ResponseCode: http.StatusOK, RequestSummary: summary,
 		}
 	}
+	migrate := func(id string, summary string) audit.Entry {
+		e := entry(id, "move-audit-log", summary)
+		e.Action = "install.migrate"
+
+		return e
+	}
 	tests := []struct {
 		name string
 		kept []audit.Entry
@@ -315,6 +321,25 @@ func (s *AuditPublicTestSuite) TestSend() {
 				s.Len(got, 1)
 				s.Require().Len(left, 1)
 				s.Equal("e2", left[0].ID)
+			},
+		},
+		{
+			name: "when an entry install.migrate has the URL of the cluster first in its summary, " +
+				"the controller gets it, and an entry of a different cluster stays",
+			kept: []audit.Entry{
+				migrate("e1", "cluster="+clusterURL+" host=h number=5"),
+				migrate("e2", "cluster=https://other.example.com:8080 host=h number=5"),
+				migrate("e3", "cluster="+clusterURL+"0 host=h number=5"),
+			},
+			code: http.StatusNoContent,
+			validateFunc: func(left []audit.Entry, got []map[string]any) {
+				s.Require().Len(got, 1)
+				s.Equal("e1", got[0]["id"])
+				s.Equal("install.migrate", got[0]["action"])
+				s.Equal("move-audit-log", got[0]["target"])
+				s.Require().Len(left, 2)
+				s.Equal("e2", left[0].ID)
+				s.Equal("e3", left[1].ID)
 			},
 		},
 		{
