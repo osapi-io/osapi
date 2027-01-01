@@ -553,6 +553,8 @@ func typeCode(
 		return jen.Id("Collection").Types(typeCode(t.Elem))
 	case sdkmodel.Any:
 		return jen.Any()
+	case sdkmodel.Pointer:
+		return jen.Op("*").Add(typeCode(t.Elem))
 	case sdkmodel.Named:
 		if shared[t.Name] {
 			return jen.Qual(typesPkg, t.Name)

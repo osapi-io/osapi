@@ -145,6 +145,8 @@ type Node struct {
 	Parent   *Node             `json:"parent,omitempty"`
 	Children []Node            `json:"children,omitempty"`
 	Pair     [2]bool           `json:"pair,omitempty"`
+	Done     *bool             `json:"done"`
+	Ready    *bool             `json:"ready,omitempty"`
 	Inline   struct {
 		Value int `json:"value"`
 	} `json:"inline"`
@@ -749,12 +751,14 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 		"schema Node.NoTag! = string",
 		"schema Node.any = ",
 		"schema Node.children = [Node]",
+		"schema Node.done! = boolean|null",
 		"schema Node.facts = map[any]",
 		"schema Node.inline! = {value!:integer}",
 		"schema Node.labels = map[string]",
 		"schema Node.name! = string",
 		"schema Node.pair = [boolean]",
 		"schema Node.parent = Node",
+		"schema Node.ready = boolean",
 		"schema Node.seen = string/date-time",
 	})
 

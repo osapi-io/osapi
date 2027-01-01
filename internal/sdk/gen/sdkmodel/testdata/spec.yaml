@@ -269,6 +269,7 @@ components:
     JobList:
       type: object
       properties:
+        changed: {type: boolean, nullable: true}
         created: {type: string, format: date-time}
         ratio: {type: number}
         labels:

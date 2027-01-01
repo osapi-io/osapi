@@ -145,6 +145,8 @@ func (s *MainTestSuite) TestRun() {
 				)
 				s.Contains(s.read("job_types.gen.go"),
 					"type GetJobsState string")
+				s.Contains(s.read("job_types.gen.go"),
+					"Changed *bool `json:\"changed,omitempty\"`")
 				s.Contains(s.read("job_types.gen.go"), `GetJobsStateQueued GetJobsState = "queued"`)
 				s.Contains(s.read("network_dns_types.gen.go"),
 					"Status DnsEntryStatus `json:\"status,omitzero\"`")

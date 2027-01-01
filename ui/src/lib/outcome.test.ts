@@ -125,6 +125,7 @@ describe("settle", () => {
 
   test("each host takes the final state of its job", () => {
     const got = settle(pending, {
+      changed: true,
       responses: [
         {
           hostname: "web-01",
@@ -135,9 +136,10 @@ describe("settle", () => {
         {
           hostname: "web-02",
           status: "failed",
+          changed: null,
           error: "rolled back: the agent lost the controller",
         },
-        { hostname: "web-03", status: "pending" },
+        { hostname: "web-03", status: "pending", changed: null },
       ],
     }) as { job_id: string; results: Record<string, unknown>[] };
     expect(got.job_id).toBe("j-1");
@@ -164,13 +166,13 @@ describe("settle", () => {
   });
 
   test("a job with no answer for the host keeps the host pending", () => {
-    const got = settle(pending, {}) as { results: unknown[] };
+    const got = settle(pending, { changed: null }) as { results: unknown[] };
     expect(got.results).toEqual(pending.results);
   });
 
   test("a result with no hosts is as it was", () => {
     const data = { name: "a.conf" };
-    expect(settle(data, { responses: [] })).toBe(data);
+    expect(settle(data, { changed: null, responses: [] })).toBe(data);
   });
 });
 
@@ -184,8 +186,14 @@ describe("followPending", () => {
   test("it reads the job until the host settles, and gives each new state", async () => {
     const answers = [
       undefined,
-      { responses: [{ hostname: "web-01", status: "pending" as const }] },
       {
+        changed: null,
+        responses: [
+          { hostname: "web-01", status: "pending" as const, changed: null },
+        ],
+      },
+      {
+        changed: true,
         responses: [
           { hostname: "web-01", status: "completed" as const, changed: true },
         ],
@@ -228,7 +236,7 @@ describe("followPending", () => {
     let reads = 0;
     const fetchJob = async () => {
       reads++;
-      return {};
+      return { changed: null };
     };
     await followPending(
       { results: first.results },

@@ -15,8 +15,11 @@ export interface JobDetailResponse {
   agent_states?: JobDetailResponseAgentStatesItem[];
   /** The calls of other behaviors that the method made on each host, one line for each host, such as web-01: netconfig update (changed) → managedfile update (changed). */
   chain?: string[];
-  /** Whether the operation modified system state. Null for pending/failed jobs; true/false for completed jobs. */
-  changed?: boolean;
+  /**
+     * Whether the operation modified system state: true or false when a host reported it, and null for a read or a job with no result. Only job get answers it.
+     * @nullable
+     */
+  changed: boolean | null;
   /** Creation timestamp. */
   created?: string;
   /** Whether a dead letter carries the job: its delivery to an agent used up its retries, and job retry runs it again. Only job get answers it. */

@@ -158,7 +158,8 @@ components:
             type: string
           type: array
         changed:
-          description: Whether the operation modified system state. Null for pending/failed jobs; true/false for completed jobs.
+          description: 'Whether the operation modified system state: true or false when a host reported it, and null for a read or a job with no result. Only job get answers it.'
+          nullable: true
           type: boolean
         created:
           description: Creation timestamp.
@@ -204,6 +205,7 @@ components:
           items:
             properties:
               changed:
+                nullable: true
                 type: boolean
               data:
                 description: Agent result data.
@@ -220,6 +222,7 @@ components:
                 type: array
             required:
               - hostname
+              - changed
             type: object
           type: array
         result:
@@ -255,6 +258,8 @@ components:
         updated_at:
           description: Last update timestamp.
           type: string
+      required:
+        - changed
       type: object
     JobStatus:
       description: 'The status of a job, which the controller computes from what each agent did. It is submitted, processing, completed, failed, partial_failure, skipped or not_found. partial_failure completed on some agents and failed on others. skipped is a job that each agent skipped. not_found is a read that found no item: an answer, not a failure.'

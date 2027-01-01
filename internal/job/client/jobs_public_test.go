@@ -1111,6 +1111,46 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 		},
 		{
+			name:  "a broadcast that changed no host has changed false",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{
+						"responses.job-p.agent1.100",
+						"responses.job-p.agent2.100",
+						"responses.job-p.agent3.100",
+					},
+					map[string]string{
+						"responses.job-p.agent1.100": `{"status":"completed","changed":false}`,
+						"responses.job-p.agent2.100": `{"status":"completed","changed":false}`,
+						"responses.job-p.agent3.100": `{"status":"failed","error":"boom"}`,
+					},
+				)
+			},
+			responseCount: 3,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Require().NotNil(qj.Changed)
+				s.False(*qj.Changed)
+			},
+		},
+		{
+			name:  "a broadcast that no host answered with a change has no changed",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent2.100"},
+					map[string]string{
+						"responses.job-p.agent1.100": `{"status":"completed"}`,
+						"responses.job-p.agent2.100": `{"status":"failed","error":"boom"}`,
+					},
+				)
+			},
+			responseCount: 2,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Nil(qj.Changed)
+			},
+		},
+		{
 			name:  "a confirmed pending change keeps its steps and has the confirm",
 			jobID: "job-p",
 			setupMocks: func() {

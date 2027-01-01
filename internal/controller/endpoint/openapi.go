@@ -580,7 +580,9 @@ func (b *builder) inline(
 
 // object is an object of the fields. In a response, a field is required
 // when its json tag has neither omitempty nor omitzero; in a request, when
-// it is tagged validate:"required".
+// it is tagged validate:"required". In a response, a required pointer to a
+// value in place is nullable: the server writes null for nil, such as the
+// changed of a job that has no result yet.
 func (b *builder) object(
 	fs []reflect.StructField,
 	response bool,
@@ -605,6 +607,9 @@ func (b *builder) object(
 		}
 		if required {
 			s.Required = append(s.Required, name)
+		}
+		if required && response && fs.Ref == "" && f.Type.Kind() == reflect.Pointer {
+			fs.Value.Nullable = true
 		}
 	}
 

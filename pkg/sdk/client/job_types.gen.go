@@ -98,9 +98,10 @@ type JobDetailResponse struct {
 	// (changed).
 	Chain []string `json:"chain,omitempty"`
 
-	// Whether the operation modified system state. Null for pending/failed jobs;
-	// true/false for completed jobs.
-	Changed bool `json:"changed,omitempty"`
+	// Whether the operation modified system state: true or false when a host
+	// reported it, and null for a read or a job with no result. Only job get
+	// answers it.
+	Changed *bool `json:"changed"`
 
 	// Creation timestamp.
 	Created string `json:"created,omitempty"`
@@ -193,7 +194,7 @@ type JobDetailResponseOperation struct {
 // spec.
 type JobDetailResponseResponsesItem struct {
 	// Changed is the property changed.
-	Changed bool `json:"changed,omitempty"`
+	Changed *bool `json:"changed"`
 
 	// Agent result data.
 	Data any `json:"data,omitempty"`

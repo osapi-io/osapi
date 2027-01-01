@@ -8,7 +8,8 @@ import type { AgentJobStatus } from './agentJobStatus';
 import type { Step } from './step';
 
 export type JobDetailResponseResponsesItem = {
-  changed?: boolean;
+  /** @nullable */
+  changed: boolean | null;
   /** Agent result data. */
   data?: unknown;
   error?: string;

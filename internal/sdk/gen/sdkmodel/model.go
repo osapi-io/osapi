@@ -280,6 +280,9 @@ const (
 	Collection
 	// Any is a value of any JSON type.
 	Any
+	// Pointer is a pointer to Elem, a Scalar: a nullable value, whose nil
+	// is not its zero value.
+	Pointer
 )
 
 // TypeRef is the Go type of a value.
@@ -288,7 +291,8 @@ type TypeRef struct {
 	// Name is the Go name of a Scalar or a Named type, such as string or
 	// NetworkDnsEntry.
 	Name string
-	// Elem is the type of the items of a Slice, a Map or a Collection.
+	// Elem is the type of the items of a Slice, a Map or a Collection, or
+	// the value of a Pointer.
 	Elem *TypeRef
 }
 
@@ -304,6 +308,8 @@ func (t *TypeRef) String() string {
 		return "Collection[" + t.Elem.String() + "]"
 	case Any:
 		return "any"
+	case Pointer:
+		return "*" + t.Elem.String()
 	default:
 		return t.Name
 	}
@@ -926,6 +932,9 @@ func (b *builder) fields(
 		ft, err := b.ref(s.Properties[p], name+goName)
 		if err != nil {
 			return nil, fmt.Errorf("%s.%s: %w", name, p, err)
+		}
+		if s.Properties[p].Value.Nullable && ft.Kind == Scalar {
+			ft = &TypeRef{Kind: Pointer, Elem: ft}
 		}
 		f := &Field{
 			Name:     p,
