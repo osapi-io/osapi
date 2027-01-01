@@ -225,9 +225,11 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 	ctx := context.Background()
 	labels := map[string]string{"group": "web"}
 	// putConfig expects the write of the signed config of m-1 with version,
-	// which a client reads back.
+	// in a bucket with no config of m-1, which a client reads back.
 	putConfig := func(version int) {
-		s.nc.EXPECT().KVPut(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
+		s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+			Return(nil, jetstream.ErrKeyNotFound)
+		s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
 			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
 				reader := jobmocks.NewMockNATSClient(s.ctrl)
 				reader.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
@@ -248,6 +250,18 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 
 				return 1, nil
 			})
+	}
+	// stored is the config of m-1 in the bucket with version, signed by the
+	// controller, at revision 7.
+	stored := func(version int) jetstream.KeyValueEntry {
+		return s.entry(signedConfig("m-1", job.AgentConfig{Version: version}, testControllerPriv))
+	}
+	// version6 expects the take of version 6 of m-1.
+	version6 := func() {
+		s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+			Return(s.entry([]byte("5")), nil)
+		s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+			[]byte("6"), uint64(7)).Return(uint64(8), nil)
 	}
 	set := job.AgentConfig{
 		Labels: labels, RemovedLabels: []string{"env"}, MaxJobs: 4, LogLevel: types.LogDebug,
@@ -299,6 +313,79 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 				putConfig(6)
 			},
 			want: 6,
+		},
+		{
+			// A write that took version 7 after this one wrote first.
+			name:   "when the bucket has a config of a higher version, it stays",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(stored(7), nil)
+			},
+			want: 6,
+		},
+		{
+			name:   "when the bucket has a config of a lower version, the change replaces it at its revision",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(stored(5), nil)
+				s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config.m-1",
+					gomock.Any(), uint64(7)).Return(uint64(9), nil)
+			},
+			want: 6,
+		},
+		{
+			name:   "when the config in the bucket does not open, the change replaces it",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry([]byte("{")), nil)
+				s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config.m-1",
+					gomock.Any(), uint64(7)).Return(uint64(9), nil)
+			},
+			want: 6,
+		},
+		{
+			name:   "when a higher version is written during the write, it reads again and the higher one stays",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				gomock.InOrder(
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+						Return(stored(5), nil),
+					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config.m-1",
+						gomock.Any(), uint64(7)).Return(uint64(0), errReplicatedConflict),
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+						Return(stored(7), nil),
+				)
+			},
+			want: 6,
+		},
+		{
+			name:   "when the config changes on each attempt, it is an error",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(stored(5), nil).Times(3)
+				s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config.m-1",
+					gomock.Any(), uint64(7)).Return(uint64(0), jetstream.ErrKeyExists).Times(3)
+			},
+			wantErr: "write the config of m-1: it changed 3 times during the write",
+		},
+		{
+			name:   "when the config cannot be read, it is an error",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				version6()
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "read the config of m-1: nats down",
 		},
 		{
 			name:   "when a write of the version loses to another, it reads again and takes the version after it",
@@ -384,7 +471,9 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
 					gomock.Any()).Return(uint64(1), nil)
-				s.nc.EXPECT().KVPut(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
 					Return(uint64(0), errors.New("full"))
 			},
 			wantErr: "write the config of m-1: full",

@@ -234,10 +234,10 @@ const configWriteAttempts = 3
 
 // setAgentConfig takes the next version of machineID, one higher than the
 // highest version that the controller wrote for it, and writes the config
-// with it, signed. It takes the version only over the revision that it
-// read, so two writes at the same time cannot both take the same version.
-// The version comes from its own key, not from the config in the bucket,
-// so it only goes up.
+// with it, signed (writeAgentConfig). It takes the version only over the
+// revision that it read, so two writes at the same time cannot both take the
+// same version. The version comes from its own key, not from the config in
+// the bucket, so it only goes up.
 func (c *Client) setAgentConfig(
 	ctx context.Context,
 	machineID string,
@@ -272,12 +272,52 @@ func (c *Client) setAgentConfig(
 	if err != nil {
 		return job.AgentConfig{}, fmt.Errorf("marshal the config of %s: %w", machineID, err)
 	}
-	if _, err := c.natsClient.KVPut(ctx, c.configBucket, bus.AgentConfigPrefix+machineID,
-		data); err != nil {
-		return job.AgentConfig{}, fmt.Errorf("write the config of %s: %w", machineID, err)
+	if err := c.writeAgentConfig(ctx, machineID, version, data); err != nil {
+		return job.AgentConfig{}, err
 	}
 
 	return cfg, nil
+}
+
+// writeAgentConfig writes data, the config of machineID with version, at the
+// revision of the config that it read. A config in the bucket with a higher
+// version stays: the versions give the order of the writes, so a write that
+// took its version later already replaced data. A config that does not open
+// (openAgentConfig) has no version, and data replaces it.
+func (c *Client) writeAgentConfig(
+	ctx context.Context,
+	machineID string,
+	version int,
+	data []byte,
+) error {
+	key := bus.AgentConfigPrefix + machineID
+	for range configWriteAttempts {
+		entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
+		switch {
+		case errors.Is(err, jetstream.ErrKeyNotFound):
+			_, err = c.natsClient.KVCreate(ctx, c.configBucket, key, data)
+		case err != nil:
+			return fmt.Errorf("read the config of %s: %w", machineID, err)
+		default:
+			stored, oerr := c.openAgentConfig(machineID, entry.Value())
+			if oerr == nil && stored.Config.Version >= version {
+				return nil
+			}
+			_, err = c.natsClient.KVUpdate(ctx, c.configBucket, key, data, entry.Revision())
+		}
+		if err == nil {
+			return nil
+		}
+		if !kvconflict.Is(err) {
+			return fmt.Errorf("write the config of %s: %w", machineID, err)
+		}
+	}
+
+	return fmt.Errorf(
+		"write the config of %s: it changed %d times during the write",
+		machineID,
+		configWriteAttempts,
+	)
 }
 
 // nextConfigVersion takes the version one higher than the highest version
