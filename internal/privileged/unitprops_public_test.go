@@ -330,7 +330,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 					name: "when the step " + g.Step.Name + " of " + b.Name + " on " + string(p) +
 						" runs, the broker converts its unit",
 					argv: argv(
-						g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...)...),
+						g.From.Unit(g.Step.AllWrites(), g.Step.Caps, g.Step.Relaxed...)...),
 					validateFunc: converted,
 				})
 			}

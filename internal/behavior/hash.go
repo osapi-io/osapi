@@ -70,7 +70,7 @@ func DeclarationsHash() string {
 				Name:    s.Name,
 				Args:    s.Args,
 				Refused: s.Refused,
-				Writes:  s.WritePaths,
+				Writes:  s.AllWrites(),
 				Runs:    s.RunsPrograms,
 				Caps:    s.Caps,
 				Relaxed: s.Relaxed,

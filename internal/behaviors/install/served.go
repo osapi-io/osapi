@@ -133,7 +133,7 @@ func (p served) direct(
 	h := p.h
 	h.FS = privileged.Guard(
 		h.FS,
-		internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(s).WritePaths,
+		internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(s).AllWrites(),
 	)
 
 	return chain(h)

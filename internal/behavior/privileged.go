@@ -68,6 +68,9 @@ type PrivilegedStep struct {
 	// NoWrites marks a write step that writes no file, set with
 	// WritesNothing, such as a signal of a process.
 	NoWrites bool
+	// writesOf gives the paths that the step writes that only the build
+	// knows, set with WritesOf.
+	writesOf func() []string
 	// RunsPrograms are the programs that the step runs, as root.
 	RunsPrograms []string
 	// BusNames are the services of the system bus of D-Bus that the code of
@@ -202,6 +205,27 @@ func (s *PrivilegedStep) Writes(
 	s.WritePaths = append(s.WritePaths, paths...)
 
 	return s
+}
+
+// WritesOf declares the paths that the step writes that only the build
+// knows when it runs, such as a path of an extension that registers after
+// the step: AllWrites calls fn each time.
+func (s *PrivilegedStep) WritesOf(
+	fn func() []string,
+) *PrivilegedStep {
+	s.writesOf = fn
+
+	return s
+}
+
+// AllWrites are the paths that the step writes: WritePaths, and the paths
+// of WritesOf now.
+func (s *PrivilegedStep) AllWrites() []string {
+	if s.writesOf == nil {
+		return s.WritePaths
+	}
+
+	return slices.Concat(s.WritePaths, s.writesOf())
 }
 
 // WritesNothing declares that the step writes no file, such as a signal of
@@ -548,7 +572,7 @@ func (s *PrivilegedStep) problems() []string {
 		}
 	}
 	if s.ReadOnly {
-		if len(s.WritePaths) > 0 {
+		if len(s.AllWrites()) > 0 {
 			out = append(out, "a read step writes nothing, so it has no Writes")
 		}
 		out = append(out, secretOutput(s.Out, "the output")...)

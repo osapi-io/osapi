@@ -95,7 +95,7 @@ func runStep(
 	in any,
 ) (any, error) {
 	h.Escalator = nil
-	h.FS = Guard(h.FS, step.WritePaths)
+	h.FS = Guard(h.FS, step.AllWrites())
 
 	return step.Run(ctx, h, in)
 }

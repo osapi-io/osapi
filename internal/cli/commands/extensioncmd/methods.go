@@ -176,7 +176,7 @@ func behaviorPowers(
 			name = g.Owner + "/" + name
 		}
 		p.PrivilegedSteps = append(p.PrivilegedSteps, name)
-		p.Writes = append(p.Writes, st.WritePaths...)
+		p.Writes = append(p.Writes, st.AllWrites()...)
 		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
 		p.Capabilities = append(p.Capabilities, st.Caps...)
 		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, st.Relaxed))...)

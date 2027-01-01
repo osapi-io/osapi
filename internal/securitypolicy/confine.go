@@ -186,7 +186,7 @@ func Units(
 			}
 			for _, s := range b.StepsOn(p) {
 				relaxed := slices.Concat(b.Relaxed, s.Relaxed)
-				kind := kindOf(s.RootEq, s.WritePaths, s.RunsPrograms, relaxed)
+				kind := kindOf(s.RootEq, s.AllWrites(), s.RunsPrograms, relaxed)
 				if k, ok := trustSteps[b.Name][s.Name]; ok {
 					kind = k
 				}
@@ -198,7 +198,7 @@ func Units(
 				if err != nil {
 					return nil, err
 				}
-				u.merge(s.WritePaths, s.RunsPrograms, s.BusNames, s.Caps, relaxed)
+				u.merge(s.AllWrites(), s.RunsPrograms, s.BusNames, s.Caps, relaxed)
 			}
 		}
 	}
