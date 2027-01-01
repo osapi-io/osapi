@@ -426,14 +426,19 @@ func (d *files) Interface(
 	ctx context.Context,
 	name string,
 ) definition {
-	//nolint:errcheck // see above
-	out, _ := d.exec.RunCmd(ctx, "netplan", []string{"status", "--format", "json"})
+	out, err := d.exec.RunCmd(ctx, "netplan", []string{"status", "--format", "json"})
 	var status map[string]struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
 	}
-	//nolint:errcheck // see above
-	_ = json.Unmarshal([]byte(out), &status)
+	if err == nil {
+		err = json.Unmarshal([]byte(out), &status)
+	}
+	// A netplan with no status, or a status that does not decode, lists no
+	// interface.
+	if err != nil {
+		status = nil
+	}
 	s := status[name]
 	// A definition that matches several interfaces, such as cloud-init's
 	// all for en*, is the one netplan applies: a second definition under

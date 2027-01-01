@@ -39,9 +39,10 @@ func Start(
 ) (command.Running, error) {
 	s := d.Config.Signer
 	config.WarnUnknown(d.Logger, d.ConfigFile)
-	// The config check refuses a timeout that does not parse.
-	//nolint:errcheck // a checked duration parses
-	timeout, _ := time.ParseDuration(s.Timeout)
+	timeout, err := time.ParseDuration(s.Timeout)
+	if err != nil {
+		return command.Running{}, fmt.Errorf("parse signer.timeout: %w", err)
+	}
 	peer, err := d.LookupUID(s.Peer)
 	if err != nil {
 		return command.Running{}, fmt.Errorf("the user of the controller, %s: %w", s.Peer, err)

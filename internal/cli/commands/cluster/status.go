@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -47,7 +48,6 @@ func Status(
 	if err != nil {
 		return StatusOutput{}, err
 	}
-	//nolint:errcheck // the status is read: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.status")
 	defer func() { err = opspan.End(span, err) }()
@@ -56,8 +56,10 @@ func Status(
 	if err != nil {
 		return StatusOutput{}, err
 	}
-	//nolint:errcheck // the rule go_duration of the input refused another value
-	every, _ := time.ParseDuration(in.Interval)
+	every, err := time.ParseDuration(in.Interval)
+	if err != nil {
+		return StatusOutput{}, fmt.Errorf("parse the interval: %w", err)
+	}
 	w := hostWait{c: c, every: every, watching: true}
 	if err := w.read(ctx); err != nil {
 		return StatusOutput{}, err

@@ -81,8 +81,10 @@ func SystemdLimits(
 	for _, line := range strings.Split(unit, "\n") {
 		key, value, _ := strings.Cut(line, "=")
 		value = strings.TrimSpace(value)
-		//nolint:errcheck // a value that is not a number, such as infinity, sets no count
-		n, _ := strconv.Atoi(value)
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			n = 0
+		}
 		switch strings.TrimSpace(key) {
 		case "MemoryMax":
 			l.Memory = value

@@ -118,7 +118,6 @@ func (s *ChainPublicTestSuite) TestLookup() {
 		s.Run(tc.name, func() {
 			internalbehavior.Reset()
 			defer internalbehavior.Reset()
-			//nolint:errcheck // it clears the mistakes of an earlier test
 			_ = wiring.Take()
 			tc.validateFunc()
 		})
@@ -329,7 +328,6 @@ func (s *ChainPublicTestSuite) TestExtensionChain() {
 		s.Run(tc.name, func() {
 			internalbehavior.Reset()
 			defer internalbehavior.Reset()
-			//nolint:errcheck // it clears the mistakes of an earlier test
 			_ = wiring.Take()
 			b := behavior.Lookup("acme.b")
 			behavior.Register(behavior.Define("acme.a", "x",

@@ -74,44 +74,70 @@ func (s *MethodsTestSuite) TestPairs() {
 	tests := []struct {
 		name         string
 		in           any
-		validateFunc func(string)
+		validateFunc func(string, error)
 	}{
 		{
-			name:         "when the value is an object, it is its fields",
-			in:           map[string]any{"key": "a", "value": 1},
-			validateFunc: func(got string) { s.Equal("key=a, value=1", got) },
+			name: "when the value is an object, it is its fields",
+			in:   map[string]any{"key": "a", "value": 1},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("key=a, value=1", got)
+			},
 		},
 		{
-			name:         "when the value is a list, each element is in brackets",
-			in:           []map[string]string{{"key": "a"}, {"key": "b"}},
-			validateFunc: func(got string) { s.Equal("[key=a] [key=b]", got) },
+			name: "when the value is a list, each element is in brackets",
+			in:   []map[string]string{{"key": "a"}, {"key": "b"}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("[key=a] [key=b]", got)
+			},
 		},
 		{
-			name:         "when the object has no field, it is none",
-			in:           struct{}{},
-			validateFunc: func(got string) { s.Equal("(none)", got) },
+			name: "when the object has no field, it is none",
+			in:   struct{}{},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("(none)", got)
+			},
 		},
 		{
-			name:         "when the value is not an object, it is its JSON",
-			in:           "text",
-			validateFunc: func(got string) { s.Equal(`"text"`, got) },
+			name: "when the value is not an object, it is its JSON",
+			in:   "text",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(`"text"`, got)
+			},
 		},
 		{
-			name:         "when a number is large, it has no exponent",
-			in:           map[string]any{"rss": 20971520},
-			validateFunc: func(got string) { s.Equal("rss=20971520", got) },
+			name: "when a number is large, it has no exponent",
+			in:   map[string]any{"rss": 20971520},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("rss=20971520", got)
+			},
 		},
 		{
 			name: "when a large number is in a nested object, it has no exponent",
 			in:   map[string]any{"memory": map[string]any{"free": 2147483648}},
-			validateFunc: func(got string) {
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
 				s.Equal("memory=map[free:2147483648]", got)
 			},
 		},
 		{
-			name:         "when a large number is in a list, it has no exponent",
-			in:           []map[string]int{{"rss": 20971520}},
-			validateFunc: func(got string) { s.Equal("[rss=20971520]", got) },
+			name: "when a large number is in a list, it has no exponent",
+			in:   []map[string]int{{"rss": 20971520}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("[rss=20971520]", got)
+			},
+		},
+		{
+			name: "when the value does not encode, it is the error",
+			in:   func() {},
+			validateFunc: func(_ string, err error) {
+				s.ErrorContains(err, "unsupported type")
+			},
 		},
 	}
 

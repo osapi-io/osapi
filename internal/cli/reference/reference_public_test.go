@@ -78,11 +78,8 @@ func tree() *cobra.Command {
 	leaf.Flags().Bool("force", false, "Replace the key | always")
 	leaf.Flags().Int("count", 3, "Count")
 	leaf.Flags().String("secret", "", "hidden")
-	//nolint:errcheck // the flag is there
 	_ = leaf.Flags().MarkHidden("secret")
-	//nolint:errcheck // the flag is there
 	_ = leaf.MarkFlagRequired("required-one")
-	//nolint:errcheck // the flag is there
 	_ = leaf.MarkFlagRequired("already")
 
 	plain := &cobra.Command{Use: "dns", Short: "Get DNS", Run: func(*cobra.Command, []string) {}}

@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/doc"
 	"go/printer"
@@ -75,11 +76,19 @@ func kitDocFile(
 		// and its aliases name the internal types on purpose. Thus it has
 		// no names, and osapi sdk validate checks only its place and its doc.
 		if strings.HasPrefix(p.PkgPath+"/", module+"/"+kitDir+"/runtime/") {
-			runtime = append(runtime, jen.Values(packageDict(p, packageDoc(p))))
+			d, err := packageDoc(p)
+			if err != nil {
+				return nil, err
+			}
+			runtime = append(runtime, jen.Values(packageDict(p, d)))
 
 			continue
 		}
-		specs = append(specs, packageSpec(p))
+		spec, err := packageSpec(p)
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, spec)
 	}
 	f := jen.NewFile("extension")
 	f.HeaderComment(strings.TrimPrefix(header, "// "))
@@ -102,8 +111,11 @@ const module = "github.com/osapi-io/osapi"
 // packageSpec is the PackageSpec of p, as code.
 func packageSpec(
 	p *packages.Package,
-) jen.Code {
-	d := packageDoc(p)
+) (jen.Code, error) {
+	d, err := packageDoc(p)
+	if err != nil {
+		return nil, err
+	}
 	qualify := types.RelativeTo(p.Types)
 	var names []jen.Code
 	// uses is the type that internalOf walks: of a type its fields and its
@@ -150,7 +162,11 @@ func packageSpec(
 		if ok {
 			uses = named.Underlying()
 		}
-		add(t.Name, "type", declText(p.Fset, t.Decl), t.Doc, uses)
+		decl, err := declText(p.Fset, t.Decl)
+		if err != nil {
+			return nil, fmt.Errorf("print the type %s of %s: %w", t.Name, p.PkgPath, err)
+		}
+		add(t.Name, "type", decl, t.Doc, uses)
 		values(t.Consts, "const")
 		values(t.Vars, "var")
 		funcs(t.Funcs)
@@ -170,17 +186,19 @@ func packageSpec(
 	spec := packageDict(p, d)
 	spec[jen.Id("Names")] = jen.Index().Id("NameSpec").Values(names...)
 
-	return jen.Values(spec)
+	return jen.Values(spec), nil
 }
 
 // packageDoc is the doc of p, as go doc reads it.
 func packageDoc(
 	p *packages.Package,
-) *doc.Package {
-	//nolint:errcheck // each file of p is in its fset
-	d, _ := doc.NewFromFiles(p.Fset, p.Syntax, p.PkgPath)
+) (*doc.Package, error) {
+	d, err := doc.NewFromFiles(p.Fset, p.Syntax, p.PkgPath)
+	if err != nil {
+		return nil, fmt.Errorf("read the doc of %s: %w", p.PkgPath, err)
+	}
 
-	return d
+	return d, nil
 }
 
 // packageDict is the fields of the PackageSpec of p that each package has:
@@ -241,13 +259,12 @@ func valueDoc(
 func declText(
 	fset *token.FileSet,
 	decl any,
-) string {
+) (string, error) {
 	var b bytes.Buffer
 	cfg := printer.Config{Mode: printer.UseSpaces | printer.TabIndent, Tabwidth: 8}
-	//nolint:errcheck // a write to a buffer does not fail
-	_ = cfg.Fprint(&b, fset, decl)
+	err := cfg.Fprint(&b, fset, decl)
 
-	return b.String()
+	return b.String(), err
 }
 
 // oneLine is text with its lines joined.

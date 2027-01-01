@@ -65,7 +65,6 @@ func download(
 	if err != nil {
 		return nil, err
 	}
-	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", url, resp.Status)
@@ -110,9 +109,6 @@ func trustedRoot(
 // clusterDeps are the Deps of osapi cluster apply: SSH to the hosts of the
 // file, with the known_hosts of the user.
 func clusterDeps() cluster.Deps {
-	//nolint:errcheck // with no home, a path under ~/ reads from /, and its read fails with that path
-	home, _ := os.UserHomeDir()
-
 	file := func() string { return viper.GetString("osapiFile") }
 
 	return cluster.Deps{
@@ -121,7 +117,7 @@ func clusterDeps() cluster.Deps {
 		Audit:      cluster.Keep(appFs),
 		Hostname:   os.Hostname,
 		Migrations: migration.All,
-		Home:       home,
+		Home:       os.UserHomeDir,
 		Dial: func(
 			ctx context.Context,
 			address string,
@@ -130,6 +126,11 @@ func clusterDeps() cluster.Deps {
 			ag agent.Agent,
 			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, fmt.Errorf("read the home directory: %w", err)
+			}
+
 			return sshexec.Dial(ctx, address, user, key, ag,
 				filepath.Join(home, ".ssh", "known_hosts"), sshTimeout, via...)
 		},

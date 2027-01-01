@@ -47,7 +47,7 @@ type Deps struct {
 	// default cluster file is in its directory.
 	File func() string
 	// Home is the home directory of the user, for a path that starts with ~/.
-	Home string
+	Home func() (string, error)
 	// Dial connects to address as user, with key, a PEM, and the keys of
 	// the SSH agent ag when it is not nil, over SSH, through each jump host
 	// of via. The key of the host, and of each jump host, must be in

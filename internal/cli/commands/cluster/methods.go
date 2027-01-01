@@ -111,10 +111,19 @@ func Apply(
 	if err != nil {
 		return ApplyOutput{}, err
 	}
-	//nolint:errcheck // the apply is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
 	defer func() { err = opspan.End(span, err) }()
+	every, err := time.ParseDuration(in.Interval)
+	if err != nil {
+		return ApplyOutput{}, fmt.Errorf("parse the interval: %w", err)
+	}
+	var timeout time.Duration
+	if in.Wait {
+		if timeout, err = time.ParseDuration(in.WaitTimeout); err != nil {
+			return ApplyOutput{}, fmt.Errorf("parse the wait timeout: %w", err)
+		}
+	}
 	live := d.live("Cluster apply")
 	defer func() {
 		live.End(err)
@@ -280,13 +289,9 @@ func Apply(
 		}
 		out.Config = clientPath
 	}
-	//nolint:errcheck // the rule go_duration of the input refused another value
-	every, _ := time.ParseDuration(in.Interval)
 	live.Start(phaseWait, f.Hosts.staying())
 	err = waitHosts(ctx, c, &out, every, live)
 	if err == nil && in.Wait {
-		//nolint:errcheck // the rule go_duration of the input refused another value
-		timeout, _ := time.ParseDuration(in.WaitTimeout)
 		live.Start(phaseReady, f.Hosts.staying())
 		err = waitReady(ctx, c, &out, timeout, every, live)
 	}
@@ -308,7 +313,6 @@ func Validate(
 	if err != nil {
 		return ValidateOutput{}, err
 	}
-	//nolint:errcheck // the check is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	path := cmp.Or(in.File, filepath.Join(filepath.Dir(d.File()), defaultFile))
 	_, problems, err := check(ctx, d.FS, path)
@@ -346,7 +350,6 @@ func Reset(
 	if err != nil {
 		return ResetOutput{}, err
 	}
-	//nolint:errcheck // the reset is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.reset")
 	defer func() { err = opspan.End(span, err) }()
@@ -470,7 +473,6 @@ func dial(
 		attribute.StringSlice("osapi.jump_hosts", jumps))
 	defer func() { err = opspan.End(span, err) }()
 	ag, closeAgent := d.Agent()
-	//nolint:errcheck // the dial is done with the agent, and its close drops no key
 	defer func() { _ = closeAgent() }()
 	// An SSH agent that gives no keys, such as a locked one or one at a
 	// socket that nothing listens at, is not used.
@@ -496,7 +498,7 @@ func keys(
 	var key []byte
 	if s.Key != "" {
 		var err error
-		if key, err = d.FS.ReadFile(expand(s.Key, d.Home)); err != nil {
+		if key, err = readKey(d, s.Key); err != nil {
 			return nil, nil, fmt.Errorf("read the private key: %w", err)
 		}
 	}
@@ -506,7 +508,7 @@ func keys(
 	hop := sshexec.Hop{Address: s.Jump.Address, User: cmp.Or(s.Jump.User, s.User), Key: key}
 	if s.Jump.Key != "" {
 		var err error
-		if hop.Key, err = d.FS.ReadFile(expand(s.Jump.Key, d.Home)); err != nil {
+		if hop.Key, err = readKey(d, s.Jump.Key); err != nil {
 			return nil, nil, fmt.Errorf("read the private key of the jump host: %w", err)
 		}
 	}
@@ -693,7 +695,6 @@ func put(
 		if err != nil {
 			return false, fmt.Errorf("the host %s: %w", host, err)
 		}
-		//nolint:errcheck // a signature has no type that does not marshal
 		sig, _ = json.Marshal(s)
 	}
 	if !same {
@@ -826,7 +827,9 @@ func (s *store) local(
 	platform string,
 ) (path string, what string, ok bool, err error) {
 	if path, ok := s.f.Binaries[platform]; ok {
-		return expand(path, s.d.Home), "the binary of binaries", true, nil
+		path, err := expand(path, s.d.Home)
+
+		return path, "the binary of binaries", true, err
 	}
 	if platform != s.d.Platform {
 		return "", "", false, nil
@@ -1153,11 +1156,29 @@ func labels(
 // expand is path with ~/ as the home directory.
 func expand(
 	path string,
-	home string,
-) string {
-	if rest, ok := strings.CutPrefix(path, "~/"); ok {
-		return home + "/" + rest
+	home func() (string, error),
+) (string, error) {
+	rest, ok := strings.CutPrefix(path, "~/")
+	if !ok {
+		return path, nil
+	}
+	dir, err := home()
+	if err != nil {
+		return "", fmt.Errorf("read the home directory: %w", err)
 	}
 
-	return path
+	return dir + "/" + rest, nil
+}
+
+// readKey reads the private key at path, which can start with ~/.
+func readKey(
+	d Deps,
+	path string,
+) ([]byte, error) {
+	path, err := expand(path, d.Home)
+	if err != nil {
+		return nil, err
+	}
+
+	return d.FS.ReadFile(path)
 }

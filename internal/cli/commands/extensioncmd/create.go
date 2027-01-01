@@ -132,7 +132,6 @@ func Create(
 	if err != nil {
 		return CreateOutput{}, err
 	}
-	//nolint:errcheck // the run is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "extension.create",
 		attribute.String("osapi.kind", string(in.Kind)), attribute.String("osapi.name", in.Name))

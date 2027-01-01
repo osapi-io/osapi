@@ -80,13 +80,15 @@ func (k Key) Decode(
 		return nil, fmt.Errorf("%v is not a whole number", f)
 	}
 	out := reflect.New(k.goType)
-	//nolint:errcheck // a pointer to a value is a result that it takes
-	d, _ := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+	d, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Result:      out.Interface(),
 		ErrorUnused: true,
 		DecodeHook:  mapstructure.StringToTimeDurationHookFunc(),
 	})
-	if err := d.Decode(v); err != nil {
+	if err == nil {
+		err = d.Decode(v)
+	}
+	if err != nil {
 		return nil, err
 	}
 

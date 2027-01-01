@@ -215,6 +215,22 @@ func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
 				s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
 			},
 		},
+		{
+			name: "a hostname that does not read has the loopback names only",
+			validateFunc: func() {
+				config.SelfSignedHostname = func() (string, error) {
+					return "web-01", errors.New("no name")
+				}
+				got, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					s.T().TempDir(),
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				s.Equal([]string{"localhost"}, s.cert(got.CertFile).DNSNames)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -382,10 +398,17 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		s.Equal(c.Raw, s.cert(again.CertFile).Raw)
 	})
 	s.Run("a host with no name has the loopback names only", func() {
-		config.SelfSignedHostname = func() (string, error) { return "", errors.New("no name") }
+		config.SelfSignedHostname = func() (string, error) { return "", nil }
 		got, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
 		s.Require().NoError(err)
 		s.Equal([]string{"localhost"}, s.cert(got.CertFile).DNSNames)
+	})
+	s.Run("a hostname that does not read has the loopback names only", func() {
+		config.SelfSignedHostname = func() (string, error) { return "web-01", errors.New("no name") }
+		got, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
+		s.Require().NoError(err)
+		s.Equal([]string{"localhost"}, s.cert(got.CertFile).DNSNames)
+		config.SelfSignedHostname = os.Hostname
 	})
 	s.Run("a key directory that cannot be made is the error", func() {
 		blocked := filepath.Join(s.T().TempDir(), "file")

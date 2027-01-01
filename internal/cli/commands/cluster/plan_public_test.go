@@ -86,24 +86,25 @@ func (s *PlanPublicTestSuite) TestPlan() {
 		name         string
 		rollout      *cluster.Rollout
 		hosts        []clusterspec.Host
-		validateFunc func(*clusterspec.Rollout)
+		validateFunc func(*clusterspec.Rollout, error)
 	}{
 		{
 			name:         "when the file has no rollout, there is no plan",
 			hosts:        planHosts(3),
-			validateFunc: func(r *clusterspec.Rollout) { s.Nil(r) },
+			validateFunc: func(r *clusterspec.Rollout, err error) { s.NoError(err); s.Nil(r) },
 		},
 		{
 			name:         "when no host has only an agent, there is no plan",
 			rollout:      canary,
 			hosts:        planHosts(0),
-			validateFunc: func(r *clusterspec.Rollout) { s.Nil(r) },
+			validateFunc: func(r *clusterspec.Rollout, err error) { s.NoError(err); s.Nil(r) },
 		},
 		{
 			name:    "when the batches are a canary, a quarter and the rest, each has its gates",
 			rollout: canary,
 			hosts:   planHosts(9),
-			validateFunc: func(r *clusterspec.Rollout) {
+			validateFunc: func(r *clusterspec.Rollout, err error) {
+				s.Require().NoError(err)
 				s.Equal(1, r.MaxFailures)
 				s.Equal([]int{1, 3, 5}, sizes(r))
 				s.Equal(approval, r.Batches[0].Gates)
@@ -119,7 +120,8 @@ func (s *PlanPublicTestSuite) TestPlan() {
 				{Size: "1"}, {Size: "2", Gates: approval},
 			}},
 			hosts: planHosts(6),
-			validateFunc: func(r *clusterspec.Rollout) {
+			validateFunc: func(r *clusterspec.Rollout, err error) {
+				s.Require().NoError(err)
 				s.Equal([]int{1, 2, 2, 1}, sizes(r))
 				s.Empty(r.Batches[0].Gates)
 				s.Equal(approval, r.Batches[3].Gates)
@@ -129,7 +131,8 @@ func (s *PlanPublicTestSuite) TestPlan() {
 			name:    "when a percent of few hosts is below one host, the batch has one",
 			rollout: &cluster.Rollout{MaxFailures: &one, Batches: []cluster.Batch{{Size: "10%"}}},
 			hosts:   planHosts(3),
-			validateFunc: func(r *clusterspec.Rollout) {
+			validateFunc: func(r *clusterspec.Rollout, err error) {
+				s.Require().NoError(err)
 				s.Equal([]int{1, 1, 1}, sizes(r))
 			},
 		},
@@ -137,8 +140,18 @@ func (s *PlanPublicTestSuite) TestPlan() {
 			name:    "when the items have more hosts than the plan, an item that gets none makes no batch",
 			rollout: canary,
 			hosts:   planHosts(1),
-			validateFunc: func(r *clusterspec.Rollout) {
+			validateFunc: func(r *clusterspec.Rollout, err error) {
+				s.Require().NoError(err)
 				s.Equal([]int{1}, sizes(r))
+			},
+		},
+		{
+			name:    "when the size of a batch is not a number, it is the error",
+			rollout: &cluster.Rollout{MaxFailures: &one, Batches: []cluster.Batch{{Size: "x%"}}},
+			hosts:   planHosts(3),
+			validateFunc: func(r *clusterspec.Rollout, err error) {
+				s.ErrorContains(err, `parse the size "x%" of a batch`)
+				s.Nil(r)
 			},
 		},
 	}

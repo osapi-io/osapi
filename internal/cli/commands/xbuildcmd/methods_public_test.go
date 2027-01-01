@@ -39,6 +39,7 @@ import (
 	"testing"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -230,7 +231,6 @@ func (s *MethodsPublicTestSuite) run(
 	case "extension get":
 		return []byte(`{"name":"acme.raid","powers":{"reads_files":["/proc/mdstat"]}}`), nil
 	case "build":
-		//nolint:errcheck // a checkout with no UI has no index.html
 		data, _ := s.fs.ReadFile(s.copied + "/ui/dist/index.html")
 		s.index = string(data)
 		if !s.noBinary {
@@ -725,6 +725,25 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 		},
 		{
+			name: "when the path of the output has no absolute form, it is the error",
+			with: []string{raid},
+			edit: func(d *xbuildcmd.Deps) { d.FS = absFails(s.fs, "/tmp/osapi") },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: the path of the output: abs failed")
+			},
+		},
+		{
+			name: "when the checkout of osapi has no absolute form, it is the error",
+			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
+			edit: func(d *xbuildcmd.Deps) {
+				s.checkout(true)
+				d.FS = absFails(s.fs, "/src/osapi")
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "the directory of github.com/osapi-io/osapi: abs failed")
+			},
+		},
+		{
 			name: "when the checkout has no ui/dist, the binary has no UI, and the first step builds it",
 			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
 			edit: func(_ *xbuildcmd.Deps) { s.checkout(false) },
@@ -1164,9 +1183,7 @@ func gzipped(
 ) []byte {
 	var b bytes.Buffer
 	zw := gzip.NewWriter(&b)
-	//nolint:errcheck // a write to a buffer does not fail
 	_, _ = zw.Write(data)
-	//nolint:errcheck // a close of a writer to a buffer does not fail
 	_ = zw.Close()
 
 	return b.Bytes()
@@ -1174,4 +1191,21 @@ func gzipped(
 
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
+}
+
+// absFails is vfs, with each Abs of path failing.
+func absFails(
+	vfs avfs.VFS,
+	path string,
+) avfs.VFS {
+	f := failfs.New(vfs)
+	_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+		if fn == avfs.FnAbs && p.Path == path {
+			return errors.New("abs failed")
+		}
+
+		return nil
+	})
+
+	return f
 }

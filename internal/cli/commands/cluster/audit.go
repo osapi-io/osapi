@@ -189,7 +189,6 @@ func readKept(
 		slog.WarnContext(ctx, "the kept audit entries do not read: they go to the .bad file",
 			slog.String("subsystem", "cluster"), slog.String("path", path+".bad"),
 			slog.String("error", err.Error()))
-		//nolint:errcheck // a file that does not move is written over by the next entry
 		_ = vfs.Rename(path, path+".bad")
 
 		return nil
@@ -209,7 +208,6 @@ func writeKept(
 	if len(entries) == 0 {
 		return atomicfile.Remove(ctx, vfs, path)
 	}
-	//nolint:errcheck // a slice of entries always marshals
 	b, _ := json.Marshal(entries)
 
 	return atomicfile.Write(ctx, vfs, path, b, 0o600)

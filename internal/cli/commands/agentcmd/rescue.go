@@ -60,7 +60,6 @@ func Rescue(
 			slog.String("error", err.Error()))
 	} else {
 		// This runs after the span ends, so the tracer sends it.
-		//nolint:errcheck // the rescue is done: a flush that fails loses only its span
 		defer func() { _ = stop(ctx) }()
 	}
 	ctx, span := opspan.Root(ctx, "osapi-agent", "pending.rescue_command",
@@ -107,7 +106,6 @@ func rescueJobs(
 		// and checked, which is when its start returns.
 		ready := func() {
 			if d.Notify != nil {
-				//nolint:errcheck // a unit that does not wait for READY has no notify socket
 				_ = d.Notify("READY=1")
 			}
 		}

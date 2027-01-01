@@ -23,11 +23,17 @@
 // leave a file alone when it already holds what was asked, and stop managing
 // one. It is internal: other behaviors require it, such as sysctl, and call
 // its methods on the same host.
-//
-//nolint:goconst // the example data of the definition
 package managedfile
 
 import "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+
+// The values that several examples share.
+const (
+	exampleSHA256  = "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8"
+	exampleKey     = "setting"
+	exampleContent = "on\n"
+	examplePath    = "etc/app.conf"
+)
 
 // notAContentType is a content type that the behavior refuses, for its
 // Fails.
@@ -63,39 +69,39 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A file osapi wrote", GetInput{Path: path},
 			Record{
 				Path:     path,
-				SHA256:   "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
-				Metadata: map[string]string{"setting": "on"},
+				SHA256:   exampleSHA256,
+				Metadata: map[string]string{exampleKey: "on"},
 				Mode:     "0644",
 			},
-			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent, Metadata: map[string]string{exampleKey: "on"}}),
 		).
 		Example("A file osapi stopped managing", GetInput{Path: path},
 			Record{
 				Path:       path,
-				SHA256:     "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
-				Metadata:   map[string]string{"setting": "on"},
+				SHA256:     exampleSHA256,
+				Metadata:   map[string]string{exampleKey: "on"},
 				Undeployed: true,
 				Mode:       "0644",
 			},
-			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent, Metadata: map[string]string{exampleKey: "on"}}),
 			behavior.After(DeleteInput{Path: path}),
 		).
 		Fails("A file osapi never wrote", GetInput{Path: path}, "not managed").
-		Fails("A relative path", GetInput{Path: "etc/app.conf"}, "want an absolute path"),
+		Fails("A relative path", GetInput{Path: examplePath}, "want an absolute path"),
 	behavior.Read("status", Status).Key("path").
 		Describe("Read the state of a path and the record osapi keeps of it").
 		Example("A file osapi wrote", GetInput{Path: path},
 			StatusResult{State: StateManaged, Deployed: true, Record: Record{
 				Path:     path,
-				SHA256:   "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
-				Metadata: map[string]string{"setting": "on"},
+				SHA256:   exampleSHA256,
+				Metadata: map[string]string{exampleKey: "on"},
 				Mode:     "0644",
 			}},
-			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent, Metadata: map[string]string{exampleKey: "on"}}),
 		).
 		Example("A file osapi did not write", GetInput{Path: path},
 			StatusResult{State: StateUnmanaged, Record: Record{Path: path}},
-			behavior.Exists(path, "on\n"),
+			behavior.Exists(path, exampleContent),
 		).
 		Example("A path with no file and no record", GetInput{Path: path},
 			StatusResult{State: StateMissing, Record: Record{Path: path}},
@@ -103,15 +109,15 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A file osapi stopped managing", GetInput{Path: path},
 			StatusResult{State: StateMissing, Record: Record{
 				Path:       path,
-				SHA256:     "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8",
-				Metadata:   map[string]string{"setting": "on"},
+				SHA256:     exampleSHA256,
+				Metadata:   map[string]string{exampleKey: "on"},
 				Undeployed: true,
 				Mode:       "0644",
 			}},
-			behavior.After(UpdateInput{Path: path, Content: "on\n", Metadata: map[string]string{"setting": "on"}}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent, Metadata: map[string]string{exampleKey: "on"}}),
 			behavior.After(DeleteInput{Path: path}),
 		).
-		Fails("A relative path", GetInput{Path: "etc/app.conf"}, "want an absolute path"),
+		Fails("A relative path", GetInput{Path: examplePath}, "want an absolute path"),
 	behavior.Write("update", Update).
 		Describe("Write a file and keep a record of it").
 		Explain("Leaves a file already holding the content alone and reports changed: false "+
@@ -119,9 +125,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"back. New metadata, or a new object or object checksum, changes only the record. "+
 			"A path with no record, or an undeployed one, gets its record before the file, "+
 			"so a write that stops between the two is finished by the next write.").
-		Example("A new file", UpdateInput{Path: path, Content: "on\n"},
+		Example("A new file", UpdateInput{Path: path, Content: exampleContent},
 			Result{Path: path, Changed: true},
-			behavior.Wrote(path, "on\n"),
+			behavior.Wrote(path, exampleContent),
 		).
 		Example("A secret only root reads",
 			UpdateInput{
@@ -135,39 +141,43 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(token, "s3cret\n"),
 		).
 		Fails("A mode that is not octal",
-			UpdateInput{Path: path, Content: "on\n", Mode: "rw-------"}, "invalid mode").
+			UpdateInput{Path: path, Content: exampleContent, Mode: "rw-------"}, "invalid mode").
 		Fails("A content type that is neither raw nor template",
-			UpdateInput{Path: path, Content: "on\n", ContentType: notAContentType}, "enum").
+			UpdateInput{Path: path, Content: exampleContent, ContentType: notAContentType}, "enum").
 		Fails("An owner that is not a user name",
-			UpdateInput{Path: path, Content: "on\n", Owner: "root;reboot"}, "invalid owner").
+			UpdateInput{
+				Path:    path,
+				Content: exampleContent,
+				Owner:   "root;reboot",
+			}, "invalid owner").
 		Fails("A group that is not a group name",
 			UpdateInput{
 				Path:    path,
-				Content: "on\n",
+				Content: exampleContent,
 				Group:   "wheel;reboot",
 			}, "invalid owner or group").
 		Fails("A relative path",
-			UpdateInput{Path: "etc/app.conf", Content: "on\n"}, "want an absolute path").
+			UpdateInput{Path: examplePath, Content: exampleContent}, "want an absolute path").
 		Example("A file whose mode was changed by hand",
-			UpdateInput{Path: path, Content: "on\n", Mode: "0600"},
+			UpdateInput{Path: path, Content: exampleContent, Mode: "0600"},
 			Result{Path: path, Changed: true},
-			behavior.Exists(path, "on\n"),
-			behavior.Wrote(path, "on\n"),
+			behavior.Exists(path, exampleContent),
+			behavior.Wrote(path, exampleContent),
 		).
-		Example("A file edited by hand", UpdateInput{Path: path, Content: "on\n"},
+		Example("A file edited by hand", UpdateInput{Path: path, Content: exampleContent},
 			Result{Path: path, Changed: true},
-			behavior.After(UpdateInput{Path: path, Content: "on\n"}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent}),
 			behavior.Exists(path, "off\n"),
-			behavior.Wrote(path, "on\n"),
+			behavior.Wrote(path, exampleContent),
 		),
 	behavior.Write("delete", Delete).
 		Describe("Remove a file osapi wrote and stop managing it").
 		Explain("Leaves a file osapi has no record of alone, so it never removes what "+
 			"it did not write.").
-		Fails("A relative path", DeleteInput{Path: "etc/app.conf"}, "want an absolute path").
+		Fails("A relative path", DeleteInput{Path: examplePath}, "want an absolute path").
 		Example("A file osapi wrote", DeleteInput{Path: path},
 			Result{Path: path, Changed: true},
-			behavior.After(UpdateInput{Path: path, Content: "on\n"}),
+			behavior.After(UpdateInput{Path: path, Content: exampleContent}),
 			behavior.Removed(path),
 		).
 		Example("A file osapi never wrote", DeleteInput{Path: path},

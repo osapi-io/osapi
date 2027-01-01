@@ -121,16 +121,20 @@ func OpenAPIGet(
 		return OpenAPIOutput{}, fmt.Errorf("the spec of %s does not build: %w", g.Name, err)
 	}
 	// The spec goes through JSON, so its keys are its json names.
-	//nolint:errcheck // a spec always marshals
-	raw, _ := json.Marshal(doc)
+	raw, err := json.Marshal(doc)
 	var tree any
-	//nolint:errcheck // raw is JSON that Marshal wrote
-	_ = json.Unmarshal(raw, &tree)
+	if err == nil {
+		err = json.Unmarshal(raw, &tree)
+	}
 	var b strings.Builder
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
-	//nolint:errcheck // a tree of JSON values encodes to a strings.Builder
-	_ = enc.Encode(tree)
+	if err == nil {
+		err = enc.Encode(tree)
+	}
+	if err != nil {
+		return OpenAPIOutput{}, fmt.Errorf("the spec of %s does not encode: %w", g.Name, err)
+	}
 
 	return OpenAPIOutput{Name: g.Name, YAML: b.String()}, nil
 }

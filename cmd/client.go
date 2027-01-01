@@ -22,6 +22,7 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -56,7 +57,6 @@ func endCommandTrace() {
 		commandSpan.End()
 	}
 	if tracerShutdown != nil {
-		//nolint:errcheck // the command ends, so spans that do not go have no caller to tell
 		_ = tracerShutdown(context.Background())
 	}
 }
@@ -131,22 +131,35 @@ func newClient(
 	), nil
 }
 
-// clientTimeout is the timeout of each request of the CLI:
-// controller.client.timeout, which its rule makes a duration above zero.
-func clientTimeout() client.Option {
-	//nolint:errcheck // see above
-	d, _ := time.ParseDuration(appConfig.Controller.Client.Timeout)
-
-	return client.WithTimeout(d)
+// timeouts are the durations of the config that the CLI uses, which
+// parseTimeouts reads when the config loads.
+var timeouts struct {
+	client time.Duration
+	exec   time.Duration
 }
 
-// execTimeout bounds a command of osapi whose caller gave no deadline:
-// agent.exec.timeout, which its rule makes a duration above zero.
-func execTimeout() time.Duration {
-	//nolint:errcheck // see above
-	d, _ := time.ParseDuration(appConfig.Agent.Exec.Timeout)
+// parseTimeouts reads controller.client.timeout and agent.exec.timeout of
+// appConfig, which their rules make durations above zero.
+func parseTimeouts() error {
+	var err error
+	if timeouts.client, err = time.ParseDuration(appConfig.Controller.Client.Timeout); err != nil {
+		return fmt.Errorf("parse controller.client.timeout: %w", err)
+	}
+	if timeouts.exec, err = time.ParseDuration(appConfig.Agent.Exec.Timeout); err != nil {
+		return fmt.Errorf("parse agent.exec.timeout: %w", err)
+	}
 
-	return d
+	return nil
+}
+
+// clientTimeout is the timeout of each request of the CLI.
+func clientTimeout() client.Option {
+	return client.WithTimeout(timeouts.client)
+}
+
+// execTimeout bounds a command of osapi whose caller gave no deadline.
+func execTimeout() time.Duration {
+	return timeouts.exec
 }
 
 func init() {

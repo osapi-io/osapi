@@ -60,7 +60,6 @@ func newRoot() (*cobra.Command, *cobra.Command) {
 		RunE:  func(*cobra.Command, []string) error { return nil },
 	}
 	child.Flags().String("key", "", "the key")
-	//nolint:errcheck // the flag is there
 	_ = child.MarkFlagRequired("key")
 	root.AddCommand(child)
 	root.PersistentFlags().BoolP("json", "j", false, "Enable JSON output")

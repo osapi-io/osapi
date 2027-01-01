@@ -154,6 +154,13 @@ func (s *StatusPublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name:     "when the interval is not a duration, it is the error",
+			interval: "often",
+			validateFunc: func(_ cluster.StatusOutput, err error, _ string) {
+				s.ErrorContains(err, "parse the interval")
+			},
+		},
+		{
 			name:     "with --watch, the reads are --interval apart",
 			watch:    true,
 			interval: "50ms",
@@ -339,7 +346,6 @@ func (s *StatusPublicTestSuite) TestStatus() {
 						w.WriteHeader(http.StatusServiceUnavailable)
 						body = map[string]string{"error": "NATS restarts"}
 					}
-					//nolint:errcheck // the client of the test reads what arrives
 					_ = json.NewEncoder(w).Encode(body)
 				}),
 			)

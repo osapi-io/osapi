@@ -392,7 +392,6 @@ func Generate(
 	if err != nil {
 		return GenerateOutput{}, err
 	}
-	//nolint:errcheck // the run is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "extension.generate",
 		attribute.String("osapi.dir", in.Dir))
@@ -422,7 +421,6 @@ func Generate(
 		return GenerateOutput{}, fmt.Errorf("make the build directory: %w", err)
 	}
 	defer func() {
-		//nolint:errcheck // a program left in the temporary directory changes nothing
 		_ = d.FS.RemoveAll(tmp)
 	}()
 	bin := filepath.Join(tmp, "generate")

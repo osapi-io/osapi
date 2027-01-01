@@ -395,7 +395,6 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 						w.WriteHeader(http.StatusServiceUnavailable)
 						body = map[string]string{"error": "NATS restarts"}
 					}
-					//nolint:errcheck // the client of the test reads what arrives
 					_ = json.NewEncoder(w).Encode(body)
 				}),
 			)
@@ -603,7 +602,6 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 						w.WriteHeader(http.StatusServiceUnavailable)
 						body = map[string]string{"error": "NATS restarts"}
 					}
-					//nolint:errcheck // the client of the test reads what arrives
 					_ = json.NewEncoder(w).Encode(body)
 				}),
 			)

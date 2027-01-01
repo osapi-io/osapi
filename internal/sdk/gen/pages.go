@@ -22,11 +22,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
 	"go/token"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -100,7 +102,9 @@ func runPages(
 	}
 	w := &filegen.Writer{Root: root}
 	users := typeUsers(m)
-	removeOld(w, root)
+	if err := removeOld(w, root); err != nil {
+		return err
+	}
 	for i, a := range m.Areas {
 		if !slices.ContainsFunc(
 			m.Services,
@@ -109,7 +113,6 @@ func runPages(
 			continue
 		}
 		// The areas come first, in their order, as on the feature pages.
-		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Write(filepath.Join(pageDir, a.Name, categoryFile),
 			fmt.Appendf(nil, "{\n  \"label\": %q,\n  \"position\": %d\n}\n", a.Label, i+1))
 	}
@@ -122,7 +125,6 @@ func runPages(
 		if len(cs) > 0 {
 			page += examplesSection(s)
 		}
-		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Write(pagePath(s), []byte(page))
 	}
 
@@ -131,7 +133,6 @@ func runPages(
 	if err != nil {
 		return err
 	}
-	//nolint:errcheck // Write only records the data; Flush writes it
 	_ = w.Write(index, []byte(guide.Fill(string(data), "sdk-services", func([]string) string {
 		return serviceTables(m)
 	})))
@@ -139,9 +140,7 @@ func runPages(
 	if err := w.Flush(); err != nil {
 		return err
 	}
-	removeEmpty(root)
-
-	return nil
+	return removeEmpty(root)
 }
 
 // removeEmpty removes each folder of pageDir that is empty, such as the
@@ -149,15 +148,30 @@ func runPages(
 // it as a section with no pages. A folder that is not empty stays.
 func removeEmpty(
 	root string,
-) {
-	//nolint:errcheck // Write only records the data; Flush writes it
-	entries, _ := hostFS.ReadDir(filepath.Join(root, pageDir))
+) error {
+	entries, err := readDir(filepath.Join(root, pageDir))
 	for _, e := range entries {
 		if e.IsDir() {
-			//nolint:errcheck // Write only records the data; Flush writes it
 			_ = hostFS.Remove(filepath.Join(root, pageDir, e.Name()))
 		}
 	}
+
+	return err
+}
+
+// readDir is the entries of dir, or none when dir is not there.
+func readDir(
+	dir string,
+) ([]fs.DirEntry, error) {
+	entries, err := hostFS.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+
+	return entries, nil
 }
 
 // removeOld records the removal of each page that a run wrote before, in
@@ -168,15 +182,16 @@ func removeEmpty(
 func removeOld(
 	w *filegen.Writer,
 	root string,
-) {
-	//nolint:errcheck // Write only records the data; Flush writes it
-	old, _ := hostFS.ReadDir(filepath.Join(root, pageDir))
+) error {
+	old, err := readDir(filepath.Join(root, pageDir))
+	if err != nil {
+		return err
+	}
 	for _, e := range old {
 		name := filepath.Join(pageDir, e.Name())
 		if !e.IsDir() {
 			data, err := avfs.ReadFile(hostFS, filepath.Join(root, name))
 			if err == nil && strings.Contains(string(data), pageHeader) {
-				//nolint:errcheck // Write only records the data; Flush writes it
 				_ = w.Remove(name)
 			}
 
@@ -185,19 +200,21 @@ func removeOld(
 		if e.Name() == libraryDir {
 			continue
 		}
-		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Remove(filepath.Join(name, categoryFile))
-		//nolint:errcheck // Write only records the data; Flush writes it
-		pages, _ := hostFS.ReadDir(filepath.Join(root, name))
+		pages, err := readDir(filepath.Join(root, name))
+		if err != nil {
+			return err
+		}
 		for _, p := range pages {
 			page := filepath.Join(name, p.Name())
 			data, err := avfs.ReadFile(hostFS, filepath.Join(root, page))
 			if err == nil && strings.Contains(string(data), pageHeader) {
-				//nolint:errcheck // Write only records the data; Flush writes it
 				_ = w.Remove(page)
 			}
 		}
 	}
+
+	return nil
 }
 
 // pagePath is the page of s, in the folder of its area, from the root of

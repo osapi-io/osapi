@@ -206,8 +206,11 @@ func checkBinary(
 	}) {
 		return nil
 	}
-	//nolint:errcheck // a binary with no build information has no extension
-	info, _ := d.BuildInfo(bytes.NewReader(data))
+	// A binary with no build information has no extension.
+	info, err := d.BuildInfo(bytes.NewReader(data))
+	if err != nil {
+		info = nil
+	}
 	signed := fleetSigned(d, bin, have, extensions.Built(info))
 	if signed == nil {
 		return nil

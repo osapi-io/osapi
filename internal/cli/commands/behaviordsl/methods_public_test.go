@@ -63,6 +63,12 @@ var broken = []*behavior.Behavior{
 	{Name: "badout", Methods: []*behavior.Method{
 		{Name: "get", In: reflect.TypeFor[okIn](), Out: reflect.TypeFor[chan int]()},
 	}},
+	{Name: "badexample", Methods: []*behavior.Method{
+		{
+			Name: "get", In: reflect.TypeFor[okIn](), Out: reflect.TypeFor[okIn](),
+			Examples: []behavior.Example{{Doc: "A func", Input: func() {}}},
+		},
+	}},
 }
 
 // privy is a behavior with a declared call that reads a path, a step with a
@@ -289,6 +295,13 @@ func (s *MethodsPublicTestSuite) TestMethodGet() {
 			},
 		},
 		{
+			name: "when an example does not encode, it is the error",
+			in:   behaviordsl.MethodInput{Name: "badexample", Method: "get"},
+			validateFunc: func(_ behaviordsl.MethodOutput, err error) {
+				s.ErrorContains(err, `badexample get example "A func"`)
+			},
+		},
+		{
 			name: "when the output has no schema, it is the error",
 			in:   behaviordsl.MethodInput{Name: "badout", Method: "get"},
 			validateFunc: func(_ behaviordsl.MethodOutput, err error) {
@@ -410,10 +423,20 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 
 func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 	tests := []struct {
-		name         string
-		in           behaviordsl.GetInput
+		name string
+		in   behaviordsl.GetInput
+		// doc, when set, is the spec that OpenAPI builds.
+		doc          any
 		validateFunc func(behaviordsl.OpenAPIOutput, error)
 	}{
+		{
+			name: "when the spec does not encode, it says so",
+			in:   behaviordsl.GetInput{Name: "sysctl"},
+			doc:  map[string]any{"bad": func() {}},
+			validateFunc: func(_ behaviordsl.OpenAPIOutput, err error) {
+				s.ErrorContains(err, "the spec of sysctl does not encode")
+			},
+		},
 		{
 			name: "when the behavior is served, it is its part of the spec as YAML",
 			in:   behaviordsl.GetInput{Name: "sysctl"},
@@ -449,7 +472,11 @@ func (s *MethodsPublicTestSuite) TestOpenAPIGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(behaviordsl.OpenAPIGet(context.Background(), s.deps(), tc.in))
+			d := s.deps()
+			if tc.doc != nil {
+				d.OpenAPI = func(*behavior.Behavior) (any, error) { return tc.doc, nil }
+			}
+			tc.validateFunc(behaviordsl.OpenAPIGet(context.Background(), d, tc.in))
 		})
 	}
 }

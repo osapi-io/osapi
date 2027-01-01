@@ -120,7 +120,6 @@ func (v *virtualSigstore) CTLogs() map[string]*root.TransparencyLog {
 
 // logID is the ID of the certificate log: the SHA-256 of its public key.
 func (v *virtualSigstore) logID() []byte {
-	//nolint:errcheck // a key of P-256 always marshals
 	der, _ := x509.MarshalPKIXPublicKey(v.logKey.Public())
 	sum := sha256.Sum256(der)
 
@@ -134,7 +133,6 @@ func (v *virtualSigstore) timestamp(
 	tbs []byte,
 ) pkix.Extension {
 	issuer := sha256.Sum256(v.authority.Intermediates[0].RawSubjectPublicKeyInfo)
-	//nolint:gosec // the time is after 1970
 	now := uint64(time.Now().UnixMilli())
 	var in cryptobyte.Builder
 	in.AddUint8(0) // version 1

@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -36,9 +37,9 @@ import (
 func plan(
 	r *Rollout,
 	hosts []clusterspec.Host,
-) *clusterspec.Rollout {
+) (*clusterspec.Rollout, error) {
 	if r == nil {
-		return nil
+		return nil, nil
 	}
 	var ids []string
 	for _, h := range hosts {
@@ -47,18 +48,22 @@ func plan(
 		}
 	}
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	out := &clusterspec.Rollout{MaxFailures: *r.MaxFailures}
 	total := len(ids)
 	for i := 0; len(ids) > 0; i++ {
 		b := r.Batches[min(i, len(r.Batches)-1)]
-		n := min(b.count(total), len(ids))
+		n, err := b.count(total)
+		if err != nil {
+			return nil, err
+		}
+		n = min(n, len(ids))
 		out.Batches = append(out.Batches, clusterspec.Batch{Gates: b.Gates, Hosts: ids[:n:n]})
 		ids = ids[n:]
 	}
 
-	return out
+	return out, nil
 }
 
 // count is the count of hosts of a batch of the size of b, from the hosts of
@@ -66,13 +71,15 @@ func plan(
 // sizeForm of parse checked the size.
 func (b Batch) count(
 	total int,
-) int {
+) (int, error) {
 	digits, percent := strings.CutSuffix(b.Size, "%")
-	//nolint:errcheck // sizeForm checked the digits
-	n, _ := strconv.Atoi(digits)
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return 0, fmt.Errorf("parse the size %q of a batch: %w", b.Size, err)
+	}
 	if percent {
-		return max(1, (n*total+99)/100)
+		return max(1, (n*total+99)/100), nil
 	}
 
-	return n
+	return n, nil
 }

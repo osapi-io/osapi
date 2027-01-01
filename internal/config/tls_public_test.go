@@ -270,9 +270,7 @@ func handshake(
 		if err != nil {
 			return
 		}
-		//nolint:errcheck // a conn that Accept just gave takes a deadline
 		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
-		//nolint:errcheck // the client reports the handshake
 		_ = c.(*tls.Conn).Handshake()
 		_ = c.Close()
 	}()
@@ -375,6 +373,15 @@ func (s *TLSPublicTestSuite) TestServerConfig() {
 			},
 			validateFunc: func(_ *tls.Config, err error, _ []byte) {
 				s.ErrorContains(err, "tls.enabled needs cert_file and key_file")
+			},
+		},
+		{
+			name: "when cert_file does not read, it fails",
+			tls: func(_, key string) config.ServerTLS {
+				return config.ServerTLS{Enabled: true, CertFile: key + ".missing", KeyFile: key}
+			},
+			validateFunc: func(_ *tls.Config, err error, _ []byte) {
+				s.ErrorContains(err, "read the server certificate")
 			},
 		},
 		{

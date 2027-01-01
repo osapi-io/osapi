@@ -572,10 +572,12 @@ func (s *OutputPublicTestSuite) TestFormat() {
 		Plain  any        `json:"plain"`
 		Load   float32    `json:"load"`
 		Ratio  *float64   `json:"ratio"`
-		hidden string     //nolint:unused // an unexported field is not a column
+		hidden string
 		NoJSON string
 		Skip   string `json:"-"`
 	}
+	// An unexported field is a field of the code that is not a column.
+	_ = fields{hidden: "x"}
 	cols := map[string]command.Column{}
 	for _, c := range command.Columns(reflect.TypeFor[*[]fields]()) {
 		cols[c.JSON] = c

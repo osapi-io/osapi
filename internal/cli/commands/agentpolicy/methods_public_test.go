@@ -51,9 +51,7 @@ func deps(
 ) agentpolicy.Deps {
 	fs := memfs.New()
 	for path, body := range files {
-		//nolint:errcheck // a memory filesystem does not fail
 		_ = fs.MkdirAll(filepath.Dir(path), 0o755)
-		//nolint:errcheck // a memory filesystem does not fail
 		_ = avfs.WriteFile(fs, path, []byte(body), 0o644)
 	}
 

@@ -623,7 +623,6 @@ func (s *FilesPublicTestSuite) arm(
 				s.unit.Add(1)
 				go func() {
 					defer s.unit.Done()
-					//nolint:errcheck // the unit runs until the test ends its ctx, and the rows read what it did
 					_, _ = store.RescueWhenDue(s.unitCtx, pendingJob, func() {})
 				}()
 			}
@@ -729,7 +728,6 @@ func (s *FilesPublicTestSuite) TestPendingConflict() {
 			}
 			if tc.listFails {
 				broken := failfs.New(memfs.New())
-				//nolint:errcheck // SetFailFunc always returns nil
 				_ = broken.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnReadDir {
@@ -756,7 +754,6 @@ func (s *FilesPublicTestSuite) TestPendingConflict() {
 				return
 			}
 			s.ErrorContains(err, tc.want)
-			//nolint:errcheck // a file that is not there reads as empty, as a row with no file wants
 			content, _ := s.fs.ReadFile(path)
 			s.Equal(tc.onDisk, string(content))
 		})

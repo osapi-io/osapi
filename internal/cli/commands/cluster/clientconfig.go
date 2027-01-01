@@ -76,9 +76,7 @@ func checkClient(
 		return fmt.Errorf("apply writes the config of the CLI in the directory of the cluster "+
 			"file: %w: give --file a cluster file in a directory that you can write", err)
 	}
-	//nolint:errcheck // the file has no content to lose
 	_ = tmp.Close()
-	//nolint:errcheck // a file that stays is empty
 	_ = vfs.Remove(tmp.Name())
 
 	return nil
@@ -146,15 +144,17 @@ func savedToken(
 	url string,
 ) string {
 	// A config that does not read has no token, and checkClient read it.
-	//nolint:errcheck // see above
-	data, _ := vfs.ReadFile(path)
+	data, err := vfs.ReadFile(path)
 	v := viper.New()
 	v.SetConfigType("yaml")
-	//nolint:errcheck // see above
-	_ = v.ReadConfig(bytes.NewReader(data))
+	if err == nil {
+		err = v.ReadConfig(bytes.NewReader(data))
+	}
 	token := v.GetString("controller.client.security.bearer_token")
 	var claims authtoken.CustomClaims
-	_, _, err := jwt.NewParser().ParseUnverified(token, &claims)
+	if err == nil {
+		_, _, err = jwt.NewParser().ParseUnverified(token, &claims)
+	}
 	if err != nil || v.GetString("controller.client.url") != url ||
 		!slices.Contains(claims.Roles, types.RoleAdmin) ||
 		len(claims.Permissions) > 0 || len(claims.Targets) > 0 ||

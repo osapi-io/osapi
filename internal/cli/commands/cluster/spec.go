@@ -78,8 +78,6 @@ func writeSpec(
 			})
 		}
 	}
-	// The plan is fixed here: a host that joins later waits for the next run.
-	spec.Rollout = plan(f.Rollout, spec.Hosts)
 	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
 		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
 		if err != nil {
@@ -93,6 +91,11 @@ func writeSpec(
 		spec.Binaries = append(spec.Binaries, b)
 	}
 	gone, err := dropped(ctx, c, m.old, spec)
+	if err == nil {
+		// The plan is fixed here: a host that joins later waits for the
+		// next run.
+		spec.Rollout, err = plan(f.Rollout, spec.Hosts)
+	}
 	if err != nil {
 		return 0, nil, err
 	}
@@ -390,22 +393,27 @@ func (s *store) sign(
 
 // sameSpec reports whether data, a spec as JSON, is the spec old, as the
 // Cluster spec reads each: a field that it does not have, or that is empty, is
-// not a difference.
+// not a difference. A side that does not decode is a difference.
 func sameSpec(
 	old client.ClusterSpec,
 	data []byte,
 ) bool {
-	// Each is the JSON of a spec, which decodes and encodes with no error.
-	norm := func(raw []byte) []byte {
+	// A decoded spec holds only strings, booleans, lists and maps, so it
+	// always encodes.
+	norm := func(raw []byte) ([]byte, error) {
 		var s clusterspec.Spec
-		_ = json.Unmarshal(raw, &s) //nolint:errcheck // the JSON of a spec
-		out, _ := json.Marshal(s)   //nolint:errcheck // a spec always encodes
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return nil, err
+		}
+		out, _ := json.Marshal(s)
 
-		return out
+		return out, nil
 	}
-	have, _ := json.Marshal(old) //nolint:errcheck // a spec always encodes
+	have, _ := json.Marshal(old)
+	a, errHave := norm(have)
+	b, errData := norm(data)
 
-	return bytes.Equal(norm(have), norm(data))
+	return errHave == nil && errData == nil && bytes.Equal(a, b)
 }
 
 // readSpec is the Cluster spec of the controller, and its revision, 0 when
@@ -452,7 +460,7 @@ func putSpec(
 		}
 		// A spec holds only strings, booleans, lists and maps, so it always
 		// encodes.
-		data, _ := json.Marshal(change(old)) //nolint:errcheck // it always encodes
+		data, _ := json.Marshal(change(old))
 		// A new revision of the same spec would run the reconciler on each
 		// host again.
 		if read > 0 && sameSpec(old, data) {

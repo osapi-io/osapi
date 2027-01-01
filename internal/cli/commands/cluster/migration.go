@@ -84,7 +84,6 @@ func planOn(
 	if err != nil {
 		return hostPlan{}, fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
-	//nolint:errcheck // a copy that stays is in /run, which a boot clears
 	defer func() {
 		_, _ = try(context.WithoutCancel(ctx), sh, host,
 			[]string{sudoProgram, "-n", "rm", "-rf", planDir}, nil)

@@ -105,6 +105,5 @@ func AddFlag(
 		d, _ := k.Default.(string)
 		fs.String(name, d, usage)
 	}
-	//nolint:errcheck // the flag is there: AddFlag adds it above
-	_ = v.BindPFlag(k.Name, fs.Lookup(name))
+	wiring.Report(v.BindPFlag(k.Name, fs.Lookup(name)))
 }

@@ -61,7 +61,6 @@ func Verify(
 			slog.String("error", err.Error()))
 	} else {
 		// This runs after the span ends, so the tracer sends it.
-		//nolint:errcheck // the run is done: a flush that fails loses only its spans
 		defer func() { _ = stop(ctx) }()
 	}
 	ctx, span := opspan.Root(ctx, "osapi-cli", "behavior.verify",

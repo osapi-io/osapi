@@ -170,7 +170,6 @@ func (s *VaultPublicTestSuite) TestRegister() {
 	const pkg = "github.com/osapi-io/osapi/pkg/sdk/extension/vault_test"
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			//nolint:errcheck // it clears the errors of other tests
 			_ = wiring.Take()
 			vault.Register(vault.Define[store]("acme.store", "Each secret in the store.", nil, nil))
 			if tt.twice {

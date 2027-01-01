@@ -293,8 +293,10 @@ func Create(
 	in CreateInput,
 ) (CreateOutput, error) {
 	if in.Transport == transportNATS {
-		//nolint:errcheck // the input rule refuses a bad duration
-		expires, _ := time.ParseDuration(in.Expires)
+		expires, err := time.ParseDuration(in.Expires)
+		if err != nil {
+			return CreateOutput{}, fmt.Errorf("parse the expiry: %w", err)
+		}
 		join, err := natsJoin(ctx, d, d.Now().Add(expires))
 		if err != nil {
 			return CreateOutput{}, err
@@ -329,8 +331,10 @@ func create(
 	in CreateInput,
 	join func(token string) string,
 ) (CreateOutput, error) {
-	//nolint:errcheck // the input rule refuses a bad duration
-	expires, _ := time.ParseDuration(in.Expires)
+	expires, err := time.ParseDuration(in.Expires)
+	if err != nil {
+		return CreateOutput{}, fmt.Errorf("parse the expiry: %w", err)
+	}
 	s, closeKV, err := store(ctx, d)
 	if err != nil {
 		return CreateOutput{}, err
@@ -422,7 +426,6 @@ func bootstrapCreds(
 	// A scoped key's template sets the permissions of the join role.
 	var perms bus.Permissions
 	if !j.Scoped {
-		//nolint:errcheck // the join role is known
 		perms, _ = bus.RolePermissions(
 			bus.RoleJoin,
 			d.Config.Controller.NATS.Namespace,
@@ -443,7 +446,7 @@ func chainTLS(
 	c := tlspolicy.Client()
 	// VerifyConnection checks nothing and stops each handshake, so no
 	// connection is made with a certificate that nothing checked.
-	c.InsecureSkipVerify = true //nolint:gosec // the handshake always stops
+	c.InsecureSkipVerify = true
 	c.VerifyConnection = func(cs tls.ConnectionState) error {
 		*chain = cs.PeerCertificates
 

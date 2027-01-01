@@ -109,6 +109,15 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the timeout is not a duration, it does not start",
+			change: func(d *signercmd.Deps) {
+				d.Config.Signer.Timeout = "soon"
+			},
+			validateFunc: func(_ command.Running, _ signercmd.Deps, err error) {
+				s.ErrorContains(err, "parse signer.timeout")
+			},
+		},
+		{
 			name: "when the user of the controller is not on the host, it does not start",
 			change: func(d *signercmd.Deps) {
 				d.LookupUID = func(string) (uint32, error) { return 0, errors.New("unknown user") }
