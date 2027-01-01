@@ -14,10 +14,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodPut,
-			Path:       "/api/node/:hostname/user/:name/password",
-			Permission: "user:write",
-			Handler:    server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
+			Method:      http.MethodPut,
+			Path:        "/api/node/:hostname/user/:name/password",
+			OperationID: "PutNodeUserPassword",
+			Permission:  "user:write",
+			Handler:     server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
 		},
 	}
 }

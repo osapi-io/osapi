@@ -14,22 +14,25 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/file",
-			Permission: "file:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/file",
+			OperationID: "GetNodeFile",
+			Permission:  "file:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 		{
-			Method:     http.MethodPut,
-			Path:       "/api/node/:hostname/file",
-			Permission: "file:write",
-			Handler:    server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
+			Method:      http.MethodPut,
+			Path:        "/api/node/:hostname/file",
+			OperationID: "PutNodeFile",
+			Permission:  "file:write",
+			Handler:     server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/file",
-			Permission: "file:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/file",
+			OperationID: "DeleteNodeFile",
+			Permission:  "file:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

@@ -16,10 +16,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/catalog",
-			Permission: "catalog:read",
-			Handler:    server.Serve(s, endpoint.Lookup("catalog"), "get", catalog.Get, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/catalog",
+			OperationID: "GetCatalog",
+			Permission:  "catalog:read",
+			Handler:     server.Serve(s, endpoint.Lookup("catalog"), "get", catalog.Get, decodeGet),
 		},
 	}
 }

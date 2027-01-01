@@ -14,28 +14,32 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/package",
-			Permission: "package:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/package",
+			OperationID: "GetNodePackage",
+			Permission:  "package:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/package/:name",
-			Permission: "package:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/package/:name",
+			OperationID: "GetNodePackageByKey",
+			Permission:  "package:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/package",
-			Permission: "package:write",
-			Handler:    server.Serve(s, Group, "create", HandleCreate, decodeCreate),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/package",
+			OperationID: "PostNodePackage",
+			Permission:  "package:write",
+			Handler:     server.Serve(s, Group, "create", HandleCreate, decodeCreate),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/package/:name",
-			Permission: "package:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/package/:name",
+			OperationID: "DeleteNodePackage",
+			Permission:  "package:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

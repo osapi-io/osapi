@@ -36,6 +36,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	servermocks "github.com/osapi-io/osapi/internal/controller/endpoint/server/mocks"
@@ -172,15 +173,25 @@ func (s *ServerPublicTestSuite) TearDownSubTest() {
 }
 
 // serve mounts the group's routes on a new echo with d, and runs one
-// request.
+// request. It gives the answer and the operationId that the request's
+// context has after the route, where the audit middleware reads it.
 func (s *ServerPublicTestSuite) serve(
 	d deps,
 	method string,
 	path string,
 	tok string,
-) *httptest.ResponseRecorder {
+) (*httptest.ResponseRecorder, string) {
 	srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, d, s.gate)
 	e := echo.New()
+	var operationID string
+	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			err := next(c)
+			operationID, _ = c.Get(api.ContextKeyOperationID).(string)
+
+			return err
+		}
+	})
 	routes := make([]server.Route, 0, len(group.Methods)+1)
 	routes = append(routes, server.Route{
 		Method: http.MethodGet, Path: server.Path(extGroup, extGroup.Methods[0]),
@@ -188,9 +199,10 @@ func (s *ServerPublicTestSuite) serve(
 	})
 	for _, m := range group.Methods {
 		r := server.Route{
-			Method:     m.HTTPMethod(),
-			Path:       server.Path(group, m),
-			Permission: string(group.Permission(m)),
+			Method:      m.HTTPMethod(),
+			Path:        server.Path(group, m),
+			OperationID: m.OperationID(group),
+			Permission:  string(group.Permission(m)),
 		}
 		switch m.Name {
 		case "remove":
@@ -213,7 +225,7 @@ func (s *ServerPublicTestSuite) serve(
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
-	return rec
+	return rec, operationID
 }
 
 func (s *ServerPublicTestSuite) TestServe() {
@@ -236,6 +248,8 @@ func (s *ServerPublicTestSuite) TestServe() {
 		// refusalErr its error. Nil is no gate.
 		refusal    *string
 		refusalErr error
+		// validateFunc checks the operationId in the context after the route.
+		validateFunc func(operationID string)
 	}{
 		{
 			name: "when a person disabled the extension of the route, it is a 409 that says " +
@@ -333,6 +347,28 @@ func (s *ServerPublicTestSuite) TestServe() {
 			path:     "/api/thing/web",
 			token:    token("thing:write"),
 			wantCode: http.StatusForbidden,
+		},
+		{
+			name:     "when the token grants the permission, the context has the operationId of the route",
+			deps:     deps{result: "!"},
+			method:   http.MethodGet,
+			path:     "/api/thing/web",
+			token:    token("thing:read"),
+			wantCode: http.StatusOK,
+			wantBody: `{"name":"web!"}`,
+			validateFunc: func(operationID string) {
+				s.Equal("GetThingGet", operationID)
+			},
+		},
+		{
+			name:     "when the token lacks the permission, the context has the operationId of the route for the entry of the 403",
+			method:   http.MethodGet,
+			path:     "/api/thing/web",
+			token:    token("thing:write"),
+			wantCode: http.StatusForbidden,
+			validateFunc: func(operationID string) {
+				s.Equal("GetThingGet", operationID)
+			},
 		},
 		{
 			name:     "when the input does not decode, it is a 400 with the reason",
@@ -451,7 +487,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 					return *tc.refusal, tc.refusalErr
 				}
 			}
-			rec := s.serve(tc.deps, tc.method, tc.path, tc.token)
+			rec, operationID := s.serve(tc.deps, tc.method, tc.path, tc.token)
 
 			s.Equal(tc.wantCode, rec.Code, rec.Body.String())
 			if tc.wantBody != "" {
@@ -461,6 +497,9 @@ func (s *ServerPublicTestSuite) TestServe() {
 				s.Empty(rec.Body.String())
 			}
 			s.Equal(tc.wantLoc, rec.Header().Get("Location"))
+			if tc.validateFunc != nil {
+				tc.validateFunc(operationID)
+			}
 		})
 	}
 

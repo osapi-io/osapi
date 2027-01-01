@@ -16,10 +16,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/timeline",
-			Permission: "timeline:read",
-			Handler:    server.Serve(s, endpoint.Lookup("timeline"), "list", timeline.List, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/timeline",
+			OperationID: "GetTimeline",
+			Permission:  "timeline:read",
+			Handler:     server.Serve(s, endpoint.Lookup("timeline"), "list", timeline.List, decodeList),
 		},
 	}
 }

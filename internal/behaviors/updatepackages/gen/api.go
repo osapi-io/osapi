@@ -14,16 +14,18 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/package/updates",
-			Permission: "package:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/package/updates",
+			OperationID: "GetNodePackageUpdates",
+			Permission:  "package:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodPut,
-			Path:       "/api/node/:hostname/package/updates",
-			Permission: "package:write",
-			Handler:    server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
+			Method:      http.MethodPut,
+			Path:        "/api/node/:hostname/package/updates",
+			OperationID: "PutNodePackageUpdates",
+			Permission:  "package:write",
+			Handler:     server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
 		},
 	}
 }

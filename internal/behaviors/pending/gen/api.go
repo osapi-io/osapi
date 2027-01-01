@@ -14,16 +14,18 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/pending",
-			Permission: "pending:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/pending",
+			OperationID: "GetNodePending",
+			Permission:  "pending:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/pending/:job",
-			Permission: "pending:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/pending/:job",
+			OperationID: "GetNodePendingByKey",
+			Permission:  "pending:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 	}
 }

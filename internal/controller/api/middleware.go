@@ -37,11 +37,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Context key constants for injecting user identity into handlers.
+// Context key constants for injecting user identity into handlers, and the
+// operationId of the route, which its audit entry records.
 const (
-	ContextKeySubject = "auth.subject"
-	ContextKeyRoles   = "auth.roles"
-	ContextKeyTargets = "auth.targets"
+	ContextKeySubject     = "auth.subject"
+	ContextKeyRoles       = "auth.roles"
+	ContextKeyTargets     = "auth.targets"
+	ContextKeyOperationID = "api.operation_id"
 )
 
 // TokenValidator parses and validates JWT tokens.
