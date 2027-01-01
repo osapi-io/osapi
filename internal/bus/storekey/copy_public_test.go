@@ -60,6 +60,10 @@ const password = "example"
 // aJob is the data of a job that no agent acknowledged before a rotation.
 const aJob = "job-2-of-the-store"
 
+// restoreStall is the time with no part after which nats-server ends a
+// restore, and the shutdown of its server can continue.
+const restoreStall = 5 * time.Second
+
 type CopyPublicTestSuite struct {
 	suite.Suite
 
@@ -393,9 +397,13 @@ func (s *CopyPublicTestSuite) TestCopy() {
 			s.Require().NoError(storekey.SetFail(tt.fail))
 			ctx, span := otel.Tracer("test").Start(context.Background(), "pki.key.rotate")
 			defer span.End()
+			began := time.Now()
 
 			got, err := storekey.Copy(ctx, fsys, from, to)
 
+			// A copy that fails ends its restore: its servers stop before the
+			// restore stalls.
+			s.Less(time.Since(began), restoreStall)
 			tt.validateFunc(to, got, err)
 		})
 	}

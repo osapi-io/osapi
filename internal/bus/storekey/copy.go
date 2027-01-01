@@ -297,6 +297,17 @@ func copyStream(
 	// The server reads each part of a restore as raw bytes, headers too: a
 	// part goes with no trace context.
 	plain := trace.ContextWithSpanContext(ctx, trace.SpanContext{})
+	// The shutdown of a server waits for each restore on it to end, and it
+	// waits forever when it starts before the server watches the restore
+	// (nats-server v2.15.4). Thus an error ends the restore before the copy
+	// stops the server, also when ctx ends. The end of a restore that ended
+	// changes nothing.
+	defer func() {
+		if err != nil {
+			_ = request(context.WithoutCancel(plain), to, restore.DeliverSubject, []byte{},
+				&natsserver.JSApiStreamCreateResponse{})
+		}
+	}()
 	for {
 		msg, err := nextFn(ctx, parts)
 		if err != nil {

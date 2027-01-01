@@ -61,10 +61,10 @@ const restoreSubject = "$JS.SNAPSHOT.RESTORE."
 
 // SetFail makes the call of a copy that call names fail: "new server",
 // "connect 2" for the second connection, "subscribe", "request <subject>" for
-// each request whose subject starts with it, "end" for the request that ends a
-// restore, "next", "status" for a snapshot that ends with the status 500, or
-// "respond". An empty call changes nothing. A connect with no number is the
-// error.
+// the first request whose subject starts with it, "end" for the first request
+// that ends a restore, "next", "status" for a snapshot that ends with the
+// status 500, or "respond". An empty call changes nothing. A connect with no
+// number is the error.
 func SetFail(
 	call string,
 ) error {
@@ -102,6 +102,7 @@ func SetFail(
 		}
 	case strings.HasPrefix(call, "request "), call == "end":
 		prefix := strings.TrimPrefix(call, "request ")
+		failed := false
 		requestFn = func(
 			c *natsclient.Client,
 			ctx context.Context,
@@ -109,7 +110,9 @@ func SetFail(
 			data []byte,
 		) (*nats.Msg, error) {
 			end := call == "end" && strings.HasPrefix(subject, restoreSubject) && len(data) == 0
-			if end || call != "end" && strings.HasPrefix(subject, prefix) {
+			if !failed && (end || call != "end" && strings.HasPrefix(subject, prefix)) {
+				failed = true
+
 				return nil, ErrInjected
 			}
 
