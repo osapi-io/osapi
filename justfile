@@ -409,9 +409,11 @@ extension-generate-check:
         grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
     done
     # The generated code of a part is in its gen directory, as a built-in's
-    # is, and the run changes, adds or removes no other file.
+    # is, and the typed steps of the behaviors are in gen/step. The run
+    # changes, adds or removes no other file.
     changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
-    want='./greet/gen/api.go
+    want='./gen/step/step.go
+    ./greet/gen/api.go
     ./greet/gen/api.yaml
     ./greet/gen/cli.go
     ./greet/gen/decode.go

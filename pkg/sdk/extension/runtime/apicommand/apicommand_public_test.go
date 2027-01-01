@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -33,6 +34,7 @@ import (
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/command/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 )
@@ -80,6 +82,44 @@ func (s *ApicommandPublicTestSuite) TestRun() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *ApicommandPublicTestSuite) TestRows() {
+	tests := []struct {
+		name         string
+		answer       string
+		validateFunc func(resp *client.Response[client.Collection[note]], err error)
+	}{
+		{
+			name:   "when a step sends a method, it gets the row of each host",
+			answer: `{"results":[{"name":"a"}]}`,
+			validateFunc: func(resp *client.Response[client.Collection[note]], err error) {
+				s.Require().NoError(err)
+				s.Equal([]note{{Name: "a"}}, resp.Data.Results)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var path string
+			api := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					path = r.URL.RequestURI()
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(tc.answer))
+				}),
+			)
+			defer api.Close()
+			g := endpoint.Define("rtrows", "Notes", endpoint.Get[noteInput, note]("get"))
+
+			resp, err := apicommand.Rows[note](context.Background(), client.New(api.URL, "token"),
+				g, "get", noteInput{Name: "a", Limit: 3})
+
+			s.Equal("/api/rtrows/a?limit=3", path)
+			tc.validateFunc(resp, err)
+		})
 	}
 }
 

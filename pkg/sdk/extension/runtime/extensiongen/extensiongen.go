@@ -59,8 +59,9 @@ import (
 // behavior, which the gen package of the first pass registers, so the
 // program of the second pass links the gen packages too.
 const (
-	// PassParts writes the gen package of each endpoint group, and the
-	// endpoint group of each behavior with the test of its routes.
+	// PassParts writes the gen package of each endpoint group, the
+	// endpoint group of each behavior with the test of its routes, and the
+	// typed steps of the behaviors in gen/step of the module.
 	PassParts = "parts"
 	// PassGroups writes the spec, the routes, the decoders and the commands
 	// of each behavior.
@@ -126,6 +127,9 @@ func run(
 			return err
 		}
 		if _, err := groupgen.Write(w, module); err != nil {
+			return err
+		}
+		if err := behaviorgen.Steps(w, module); err != nil {
 			return err
 		}
 		if err := json.NewEncoder(stdout).Encode(partsOf(module)); err != nil {

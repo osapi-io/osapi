@@ -105,7 +105,7 @@ Generate:
   Module:     github.com/acme/osapi-hello
   Dir:        /home/alice/acme-hello
   osapi:      v1.4.0
-  Generated:  github.com/acme/osapi-hello/hello/gen
+  Generated:  github.com/acme/osapi-hello/hello/gen, github.com/acme/osapi-hello/gen/step
 
 Parts (1):
   KIND      NAME
@@ -118,6 +118,7 @@ Next (3):
   osapi xbuild --with github.com/acme/osapi-hello=/home/alice/acme-hello
 
 ?   	github.com/acme/osapi-hello	[no test files]
+?   	github.com/acme/osapi-hello/gen/step	[no test files]
 ok  	github.com/acme/osapi-hello/hello	0.336s
 ok  	github.com/acme/osapi-hello/hello/gen	0.336s
 ```
@@ -127,6 +128,12 @@ ok  	github.com/acme/osapi-hello/hello/gen	0.336s
 decoders, its commands and their tests. Run it again after each change to the
 behavior, and commit `hello/gen`. The CI of the module fails when `hello/gen` is
 not current. Then tag the module, such as `v0.1.0`, and push the tag.
+
+It also writes `gen/step`: a typed step of
+[osapi-orchestrator](https://github.com/osapi-io/osapi-orchestrator) for each
+method of the behavior, such as `AcmeHelloGet`. The package imports
+osapi-orchestrator, thus generate runs `go mod tidy`, and the module then
+requires osapi-orchestrator. Commit `gen/step`, `go.mod` and `go.sum` too.
 
 ## Build osapi with the extension
 
@@ -286,6 +293,16 @@ Results:
   web-01    ok      hello
 
   1 host: 1 ok   job 550e8400-e29b-41d4-a716-446655440000   trace 26e448c9dbe1c4a8d216a98c675079c9
+```
+
+A plan of osapi-orchestrator calls the typed step of `gen/step` as it calls a
+built-in step. The step has the kind of the method, `Read` here, and a host
+result for each row:
+
+```go
+o := orchestrator.New(url, token)
+step.AcmeHelloGet(o, "web-01", hello.GetInput{})
+report, err := o.Run(ctx)
 ```
 
 The permission of the behavior is `acme.hello:read`, and the API writes an audit

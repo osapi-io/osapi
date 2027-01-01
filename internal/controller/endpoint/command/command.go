@@ -111,19 +111,7 @@ func send(
 	m *endpoint.Method,
 	in any,
 ) ([]byte, bool) {
-	path, body, contentType, err := Build(g, m, in)
-	if err != nil {
-		clicommand.Report(err)
-
-		return nil, false
-	}
-
-	var resp *client.Response[json.RawMessage]
-	if stream := streamOf(in); stream != nil {
-		resp, err = caller().Stream(cmd.Context(), m.HTTPMethod(), path, stream)
-	} else {
-		resp, err = caller().Send(cmd.Context(), m.HTTPMethod(), path, contentType, body)
-	}
+	resp, err := request(cmd.Context(), caller(), g, m, in)
 	data, ok := answered(m, err)
 	if err != nil && !ok {
 		clicommand.Report(err)
@@ -136,6 +124,52 @@ func send(
 	clicommand.SetTraceID(resp.TraceID())
 
 	return resp.RawJSON(), true
+}
+
+// Rows sends in to method of g through c, and decodes the answer: a row of
+// Row for each host. The typed step of a method of an extension, which
+// osapi extension generate writes, calls it with the client of its plan.
+func Rows[Row any](
+	ctx context.Context,
+	c Caller,
+	g *endpoint.Group,
+	method string,
+	in any,
+) (*client.Response[client.Collection[Row]], error) {
+	m := g.Method(method)
+	if m == nil {
+		return nil, fmt.Errorf("%s has no method %q", g.Name, method)
+	}
+	resp, err := request(ctx, c, g, m, in)
+	if err != nil {
+		return nil, err
+	}
+	var rows client.Collection[Row]
+	if err := json.Unmarshal(resp.RawJSON(), &rows); err != nil {
+		return nil, fmt.Errorf("%s %s: decode the rows: %w", g.Name, method, err)
+	}
+
+	return client.NewResponse(rows, resp.RawJSON()), nil
+}
+
+// request sends in to method m of g through c: its stream as the body, or
+// the body that Build gives.
+func request(
+	ctx context.Context,
+	c Caller,
+	g *endpoint.Group,
+	m *endpoint.Method,
+	in any,
+) (*client.Response[json.RawMessage], error) {
+	path, body, contentType, err := Build(g, m, in)
+	if err != nil {
+		return nil, err
+	}
+	if stream := streamOf(in); stream != nil {
+		return c.Stream(ctx, m.HTTPMethod(), path, stream)
+	}
+
+	return c.Send(ctx, m.HTTPMethod(), path, contentType, body)
 }
 
 // cursorOf is the string field next of the JSON object answer, or "" when

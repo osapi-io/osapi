@@ -123,10 +123,14 @@ go test ./...
 ```
 
 generate writes the gen package of each behavior and each endpoint group: its
-routes, its spec, its decoders, its commands and their tests. A reconciler, a
-sink type and a vault type have no generated code. Run generate after each
-change to a behavior or a group, and commit each gen directory. The CI workflow
-of the module fails when a gen directory is not current.
+routes, its spec, its decoders, its commands and their tests. It also writes
+`gen/step` of the module: a typed step of osapi-orchestrator for each method of
+each behavior with an API, such as `AcmeHelloGet`. A plan calls it as it calls a
+built-in step. `gen/step` imports osapi-orchestrator, thus generate then runs
+`go mod tidy`. A reconciler, a sink type and a vault type have no generated
+code. Run generate after each change to a behavior or a group, and commit each
+gen directory. The CI workflow of the module fails when a gen directory is not
+current.
 
 Change the test of the part to yours, with a row for each case:
 

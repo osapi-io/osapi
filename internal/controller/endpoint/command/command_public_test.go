@@ -528,6 +528,101 @@ func (s *CommandPublicTestSuite) TestRun() {
 	}
 }
 
+func (s *CommandPublicTestSuite) TestRows() {
+	tests := []struct {
+		name         string
+		method       string
+		in           any
+		answers      answers
+		validateFunc func(got sent, resp *client.Response[client.Collection[thing]], err error)
+	}{
+		{
+			name:   "when a step sends a method, it gets the row of each host",
+			method: "get",
+			in:     getInput{Name: "web", Limit: 2},
+			answers: answers{
+				answer: []byte(`{"job_id":"j1","results":[{"name":"a"},{"name":"b"}]}`),
+			},
+			validateFunc: func(got sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.Require().NoError(err)
+				s.Equal(http.MethodGet, got.method)
+				s.Equal("/api/thing/web?limit=2", got.path)
+				s.Equal("j1", resp.Data.JobID)
+				s.Equal([]thing{{Name: "a"}, {Name: "b"}}, resp.Data.Results)
+				s.JSONEq(`{"job_id":"j1","results":[{"name":"a"},{"name":"b"}]}`,
+					string(resp.RawJSON()))
+			},
+		},
+		{
+			name:    "when the input has a stream, the stream is the body",
+			method:  "stream",
+			in:      streamInput{Name: "f", File: strings.NewReader("data")},
+			answers: answers{answer: []byte(`{"results":[]}`)},
+			validateFunc: func(got sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.Require().NoError(err)
+				s.Equal("stream", got.contentType)
+				s.Equal("data", string(got.body))
+				s.Empty(resp.Data.Results)
+			},
+		},
+		{
+			name:   "when the group has no such method, the step fails",
+			method: "missing",
+			in:     getInput{},
+			validateFunc: func(_ sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.EqualError(err, `thing has no method "missing"`)
+				s.Nil(resp)
+			},
+		},
+		{
+			name:   "when the body does not encode, the step fails",
+			method: "bad",
+			in:     badBody{Body: func() {}},
+			validateFunc: func(_ sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.ErrorContains(err, "unsupported type")
+				s.Nil(resp)
+			},
+		},
+		{
+			name:    "when the API fails, the step fails with its error",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			answers: answers{err: errors.New("the API is down")},
+			validateFunc: func(_ sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.EqualError(err, "the API is down")
+				s.Nil(resp)
+			},
+		},
+		{
+			name:    "when the answer has no rows, the step fails",
+			method:  "get",
+			in:      getInput{Name: "web"},
+			answers: answers{answer: []byte(`{"results":"none"}`)},
+			validateFunc: func(_ sent, resp *client.Response[client.Collection[thing]], err error) {
+				s.ErrorContains(err, "thing get: decode the rows")
+				s.Nil(resp)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var got sent
+			c := caller(gomock.NewController(s.T()), tc.answers, &got)
+
+			resp, err := endpointcommand.Rows[thing](
+				context.Background(),
+				c,
+				group,
+				tc.method,
+				tc.in,
+			)
+
+			tc.validateFunc(got, resp, err)
+		})
+	}
+}
+
 func TestCommandPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CommandPublicTestSuite))
 }

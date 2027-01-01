@@ -116,6 +116,7 @@ var sampleGenerate = GenerateOutput{
 	Generated: []string{
 		"github.com/acme/osapi-hello/greet/gen",
 		"github.com/acme/osapi-hello/hello/gen",
+		"github.com/acme/osapi-hello/gen/step",
 	},
 	Next: []Step{
 		{Step: goTest},

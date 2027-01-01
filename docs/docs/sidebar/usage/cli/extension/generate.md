@@ -8,6 +8,12 @@ gen package of each: the endpoint group of a behavior, its spec, its routes, its
 decoders, its commands and their tests. Run it in the directory of the go.mod of
 the module, and commit what it writes, as osapi commits its own generated code.
 
+The first pass also writes the package gen/step of the module. It has a typed
+step of osapi-orchestrator for each method of each behavior with an API, such as
+AcmeHelloGet for the method get of acme.hello. A plan calls it as it calls a
+built-in step. The package imports osapi-orchestrator, thus the command then
+runs go mod tidy in the module.
+
 A generator sees only the parts that its own program links. Thus the command
 builds a program of the generators that links each package of the module, with
 the builder of osapi xbuild, and runs it. It runs two passes, because the second
@@ -51,7 +57,7 @@ $ osapi extension generate
   [38;2;10;143;176mModule:[0m     github.com/acme/osapi-hello
   [38;2;10;143;176mDir:[0m        /home/alice/osapi-hello
   [38;2;10;143;176mosapi:[0m      v1.4.0
-  [38;2;10;143;176mGenerated:[0m  github.com/acme/osapi-hello/greet/gen, github.com/acme/osapi-hello/hello/gen
+  [38;2;10;143;176mGenerated:[0m  github.com/acme/osapi-hello/greet/gen, github.com/acme/osapi-hello/hello/gen, github.com/acme/osapi-hello/gen/step
 
 [1;38;2;255;0;255mParts (3):[0m
   [38;2;176;48;176mKIND        [0m[38;2;176;48;176mNAME[0m
@@ -89,7 +95,8 @@ With `--json`, the command prints:
   ],
   "generated": [
     "github.com/acme/osapi-hello/greet/gen",
-    "github.com/acme/osapi-hello/hello/gen"
+    "github.com/acme/osapi-hello/hello/gen",
+    "github.com/acme/osapi-hello/gen/step"
   ],
   "next": [
     {
