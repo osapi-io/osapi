@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Apply | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Apply | OSAPI"><meta data-rh="true" name="description" content="Install or update osapi on each host of a cluster file."><meta data-rh="true" property="og:description" content="Install or update osapi on each host of a cluster file."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Cluster","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/"},{"@type":"ListItem","position":4,"name":"Apply","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.32242f1b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.41a4b2f7.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -84,7 +84,8 @@ stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that
 the error names. The run keeps its audit entry, cluster.apply, in
 osapi-cluster.audit beside the cluster file, and gives it to the controller at
 the end, with the entry install.migrate of each migration that the install of a
-host ran.</p>
+host with no controller ran. The install of the host of the controller writes
+the entry of each of its migrations.</p>
 <p>With --dry-run it changes no host. It writes a copy of this build, which only
 root can write, to /run/osapi-plan on each host, after the check of a build that
 apply does, and runs its install --dry-run. Then it removes the copy. Each host
