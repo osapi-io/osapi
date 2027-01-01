@@ -164,7 +164,7 @@ func update(
 	upgrade := replaces(in, agent)
 	step := func(s clusterspec.HostStep) {
 		if upgrade && track != nil {
-			//nolint:errcheck // the span of the write of the record has its error
+			// The span of the write of the record has its error.
 			_ = track(ctx, s)
 		}
 	}

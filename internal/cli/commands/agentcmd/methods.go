@@ -81,6 +81,15 @@ func Components(
 	d Deps,
 ) (command.Running, error) {
 	log := d.Logger.With("component", "agent")
+	// The stop of the process waits agent.shutdown_timeout for the jobs, on
+	// top of its own time.
+	var wait time.Duration
+	if t := d.Config.Agent.ShutdownTimeout; t != "" {
+		var err error
+		if wait, err = time.ParseDuration(t); err != nil {
+			return command.Running{}, fmt.Errorf("agent.shutdown_timeout: %w", err)
+		}
+	}
 	// The metrics server is made before the NATS connection, so that
 	// nats-client records the calls of the agent on it.
 	// An agent host keeps no audit log: the certificate of its metrics has
@@ -115,9 +124,6 @@ func Components(
 		ms.RegisterCgroup(a.Cgroup)
 		components = append(components, ms)
 	}
-
-	//nolint:errcheck // the config validated the duration
-	wait, _ := time.ParseDuration(d.Config.Agent.ShutdownTimeout)
 
 	return command.Running{
 		Components: components,

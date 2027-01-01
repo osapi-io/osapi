@@ -1141,6 +1141,19 @@ func (s *AgentPublicTestSuite) TestStop() {
 			},
 		},
 		{
+			name:     "when agent.shutdown_timeout does not parse, the stop cuts the job at once",
+			shutdown: "soon",
+			ends:     time.Second,
+			setup: func(m registryMocks) {
+				m.jobClient.EXPECT().
+					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
+					Return(nil)
+			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
 			name: "when a consumer runs past agent.shutdown_timeout with no job, " +
 				"the stop cuts nothing and waits for it",
 			shutdown:  "50ms",

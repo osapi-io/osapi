@@ -135,8 +135,10 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.ctx, _ = otel.Tracer("test").Start(context.Background(), "reconcile")
 	s.reader = sdkmetric.NewManualReader()
-	s.metrics = cluster.NewMetrics(
+	var err error
+	s.metrics, err = cluster.NewMetrics(
 		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
+	s.Require().NoError(err)
 	s.spec.EXPECT().Get(gomock.Any()).Return(staged(), planned, nil).AnyTimes()
 	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, e audit.Entry) error {
@@ -502,7 +504,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorIs(err, reconciler.ErrEnded)
 				s.True(s.stored.Ended(0))
-				s.Empty(upgrades(s.reader))
+				s.Empty(upgrades(s.Require(), s.reader))
 			},
 		},
 		{
@@ -524,7 +526,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Zero(s.stored.Failures())
 				s.False(s.stored.Stopped())
 				s.Equal([]string{"cluster.rollout.hold " + canaryID}, s.actions)
-				s.Equal(map[string]int64{"held unknown 0.3.0 agent": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"held unknown 0.3.0 agent": 1},
+					upgrades(s.Require(), s.reader),
+				)
 				s.Contains(s.span("cluster.rollout.step").Attributes(),
 					attribute.String("osapi.cluster.reason", "agent"))
 			},
@@ -598,7 +603,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Equal("0.2.0", end.From)
 				s.Equal("0.3.0", end.To)
 				s.Equal(s.clock, end.Started)
-				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
 			},
 		},
 		{
@@ -651,7 +656,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.NoError(err)
 				s.True(s.stored.Done())
 				s.Equal([]string{"cluster.rollout.done 3"}, s.actions)
-				s.Equal(uint64(1), recorded(s.reader, instruments.ClusterRolloutBatchTime.Name))
+				s.Equal(
+					uint64(1),
+					recorded(s.Require(), s.reader, instruments.ClusterRolloutBatchTime.Name),
+				)
 			},
 		},
 		{

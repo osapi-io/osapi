@@ -59,7 +59,8 @@ func (s *CutPublicTestSuite) SetupSubTest() {
 	s.Require().NoError(err)
 	s.jobs = jobs
 	s.reader = sdkmetric.NewManualReader()
-	s.jobs.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)))
+	s.Require().
+		NoError(s.jobs.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader))))
 	s.spans = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
@@ -134,7 +135,7 @@ func (s *CutPublicTestSuite) TestWriteCut() {
 		s.Run(tc.name, func() {
 			s.mockNATSClient.EXPECT().
 				KVPut(gomock.Any(), "jobs", "cut.job-1.m1",
-					[]byte(`{"operation":"behavior.package.update"}`)).
+					[]byte("behavior.package.update")).
 				Return(uint64(1), tc.putErr)
 
 			tc.validateFunc(s.jobs.WriteCut(context.Background(), "job-1", "m1",
@@ -214,7 +215,7 @@ func (s *CutPublicTestSuite) TestSettleCut() {
 			entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 			entry.EXPECT().
 				Value().
-				Return([]byte(`{"operation":"behavior.package.update"}`)).
+				Return([]byte("behavior.package.update")).
 				AnyTimes()
 			get := s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", key)
 			if tc.getErr != nil {

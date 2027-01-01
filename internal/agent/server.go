@@ -236,8 +236,11 @@ func (a *Agent) waitJobs(
 		a.consumerWg.Wait()
 		close(done)
 	}()
-	//nolint:errcheck // the config validated the duration
-	limit, _ := durationOf("agent.shutdown_timeout", a.appConfig.Agent.ShutdownTimeout)
+	limit, err := configDuration("agent.shutdown_timeout", a.appConfig.Agent.ShutdownTimeout)
+	if err != nil {
+		// The config validates the duration: a stop with none cuts at once.
+		a.logger.Warn("the stop does not wait for the jobs", slog.String("error", err.Error()))
+	}
 	wait, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	select {

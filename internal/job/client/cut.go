@@ -22,7 +22,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,14 +43,10 @@ const CutMarkers = cutPrefix + ">"
 // cutPrefix is the prefix of the key of a cut marker.
 const cutPrefix = "cut."
 
-// cut is the value of a cut marker: the operation of the job.
-type cut struct {
-	Operation string `json:"operation"`
-}
-
 // WriteCut writes the marker of the job jobID, of operation, which the agent
-// of machineID cut at its stop: the agent stopped before the job ended. Its
-// span job.cut is a root, because no request starts a stop.
+// of machineID cut at its stop: the agent stopped before the job ended. The
+// value of the marker is the operation. Its span job.cut is a root, because
+// no request starts a stop.
 func (c *Client) WriteCut(
 	ctx context.Context,
 	jobID string,
@@ -61,10 +56,8 @@ func (c *Client) WriteCut(
 	ctx, span := opspan.Root(ctx, tracerName, "job.cut",
 		attribute.String("osapi.job.id", jobID), attribute.String("osapi.job.operation", operation))
 	defer func() { err = opspan.End(span, err) }()
-	//nolint:errcheck // a struct of a string marshals with no error
-	value, _ := json.Marshal(cut{Operation: operation})
 	if _, err := c.natsClient.KVPut(
-		ctx, c.jobsBucket, cutPrefix+jobID+"."+machineID, value,
+		ctx, c.jobsBucket, cutPrefix+jobID+"."+machineID, []byte(operation),
 	); err != nil {
 		return fmt.Errorf("write the cut of the job %s: %w", jobID, err)
 	}
@@ -99,18 +92,16 @@ func (c *Client) SettleCut(
 	if err != nil {
 		return fmt.Errorf("read the cut of the job %s: %w", jobID, err)
 	}
-	var m cut
-	//nolint:errcheck // a marker that does not decode has no operation
-	_ = json.Unmarshal(entry.Value(), &m)
-	span.SetAttributes(attribute.String("osapi.job.operation", m.Operation))
+	operation := string(entry.Value())
+	span.SetAttributes(attribute.String("osapi.job.operation", operation))
 	if err := c.recordChange(ctx, audit.ActorAgent, machineID, "job.cut", jobID,
 		http.StatusOK,
-		"the agent stopped before the job "+m.Operation+" ended: NATS gives it to the next start",
+		"the agent stopped before the job "+operation+" ended: NATS gives it to the next start",
 	); err != nil {
 		return fmt.Errorf("audit the cut of the job %s: %w", jobID, err)
 	}
 	if c.jobsCut != nil {
-		c.jobsCut.Add(ctx, 1, metric.WithAttributes(attribute.String("operation", m.Operation)))
+		c.jobsCut.Add(ctx, 1, metric.WithAttributes(attribute.String("operation", operation)))
 	}
 	if err := c.natsClient.KVDelete(ctx, c.jobsBucket, key); err != nil {
 		return fmt.Errorf("delete the cut of the job %s: %w", jobID, err)

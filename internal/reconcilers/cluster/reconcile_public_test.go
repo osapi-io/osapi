@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -140,11 +141,11 @@ type ReconcilePublicTestSuite struct {
 // upgrades is the count of cluster_upgrades_total of reader, by its labels
 // result, from, to and reason, joined with a space.
 func upgrades(
+	r *require.Assertions,
 	reader *sdkmetric.ManualReader,
 ) map[string]int64 {
 	var rm metricdata.ResourceMetrics
-	//nolint:errcheck // a manual reader of the test collects with no error
-	_ = reader.Collect(context.Background(), &rm)
+	r.NoError(reader.Collect(context.Background(), &rm))
 	out := map[string]int64{}
 	for _, sm := range rm.ScopeMetrics {
 		for _, m := range sm.Metrics {
@@ -168,12 +169,12 @@ func upgrades(
 
 // recorded is the count of the values of the histogram name of reader.
 func recorded(
+	r *require.Assertions,
 	reader *sdkmetric.ManualReader,
 	name string,
 ) uint64 {
 	var rm metricdata.ResourceMetrics
-	//nolint:errcheck // a manual reader of the test collects with no error
-	_ = reader.Collect(context.Background(), &rm)
+	r.NoError(reader.Collect(context.Background(), &rm))
 	n := uint64(0)
 	for _, sm := range rm.ScopeMetrics {
 		for _, m := range sm.Metrics {
@@ -210,8 +211,10 @@ func (s *ReconcilePublicTestSuite) SetupSubTest() {
 	s.ctx, _ = otel.Tracer("test").Start(ctx, "reconcile")
 	s.cancel = cancel
 	s.reader = sdkmetric.NewManualReader()
-	s.metrics = cluster.NewMetrics(
+	var err error
+	s.metrics, err = cluster.NewMetrics(
 		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
+	s.Require().NoError(err)
 	cluster.SetRestartWait(50*time.Millisecond, time.Millisecond)
 }
 
@@ -418,8 +421,11 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					"osapi.agent.machine_id=" + agentID, "osapi.agent.version=0.3.0",
 				}, s.span("cluster.restart"))
 				s.Equal([]string{"0af7651916cd43dd8448eb211c80319c"}, s.links("cluster.restart"))
-				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
-				s.Equal(uint64(1), recorded(s.reader, instruments.ClusterUpgradeHost.Name))
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
+				s.Equal(
+					uint64(1),
+					recorded(s.Require(), s.reader, instruments.ClusterUpgradeHost.Name),
+				)
 			},
 		},
 		{
@@ -463,7 +469,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
-				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.reader))
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
 			},
 		},
 		{
@@ -486,7 +492,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorContains(err, "the agent did not start again in 50ms")
 				s.ErrorIs(err, context.DeadlineExceeded)
-				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 restart": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 restart": 1},
+					upgrades(s.Require(), s.reader),
+				)
 			},
 		},
 		{
@@ -512,7 +521,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
-				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 install": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 install": 1},
+					upgrades(s.Require(), s.reader),
+				)
 			},
 		},
 		{
@@ -590,7 +602,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.NoError(err)
 				s.Equal([]string{"cluster.uncordon " + agentID}, s.actions)
-				s.Empty(upgrades(s.reader))
+				s.Empty(upgrades(s.Require(), s.reader))
 			},
 		},
 		{
@@ -643,7 +655,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "nats down")
 				s.Empty(s.actions)
-				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 quiet": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 quiet": 1},
+					upgrades(s.Require(), s.reader),
+				)
 			},
 		},
 		{
@@ -716,7 +731,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.EqualError(err, "nats down")
 				s.Equal([]string{"cluster.cordon " + agentID}, s.actions)
-				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 uncordon": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 uncordon": 1},
+					upgrades(s.Require(), s.reader),
+				)
 			},
 		},
 		{
@@ -750,7 +768,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
 					s.actions,
 				)
-				s.Equal(map[string]int64{"failed 0.2.0 0.3.0 ready": 1}, upgrades(s.reader))
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 ready": 1},
+					upgrades(s.Require(), s.reader),
+				)
 			},
 		},
 		{

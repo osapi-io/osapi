@@ -39,24 +39,26 @@ type Metrics struct {
 	batch    metric.Float64Histogram
 }
 
-// NewMetrics makes the instruments of the upgrades from meter.
+// NewMetrics makes the instruments of the upgrades from meter. It returns the
+// error of an instrument that meter does not make.
 func NewMetrics(
 	meter metric.Meter,
-) *Metrics {
+) (*Metrics, error) {
 	m := &Metrics{}
-	//nolint:errcheck // an instrument with a valid name does not fail
-	m.upgrades, _ = meter.Int64Counter(instruments.ClusterUpgrades.Name,
+	var uerr, herr, berr error
+	m.upgrades, uerr = meter.Int64Counter(instruments.ClusterUpgrades.Name,
 		metric.WithDescription(instruments.ClusterUpgrades.Doc))
-	//nolint:errcheck // an instrument with a valid name does not fail
-	m.host, _ = meter.Float64Histogram(instruments.ClusterUpgradeHost.Name,
+	m.host, herr = meter.Float64Histogram(instruments.ClusterUpgradeHost.Name,
 		metric.WithDescription(instruments.ClusterUpgradeHost.Doc),
 		metric.WithUnit(instruments.ClusterUpgradeHost.Unit))
-	//nolint:errcheck // an instrument with a valid name does not fail
-	m.batch, _ = meter.Float64Histogram(instruments.ClusterRolloutBatchTime.Name,
+	m.batch, berr = meter.Float64Histogram(instruments.ClusterRolloutBatchTime.Name,
 		metric.WithDescription(instruments.ClusterRolloutBatchTime.Doc),
 		metric.WithUnit(instruments.ClusterRolloutBatchTime.Unit))
+	if err := errors.Join(uerr, herr, berr); err != nil {
+		return nil, err
+	}
 
-	return m
+	return m, nil
 }
 
 // The results of the upgrade of a host.

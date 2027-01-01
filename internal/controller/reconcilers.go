@@ -179,15 +179,17 @@ func newReconcilers(
 	// spec, with an audit entry for each start, each held host and each end.
 	// It drains a host for the upgrade of its binary, and gives the jobs that
 	// run controller.cluster.quiet_timeout.
-	//nolint:errcheck // the config validated the duration
-	quiet, _ := time.ParseDuration(cfg.Controller.Cluster.QuietTimeout)
 	spec := cluster.Deps{
 		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher, Audit: auditLog,
-		Cordon: conn.Jobs, QuietTimeout: quiet,
+		Cordon: conn.Jobs, QuietTimeout: d.quietTimeout,
 	}
 	// With no meter, such as with no metrics server, it records nothing.
 	if meter != nil {
-		spec.Metrics = cluster.NewMetrics(meter)
+		m, err := cluster.NewMetrics(meter)
+		if err != nil {
+			return nil, fmt.Errorf("the metrics of the Cluster reconciler: %w", err)
+		}
+		spec.Metrics = m
 	}
 	if clusterStore != nil {
 		spec.Spec, spec.Build, spec.Rollout = clusterStore, runningBuild(log), clusterStore

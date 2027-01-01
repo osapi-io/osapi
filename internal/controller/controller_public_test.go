@@ -344,7 +344,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
 			},
 			noMeter: instruments.ClusterRolloutHosts.Name,
-			wantErr: "the instrument " + instruments.ClusterRolloutHosts.Name + ": boom",
+			wantErr: "the instruments of the rollout: boom",
 		},
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -547,6 +547,19 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "create the reconcile KV bucket",
+		},
+		{
+			name: "when an instrument of the Cluster reconciler has a bad name does not start",
+			cfg: func() config.Config {
+				name := instruments.ClusterUpgrades.Name
+				instruments.ClusterUpgrades.Name = "a bad name"
+				s.T().Cleanup(func() { instruments.ClusterUpgrades.Name = name })
+				return startServer(s.T())
+			},
+			opts: []controller.Option{
+				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
+			},
+			wantErr: "the metrics of the Cluster reconciler:",
 		},
 		{
 			name: "when the cluster bucket fails does not start",
