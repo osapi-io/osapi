@@ -107,3 +107,22 @@ func ResetKeyCache(
 	clear(w.keyCache)
 	w.keyCacheGen++
 }
+
+// NameKey exposes nameKey for testing.
+func NameKey(
+	name string,
+) string {
+	return nameKey(name)
+}
+
+// ExportClaimName exposes claimName for testing.
+func ExportClaimName(
+	ctx context.Context,
+	w *Watcher,
+	machineID string,
+	name string,
+) error {
+	var claimed []string
+
+	return w.claimName(ctx, machineID, name, &claimed)
+}

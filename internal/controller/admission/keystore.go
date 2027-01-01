@@ -23,6 +23,7 @@ package admission
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -93,7 +94,8 @@ func acceptedKey(
 // rotate, rename or renew.
 //
 // A name that a different admitted machine has is a job.HostnameHeldError,
-// and nothing is stored.
+// and nothing is stored. The machine holds its hostname and its machine ID
+// (claimName), and a different hostname of its earlier record is free.
 //
 // Called only from the acceptance path.
 func (w *Watcher) recordAgentKey(
@@ -102,9 +104,6 @@ func (w *Watcher) recordAgentKey(
 	joinToken string,
 	replace bool,
 ) error {
-	w.recordMu.Lock()
-	defer w.recordMu.Unlock()
-
 	// A target can name the machine by its hostname and by its machine ID, so
 	// neither may be a name of a different machine.
 	if err := w.refuseHeldName(
@@ -125,7 +124,8 @@ func (w *Watcher) recordAgentKey(
 		AcceptedAt:    nowFn(),
 	}
 
-	return w.changeAgentKey(ctx, pending.MachineID, func(
+	var claimed []string
+	err := w.changeAgentKey(ctx, pending.MachineID, func(
 		previous *AcceptedAgent,
 	) (*AcceptedAgent, error) {
 		// Another controller can admit the machine after this one looked for it.
@@ -136,6 +136,20 @@ func (w *Watcher) recordAgentKey(
 		}
 		if err := w.clearRevoked(ctx, pending.MachineID, previous != nil); err != nil {
 			return nil, err
+		}
+		// The claims come after clearRevoked, because a removal that it ends
+		// frees the names of the machine.
+		for _, name := range []string{pending.Hostname, pending.MachineID} {
+			if err := w.claimName(ctx, pending.MachineID, name, &claimed); err != nil {
+				return nil, err
+			}
+		}
+		if previous != nil {
+			if err := w.freeName(
+				ctx, pending.MachineID, previous.Hostname, pending.Hostname, pending.MachineID,
+			); err != nil {
+				return nil, err
+			}
 		}
 		next := record
 		if previous != nil {
@@ -158,6 +172,11 @@ func (w *Watcher) recordAgentKey(
 
 		return &next, nil
 	})
+	if err != nil {
+		w.releaseNames(context.WithoutCancel(ctx), pending.MachineID, claimed)
+	}
+
+	return err
 }
 
 // clearRevoked clears the revoked record of a machine that an admission is about
@@ -368,10 +387,8 @@ func (w *Watcher) RenameAgentKey(
 	machineID string,
 	hostname string,
 ) error {
-	w.recordMu.Lock()
-	defer w.recordMu.Unlock()
-
-	return w.changeAgentKey(ctx, machineID, func(
+	var claimed []string
+	err := w.changeAgentKey(ctx, machineID, func(
 		stored *AcceptedAgent,
 	) (*AcceptedAgent, error) {
 		if stored == nil {
@@ -386,10 +403,139 @@ func (w *Watcher) RenameAgentKey(
 		if err := w.refuseHeldName(ctx, machineID, hostname); err != nil {
 			return nil, err
 		}
+		if err := w.claimName(ctx, machineID, hostname, &claimed); err != nil {
+			return nil, err
+		}
+		if err := w.freeName(ctx, machineID, stored.Hostname, hostname, machineID); err != nil {
+			return nil, err
+		}
 		stored.Hostname = hostname
 
 		return stored, nil
 	})
+	if err != nil {
+		w.releaseNames(context.WithoutCancel(ctx), machineID, claimed)
+	}
+
+	return err
+}
+
+// nameKey builds the KV key of the record of a name that a machine holds. The
+// name is in base64, because a hostname can have a character that a KV key
+// cannot.
+func nameKey(
+	name string,
+) string {
+	return nameKVPrefix + base64.RawURLEncoding.EncodeToString([]byte(name))
+}
+
+// claimName makes machineID the holder of name. The record of the name is made
+// with a create, so of two controllers that give one free name at the same
+// time, one makes it and the other gets a job.HostnameHeldError. A name that
+// machineID holds is claimed already, and an empty name is no name. A name that
+// claimName makes is added to claimed, which a change that fails frees
+// (releaseNames).
+func (w *Watcher) claimName(
+	ctx context.Context,
+	machineID string,
+	name string,
+	claimed *[]string,
+) error {
+	if name == "" {
+		return nil
+	}
+	_, err := w.enrollmentKV.KVCreate(ctx, w.enrollmentBucket, nameKey(name), []byte(machineID))
+	if err == nil {
+		*claimed = append(*claimed, name)
+
+		return nil
+	}
+	if !kvconflict.Is(err) {
+		return fmt.Errorf("claim the name %s: %w", name, err)
+	}
+	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, nameKey(name))
+	switch {
+	case errors.Is(err, jetstream.ErrKeyNotFound):
+		// It was freed after the create: a conflict, so the change reads the
+		// record and tries again (tryAgentKey).
+		return fmt.Errorf("claim the name %s: %w", name, jetstream.ErrKeyRevisionMismatch)
+	case err != nil:
+		return fmt.Errorf("read the name %s: %w", name, err)
+	case string(entry.Value()) != machineID:
+		return &job.HostnameHeldError{Hostname: name, MachineID: string(entry.Value())}
+	}
+
+	return nil
+}
+
+// freeName deletes the record of name when machineID holds it, at the
+// revision that it read, so it never frees a name that a different machine
+// took. A name in keep stays with the machine. A record that changed after the
+// read is not of this change to free.
+func (w *Watcher) freeName(
+	ctx context.Context,
+	machineID string,
+	name string,
+	keep ...string,
+) error {
+	if name == "" || slices.Contains(keep, name) {
+		return nil
+	}
+	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, nameKey(name))
+	switch {
+	case errors.Is(err, jetstream.ErrKeyNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read the name %s: %w", name, err)
+	case string(entry.Value()) != machineID:
+		return nil
+	}
+	err = w.enrollmentKV.KVDeleteRevision(ctx, w.enrollmentBucket, nameKey(name), entry.Revision())
+	if err != nil && !kvconflict.Is(err) {
+		return fmt.Errorf("free the name %s: %w", name, err)
+	}
+
+	return nil
+}
+
+// releaseNames frees the names that a change claimed and then did not write.
+// A name that the stored record of machineID has stays, because a change of a
+// different controller can have written it. A caller gives it a context that
+// does not end with the change, because a change can fail at the end of its
+// context.
+//
+// shortcut: a controller that stops between a claim and the write, or that
+// cannot free a claim here, leaves a name with a machine that does not have
+// it. That machine takes the name at its next join, and a different machine
+// gets a job.HostnameHeldError. A removal does not free it, because it frees
+// the names of the admitted record. Add a reconcile of the records of names
+// if that occurs.
+func (w *Watcher) releaseNames(
+	ctx context.Context,
+	machineID string,
+	claimed []string,
+) {
+	if len(claimed) == 0 {
+		return
+	}
+	stored, _, err := w.readAgentKey(ctx, machineID)
+	if err != nil && !errors.Is(err, ErrAgentKeyNotFound) {
+		w.logger.Warn("names left claimed after a change that failed",
+			slog.String("machine_id", machineID), slog.String("error", err.Error()))
+
+		return
+	}
+	var keep []string
+	if stored != nil {
+		keep = append(keep, stored.Hostname, machineID)
+	}
+	for _, name := range claimed {
+		if err := w.freeName(ctx, machineID, name, keep...); err != nil {
+			w.logger.Warn("name left claimed after a change that failed",
+				slog.String("machine_id", machineID), slog.String("name", name),
+				slog.String("error", err.Error()))
+		}
+	}
 }
 
 // refuseHeldName is a job.HostnameHeldError when one of names is the hostname
@@ -398,11 +544,9 @@ func (w *Watcher) RenameAgentKey(
 // checked. One record that does not decode is reported and left out, because it
 // would else fail each join and each rename.
 //
-// A caller that then writes the name holds recordMu.
-//
-// shortcut: the lock is of one controller, so two controllers can admit two
-// machines with one free name at the same time. When more than one controller
-// admits machines, make a record of each name with a KV create.
+// The record of a name (claimName) decides between changes at the same time.
+// This check also finds a name of an admitted record that has no record of the
+// name, such as the old hostname of a rename that failed at its write.
 func (w *Watcher) refuseHeldName(
 	ctx context.Context,
 	machineID string,
@@ -473,6 +617,14 @@ func (w *Watcher) RemoveAgentKey(
 		if err := w.revokeNATSUsers(ctx, stored,
 			append(stored.ReplacedNATSUserKeys, stored.NATSUserKey)...); err != nil {
 			return err
+		}
+		// The names are free before the record goes, so a removal that fails
+		// after this keeps the record, and runs again. Until the delete, the
+		// check of each name (refuseHeldName) still finds the record.
+		for _, name := range []string{stored.Hostname, machineID} {
+			if err := w.freeName(ctx, machineID, name); err != nil {
+				return err
+			}
 		}
 		if err := w.enrollmentKV.KVDeleteRevision(
 			ctx,

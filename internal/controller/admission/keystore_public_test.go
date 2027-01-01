@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -54,11 +56,29 @@ type KeyStorePublicTestSuite struct {
 	newKey    pki.PublicKey
 }
 
+// freeNames lets each record of a name in kv succeed: a claim makes the
+// record, and a name to free has none. StorePublicTestSuite tests the records
+// of names in a bucket.
+func freeNames(
+	kv *admissionMocks.MockKVStore,
+) {
+	name := gomock.Cond(func(key string) bool { return strings.HasPrefix(key, "name.") })
+	kv.EXPECT().
+		KVCreate(gomock.Any(), "enrollment", name, gomock.Any()).
+		Return(uint64(1), nil).
+		AnyTimes()
+	kv.EXPECT().
+		KVGet(gomock.Any(), "enrollment", name).
+		Return(nil, jetstream.ErrKeyNotFound).
+		AnyTimes()
+}
+
 func (s *KeyStorePublicTestSuite) SetupTest() {
 	s.ctx = context.Background()
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockNC = admissionMocks.NewMockNATSSubscriber(s.mockCtrl)
 	s.mockKV = admissionMocks.NewMockKVStore(s.mockCtrl)
+	freeNames(s.mockKV)
 	s.mockPKI = admissionMocks.NewMockPKIProvider(s.mockCtrl)
 	s.fixedTime = time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
 	s.pubKey = testPublicKey
@@ -316,6 +336,8 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
 					DoAndReturn(func(context.Context, string, string, []byte, uint64) (uint64, error) {
 						gone()
+						// The release of the claimed name reads the record.
+						gone()
 
 						return 0, jetstream.ErrKeyRevisionMismatch
 					})
@@ -413,6 +435,8 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 			setupMock: func() {
 				stored()
 				others("app-01")
+				// The release of the claimed name reads the record.
+				admitted()
 				admission.SetMarshalFn(
 					func(any) ([]byte, error) { return nil, errors.New("encode") },
 				)
@@ -427,6 +451,7 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 				s.mockKV.EXPECT().
 					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
 					Return(uint64(0), errors.New("kv error"))
+				admitted()
 			},
 			wantErr: "store accepted agent machine-001",
 		},
@@ -903,6 +928,49 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 			))
 
 			tt.validateFunc(stored)
+		})
+	}
+}
+
+func (s *KeyStorePublicTestSuite) TestClaimName() {
+	tests := []struct {
+		name string
+		// get is the answer of the read of the record after the create fails.
+		get          error
+		validateFunc func(error)
+	}{
+		{
+			name: "when the name is freed after the create, it is a conflict, so the change tries again",
+			get:  jetstream.ErrKeyNotFound,
+			validateFunc: func(err error) {
+				s.True(kvconflict.Is(err))
+				s.ErrorContains(err, "claim the name web-09")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// A bucket of its own: the one of the suite lets each record of a
+			// name succeed (freeNames).
+			ctrl := gomock.NewController(s.T())
+			kv := admissionMocks.NewMockKVStore(ctrl)
+			key := admission.NameKey("web-09")
+			kv.EXPECT().
+				KVCreate(gomock.Any(), "enrollment", key, []byte("machine-001")).
+				Return(uint64(0), jetstream.ErrKeyExists)
+			kv.EXPECT().KVGet(gomock.Any(), "enrollment", key).Return(nil, tc.get)
+			w := admission.NewWatcher(
+				slog.Default(),
+				s.mockNC,
+				kv,
+				"enrollment",
+				s.mockPKI,
+				false,
+				"osapi",
+			)
+
+			tc.validateFunc(admission.ExportClaimName(s.ctx, w, "machine-001", "web-09"))
 		})
 	}
 }
