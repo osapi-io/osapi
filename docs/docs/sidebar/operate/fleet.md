@@ -177,17 +177,19 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   NATS, it refuses the upgrade and keeps the old binary. Run
   `sudo osapi install` with the new binary on the host. Else it puts the same
   bytes in place, and the broker of the new build runs the install.
-- Each migration has the span `install.migrate` and the audit entry
-  `install.migrate`, with its name as the target. When the audit log does not
-  take the entry, the install keeps it in `/var/lib/osapi/install.audit`, and
-  the next install sends it. `osapi cluster apply` gives the entry of each
-  migration of a host to the controller. Through the controller, the controller
-  writes the entry from the answer of the host, as the actor of the job: the
-  user of the request, or `reconciler:cluster` for a rollout. A failed migration
-  has the code 500, and its summary has the host, the number and the error. A
-  failed install answers no result, so the migrations that ran before it in the
-  same run have no entry. A request with `--no-wait`, and an answer after the
-  timeout, have no entry.
+- Each migration has the span `install.migrate` and one audit entry
+  `install.migrate`, with its name as the target. On the host of the controller,
+  the install writes the entry. When the audit log does not take it, the install
+  keeps it in `/var/lib/osapi/install.audit`, and the next install sends it. The
+  host of an agent or of NATS keeps no audit log, so its install only logs the
+  action. `osapi cluster apply` gives the entry of each migration of such a host
+  to the controller. Through the controller, the controller writes the entry
+  from the answer of the host, as the actor of the job: the user of the request,
+  or `reconciler:cluster` for a rollout. A failed migration has the code 500,
+  and its summary has the host, the number and the error. A failed install
+  answers no result, so the migrations that ran before it in the same run have
+  no entry. A request with `--no-wait`, and an answer after the timeout, have no
+  entry.
 
 [Migration DSL](../development/dsl/migration.md) tells how to write a migration.
 

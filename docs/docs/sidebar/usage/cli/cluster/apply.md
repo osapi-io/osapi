@@ -76,7 +76,8 @@ stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that
 the error names. The run keeps its audit entry, cluster.apply, in
 osapi-cluster.audit beside the cluster file, and gives it to the controller at
 the end, with the entry install.migrate of each migration that the install of a
-host ran.
+host with no controller ran. The install of the host of the controller writes
+the entry of each of its migrations.
 
 With --dry-run it changes no host. It writes a copy of this build, which only
 root can write, to /run/osapi-plan on each host, after the check of a build that

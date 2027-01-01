@@ -172,9 +172,10 @@ type hostMigrations struct {
 }
 
 // recordMigrations keeps, with d.Audit, the entry install.migrate of each
-// migration that the install of a host ran, as the user of this computer,
-// in dir, the directory of the cluster file. send gives them to the
-// controller with the entry of the run.
+// migration that the install of a host with no controller ran, as the user
+// of this computer, in dir, the directory of the cluster file. send gives
+// them to the controller with the entry of the run. Such a host keeps no
+// audit log, and the host of the controller writes its own.
 func recordMigrations(
 	ctx context.Context,
 	d Deps,

@@ -21,12 +21,18 @@
 package cmd
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/config"
 )
 
@@ -113,6 +119,55 @@ func (s *InstallDepsTestSuite) TestUIURL() {
 			c.Controller.API.Port = 8080
 			tc.config(&c)
 			s.Equal(tc.want, uiURL(c, tc.hostname))
+		})
+	}
+}
+
+// TestInstallAudit: osapi install writes its audit entries to the
+// controller of its host. A host with no config of the controller, such as
+// the host of an agent, keeps no audit log, so the entry is a line of the
+// log and the install keeps nothing in install.audit (osapi-io/osapi#2486).
+func (s *InstallDepsTestSuite) TestInstallAudit() {
+	// installAudit reads the path of the host, not appFs.
+	if _, err := os.Stat(install.ControllerConfig); err == nil {
+		s.T().Skip("this host has the config of a controller")
+	}
+	tests := []struct {
+		name         string
+		env          map[string]string
+		validateFunc func(err error, log string)
+	}{
+		{
+			name: "when the host has no config of the controller, the entry is a line of " +
+				"the log and not an error",
+			validateFunc: func(err error, log string) {
+				s.NoError(err)
+				s.Contains(log, "an agent host keeps no local audit log")
+				s.Contains(log, "action=install.migrate")
+			},
+		},
+		{
+			name: "when the config of the controller does not parse, it is the error",
+			env:  map[string]string{"OSAPI_CONTROLLER_API_PORT": "not-a-port"},
+			validateFunc: func(err error, log string) {
+				s.ErrorContains(err, "read /etc/osapi/controller.yaml")
+				s.NotContains(log, "an agent host keeps no local audit log")
+			},
+		},
+	}
+	was := logger
+	defer func() { logger = was }()
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			for k, v := range tc.env {
+				s.T().Setenv(k, v)
+			}
+			var buf bytes.Buffer
+			logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+			err := installAudit(context.Background(), audit.Entry{Action: "install.migrate"})
+
+			tc.validateFunc(err, buf.String())
 		})
 	}
 }

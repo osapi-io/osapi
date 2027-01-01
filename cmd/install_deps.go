@@ -113,14 +113,16 @@ func installProvider() (install.Provider, error) {
 	return p.(install.Provider), nil
 }
 
-// installConfig is the config of the controller that the install wrote.
-func installConfig() (config.Config, error) {
+// installConfig is the config of the controller that the install wrote,
+// and whether the host has it.
+func installConfig() (config.Config, bool, error) {
 	var c config.Config
-	if _, err := config.Read(viper.New(), install.ControllerConfig, &c); err != nil {
-		return c, fmt.Errorf("read %s: %w", install.ControllerConfig, err)
+	found, err := config.Read(viper.New(), install.ControllerConfig, &c)
+	if err != nil {
+		return c, false, fmt.Errorf("read %s: %w", install.ControllerConfig, err)
 	}
 
-	return config.TrustLocal(c), nil
+	return config.TrustLocal(c), found, nil
 }
 
 // installJoin makes a join token of one use for the agent of this host,
@@ -130,7 +132,7 @@ func installConfig() (config.Config, error) {
 func installJoin(
 	ctx context.Context,
 ) (string, error) {
-	c, err := installConfig()
+	c, _, err := installConfig()
 	if err != nil {
 		return "", err
 	}
@@ -158,24 +160,25 @@ func installJoin(
 }
 
 // installAudit writes e to the audit log of the controller that the install
-// put on this host.
+// put on this host. A host with no config of the controller, such as the
+// host of an agent, keeps no audit log: e is a line of the log.
 func installAudit(
 	ctx context.Context,
 	e audit.Entry,
 ) error {
-	c, err := installConfig()
+	c, found, err := installConfig()
 	if err != nil {
 		return err
 	}
 
 	return audit.Local{
-		Logger: logger, Config: c, Controller: true, Timeout: localAuditTimeout,
+		Logger: logger, Config: c, Controller: found, Timeout: localAuditTimeout,
 	}.Write(ctx, e)
 }
 
 // installUI is where a person opens the UI of the controller of this host.
 func installUI() string {
-	c, err := installConfig()
+	c, _, err := installConfig()
 	if err != nil {
 		return ""
 	}
