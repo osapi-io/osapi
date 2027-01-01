@@ -153,6 +153,7 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 func (s *RolloutPublicTestSuite) TearDownSubTest() {
 	cluster.ResetNow()
 	cluster.ResetGates()
+	cluster.ResetRestartWait()
 	otel.SetTracerProvider(s.previous)
 }
 
@@ -611,7 +612,6 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			key:  canaryID,
 			setup: func() {
 				cluster.SetRestartWait(20*time.Millisecond, time.Millisecond)
-				s.T().Cleanup(cluster.ResetRestartWait)
 				s.keep(record(func(p *clusterspec.Progress) {
 					started(p, 0, s.clock)
 				}))

@@ -34,6 +34,15 @@ type MetricsPublicTestSuite struct {
 	suite.Suite
 }
 
+// upgradesName is the name of the instrument of the upgrades, which a row
+// replaces.
+var upgradesName = instruments.ClusterUpgrades.Name
+
+// TearDownSubTest puts back the name of the instrument of the upgrades.
+func (s *MetricsPublicTestSuite) TearDownSubTest() {
+	instruments.ClusterUpgrades.Name = upgradesName
+}
+
 func (s *MetricsPublicTestSuite) TestNewMetrics() {
 	tests := []struct {
 		name string
@@ -62,9 +71,7 @@ func (s *MetricsPublicTestSuite) TestNewMetrics() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.badName {
-				name := instruments.ClusterUpgrades.Name
 				instruments.ClusterUpgrades.Name = "a bad name"
-				s.T().Cleanup(func() { instruments.ClusterUpgrades.Name = name })
 			}
 			m, err := cluster.NewMetrics(sdkmetric.NewMeterProvider().Meter("test"))
 			tc.validateFunc(m, err)
