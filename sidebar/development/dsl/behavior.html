@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.60d45d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1547fb2f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -182,11 +182,13 @@ osapi agent privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit,
 with the input as JSON on standard input, and writes one record of each request
 to the journal of the host, with a Secret field as its length. A file that a
 behavior writes through managedfile goes through the steps of managedfile.Steps,
-declared by the behavior with its own paths, and managedfile.Through. The order
-of preference: work in Go as the agent first, then a declared call of Root, then
-a privileged step, then RootEquivalent(). A program that the step runs and that
-changes its SELinux domain when it starts, such as dnf, needs its domain in
-transitions of internal/securitypolicy.</p>
+declared by the behavior with its own paths, and managedfile.Through. A file of
+more than 48 KiB goes through a staged file and the copy step that
+managedfile.Copy declares. The order of preference: work in Go as the agent
+first, then a declared call of Root, then a privileged step, then
+RootEquivalent(). A program that the step runs and that changes its SELinux
+domain when it starts, such as dnf, needs its domain in transitions of
+internal/securitypolicy.</p>
 <p>Use: For work that no shape of Root makes safe, such as a write of a file in a
 directory that root owns, a signal, or a command line that the step builds from
 typed input.</p>

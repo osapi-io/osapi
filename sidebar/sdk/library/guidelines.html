@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">SDK Development Guidelines | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/library/guidelines"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="SDK Development Guidelines | OSAPI"><meta data-rh="true" name="description" content="How the OSAPI Go SDK (pkg/sdk/client) is made, and how to change it."><meta data-rh="true" property="og:description" content="How the OSAPI Go SDK (pkg/sdk/client) is made, and how to change it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/library/guidelines"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/library/guidelines" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/library/guidelines" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"SDK Development Guidelines","item":"https://osapi-io.github.io/osapi/sidebar/sdk/library/guidelines"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.60d45d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1547fb2f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -153,12 +153,13 @@ method has no changed field leaves it out.</p>
 
 
 
-<table><thead><tr><th>File</th><th>Why it is written by hand</th></tr></thead><tbody><tr><td><code>osapi.go</code>, <code>transport.go</code></td><td>The constructor, the options and the authentication</td></tr><tr><td><code>request.go</code></td><td><code>Send</code> and <code>Request</code>, which each method sends through</td></tr><tr><td><code>response.go</code></td><td><code>Response[T]</code> and the trace ID</td></tr><tr><td><code>collection.go</code></td><td><code>Collection[T]</code> and <code>First</code></td></tr><tr><td><code>errors.go</code>, <code>check_error.go</code></td><td>The error types, and how a status becomes one</td></tr><tr><td><code>file_upload.go</code></td><td>The multipart upload of a file, and <code>GetChanged</code></td></tr><tr><td><code>job_steps.go</code>, <code>status.go</code>, <code>operations.go</code>, <code>file_deploy.go</code>, <code>permissions.go</code></td><td>Types and constants that osapi&#x27;s own packages use</td></tr></tbody></table>
+<table><thead><tr><th>File</th><th>Why it is written by hand</th></tr></thead><tbody><tr><td><code>osapi.go</code>, <code>transport.go</code></td><td>The constructor, the options and the authentication</td></tr><tr><td><code>request.go</code></td><td><code>Send</code>, <code>Request</code> and <code>Stream</code>, which each method sends through</td></tr><tr><td><code>response.go</code></td><td><code>Response[T]</code> and the trace ID</td></tr><tr><td><code>collection.go</code></td><td><code>Collection[T]</code> and <code>First</code></td></tr><tr><td><code>errors.go</code>, <code>check_error.go</code></td><td>The error types, and how a status becomes one</td></tr><tr><td><code>file_upload.go</code></td><td>The streamed upload of a file, and <code>GetChanged</code></td></tr><tr><td><code>job_steps.go</code>, <code>status.go</code>, <code>operations.go</code>, <code>file_deploy.go</code>, <code>permissions.go</code></td><td>Types and constants that osapi&#x27;s own packages use</td></tr></tbody></table>
 <p>The generator writes a method only for a JSON body. <code>File.Upload</code> and
-<code>File.Update</code> send a multipart form. Thus a person writes them.</p>
+<code>File.Update</code> stream the file, an <code>io.Reader</code>, through <code>Client.Stream</code>. Thus a
+person writes them.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="errors">Errors<a href="#errors" class="hash-link" aria-label="Direct link to Errors" title="Direct link to Errors" translate="no">​</a></h2>
-<p>Each method sends through <code>Client.Send</code>. An answer outside 2xx becomes a typed
-error, with the message and the reason of the answer&#x27;s body:</p>
+<p>Each method sends through <code>Client.Send</code> or <code>Client.Stream</code>. An answer outside
+2xx becomes a typed error, with the message and the reason of the answer&#x27;s body:</p>
 
 
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/file"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File | OSAPI"><meta data-rh="true" name="description" content="The behaviors that file calls, and each call that its examples make."><meta data-rh="true" property="og:description" content="The behaviors that file calls, and each call that its examples make."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/file"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/file" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/file" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Chains","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/"},{"@type":"ListItem","position":3,"name":"File","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/config/file"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.60d45d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1547fb2f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -155,7 +155,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf path=/etc/osapi-file-example.conf</td><td>changed=true path=/etc/osapi-file-example.conf sha256=0083dacc561dfd0…</td></tr><tr><td>└─ object get</td><td>name=example.conf</td><td>content=&quot;listen 8080\n&quot; content_type=raw name=example.conf sha256=008…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;listen 8080\n&quot; content_type=raw object=example.conf object_s…</td><td>changed=true path=/etc/osapi-file-example.conf</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf path=/etc/osapi-file-example.conf</td><td>changed=true path=/etc/osapi-file-example.conf sha256=0083dacc561dfd0…</td></tr><tr><td>└─ object get</td><td>name=example.conf stream=true</td><td>content_type=raw name=example.conf size=12</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;listen 8080\n&quot; content_type=raw object=example.conf object_s…</td><td>changed=true path=/etc/osapi-file-example.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="render-a-template-update">Render a template (update)<a href="#render-a-template-update" class="hash-link" aria-label="Direct link to Render a template (update)" title="Direct link to Render a template (update)" translate="no">​</a></h2>
 
 
@@ -182,7 +182,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf.tmpl path=/etc/osapi-file-example.conf vars=…</td><td>changed=true path=/etc/osapi-file-example.conf sha256=28ef41e1ff26302…</td></tr><tr><td>└─ object get</td><td>name=example.conf.tmpl</td><td>content=&quot;host {{ .Hostname }} port {{ .Vars.port }}\n&quot; content_type=t…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;host test-host port 8080\n&quot; content_type=template object=exa…</td><td>changed=true path=/etc/osapi-file-example.conf</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf.tmpl path=/etc/osapi-file-example.conf vars=…</td><td>changed=true path=/etc/osapi-file-example.conf sha256=28ef41e1ff26302…</td></tr><tr><td>└─ object get</td><td>name=example.conf.tmpl stream=true</td><td>content_type=template name=example.conf.tmpl size=43</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;host test-host port 8080\n&quot; content_type=template object=exa…</td><td>changed=true path=/etc/osapi-file-example.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-file-that-holds-the-object-update">A file that holds the object (update)<a href="#a-file-that-holds-the-object-update" class="hash-link" aria-label="Direct link to A file that holds the object (update)" title="Direct link to A file that holds the object (update)" translate="no">​</a></h2>
 
 
@@ -209,7 +209,7 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf path=/etc/osapi-file-example.conf</td><td>changed=false path=/etc/osapi-file-example.conf sha256=0083dacc561dfd…</td></tr><tr><td>└─ object get</td><td>name=example.conf</td><td>content=&quot;listen 8080\n&quot; content_type=raw name=example.conf sha256=008…</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;listen 8080\n&quot; content_type=raw object=example.conf object_s…</td><td>changed=false path=/etc/osapi-file-example.conf</td></tr></tbody></table>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>file update</td><td>object_name=example.conf path=/etc/osapi-file-example.conf</td><td>changed=false path=/etc/osapi-file-example.conf sha256=0083dacc561dfd…</td></tr><tr><td>└─ object get</td><td>name=example.conf stream=true</td><td>content_type=raw name=example.conf size=12</td></tr><tr><td>└─ managedfile update</td><td>content=&quot;listen 8080\n&quot; content_type=raw object=example.conf object_s…</td><td>changed=false path=/etc/osapi-file-example.conf</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="deploy-content-with-no-object-update">Deploy content with no object (update)<a href="#deploy-content-with-no-object-update" class="hash-link" aria-label="Direct link to Deploy content with no object (update)" title="Direct link to Deploy content with no object (update)" translate="no">​</a></h2>
 
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Object | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/object"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Object | OSAPI"><meta data-rh="true" name="description" content="The objects of the object store of the fleet, such as a file uploaded with osapi"><meta data-rh="true" property="og:description" content="The objects of the object store of the fleet, such as a file uploaded with osapi"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/object"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/object" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/object" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Object","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/internal/object/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.60d45d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1547fb2f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -129,7 +129,7 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Object { name, content, content_type, sha256 }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name*, stream }</td><td>Object { name, content, content_type, sha256, size }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -201,8 +201,8 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>get</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>Get an object of the object store</td></tr><tr><td>Detail</td><td>Reads the object from the object store of the fleet, with the content type that its upload gave it, raw or template, and the SHA-256 of its content. A template is not rendered: the behavior that deploys it renders it. An agent with no object store reports skipped.</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>GetInput</td></tr><tr><td>Output type</td><td>Object</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1">Input (1)<a href="#input-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>get</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>Get an object of the object store</td></tr><tr><td>Detail</td><td>Reads the object from the object store of the fleet, with the content type that its upload gave it, raw or template, and the SHA-256 of its content. With stream, the object has its size and no content: the caller reads the content as a stream, which fails at the end when it does not have the digest of the object, so a behavior that writes a large file holds none of it in memory. A template is not rendered: the behavior that deploys it renders it. An agent with no object store reports skipped.</td></tr><tr><td>Route</td><td>other behaviors only; it is not served</td></tr><tr><td>Input type</td><td>GetInput</td></tr><tr><td>Output type</td><td>Object</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
 
@@ -222,8 +222,6 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The name of the object, as osapi client file upload stored it, such as nginx.conf</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -231,6 +229,8 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The name of the object, as osapi client file upload stored it, such as nginx.conf</td></tr><tr><td>stream</td><td>boolean</td><td>no</td><td></td><td>Stream the content: the object has its size and no content or SHA-256, and the caller reads it</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-5">Output (5)<a href="#output-5" class="hash-link" aria-label="Direct link to Output (5)" title="Direct link to Output (5)" translate="no">​</a></h3>
 
 
 
@@ -254,8 +254,6 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The name of the object</td></tr><tr><td>content</td><td>string</td><td>The content of the object</td></tr><tr><td>content_type</td><td>string</td><td>raw, or template for an object whose content is a Go template</td></tr><tr><td>sha256</td><td>string</td><td>The SHA-256 of the content, in hex</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2">Examples (2)<a href="#examples-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -268,6 +266,8 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The name of the object</td></tr><tr><td>content</td><td>string</td><td>The content of the object</td></tr><tr><td>content_type</td><td>string</td><td>raw, or template for an object whose content is a Go template</td></tr><tr><td>sha256</td><td>string</td><td>The SHA-256 of the content, in hex</td></tr><tr><td>size</td><td>integer</td><td>The length of the content of a stream, in bytes</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -276,6 +276,23 @@ client file upload. <code>osapi dsl behavior get --name object</code> and
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A unit file</td><td>name=example.service</td><td>name=example.service, content=[Unit] Description=Example [Service] ExecStart=/usr/bin/example , content_type=raw, sha256=4d38310b40344ae465b2f1f88758809f31ef1aa8287c756a1d65c76ca27dc243</td></tr><tr><td>A template</td><td>name=motd.tmpl</td><td>name=motd.tmpl, content=Welcome to {{ .Hostname }} , content_type=template, sha256=08c60853fd0933d9903a112a64bb4c742c03961a4e56af1940173403a09746e2</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/internal/netconfig"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Netconfig</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Chains</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-1" class="table-of-contents__link toc-highlight">Methods (1)</a></li><li><a href="#types-1" class="table-of-contents__link toc-highlight">Types (1)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A unit file</td><td>name=example.service, stream=false</td><td>name=example.service, content=[Unit] Description=Example [Service] ExecStart=/usr/bin/example , content_type=raw, sha256=4d38310b40344ae465b2f1f88758809f31ef1aa8287c756a1d65c76ca27dc243</td></tr><tr><td>A template</td><td>name=motd.tmpl, stream=false</td><td>name=motd.tmpl, content=Welcome to {{ .Hostname }} , content_type=template, sha256=08c60853fd0933d9903a112a64bb4c742c03961a4e56af1940173403a09746e2</td></tr><tr><td>A stream of a unit file</td><td>name=example.service, stream=true</td><td>name=example.service, content=, content_type=raw, sha256=, size=65</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/internal/netconfig"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Netconfig</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Chains</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-1" class="table-of-contents__link toc-highlight">Methods (1)</a></li><li><a href="#types-1" class="table-of-contents__link toc-highlight">Types (1)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

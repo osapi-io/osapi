@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File management | OSAPI"><meta data-rh="true" name="description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><meta data-rh="true" property="og:description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"File management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/file-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.60d45d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1547fb2f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -76,18 +76,29 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">How it works<a href="#how-it-works" class="hash-link" aria-label="Direct link to How it works" title="Direct link to How it works" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="file-upload-flow">File upload flow<a href="#file-upload-flow" class="hash-link" aria-label="Direct link to File upload flow" title="Direct link to File upload flow" translate="no">​</a></h3>
 <ol>
-<li class="">The CLI or the SDK calculates the SHA-256 of the local file. Then it asks the
-Object Store if it already has the same content. If the SHA is the same, the
-upload stops, and no bytes go over the network.</li>
-<li class="">If the file is new or the SHA is different, the CLI sends the file in a
-multipart upload.</li>
-<li class="">On the server, if a file with the same name exists and the content is
-different, the server rejects the upload with <strong>409 Conflict</strong>.</li>
-<li class="">If the content is the same, the server returns <code>changed: false</code> and does not
-write the object again.</li>
+<li class="">The CLI or the SDK reads the local file one time to calculate its SHA-256.
+Then it goes back to the start of the file.</li>
+<li class="">It sends <code>POST /api/file/{name}</code>. The body of the request is the file. The
+query has the content type and the SHA-256. The client asks the server to
+continue before it sends the body.</li>
+<li class="">If a file with the same name exists, the server answers before it reads the
+body. When the stored file has the same SHA-256, the answer is
+<code>changed: false</code>, and the client sends none of the file. Otherwise the server
+rejects the upload with <strong>409 Conflict</strong>.</li>
+<li class="">The server streams the body to the Object Store. No hop holds the whole file
+in memory. The server refuses the body with <strong>400</strong> at the first byte over
+<code>controller.api.max_upload</code>, when the body is empty, or when its SHA-256 is
+not the SHA-256 of the query. Then the Object Store keeps no part of it, and
+the file before stays. A template is at most 1 MiB, because its check reads
+the whole template. <code>osapi config default get</code> prints the default of
+<code>controller.api.max_upload</code>.</li>
 <li class="">To replace a file, use <code>osapi client file update</code>, which sends
-<code>PUT /api/file/{name}</code>. The server writes the new content and answers 200, or
-201 when the name is new. The same content changes nothing.</li>
+<code>PUT /api/file/{name}</code> in the same way. The server writes the new content and
+answers 200. The same SHA-256 changes nothing. A name that is not there is
+<strong>404</strong>: <code>osapi client file upload</code> creates it.</li>
+<li class="">A client that cannot go back to the start of the file, such as the UI, sends
+no SHA-256. The server then reads the whole body. Thus an upload of a name
+that is there is <strong>409</strong>, also when the content is the same.</li>
 <li class="">When the Object Store is full, the server rejects the upload or the update
 with <strong>507 Insufficient Storage</strong>. To get space, list the files with
 <code>osapi client file list</code>, and delete each file that no deploy needs with
@@ -107,6 +118,35 @@ and records the new SHA-256.</p>
 <p>The agent compares with the disk, not with the record of the last deploy. A
 configuration that somebody changed by hand still has the SHA that the record
 keeps. A comparison with the record shows no change, and the drift stays.</p>
+<p>The agent streams the object from the Object Store, and a template is 1 MiB or
+less. A file of 48 KiB or less goes to the root broker in the input of the
+<code>write</code> step. A larger file goes through a staged copy, so no hop holds the file
+in memory:</p>
+<ol>
+<li class="">The agent writes the file to a staged file in
+<code>behaviors.managedfile.staging</code>, in the state directory of the agent.</li>
+<li class="">The <code>copy</code> step copies the staged file as root. Its input has the name, the
+size and the SHA-256 of the file, never the content. The step copies exactly
+the size, then it requires the end of the file. It renames the copy over the
+target only when the SHA-256 agrees. It does not write a file that already
+has the SHA-256.</li>
+<li class="">The agent removes the staged file when the write ends. When it starts, it
+removes each staged file that is older than
+<code>behaviors.managedfile.stale_after</code>.</li>
+</ol>
+<p>A stage and a copy each keep <code>behaviors.managedfile.free_disk</code> free on their
+disk. The agent gives the value to the <code>copy</code> step in its input. The agent
+refuses a file larger than <code>behaviors.managedfile.max_size</code>, and a file when
+<code>behaviors.managedfile.max_staged</code> staged files are there.
+<code>osapi config default get</code> gives the defaults. The unit of the <code>copy</code> step runs
+for at most <code>agent.broker.runtime</code>, which the install gives the broker.</p>
+<p><code>staging</code> is a directory in <code>/var/lib/osapi/agent</code>, which the unit of the agent
+lets it write. To stage larger files, mount a larger disk there. The root broker
+reads no config. Thus the install writes <code>staging</code> into the unit of the broker,
+and the broker names the directory to the <code>copy</code> step. The agent does not start
+when the broker names a different directory. Then run <code>osapi install</code> again.</p>
+<p>When systemd stops the <code>copy</code> step at the end of its runtime, the step removes
+its temporary file, and the target keeps the file that it had.</p>
 <p>The write is atomic. The agent writes the content to a temporary file next to
 the target, gives it the requested mode, and renames it over the target. Thus a
 reader, for example <code>sshd</code>, <code>nginx -t</code> or <code>systemctl daemon-reload</code>, sees the
