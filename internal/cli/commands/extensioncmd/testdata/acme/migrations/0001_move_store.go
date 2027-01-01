@@ -25,10 +25,10 @@ package migrations
 
 import "github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 
-// plan1 and apply1 move the store of acme to its own directory.
+// plan1 and apply1 move the store of acme to its own directory. With no
+// owner and no group, root owns it, and the move looks up no user.
 var plan1, apply1 = migration.Move(migration.File{
-	From: "/var/lib/acme/old.db", To: "/var/lib/acme/store/db",
-	Owner: "root", Group: "root", Mode: 0o600,
+	From: "/var/lib/acme/old.db", To: "/var/lib/acme/store/db", Mode: 0o600,
 })
 
 // Migration1 is the migration acme.move-store.
