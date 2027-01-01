@@ -116,10 +116,11 @@ var sampleGenerate = GenerateOutput{
 	Generated: []string{
 		"github.com/acme/osapi-hello/greet/gen",
 		"github.com/acme/osapi-hello/hello/gen",
+		"github.com/acme/osapi-hello/gen/step",
 	},
 	Next: []Step{
 		{Step: goTest},
-		{Step: "git add each gen directory, and commit"},
+		{Step: "git add each gen directory, go.mod and go.sum, and commit"},
 		{Step: "osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello"},
 	},
 }

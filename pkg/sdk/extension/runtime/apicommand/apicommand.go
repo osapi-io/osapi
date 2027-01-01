@@ -21,9 +21,11 @@
 // Package apicommand runs a command of a method of the API, as a generated
 // gen/cli.go of a behavior or of an endpoint group calls it: it sends the
 // request of the method, and gives the answer to the command layer to print.
-// It re-exports internal/controller/endpoint/command, which an extension
-// cannot import. Its name is apicommand, not command, because the command
-// layer is the package command.
+// Rows sends the request of a typed step, as the generated gen/step of an
+// extension module calls it. It re-exports
+// internal/controller/endpoint/command, which an extension cannot import.
+// Its name is apicommand, not command, because the command layer is the
+// package command.
 //
 // It is for generated code only. An author does not call it. It has no
 // promise of compatibility, because an extension generates its code again
@@ -31,10 +33,13 @@
 package apicommand
 
 import (
+	"context"
+
 	"github.com/spf13/cobra"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/command"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // Run sends method of g with in, and prints the answer.
@@ -45,4 +50,16 @@ func Run[In any](
 	in In,
 ) {
 	command.Run(cmd, g, method, in)
+}
+
+// Rows sends in to method of g through c, and decodes a row of Row for each
+// host.
+func Rows[Row any](
+	ctx context.Context,
+	c *client.Client,
+	g *endpoint.Group,
+	method string,
+	in any,
+) (*client.Response[client.Collection[Row]], error) {
+	return command.Rows[Row](ctx, c, g, method, in)
 }

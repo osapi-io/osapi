@@ -131,6 +131,12 @@ var Group = command.Register(command.Define(
 			"spec, its routes, its decoders, its commands and their tests. Run it in\n"+
 			"the directory of the go.mod of the module, and commit what it writes,\n"+
 			"as osapi commits its own generated code.\n\n"+
+			"The first pass also writes the package gen/step of the module. It has\n"+
+			"a typed step of osapi-orchestrator for each method of each behavior\n"+
+			"with an API, such as AcmeHelloGet for the method get of acme.hello. A\n"+
+			"plan calls it as it calls a built-in step. The package imports\n"+
+			"osapi-orchestrator, thus after the passes the command runs go mod\n"+
+			"tidy in the module.\n\n"+
 			"A generator sees only the parts that its own program links. Thus the\n"+
 			"command builds a program of the generators that links each package of\n"+
 			"the module, with the builder of osapi xbuild, and runs it. It runs two\n"+
@@ -148,10 +154,10 @@ var Group = command.Register(command.Define(
 			"no generated code, such as one with only a reconciler, has nothing to\n"+
 			"generate, and gets only the step of osapi xbuild.\n\n"+
 			"It prints the module, the osapi that it generated with, the parts of\n"+
-			"the module, each gen package, and the steps after it. It writes no audit entry: it changes no\n"+
-			"host and no store of osapi. With tracing on, the run is a span\n"+
-			"extension.generate, with a span for each run of the go command and each\n"+
-			"pass.").
+			"the module, each gen package, and the steps after it. It writes no\n"+
+			"audit entry: it changes no host and no store of osapi. With tracing on,\n"+
+			"the run is a span extension.generate, with a span for each run of the\n"+
+			"go command and each pass.").
 		Example("").
 		Prints(sampleGenerate).
 		Example("--dir ../osapi-hello --json").

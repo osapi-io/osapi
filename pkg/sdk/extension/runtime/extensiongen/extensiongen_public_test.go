@@ -70,6 +70,9 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				s.FileExists(
 					filepath.Join(root, "internal/controller/endpoints/cluster/gen/api.go"),
 				)
+				data, err := os.ReadFile(filepath.Join(root, "gen/step/step.go"))
+				s.Require().NoError(err)
+				s.Contains(string(data), "func TimezoneGet(")
 			},
 		},
 		{
@@ -207,6 +210,19 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			wantCode: 1,
 			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "osapi extension generate:")
+			},
+		},
+		{
+			name: "when the directory of the typed steps is a file, the pass of the parts fails",
+			args: func(root string) []string {
+				s.Require().NoError(os.MkdirAll(filepath.Join(root, "gen"), 0o755))
+				s.Require().NoError(os.WriteFile(filepath.Join(root, "gen/step"), nil, 0o600))
+
+				return []string{"--root", root, "--module", osapi, "--pass", extensiongen.PassParts}
+			},
+			wantCode: 1,
+			validateFunc: func(_ string, _ string, stderr string) {
+				s.Contains(stderr, "not a directory")
 			},
 		},
 		{

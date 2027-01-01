@@ -112,7 +112,8 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 }
 
 // key names a run: the subcommand of go, such as list module or mod tidy,
-// or the pass of the program of the generators.
+// or the pass of the program of the generators. The tidy of the module, not
+// of the build of a pass, is mod tidy of the module.
 func key(
 	name string,
 	args []string,
@@ -120,10 +121,13 @@ func key(
 	if name != "go" {
 		return "pass " + args[len(args)-1]
 	}
+	at := ""
 	if len(args) >= 2 && args[0] == "-C" {
-		args = args[2:]
+		at, args = args[1], args[2:]
 	}
 	switch {
+	case args[0] == "mod" && args[1] == "tidy" && at == dir:
+		return "mod tidy of the module"
 	case args[0] == "list" && slices.Contains(args, "-e"):
 		return "list packages"
 	case args[0] == "list" && args[len(args)-1] == "github.com/osapi-io/osapi":
@@ -157,7 +161,7 @@ func (s *MethodsPublicTestSuite) run(
 	if err := s.fail[k]; err != nil {
 		return nil, err
 	}
-	if k == "mod tidy" {
+	if strings.HasPrefix(k, "mod tidy") {
 		s.Equal("-e", args[len(args)-1])
 	}
 	if k == "build" {
@@ -223,7 +227,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					Generated: []string{"example.com/acme/hello/gen"},
 					Next: []extensioncmd.Step{
 						{Step: "go test ./..."},
-						{Step: "git add each gen directory, and commit"},
+						{Step: "git add each gen directory, go.mod and go.sum, and commit"},
 						{Step: "osapi xbuild --with " + module + "=" + dir},
 					},
 				}, out)
@@ -231,7 +235,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				want := append([]string{"list module", "list osapi", "list packages"}, build...)
 				want = append(want, "pass parts", "list packages")
 				want = append(want, build...)
-				s.Equal(append(want, "pass groups"), s.calls)
+				s.Equal(append(want, "pass groups", "mod tidy of the module"), s.calls)
 				// The first pass links the packages that import no gen
 				// package, and the second the gen packages too.
 				s.Require().Len(s.linked, 2)
@@ -278,8 +282,27 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					{Step: "osapi xbuild --with " + module + "=" + dir},
 				}, out.Next)
 				s.NotContains(s.calls, "pass groups")
+				s.Contains(s.calls, "mod tidy of the module")
 				s.Len(s.linked, 1)
 			},
+		},
+		{
+			name: "when the first pass writes the typed steps, the module requires their modules",
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll(dir+"/gen/step", 0o755))
+				s.Require().NoError(s.fs.WriteFile(dir+"/gen/step/step.go",
+					[]byte("package step\n"), 0o644))
+			},
+			validateFunc: func(out extensioncmd.GenerateOutput) {
+				s.Equal([]string{"example.com/acme/hello/gen", "example.com/acme/gen/step"},
+					out.Generated)
+				s.Equal([]string{"pass groups", "mod tidy of the module"}, s.calls[len(s.calls)-2:])
+			},
+		},
+		{
+			name:    "when the module does not get the modules of its code, the run stops",
+			setup:   func() { s.fail["mod tidy of the module"] = errors.New("no network") },
+			wantErr: "require the modules of the generated code: no network",
 		},
 		{
 			name:    "when the module registers no part, the run refuses it",

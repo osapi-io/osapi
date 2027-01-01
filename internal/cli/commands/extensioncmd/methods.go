@@ -383,8 +383,11 @@ type pkg struct {
 
 // Generate runs the generators of osapi on the extension module in in.Dir,
 // in two passes, each with a program that links the module and the osapi
-// that it requires. The run is a root span extension.generate. It writes no
-// audit entry: it changes no host and no store of osapi.
+// that it requires. Then it runs go mod tidy in the module, because the
+// first pass writes or removes the typed steps, gen/step, which import
+// osapi-orchestrator. The run is a root span
+// extension.generate. It writes no audit entry: it changes no host and no
+// store of osapi.
 func Generate(
 	ctx context.Context,
 	d Deps,
@@ -453,17 +456,31 @@ func Generate(
 	out.Generated = generated(pkgs, module)
 	// A reconciler, or a behavior with no API and no CLI, has no generated
 	// code.
+	if len(out.Generated) > 0 {
+		if _, err := p.run(
+			ctx,
+			extensiongen.PassGroups,
+			append(parts, out.Generated...),
+		); err != nil {
+			return GenerateOutput{}, err
+		}
+	}
+	// The first pass writes gen/step, which imports osapi-orchestrator, or
+	// removes it, so the module then requires what its code imports.
+	if _, err := r.Execute(ctx, "go", "-C", dir, "mod", "tidy"); err != nil {
+		return GenerateOutput{}, fmt.Errorf("require the modules of the generated code: %w", err)
+	}
+	if _, err := d.FS.Stat(filepath.Join(dir, "gen", "step", "step.go")); err == nil {
+		out.Generated = append(out.Generated, module+"/gen/step")
+	}
 	if len(out.Generated) == 0 {
 		out.Next = []Step{xbuildStep}
 
 		return out, nil
 	}
-	if _, err := p.run(ctx, extensiongen.PassGroups, append(parts, out.Generated...)); err != nil {
-		return GenerateOutput{}, err
-	}
 	out.Next = []Step{
 		{Step: goTest},
-		{Step: "git add each gen directory, and commit"},
+		{Step: "git add each gen directory, go.mod and go.sum, and commit"},
 		xbuildStep,
 	}
 

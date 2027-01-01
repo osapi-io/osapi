@@ -409,9 +409,11 @@ extension-generate-check:
         grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
     done
     # The generated code of a part is in its gen directory, as a built-in's
-    # is, and the run changes, adds or removes no other file.
+    # is, and the typed steps of the behaviors are in gen/step. The run
+    # changes, adds or removes no other file.
     changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
-    want='./greet/gen/api.go
+    want='./gen/step/step.go
+    ./greet/gen/api.go
     ./greet/gen/api.yaml
     ./greet/gen/cli.go
     ./greet/gen/decode.go
@@ -427,9 +429,13 @@ extension-generate-check:
         echo "osapi extension generate wrote other files than the gen directory of each part" >&2
         exit 1
     fi
+    # gen/step imports osapi-orchestrator, whose CI builds and runs it with
+    # the osapi that it pins. osapi does not build it, so a change to the SDK
+    # does not wait on a release of osapi-orchestrator.
     go mod tidy
-    go vet ./...
-    go test -count=1 ./...
+    pkgs=$(go list -e ./... | grep -v '/gen/step$')
+    go vet $pkgs
+    go test -count=1 $pkgs
     # osapi extension create writes a module of each kind of osapi, which
     # generates, passes its tests and builds with no change.
     withs=()
@@ -437,7 +443,8 @@ extension-generate-check:
         name=${part#*:}
         go tool osapi extension create --name "acme.$name" --kind "${part%%:*}" \
             --dir "$tmp/$name" --osapi-path "$root" >/dev/null
-        (cd "$tmp/$name" && go tool osapi extension generate >/dev/null && go vet ./... && go test -count=1 ./...)
+        (cd "$tmp/$name" && go tool osapi extension generate >/dev/null &&
+            pkgs=$(go list -e ./... | grep -v '/gen/step$') && go vet $pkgs && go test -count=1 $pkgs)
         withs+=(--with "example.com/acme/osapi-$name=$tmp/$name")
     done
     go tool osapi xbuild --with example.com/acme=. "${withs[@]}" --with "github.com/osapi-io/osapi=$root" \

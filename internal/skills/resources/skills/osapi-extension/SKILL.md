@@ -123,10 +123,13 @@ go test ./...
 ```
 
 generate writes the gen package of each behavior and each endpoint group: its
-routes, its spec, its decoders, its commands and their tests. A reconciler, a
-sink type and a vault type have no generated code. Run generate after each
-change to a behavior or a group, and commit each gen directory. The CI workflow
-of the module fails when a gen directory is not current.
+routes, its spec, its decoders, its commands and their tests. It also writes
+`gen/step`: a typed step of osapi-orchestrator for each method of a behavior,
+such as `AcmeHelloGet`. Then it runs `go mod tidy`, which changes `go.mod` and
+`go.sum`. A reconciler, a sink type and a vault type have no generated code. Run
+generate after each change to a behavior or a group, and commit each gen
+directory. The CI workflow of the module fails when a gen directory is not
+current.
 
 Change the test of the part to yours, with a row for each case:
 
@@ -243,7 +246,7 @@ the extension, build a binary without it, and put that binary on the hosts.
 ## 7. Upgrade osapi
 
 Change the version of osapi in `go.mod`, generate again, then write the skills
-and the osapi section again:
+and the osapi section again. When the tidy raises osapi, generate again:
 
 ```bash
 go get github.com/osapi-io/osapi@<version>
