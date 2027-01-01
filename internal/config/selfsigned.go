@@ -139,10 +139,7 @@ func (s ServerTLS) NeedsSelfSigned(
 		return false
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
-	// A host whose name does not read has no name to check: the write of
-	// the certificate reports it.
-	if host, err := SelfSignedHostname(); current && err == nil && host != "" &&
-		!certNames(certFile, host) {
+	if host := selfSignedHost(); current && host != "" && !certNames(certFile, host) {
 		return true
 	}
 	_, err := tls.LoadX509KeyPair(certFile, keyFile)
@@ -164,16 +161,23 @@ func (s ServerTLS) WithCurrentSelfSigned(
 		return s, nil
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
-	host, err := SelfSignedHostname()
-	if err != nil {
-		return s, fmt.Errorf("read the hostname: %w", err)
-	}
-	if host != "" && !certNames(certFile, host) {
+	if host := selfSignedHost(); host != "" && !certNames(certFile, host) {
 		_ = hostFS.Remove(certFile)
 		_ = hostFS.Remove(keyFile)
 	}
 
 	return s.WithSelfSigned(dir, name)
+}
+
+// selfSignedHost is this host's hostname, or "" when the hostname does not
+// read: a host with no name has the loopback names only, and no name to check.
+func selfSignedHost() string {
+	host, err := SelfSignedHostname()
+	if err != nil {
+		return ""
+	}
+
+	return host
 }
 
 // certNames reports whether the certificate in file names host, or false
@@ -206,11 +210,7 @@ func newSelfSigned(
 	if err != nil {
 		return nil, nil, fmt.Errorf("make the key of %s: %w", name, err)
 	}
-	// A host with no name has the loopback names only.
-	host, err := SelfSignedHostname()
-	if err != nil {
-		return nil, nil, fmt.Errorf("read the hostname: %w", err)
-	}
+	host := selfSignedHost()
 	tmpl := x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
 		Subject:               pkix.Name{CommonName: host, Organization: []string{"osapi"}},
