@@ -501,6 +501,7 @@ func partsOf(
 		{kindReconciler, found.Reconcilers},
 		{kindSink, found.Sinks},
 		{kindVault, found.Vaults},
+		{kindMigration, found.Migrations},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

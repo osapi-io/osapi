@@ -276,6 +276,30 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			},
 		},
 		{
+			name: "when the kind is migration, it writes the migration in the file of its " +
+				"number with its test, and the package imports it",
+			in: extensioncmd.CreateInput{
+				Name: "acme.shift", Kind: "migration", OSAPIVersion: "v1.3.0",
+			},
+			validateFunc: func(out extensioncmd.CreateOutput) {
+				s.Contains(
+					s.file("/work/acme-shift/extension.go"),
+					`_ "example.com/acme/osapi-shift/shift"`,
+				)
+				part := s.file("/work/acme-shift/shift/0001_shift.go")
+				s.Contains(part, `1, "acme.shift", "v0.1.0",`)
+				s.Contains(part, `migration.Writes("/var/lib/acme/shift/*")`)
+				s.Contains(
+					s.file("/work/acme-shift/shift/0001_shift_test.go"),
+					"migrationtest.Check(s.T(), osfs.NewWithNoIdm(), \".\")",
+				)
+				s.Equal([]string{
+					".github/workflows/test.yml", "extension.go", "go.mod",
+					"shift/0001_shift.go", "shift/0001_shift_test.go",
+				}, out.Files)
+			},
+		},
+		{
 			name: "when the kind is collector, gohai writes its module, which pins gohai",
 			in:   extensioncmd.CreateInput{Name: "acme.raid", Kind: "collector"},
 			validateFunc: func(out extensioncmd.CreateOutput) {
@@ -367,6 +391,11 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			name:    "when the name is new, which each test calls, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.new", Kind: "behavior"},
 			wantErr: `the files of a new module use "new", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is migrationtest, which the test of a migration imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.migrationtest", Kind: "migration"},
+			wantErr: `the files of a new module use "migrationtest", so it cannot be the Go package`,
 		},
 		{
 			name:    "when the name is reconciler, which the test of a reconciler imports, it is refused",

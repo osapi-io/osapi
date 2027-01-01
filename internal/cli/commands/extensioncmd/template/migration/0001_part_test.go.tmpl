@@ -1,0 +1,80 @@
+package {{.Package}}_test
+
+import (
+	"testing"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration/migrationtest"
+
+	"{{.Module}}/{{.Package}}"
+)
+
+type {{.Title}}PublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *{{.Title}}PublicTestSuite) TestMigration1() {
+	tests := []struct {
+		name         string
+		old          bool
+		validateFunc func(plan []migration.Change, vfs avfs.VFS)
+	}{
+		{
+			name: "when the host has no old state, it changes nothing",
+			validateFunc: func(plan []migration.Change, _ avfs.VFS) {
+				s.Empty(plan)
+			},
+		},
+		{
+			name: "when the host has the old state, it moves it, and a second run changes nothing",
+			old:  true,
+			validateFunc: func(plan []migration.Change, vfs avfs.VFS) {
+				s.Len(plan, 1)
+				_, err := vfs.Stat("/var/lib/{{.Vendor}}/{{.Package}}/state")
+				s.NoError(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			vfs := memfs.New()
+			s.Require().NoError(vfs.MkdirAll("/var/lib/{{.Vendor}}", 0o755))
+			if tc.old {
+				s.Require().NoError(avfs.WriteFile(vfs, "/var/lib/{{.Vendor}}/{{.Package}}.old",
+					[]byte("state"), 0o600))
+			}
+			plan, _ := migrationtest.Run(s.T(), {{.Package}}.Migration1, migration.Host{FS: vfs})
+			tc.validateFunc(plan, vfs)
+		})
+	}
+}
+
+// TestCheck holds each migration of the package to the rules of osapi dsl
+// migration validate: its number, its name, its test and its paths.
+func (s *{{.Title}}PublicTestSuite) TestCheck() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the migrations keep the rules, each one has its number, its test and its doc",
+			validateFunc: func() {
+				migrationtest.Check(s.T(), osfs.NewWithNoIdm(), ".")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func Test{{.Title}}PublicTestSuite(t *testing.T) {
+	suite.Run(t, new({{.Title}}PublicTestSuite))
+}

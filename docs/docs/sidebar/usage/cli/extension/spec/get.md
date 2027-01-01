@@ -69,6 +69,17 @@ $ osapi extension spec get
     [38;2;138;138;138mUse: To keep the secrets of the fleet in a backend that no built-in type[0m
     [38;2;138;138;138mreaches, such as HashiCorp Vault, a cloud secrets manager or 1Password.[0m
 
+  [1mmigration[0m
+    A migration of a state of the module on a host, written on
+    pkg/sdk/extension/migration as a migration of osapi is: its number, its
+    name, its release, a sentence, its plan and its apply, the units that it
+    stops and the files that it reads and writes. osapi install runs each
+    pending one one time, as root, in a transient unit of its own SELinux
+    domain and AppArmor profile, which write only what it declares. osapi
+    dsl migration spec get has each part of the DSL.
+    [38;2;138;138;138mUse: When a new release of the module keeps a state of a host in a new[0m
+    [38;2;138;138;138mplace, such as a file that moves to its own directory.[0m
+
   [1mcollector[0m
     A gohai extension: a collector whose fact the agent keeps next to its
     built-in facts. Its module pins gohai, and go tool gohai extension spec
@@ -114,6 +125,12 @@ With `--json`, the command prints:
           "name": "vault",
           "does": "A vault type: a backend that keeps the secrets of the fleet, which the controller resolves a secret://\u003cvault\u003e/\u003ckey\u003e reference from, written on pkg/sdk/extension/vault as the built-in nats is. Its definition has a name, a sentence that names its backend, the struct of its config block, a check of the block and the function that opens a vault. A vault of controller.secrets.vaults names the type, and osapi config validate checks its block. osapi gives each vault its spans, its audit entries and its health condition. osapi dsl vault spec get has each part of the DSL.",
           "when": "To keep the secrets of the fleet in a backend that no built-in type reaches, such as HashiCorp Vault, a cloud secrets manager or 1Password."
+        },
+        {
+          "kind": "part",
+          "name": "migration",
+          "does": "A migration of a state of the module on a host, written on pkg/sdk/extension/migration as a migration of osapi is: its number, its name, its release, a sentence, its plan and its apply, the units that it stops and the files that it reads and writes. osapi install runs each pending one one time, as root, in a transient unit of its own SELinux domain and AppArmor profile, which write only what it declares. osapi dsl migration spec get has each part of the DSL.",
+          "when": "When a new release of the module keeps a state of a host in a new place, such as a file that moves to its own directory."
         },
         {
           "kind": "part",

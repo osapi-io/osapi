@@ -65,10 +65,10 @@ cd <vendor>-<name> && go tool osapi extension generate --json && go test ./...
 ```
 
 The name is your organization, a dot, and the part, such as `acme.hello`. The
-kind is `behavior`, `endpoint`, `reconciler`, `sink`, `vault` or `collector`.
-The test passes with no change. create writes the part, its test, a `tool`
-directive that pins osapi, a package that imports the part, and a CI workflow.
-Its output has `files`, then `next`, the steps to run next.
+kind is `behavior`, `endpoint`, `reconciler`, `sink`, `vault`, `migration` or
+`collector`. The test passes with no change. create writes the part, its test, a
+`tool` directive that pins osapi, a package that imports the part, and a CI
+workflow. Its output has `files`, then `next`, the steps to run next.
 
 The module requires the version of the osapi that runs create. A development
 build of osapi has no version that `go get` can fetch: give

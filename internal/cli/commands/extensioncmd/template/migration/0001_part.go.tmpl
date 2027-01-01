@@ -1,0 +1,22 @@
+// Package {{.Package}} is the migrations of {{.Vendor}}: the migration {{.Name}},
+// in the file of its number, with its test beside it. osapi install runs
+// each pending one in a unit of its own domain, which writes only what the
+// migration declares.
+package {{.Package}}
+
+import "github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+
+// plan1 and apply1 move the state of {{.Name}} to its own directory.
+var plan1, apply1 = migration.Move(migration.File{
+	From: "/var/lib/{{.Vendor}}/{{.Package}}.old", To: "/var/lib/{{.Vendor}}/{{.Package}}/state",
+	Mode: 0o600,
+})
+
+// Migration1 is the migration {{.Name}}.
+var Migration1 = migration.Register(migration.Define(
+	1, "{{.Name}}", "v0.1.0",
+	"Move the state of {{.Name}} to its own directory",
+	plan1, apply1,
+	migration.Reads("/var/lib/{{.Vendor}}/{{.Package}}.old"),
+	migration.Writes("/var/lib/{{.Vendor}}/{{.Package}}/*"),
+))

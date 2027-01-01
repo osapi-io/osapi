@@ -67,9 +67,10 @@ var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 // package can import a part named main or init. generate skips each
 // package named gen, so a part named gen has no gen package.
 var reserved = []string{
-	"c", "cmd", "context", "ctx", "d", "error", "extensiontest", "gen", "in",
-	"init", "input", "main", "new", "o", "params", "reconciler", "s", "sink",
-	"string", "suite", "target", "tc", "testing", "tests", "vault",
+	"avfs", "c", "cmd", "context", "ctx", "d", "error", "extensiontest", "gen", "in",
+	"init", "input", "main", "memfs", "migration", "migrationtest", "new", "o", "osfs",
+	"params", "plan", "reconciler", "s", "sink", "string", "suite", "target", "tc",
+	"testing", "tests", "vault", "vfs",
 }
 
 // goVersion is runtime.Version, which a test replaces.
