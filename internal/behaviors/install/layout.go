@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 // The paths of the install. Each is the default of the config of its
@@ -596,18 +597,24 @@ func encode(
 	return append([]byte("# "+header[0]+"\n"), body...)
 }
 
-// brokerRuntime is agent.broker.runtime of body, a config of the agent,
-// with the default of the key when body does not set it, or the error of
-// a body that does not decode.
-func brokerRuntime(
+// brokerFlags are the flags of the unit of the root broker, which reads no
+// config: agent.broker.runtime and behaviors.managedfile.staging of body, a
+// config of the agent, with the default of each key that body does not
+// set, or the error of a body that does not decode. Thus the copy step
+// reads the staging directory that the agent writes.
+func brokerFlags(
 	body []byte,
-) (string, error) {
+) ([]string, error) {
 	c, err := config.Decode(body)
 	if err != nil {
-		return "", fmt.Errorf("agent.broker.runtime of %s: %w", AgentConfig, err)
+		return nil, fmt.Errorf("the settings of the broker of %s: %w", AgentConfig, err)
 	}
+	// The registry of the binary has managedfile and its settings.
+	staged, _ := c.Settings("behaviors." + managedfile.Name).(managedfile.Settings)
 
-	return c.Agent.Broker.Runtime, nil
+	return []string{
+		"--runtime", c.Agent.Broker.Runtime, privileged.StagingFlag, staged.Staging,
+	}, nil
 }
 
 // decode is the map of body, a config that encode wrote, and the error of
@@ -691,14 +698,14 @@ func signerLimits(
 
 // agentUnits are the units of the agent, the root broker and the rescue,
 // the agent last. groups are the groups of the enabled behaviors, which
-// the agent joins. runtime is agent.broker.runtime, which the unit of the
-// broker gives it: the broker reads no config. limits are the lines of the
+// the agent joins. broker are the flags of the broker, brokerFlags, which
+// its unit gives it: the broker reads no config. limits are the lines of the
 // limits of the agent; the rescue is in osapi.slice with no limit of its
 // own, and the broker in osapi-work.slice.
 func agentUnits(
 	bin string,
 	groups []string,
-	runtime string,
+	broker []string,
 	limits []string,
 ) []unit {
 	agent := initsys.Service{
@@ -716,7 +723,7 @@ func agentUnits(
 		{brokerSocket, initsys.BrokerSocket(privileged.Socket, header)},
 		{
 			unitName(initsys.BrokerServiceName[:len(initsys.BrokerServiceName)-len(".service")]),
-			initsys.BrokerService(bin, runtime, header),
+			initsys.BrokerService(bin, broker, header),
 		},
 		{rescueBootUnit, initsys.SystemdOneshot(initsys.Service{
 			Name:        "osapi-" + rescueBootUnit,

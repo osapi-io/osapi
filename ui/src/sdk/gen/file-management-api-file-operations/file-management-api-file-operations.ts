@@ -9,12 +9,32 @@ import type {
   FileInfoResponse,
   FileListResponse,
   FileUploadResponse,
-  PostFileBody,
-  PutFileByNameBody,
+  PostFileParams,
+  PutFileByNameParams,
   StaleDeploymentsResponse
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 export type getFilesResponse200 = {
   data: FileListResponse
@@ -70,90 +90,6 @@ export const getFiles = async ( options?: Parameters<typeof apiFetch>[1]): Promi
     method: 'GET'
 
 
-  }
-);}
-
-
-export type postFileResponse200 = {
-  data: FileUploadResponse
-  status: 200
-}
-
-export type postFileResponse201 = {
-  data: FileUploadResponse
-  status: 201
-}
-
-export type postFileResponse400 = {
-  data: ErrorResponse
-  status: 400
-}
-
-export type postFileResponse401 = {
-  data: ErrorResponse
-  status: 401
-}
-
-export type postFileResponse403 = {
-  data: ErrorResponse
-  status: 403
-}
-
-export type postFileResponse409 = {
-  data: ErrorResponse
-  status: 409
-}
-
-export type postFileResponse500 = {
-  data: ErrorResponse
-  status: 500
-}
-
-export type postFileResponse503 = {
-  data: ErrorResponse
-  status: 503
-}
-
-export type postFileResponse507 = {
-  data: ErrorResponse
-  status: 507
-}
-
-export type postFileResponseSuccess = (postFileResponse200 | postFileResponse201) & {
-  headers: Headers;
-};
-export type postFileResponseError = (postFileResponse400 | postFileResponse401 | postFileResponse403 | postFileResponse409 | postFileResponse500 | postFileResponse503 | postFileResponse507) & {
-  headers: Headers;
-};
-
-export type postFileResponse = (postFileResponseSuccess | postFileResponseError)
-
-export const getPostFileUrl = () => {
-
-
-
-
-  return `/api/file`
-}
-
-/**
- * Upload a file to the Object Store.
- * @summary Upload a file
- */
-export const postFile = async (postFileBody: PostFileBody, options?: Parameters<typeof apiFetch>[1]): Promise<postFileResponse> => {
-    const formData = new FormData();
-if(postFileBody.content_type !== undefined) {
- formData.append(`content_type`, postFileBody.content_type);
- }
-formData.append(`file`, postFileBody.file);
-formData.append(`name`, postFileBody.name);
-
-  return apiFetch<postFileResponse>(getPostFileUrl(),
-  {
-    ...options,
-    method: 'POST'
-    ,
-    body: formData
   }
 );}
 
@@ -294,6 +230,94 @@ export const getFileByName = async (name: string, options?: Parameters<typeof ap
 );}
 
 
+export type postFileResponse200 = {
+  data: FileUploadResponse
+  status: 200
+}
+
+export type postFileResponse201 = {
+  data: FileUploadResponse
+  status: 201
+}
+
+export type postFileResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type postFileResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type postFileResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type postFileResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type postFileResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type postFileResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type postFileResponse507 = {
+  data: ErrorResponse
+  status: 507
+}
+
+export type postFileResponseSuccess = (postFileResponse200 | postFileResponse201) & {
+  headers: Headers;
+};
+export type postFileResponseError = (postFileResponse400 | postFileResponse401 | postFileResponse403 | postFileResponse409 | postFileResponse500 | postFileResponse503 | postFileResponse507) & {
+  headers: Headers;
+};
+
+export type postFileResponse = (postFileResponseSuccess | postFileResponseError)
+
+export const getPostFileUrl = (name: string,
+    params?: PostFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/file/${name}?${stringifiedParams}` : `/api/file/${name}`
+}
+
+/**
+ * Upload a file to the Object Store. The body is the file, which the controller streams to the store: a body over controller.api.max_upload, an empty body, or a body with another SHA-256 than the query is 400, and the store keeps no part of it.
+ * @summary Upload a file
+ */
+export const postFile = async (name: string,
+    postFileBody: Blob,
+    params?: PostFileParams, options?: Parameters<typeof apiFetch>[1]): Promise<postFileResponse> => {
+
+  return apiFetch<postFileResponse>(getPostFileUrl(name,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: postFileBody
+  }
+);}
+
+
 export type putFileByNameResponse200 = {
   data: FileUploadResponse
   status: 200
@@ -343,32 +367,36 @@ export type putFileByNameResponseError = (putFileByNameResponse400 | putFileByNa
 
 export type putFileByNameResponse = (putFileByNameResponseSuccess | putFileByNameResponseError)
 
-export const getPutFileByNameUrl = (name: string,) => {
+export const getPutFileByNameUrl = (name: string,
+    params?: PutFileByNameParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/file/${name}`
+  return stringifiedParams.length > 0 ? `/api/file/${name}?${stringifiedParams}` : `/api/file/${name}`
 }
 
 /**
- * Replace a file that exists in the Object Store. A name that is not there is 404: upload creates it.
+ * Replace a file that exists in the Object Store. A name that is not there is 404: upload creates it. The body is the file, as the upload streams it, and the file before stays when the body is refused.
  * @summary Replace a file
  */
 export const putFileByName = async (name: string,
-    putFileByNameBody: PutFileByNameBody, options?: Parameters<typeof apiFetch>[1]): Promise<putFileByNameResponse> => {
-    const formData = new FormData();
-if(putFileByNameBody.content_type !== undefined) {
- formData.append(`content_type`, putFileByNameBody.content_type);
- }
-formData.append(`file`, putFileByNameBody.file);
+    putFileByNameBody: Blob,
+    params?: PutFileByNameParams, options?: Parameters<typeof apiFetch>[1]): Promise<putFileByNameResponse> => {
 
-  return apiFetch<putFileByNameResponse>(getPutFileByNameUrl(name),
+  return apiFetch<putFileByNameResponse>(getPutFileByNameUrl(name,params),
   {
     ...options,
-    method: 'PUT'
-    ,
-    body: formData
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: putFileByNameBody
   }
 );}
 

@@ -23,15 +23,22 @@ package managedfile
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"os"
 	"path/filepath"
 
+	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
+	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
@@ -58,6 +65,27 @@ type WriteInput struct {
 	Mode  behavior.FileMode `json:"mode"`
 	Owner string            `json:"owner"`
 	Group string            `json:"group"`
+}
+
+// CopyInput is the input of the copy step: a staged file of the agent, by
+// its name, to copy to Path as root. The step reads the staging directory
+// of the settings, never a directory of the input.
+type CopyInput struct {
+	Path string `json:"path"`
+	// Name is the name of the staged file: 32 hex characters.
+	Name string `json:"name"`
+	// Size is the length of the staged file, and SHA256 is its SHA-256 in
+	// hex. The step copies only a file that has them.
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+	// Mode is the permission bits of the file. Its record is octal, such
+	// as 0644.
+	Mode  behavior.FileMode `json:"mode"`
+	Owner string            `json:"owner"`
+	Group string            `json:"group"`
+	// FreeDisk is the free disk, in bytes, that the copy keeps on the
+	// filesystem of Path: free_disk of the settings of the agent.
+	FreeDisk int64 `json:"free_disk"`
 }
 
 // RemoveInput is the input of the remove step.
@@ -126,6 +154,43 @@ func StepsChecked(
 	return []behavior.Option{write, remove}
 }
 
+// Copy is the privileged step copy of a behavior that writes a file larger
+// than MaxContent through managedfile, held to the paths of writes: it
+// copies a staged file of the agent as root. Its input has the name, the
+// size and the SHA-256 of the file, never its content (ADR 0067 of specs).
+func Copy(
+	rootEquivalent bool,
+	writes ...string,
+) behavior.Option {
+	step := behavior.Privileged("copy", CopyStep).
+		Describe("Copy a file that the agent staged to a file that osapi manages, "+
+			"with its mode, owner and group").
+		Arg("path", pathPattern).
+		Arg("name", stagedPattern).
+		Arg("size", `[0-9]{1,19}`).
+		Arg("sha256", `[0-9a-f]{64}`).
+		Arg("mode", `[0-7]{4}`).
+		Arg("owner", namePattern).
+		Arg("group", namePattern).
+		Arg("free_disk", `[0-9]{1,19}`).
+		Writes(writes...).
+		// CAP_DAC_OVERRIDE also reads the staged file in the state
+		// directory of the agent. The step sets no MaxRuntime, so its unit
+		// runs for agent.broker.runtime, which the install gives the broker.
+		Needs("CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER")
+	if rootEquivalent {
+		step.RootEquivalent()
+	}
+
+	return step
+}
+
+// stagedPattern is the name of a staged file.
+const stagedPattern = `[0-9a-f]{32}`
+
+// stagedName matches the whole name of a staged file.
+var stagedName = pattern.New("^" + stagedPattern + "$")
+
 // ErrSpecialMode is the error of a mode with a setuid, setgid or sticky
 // bit, which the write step never sets.
 var ErrSpecialMode = errors.New("the mode has a setuid, setgid or sticky bit")
@@ -157,6 +222,20 @@ func WriteStep(
 		}
 		changed = true
 	}
+
+	return settle(ctx, h, in, changed)
+}
+
+// settle gives in.Path the mode, the owner and the group of in, after a
+// write or a copy that changed the file when changed, and reports whether
+// either changed it.
+func settle(
+	ctx context.Context,
+	h behavior.Host,
+	in WriteInput,
+	changed bool,
+) (StepResult, error) {
+	mode := fs.FileMode(in.Mode).Perm()
 	info, err := h.FS.Lstat(in.Path)
 	if err != nil {
 		return StepResult{}, fmt.Errorf("stat file: %w", err)
@@ -173,6 +252,203 @@ func WriteStep(
 	}
 
 	return StepResult{Changed: changed || owned}, nil
+}
+
+// ErrStaged is the error of a staged file that the copy step does not copy:
+// it is not a regular file with one link that the owner of the staging
+// directory owns, or it does not have the size and the SHA-256 of the
+// input.
+var ErrStaged = errors.New("the staged file is not the file of the copy")
+
+// CopyStep makes in.Path a copy of the staged file in.Name, as root, with
+// its mode, owner and group, and reports whether it changed one. It copies
+// exactly in.Size bytes to a temporary file next to in.Path, requires the
+// end of the staged file after them, and renames the temporary file only
+// when the SHA-256 is in.SHA256. A file that already has the SHA-256 is not
+// written again. It never renames the staged file, and the agent removes
+// it.
+func CopyStep(
+	ctx context.Context,
+	h behavior.Host,
+	in CopyInput,
+) (StepResult, error) {
+	w := WriteInput{Path: in.Path, Mode: in.Mode, Owner: in.Owner, Group: in.Group}
+	if in.Mode&0o7000 != 0 {
+		return StepResult{}, fmt.Errorf("mode %o: %w", in.Mode, ErrSpecialMode)
+	}
+	if !stagedName.MatchString(in.Name) {
+		return StepResult{}, fmt.Errorf("%q: %w", in.Name, ErrStaged)
+	}
+	cfg := settings()
+	src, err := openStaged(h.FS, filepath.Join(cfg.Staging, in.Name))
+	if err != nil {
+		return StepResult{}, err
+	}
+	// The step only read the staged file.
+	defer func() { _ = src.Close() }()
+	if sum, err := SumFile(h.FS, in.Path); err == nil && sum == in.SHA256 {
+		return settle(ctx, h, w, false)
+	}
+	if err := h.FS.MkdirAll(filepath.Dir(in.Path), 0o755); err != nil {
+		return StepResult{}, fmt.Errorf("create directory: %w", err)
+	}
+	if err := keepsFree(h.FS, filepath.Dir(in.Path), in.Size, in.FreeDisk); err != nil {
+		return StepResult{}, err
+	}
+	mode := fs.FileMode(in.Mode).Perm()
+	fill := func(dst io.Writer) error { return copyExact(ctx, dst, src, in.Size, in.SHA256) }
+	if err := atomicfile.Stream(ctx, h.FS, in.Path, in.Size, mode, fill); err != nil {
+		return StepResult{}, fmt.Errorf("copy file: %w", err)
+	}
+
+	return settle(ctx, h, w, true)
+}
+
+// openStaged opens the staged file at p to read. It refuses a link, a file
+// that is not regular or that has more than one link, and a file that the
+// owner of its directory does not own. The guard of a step opens it by a
+// walk with O_NOFOLLOW and O_NONBLOCK; in the agent, the open has them.
+func openStaged(
+	vfs avfs.VFS,
+	p string,
+) (avfs.File, error) {
+	dir, err := vfs.Lstat(filepath.Dir(p))
+	if err != nil {
+		return nil, fmt.Errorf("stat the staging directory: %w", err)
+	}
+	if !dir.IsDir() {
+		return nil, fmt.Errorf("%s: not a directory: %w", filepath.Dir(p), ErrStaged)
+	}
+	var f avfs.File
+	if s, ok := vfs.(streamer); ok {
+		f, err = s.OpenStream(p)
+	} else if info, lerr := vfs.Lstat(p); lerr != nil || !info.Mode().IsRegular() {
+		err = errors.Join(lerr, fmt.Errorf("%s: not a regular file: %w", p, ErrStaged))
+	} else if vfs.HasFeature(avfs.FeatRealFS) {
+		f, err = vfs.OpenFile(p, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	} else {
+		// An emulated file system has no link to swap, and does not know
+		// the flags.
+		f, err = vfs.Open(p)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("open the staged file: %w", err)
+	}
+	info, err := f.Stat()
+	if err == nil {
+		err = stagedFile(vfs, p, info, dir)
+	}
+	if err != nil {
+		// The step only read the staged file, and gives the error of the check.
+		_ = f.Close()
+
+		return nil, err
+	}
+
+	return f, nil
+}
+
+// stagedFile refuses the open file info at p when it is not a regular file
+// with one link that the owner of its directory dir owns.
+func stagedFile(
+	vfs avfs.VFS,
+	p string,
+	info fs.FileInfo,
+	dir fs.FileInfo,
+) error {
+	sys := vfs.ToSysStat(info)
+	switch {
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%s: not a regular file: %w", p, ErrStaged)
+	case sys.Nlink() != 1:
+		return fmt.Errorf("%s has %d links: %w", p, sys.Nlink(), ErrStaged)
+	case sys.Uid() != vfs.ToSysStat(dir).Uid():
+		return fmt.Errorf("%s: the agent does not own it: %w", p, ErrStaged)
+	}
+
+	return nil
+}
+
+// copyExact copies exactly size bytes of src to dst, requires the end of
+// src after them, and refuses bytes whose SHA-256 is not want. It stops
+// with the error of ctx when ctx ends: systemd stops the unit of the step
+// with SIGTERM, which cancels the context of the command, and the error
+// makes atomicfile remove the temporary file.
+func copyExact(
+	ctx context.Context,
+	dst io.Writer,
+	src io.Reader,
+	size int64,
+	want string,
+) error {
+	sum := sha256.New()
+	src = stopReader{ctx: ctx, r: src}
+	if _, err := io.CopyN(io.MultiWriter(dst, sum), src, size); err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("the copy stopped: %w", err)
+		}
+
+		return fmt.Errorf("it is shorter than %d bytes: %w: %w", size, ErrStaged, err)
+	}
+	var one [1]byte
+	if _, err := io.ReadFull(src, one[:]); !errors.Is(err, io.EOF) {
+		return errors.Join(fmt.Errorf("it is longer than %d bytes: %w", size, ErrStaged), err)
+	}
+	if got := hex.EncodeToString(sum.Sum(nil)); got != want {
+		return fmt.Errorf("its SHA-256 is %s, not %s: %w", got, want, ErrStaged)
+	}
+
+	return nil
+}
+
+// stopReader is r, with the error of ctx in place of each read after ctx
+// ends.
+type stopReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+// Read reads r, or gives the error of ctx when ctx ended.
+func (s stopReader) Read(
+	p []byte,
+) (int, error) {
+	if err := s.ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	return s.r.Read(p)
+}
+
+// streamer is the filesystem of a root step, which opens a file to read
+// with no limit on its size.
+type streamer interface {
+	OpenStream(name string) (avfs.File, error)
+}
+
+// SumFile is the SHA-256 of the file at path, in hex. It streams the file,
+// through the guard of a step when vfs is one, so a file of each size has a
+// digest.
+func SumFile(
+	vfs avfs.VFS,
+	path string,
+) (string, error) {
+	var f avfs.File
+	var err error
+	if s, ok := vfs.(streamer); ok {
+		f, err = s.OpenStream(path)
+	} else {
+		f, err = vfs.Open(path)
+	}
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.New()
+	_, err = io.Copy(sum, f)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 // own gives in.Path the owner and group of in when it does not have them,
@@ -334,6 +610,8 @@ func (d *debian) step(
 			out, err = WriteStep(ctx, h, v)
 		case RemoveInput:
 			out, err = RemoveStep(ctx, h, v)
+		case CopyInput:
+			out, err = CopyStep(ctx, h, v)
 		}
 
 		return out.Changed, err

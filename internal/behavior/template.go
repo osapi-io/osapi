@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -89,20 +90,33 @@ func Render(
 	text string,
 	data TemplateData,
 ) (string, error) {
-	t, err := template.New("template").Option("missingkey=error").Parse(text)
-	if err != nil {
-		return "", fmt.Errorf("parse template: %w", err)
-	}
-
 	var buf bytes.Buffer
-	if err := t.Execute(
-		&buf,
-		view{Vars: data.Vars, Hostname: data.Hostname, facts: data.Facts},
-	); err != nil {
-		return "", fmt.Errorf("render template: %w", err)
+	if err := RenderTo(&buf, text, data); err != nil {
+		return "", err
 	}
 
 	return buf.String(), nil
+}
+
+// RenderTo renders text, a template, with data to w, as Render does. A
+// writer with a limit stops the render at its error.
+func RenderTo(
+	w io.Writer,
+	text string,
+	data TemplateData,
+) error {
+	t, err := template.New("template").Option("missingkey=error").Parse(text)
+	if err != nil {
+		return fmt.Errorf("parse template: %w", err)
+	}
+	if err := t.Execute(
+		w,
+		view{Vars: data.Vars, Hostname: data.Hostname, facts: data.Facts},
+	); err != nil {
+		return fmt.Errorf("render template: %w", err)
+	}
+
+	return nil
 }
 
 // TemplateField is an input field that holds a template, and the field that

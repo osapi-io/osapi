@@ -742,6 +742,23 @@ func ReadFile(
 	return data, true
 }
 
+// OpenFile is the local file at path, open to read, for a flag of an
+// io.Reader field: the command streams it, and the client hashes it first,
+// because it can seek. A file that it cannot open is reported, and ok is
+// false.
+func OpenFile(
+	path string,
+) (avfs.File, bool) {
+	f, err := hostFS.Open(path)
+	if err != nil {
+		deps.Error(fmt.Errorf("read %s: %w", path, err))
+
+		return nil, false
+	}
+
+	return f, true
+}
+
 // traceID is the trace of the call the running command made last. A
 // command runs one call, so its printer reads it with TraceID.
 var traceID string

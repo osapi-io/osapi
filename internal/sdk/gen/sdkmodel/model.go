@@ -37,6 +37,14 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
+// streamType is the content type of a body that is a stream, and
+// streamDigest the query parameter of its SHA-256, which the method of the
+// SDK hashes from the file.
+const (
+	streamType   = "application/octet-stream"
+	streamDigest = "sha256"
+)
+
 // MethodExtension is the extension of each operation of the spec that names
 // the method in its group, such as get or drain. The endpoint layer writes
 // it.
@@ -129,12 +137,16 @@ type Method struct {
 	// for each parameter of the path but the target, then a field for each
 	// property of the body. It is nil when the method has no JSON body.
 	Input *Type
-	// Multipart is true when the body is a multipart form, such as the
-	// upload of a file. The generator writes no method for it: a person
-	// writes it, with the arguments that FormArgs gives.
+	// Multipart is true when the body is a multipart form or a stream,
+	// such as the upload of a file. The generator writes no method for it:
+	// a person writes it, with the arguments that FormArgs gives.
 	Multipart bool
-	// Form is the fields of a multipart form, in the order of their names,
-	// or nil when the body is not a form.
+	// Stream is true when the body is a stream of bytes: Form has the
+	// query parameters but sha256, and the file.
+	Stream bool
+	// Form is the fields of a multipart form, or of a stream its query
+	// parameters but sha256 and the file, in the order of their names. It
+	// is nil when the body is neither.
 	Form []*Field
 	// Result is the type of a success's body, or nil when a success has
 	// none, such as a 204.
@@ -156,10 +168,10 @@ type Example struct {
 }
 
 // FormArgs is the arguments after the context of the method that a person
-// writes for a multipart form, in order: each key of the path, then each
-// required field of the form, then each optional one, then the file, which
-// the method takes as an io.Reader. The fields of each part are in the
-// order of their names. It is an error when the form has no file, or more
+// writes for a multipart form or a stream, in order: each key of the path,
+// then each required field of Form, then each optional one, then the file,
+// which the method takes as an io.Reader. The fields of each part are in
+// the order of their names. It is an error when Form has no file, or more
 // than one.
 func (m *Method) FormArgs() ([]*Field, error) {
 	var out []*Field
@@ -644,8 +656,34 @@ func (b *builder) method(
 				return nil, fmt.Errorf("form: %w", err)
 			}
 			m.Form = form
+		case content.Get(streamType) != nil:
+			// A person writes the method of a stream too. It takes each
+			// query parameter but sha256, which it hashes from the file,
+			// then the file.
+			m.Multipart = true
+			m.Stream = true
+			for _, q := range m.Query {
+				if q.Name == streamDigest {
+					continue
+				}
+				m.Form = append(m.Form, &Field{
+					Name:     q.Name,
+					GoName:   q.GoName,
+					Doc:      q.Doc,
+					Type:     q.Type,
+					Required: q.Required,
+				})
+			}
+			m.Form = append(m.Form, &Field{
+				Name:     "file",
+				GoName:   "File",
+				Doc:      op.RequestBody.Value.Description,
+				Type:     &TypeRef{Kind: Scalar, Name: openapi3.TypeString},
+				Required: true,
+				File:     true,
+			})
 		default:
-			return nil, fmt.Errorf("the body is not JSON and not a multipart form")
+			return nil, fmt.Errorf("the body is not JSON, a multipart form or a stream")
 		}
 	}
 

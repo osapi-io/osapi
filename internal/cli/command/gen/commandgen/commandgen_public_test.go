@@ -21,6 +21,7 @@ package commandgen_test
 
 import (
 	"fmt"
+	"io"
 	"testing"
 
 	"github.com/dave/jennifer/jen"
@@ -36,6 +37,11 @@ type CommandgenPublicTestSuite struct {
 
 type uploadIn struct {
 	Data []byte `json:"data" doc:"Éclair bytes to send."`
+}
+
+type streamIn struct {
+	Sha256 string    `json:"sha256" in:"query" doc:"The SHA-256."`
+	File   io.Reader `json:"file"   in:"body"  doc:"The bytes to stream."`
 }
 
 type accentIn struct {
@@ -56,11 +62,23 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 		name  string
 		group command.Group
 		want  []string
+		lacks []string
 	}{
 		{
 			name:  "when the help of a file field starts with a multibyte letter, it keeps the letter",
 			group: command.Define("zzupload", "Upload", command.Method[uploadIn, node]("send")),
 			want:  []string{"Path to the local file with éclair bytes to send"},
+		},
+		{
+			name:  "when a field is a stream, its flag opens the file, and its SHA-256 is no flag",
+			group: command.Define("zzstream", "Stream", command.Method[streamIn, node]("send")),
+			want: []string{
+				`fileFile, ok := command.OpenFile(file)`,
+				`_ = fileFile.Close()`,
+				`File: fileFile`,
+				"Path to the local file with the bytes to stream",
+			},
+			lacks: []string{`"sha256"`, "Sha256:"},
 		},
 		{
 			name:  "when a field name starts with a multibyte letter, its local keeps the letter",
@@ -90,6 +108,9 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 			got := fmt.Sprintf("%#v", f)
 			for _, w := range tc.want {
 				s.Contains(got, w)
+			}
+			for _, w := range tc.lacks {
+				s.NotContains(got, w)
 			}
 		})
 	}

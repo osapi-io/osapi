@@ -2,8 +2,9 @@
 
 Replace a file in the Object Store.
 
-The command replaces the content of a stored file. The same content changes
-nothing (`Changed: false`). A name that is not there is refused with 404:
+The command streams the new content of a stored file, with its SHA-256 in the
+query. The same content changes nothing (`Changed: false`), and the controller
+does not read the body. A name that is not there is refused with 404:
 `file upload` creates it.
 
 ```bash

@@ -380,6 +380,45 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the stale staged files cannot be removed, the agent warns and starts",
+			setupFunc: func() *agent.Agent {
+				// The staging directory is a file, so its read fails.
+				s.Require().NoError(s.appFs.MkdirAll("/var/lib/osapi/agent", 0o755))
+				s.Require().NoError(s.appFs.WriteFile("/var/lib/osapi/agent/staging", nil, 0o600))
+				loopReads(s.mockJobClient)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(4)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(4)
+				s.startLog = &bytes.Buffer{}
+
+				return newTestAgent(newTestAgentParams{
+					appFs:           s.appFs,
+					appConfig:       s.appConfig,
+					logger:          slog.New(slog.NewTextHandler(s.startLog, nil)),
+					jobClient:       s.mockJobClient,
+					streamName:      "test-stream",
+					hostProvider:    hostMocks.NewDefaultMockProvider(s.mockCtrl),
+					diskProvider:    diskMocks.NewDefaultMockProvider(s.mockCtrl),
+					memoryProvider:  memoryMocks.NewDefaultMockProvider(s.mockCtrl),
+					loadProvider:    loadMocks.NewDefaultMockProvider(s.mockCtrl),
+					processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
+				})
+			},
+			stopFunc: func(a *agent.Agent) {
+				s.Contains(s.startLog.String(), "remove the stale staged files")
+				a.Stop(context.Background())
+			},
+		},
+		{
 			// A consumer that filtered on the labels of the file only would
 			// pass the jobs of the labels of the controller that came while
 			// the agent was away.

@@ -157,6 +157,15 @@ func Decode(
 	return c, err
 }
 
+// Settings is the settings of the behavior or the endpoint group whose key
+// is key, such as behaviors.managedfile, as Read or Decode gave them to c,
+// or nil when c has none.
+func (c Config) Settings(
+	key string,
+) any {
+	return c.settings[key]
+}
+
 // DefaultFile is the config file that osapi reads when -f and
 // OSAPI_OSAPIFILE name none.
 //

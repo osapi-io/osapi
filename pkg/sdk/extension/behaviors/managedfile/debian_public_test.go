@@ -35,8 +35,14 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
@@ -57,15 +63,40 @@ type DebianPublicTestSuite struct {
 
 	ctrl  *gomock.Controller
 	state *providermocks.MockFileState
+	// spans records the spans of a row that sets the tracer provider.
+	spans    *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
+
+// stagedName is the name of the staged file of the rows that copy one.
+const stagedName = "0123456789abcdef0123456789abcdef"
 
 func (s *DebianPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.state = providermocks.NewMockFileState(s.ctrl)
+	s.spans = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
 }
 
 func (s *DebianPublicTestSuite) TearDownSubTest() {
 	managedfile.ResetMarshalJSON()
+	managedfile.ResetFreeSpace()
+	internalbehavior.Lookup(managedfile.Name).SetSettings(nil)
+	otel.SetTracerProvider(s.previous)
+}
+
+// ended is the span name that the row ended.
+func (s *DebianPublicTestSuite) ended(
+	name string,
+) sdktrace.ReadOnlySpan {
+	for _, span := range s.spans.Ended() {
+		if span.Name() == name {
+			return span
+		}
+	}
+	s.FailNow("no span " + name)
+
+	return nil
 }
 
 func failMarshal(any) ([]byte, error) { return nil, errors.New("cannot encode") }
@@ -242,6 +273,100 @@ func (s *DebianPublicTestSuite) TestWrite() {
 		expect       func()
 		validateFunc func(fs avfs.VFS, st provider.FileState, changed []bool, err error)
 	}{
+		{
+			name: "when the file is staged, the copy step copies it, the record has its SHA-256 and the span its size",
+			file: managedfile.File{Path: path, Mode: 0o644, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				s.Require().NoError(fs.WriteFile(
+					managedfile.Defaults.Staging+"/"+stagedName, []byte("big\n"), 0o600))
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)),
+				)
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(fs avfs.VFS, st provider.FileState, changed []bool, err error) {
+				s.Require().NoError(err)
+				s.Equal([]bool{true}, changed)
+				data, readErr := fs.ReadFile(path)
+				s.Require().NoError(readErr)
+				s.Equal("big\n", string(data))
+				s.Equal(managedfile.Checksum([]byte("big\n")), saved(st).SHA256)
+				// The write of the copy step is its child span.
+				span := s.ended("file.copy")
+				children := []string{}
+				for _, c := range s.spans.Ended() {
+					if c.Parent().SpanID() == span.SpanContext().SpanID() {
+						children = append(children, c.Name())
+					}
+				}
+				s.Equal([]string{"file.write"}, children)
+				attrs := map[string]string{}
+				for _, kv := range span.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.String()
+				}
+				s.Equal(map[string]string{
+					"file.path": path, "file.size": "4", "file.changed": "true",
+					"file.sha256": managedfile.Checksum([]byte("big\n")),
+				}, attrs)
+			},
+		},
+		{
+			name: "when the staged file is not there, the copy fails and its span has the error",
+			file: managedfile.File{Path: path, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)),
+				)
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorContains(err, "open the staged file")
+				s.Equal(codes.Error, s.ended("file.copy").Status().Code)
+			},
+		},
+		{
+			name: "when the copy would keep less than free_disk of the settings, the step refuses it",
+			file: managedfile.File{Path: path, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(fs avfs.VFS) provider.FileState {
+				cfg := managedfile.Defaults
+				cfg.FreeDisk = 1 << 20
+				internalbehavior.Lookup(managedfile.Name).SetSettings(cfg)
+				managedfile.SetFreeSpace(
+					func(avfs.VFS, string) (uint64, error) { return 1 << 20, nil },
+				)
+				s.Require().NoError(fs.MkdirAll(managedfile.Defaults.Staging, 0o700))
+				s.Require().NoError(fs.WriteFile(
+					managedfile.Defaults.Staging+"/"+stagedName, []byte("big\n"), 0o600))
+
+				return flaky(fs, 0)
+			},
+			validateFunc: func(fs avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorIs(err, managedfile.ErrStaging)
+				s.ErrorContains(err, "1048576 more free")
+				_, statErr := fs.Stat(path)
+				s.ErrorIs(statErr, os.ErrNotExist)
+			},
+		},
+		{
+			name: "when a secret is staged, it is refused",
+			file: managedfile.File{Path: path, Secret: true, Staged: &managedfile.Staged{
+				Name: stagedName, Size: 4, SHA256: managedfile.Checksum([]byte("big\n")),
+			}},
+			setup: func(avfs.VFS) provider.FileState { return s.state },
+			validateFunc: func(_ avfs.VFS, _ provider.FileState, _ []bool, err error) {
+				s.ErrorIs(err, managedfile.ErrSecretStaged)
+			},
+		},
 		{
 			name: "when the record cannot be encoded",
 			file: managedfile.File{Path: path, Content: []byte("on\n"), Mode: 0o600},
@@ -606,11 +731,18 @@ func (s *DebianPublicTestSuite) TestWrite() {
 				p = built.(managedfile.Provider)
 			}
 
+			// The write runs inside a trace, as a job does, so its spans open.
+			parent := trace.NewSpanContext(trace.SpanContextConfig{
+				TraceID:    trace.TraceID{1},
+				SpanID:     trace.SpanID{1},
+				TraceFlags: trace.FlagsSampled,
+			})
+			ctx := trace.ContextWithSpanContext(context.Background(), parent)
 			changed := make([]bool, 0, 2)
 			var err error
 			for range max(tc.times, 1) {
 				var c bool
-				c, err = p.Write(context.Background(), tc.file)
+				c, err = p.Write(ctx, tc.file)
 				if err != nil && !tc.retry {
 					break
 				}

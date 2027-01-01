@@ -39,9 +39,9 @@ client file upload. `osapi dsl behavior get --name object` and
 
 ### Types (1)
 
-| NAME               | INPUT                         | OUTPUT                                                   |
-| ------------------ | ----------------------------- | -------------------------------------------------------- |
-| [get](#method-get) | GetInput &#123; name\* &#125; | Object &#123; name, content, content_type, sha256 &#125; |
+| NAME               | INPUT                                 | OUTPUT                                                         |
+| ------------------ | ------------------------------------- | -------------------------------------------------------------- |
+| [get](#method-get) | GetInput &#123; name\*, stream &#125; | Object &#123; name, content, content_type, sha256, size &#125; |
 
 ### Settings (0)
 
@@ -59,34 +59,37 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                                                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Name        | get                                                                                                                                                                                                                                                                      |
-| Verb        | read                                                                                                                                                                                                                                                                     |
-| Description | Get an object of the object store                                                                                                                                                                                                                                        |
-| Detail      | Reads the object from the object store of the fleet, with the content type that its upload gave it, raw or template, and the SHA-256 of its content. A template is not rendered: the behavior that deploys it renders it. An agent with no object store reports skipped. |
-| Route       | other behaviors only; it is not served                                                                                                                                                                                                                                   |
-| Input type  | GetInput                                                                                                                                                                                                                                                                 |
-| Output type | Object                                                                                                                                                                                                                                                                   |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Verb        | read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Description | Get an object of the object store                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Detail      | Reads the object from the object store of the fleet, with the content type that its upload gave it, raw or template, and the SHA-256 of its content. With stream, the object has its size and no content: the caller reads the content as a stream, which fails at the end when it does not have the digest of the object, so a behavior that writes a large file holds none of it in memory. A template is not rendered: the behavior that deploys it renders it. An agent with no object store reports skipped. |
+| Route       | other behaviors only; it is not served                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Input type  | GetInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Output type | Object                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-### Input (1)
+### Input (2)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                                       |
-| ----- | ------ | -------- | ---------------------------- | --------------------------------------------------------------------------------- |
-| name  | string | yes      | min length 1, max length 255 | The name of the object, as osapi client file upload stored it, such as nginx.conf |
+| FIELD  | TYPE    | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                                                    |
+| ------ | ------- | -------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| name   | string  | yes      | min length 1, max length 255 | The name of the object, as osapi client file upload stored it, such as nginx.conf              |
+| stream | boolean | no       |                              | Stream the content: the object has its size and no content or SHA-256, and the caller reads it |
 
-### Output (4)
+### Output (5)
 
-| FIELD        | TYPE   | DESCRIPTION                                                   |
-| ------------ | ------ | ------------------------------------------------------------- |
-| name         | string | The name of the object                                        |
-| content      | string | The content of the object                                     |
-| content_type | string | raw, or template for an object whose content is a Go template |
-| sha256       | string | The SHA-256 of the content, in hex                            |
+| FIELD        | TYPE    | DESCRIPTION                                                   |
+| ------------ | ------- | ------------------------------------------------------------- |
+| name         | string  | The name of the object                                        |
+| content      | string  | The content of the object                                     |
+| content_type | string  | raw, or template for an object whose content is a Go template |
+| sha256       | string  | The SHA-256 of the content, in hex                            |
+| size         | integer | The length of the content of a stream, in bytes               |
 
-### Examples (2)
+### Examples (3)
 
-| EXAMPLE     | INPUT                | OUTPUT                                                                                                                                                                                      |
-| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A unit file | name=example.service | name=example.service, content=\[Unit] Description=Example \[Service] ExecStart=/usr/bin/example , content_type=raw, sha256=4d38310b40344ae465b2f1f88758809f31ef1aa8287c756a1d65c76ca27dc243 |
-| A template  | name=motd.tmpl       | name=motd.tmpl, content=Welcome to &#123;&#123; .Hostname &#125;&#125; , content_type=template, sha256=08c60853fd0933d9903a112a64bb4c742c03961a4e56af1940173403a09746e2                     |
+| EXAMPLE                 | INPUT                              | OUTPUT                                                                                                                                                                                      |
+| ----------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A unit file             | name=example.service, stream=false | name=example.service, content=\[Unit] Description=Example \[Service] ExecStart=/usr/bin/example , content_type=raw, sha256=4d38310b40344ae465b2f1f88758809f31ef1aa8287c756a1d65c76ca27dc243 |
+| A template              | name=motd.tmpl, stream=false       | name=motd.tmpl, content=Welcome to &#123;&#123; .Hostname &#125;&#125; , content_type=template, sha256=08c60853fd0933d9903a112a64bb4c742c03961a4e56af1940173403a09746e2                     |
+| A stream of a unit file | name=example.service, stream=true  | name=example.service, content=, content_type=raw, sha256=, size=65                                                                                                                          |

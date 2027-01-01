@@ -22,6 +22,7 @@ package command_test
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -108,6 +109,46 @@ func (s *CommandPublicTestSuite) TestReadFile() {
 			name: "when the file is missing, it reports the error",
 			validateFunc: func() {
 				_, ok := command.ReadFile(filepath.Join(s.T().TempDir(), "missing"))
+				s.False(ok)
+				s.ErrorContains(reported, "missing")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *CommandPublicTestSuite) TestOpenFile() {
+	var reported error
+	parent := &cobra.Command{Use: "client"}
+	s.Require().NoError(command.Attach(parent, command.Deps{
+		JSON:  func() bool { return false },
+		Error: func(err error) { reported = err },
+	}))
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the file is there, it is open to read",
+			validateFunc: func() {
+				path := filepath.Join(s.T().TempDir(), "a.conf")
+				s.Require().NoError(os.WriteFile(path, []byte("data"), 0o600))
+				f, ok := command.OpenFile(path)
+				s.Require().True(ok)
+				data, err := io.ReadAll(f)
+				s.Require().NoError(err)
+				s.Equal("data", string(data))
+				s.NoError(f.Close())
+			},
+		},
+		{
+			name: "when the file is missing, it reports the error",
+			validateFunc: func() {
+				_, ok := command.OpenFile(filepath.Join(s.T().TempDir(), "missing"))
 				s.False(ok)
 				s.ErrorContains(reported, "missing")
 			},

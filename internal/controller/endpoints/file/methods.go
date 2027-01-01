@@ -23,11 +23,12 @@ package file
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"math"
 	"slices"
 	"strings"
 
@@ -36,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/bus/storefull"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -112,9 +114,9 @@ func Get(
 	}, nil
 }
 
-// Upload creates a file. A name that exists with the same content answers
-// 200 and writes nothing; with other content it is ErrExists, and update
-// replaces it.
+// Upload creates a file. A name that exists is ErrExists before the
+// controller reads the body, and update replaces it, but a stored file with
+// the SHA-256 of the query answers 200 and writes nothing.
 func Upload(
 	ctx context.Context,
 	d Deps,
@@ -127,31 +129,28 @@ func Upload(
 		return UploadResponse{}, endpoint.Errorf(ErrProtected,
 			"cannot write osapi file %s", in.Name)
 	}
-	w := write{name: in.Name, contentType: in.ContentType, data: in.File}
+	w := write{name: in.Name, contentType: in.ContentType, sha256: in.Sha256, file: in.File}
 
 	existing, err := d.Objects.Info(ctx, in.Name)
 	if err != nil && !errors.Is(err, jetstream.ErrObjectNotFound) {
 		return UploadResponse{}, endpoint.Internal("failed to get file info", err)
 	}
 	if err == nil && existing != nil {
-		if existing.Digest == w.digest() {
-			return w.result(false), endpoint.Answer(200)
+		if w.unchanged(existing) {
+			return w.result(existing, false), endpoint.Answer(200)
 		}
 
 		return UploadResponse{}, endpoint.Errorf(ErrExists,
 			"file %s exists with other content; replace it with file update", in.Name)
 	}
 
-	if err := w.store(ctx, d.Objects); err != nil {
-		return UploadResponse{}, err
-	}
-
-	return w.result(true), nil
+	return w.store(ctx, d, nil)
 }
 
 // Update replaces a file that exists. A name that is not there is
-// ErrNotFound: upload creates it. The same content answers with changed
-// false and writes nothing.
+// ErrNotFound: upload creates it. A stored file with the SHA-256 of the
+// query answers with changed false, and the controller does not read the
+// body.
 func Update(
 	ctx context.Context,
 	d Deps,
@@ -164,7 +163,7 @@ func Update(
 		return UploadResponse{}, endpoint.Errorf(ErrProtected,
 			"cannot write osapi file %s", in.Name)
 	}
-	w := write{name: in.Name, contentType: in.ContentType, data: in.File}
+	w := write{name: in.Name, contentType: in.ContentType, sha256: in.Sha256, file: in.File}
 
 	existing, err := d.Objects.Info(ctx, in.Name)
 	if errors.Is(err, jetstream.ErrObjectNotFound) || (err == nil && existing == nil) {
@@ -174,15 +173,11 @@ func Update(
 	if err != nil {
 		return UploadResponse{}, endpoint.Internal("failed to get file info", err)
 	}
-	if existing.Digest == w.digest() {
-		return w.result(false), nil
+	if w.unchanged(existing) {
+		return w.result(existing, false), nil
 	}
 
-	if err := w.store(ctx, d.Objects); err != nil {
-		return UploadResponse{}, err
-	}
-
-	return w.result(true), nil
+	return w.store(ctx, d, existing)
 }
 
 // Delete removes a file.
@@ -285,18 +280,20 @@ func Stale(
 	return StaleDeploymentsResponse{Items: stale, TotalItems: len(stale)}, nil
 }
 
-// write is a file that upload or update writes.
+// write is a file that upload or update writes, with the SHA-256 that the
+// query gives, or "".
 type write struct {
 	name        string
 	contentType types.ContentType
-	data        []byte
+	sha256      string
+	file        io.Reader
 }
 
-// digest is the Object Store digest of the file's content.
-func (w write) digest() string {
-	sum := sha256.Sum256(w.data)
-
-	return "SHA-256=" + base64.URLEncoding.EncodeToString(sum[:])
+// unchanged is whether the stored file has the SHA-256 of the query.
+func (w write) unchanged(
+	existing *jetstream.ObjectInfo,
+) bool {
+	return w.sha256 != "" && hexDigest(existing.Digest) == w.sha256
 }
 
 // kind is how a deploy treats the file: raw unless the caller says.
@@ -309,38 +306,80 @@ func (w write) kind() types.ContentType {
 }
 
 func (w write) result(
+	info *jetstream.ObjectInfo,
 	changed bool,
 ) UploadResponse {
-	sum := sha256.Sum256(w.data)
+	// On a 64-bit host, the size of an object always fits an int.
+	size := math.MaxInt
+	if info.Size <= math.MaxInt {
+		size = int(info.Size)
+	}
 
 	return UploadResponse{
 		Name:        w.name,
-		Sha256:      hex.EncodeToString(sum[:]),
-		Size:        len(w.data),
+		Sha256:      hexDigest(info.Digest),
+		Size:        size,
 		Changed:     changed,
 		ContentType: w.kind(),
 	}
 }
 
+// store streams the body to the Object Store through a checked reader, so
+// a body over the limit, an empty body or a body with another SHA-256 stops
+// Put before it writes the new object, and the file before stays. A
+// template is read whole first, for its check. The file changed when it is
+// new or its SHA-256 is not the one of before.
 func (w write) store(
 	ctx context.Context,
-	objects Objects,
-) error {
+	d Deps,
+	before *jetstream.ObjectInfo,
+) (UploadResponse, error) {
+	limit := d.MaxUpload
+	if w.kind() == types.ContentTemplate {
+		limit = min(limit, types.MaxTemplate)
+	}
+	b := newBody(w.file, limit, w.sha256)
+	var r io.Reader = b
+	if w.kind() == types.ContentTemplate {
+		data, err := io.ReadAll(b)
+		switch {
+		case b.err != nil:
+			return UploadResponse{}, b.err
+		case err != nil:
+			return UploadResponse{}, endpoint.Internal("failed to read file", err)
+		}
+		check := templateFile{ContentType: types.ContentTemplate, File: data}
+		if msg, ok := validation.Struct(ctx, &check); !ok {
+			return UploadResponse{}, endpoint.Errorf(ErrBody, "%s", msg)
+		}
+		r = bytes.NewReader(data)
+	}
+
 	meta := jetstream.ObjectMeta{
 		Name:    w.name,
 		Headers: nats.Header{ContentTypeHeader: []string{string(w.kind())}},
 	}
-	_, err := objects.Put(ctx, meta, bytes.NewReader(w.data))
+	info, err := d.Objects.Put(ctx, meta, r)
 	switch {
+	case b.err != nil:
+		return UploadResponse{}, b.err
 	case storefull.Is(err):
-		return endpoint.Errorf(ErrStoreFull, "the Object Store is full: list its files with "+
-			"osapi client file list, and delete each that no deploy needs with osapi client file "+
-			"delete --name <name>. osapi cluster apply removes each binary of osapi that no host uses")
+		return UploadResponse{}, endpoint.Errorf(ErrStoreFull, "the Object Store is full: list "+
+			"its files with osapi client file list, and delete each that no deploy needs with "+
+			"osapi client file delete --name <name>. osapi cluster apply removes each binary of "+
+			"osapi that no host uses")
 	case err != nil:
-		return endpoint.Internal("failed to store file", err)
+		return UploadResponse{}, endpoint.Internal("failed to store file", err)
 	}
 
-	return nil
+	return w.result(info, before == nil || before.Digest != info.Digest), nil
+}
+
+// templateFile is a template that an upload stores, for the check of the
+// rule template.
+type templateFile struct {
+	ContentType types.ContentType `json:"content_type"`
+	File        []byte            `json:"file"         validate:"template"`
 }
 
 func noStore() error {

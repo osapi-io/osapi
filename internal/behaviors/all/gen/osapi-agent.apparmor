@@ -862,6 +862,39 @@ profile osapi-step-docker-exec flags=(attach_disconnected) {
   deny /sys/kernel/security/{,**} w,
 }
 
+# step file copy: broad
+profile osapi-step-file-copy flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-file-copy//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /etc{,/**} w,
+  /opt{,/**} w,
+  /run/** w,
+  /run/osapi/privileged{,/**} w,
+  /srv{,/**} w,
+  /tmp{,/**} w,
+  /usr/local/etc{,/**} w,
+  /usr/local/share{,/**} w,
+  /var/lib{,/**} w,
+  /var/www{,/**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
+}
+
 # step file remove: broad
 profile osapi-step-file-remove flags=(attach_disconnected) {
   include <abstractions/base>
@@ -1218,6 +1251,30 @@ profile osapi-step-install-plan flags=(attach_disconnected) {
 
 # step install uninstall: trust
 profile osapi-step-install-uninstall flags=(unconfined) {
+}
+
+# step managedfile copy: broad
+profile osapi-step-managedfile-copy flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-managedfile-copy//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
+  deny /var/lib/osapi/agent/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/pki{,/**} rwlk,
+  deny /var/lib/osapi/controller/nats-auth{,/**} rwlk,
+  deny /var/lib/osapi/nats{,/**} rwlk,
+  deny /var/lib/osapi/signer{,/**} rwlk,
+  deny /etc/osapi/privileged{,/**} wl,
+  deny /var/lib/osapi/privileged/osapi.cil{,/**} wl,
+  deny /etc/apparmor.d/osapi-agent{,/**} wl,
+  deny /sys/kernel/security/{,**} w,
 }
 
 # step managedfile remove: broad

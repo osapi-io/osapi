@@ -25,7 +25,7 @@ examples make.
 | Next            | no                                                                                                        |
 | Platforms       | linux                                                                                                     |
 | Root            | none                                                                                                      |
-| Privileged      | write, remove, sum                                                                                        |
+| Privileged      | write, remove, copy, sum                                                                                  |
 | Root equivalent | yes                                                                                                       |
 | Runs            | none                                                                                                      |
 | Writes          | /etc/\*\*, /opt/\*\*, /srv/\*\*, /usr/local/etc/\*\*, /usr/local/share/\*\*, /var/lib/\*\*, /var/www/\*\* |

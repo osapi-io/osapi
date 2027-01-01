@@ -543,13 +543,6 @@ func Services() []ServiceSpec {
 			Permission: "file:read",
 			Result:     "FileListResponse",
 		}, {
-			Doc:        "Upload a file",
-			Examples:   2,
-			HTTP:       "POST /api/file",
-			Name:       "Upload",
-			Permission: "file:write",
-			Result:     "FileUploadResponse",
-		}, {
 			Doc:        "List stale file deployments",
 			Examples:   1,
 			HTTP:       "GET /api/file/stale",
@@ -564,9 +557,18 @@ func Services() []ServiceSpec {
 			Permission: "file:read",
 			Result:     "FileInfoResponse",
 		}, {
+			Doc:        "Upload a file",
+			Examples:   2,
+			HTTP:       "POST /api/file/{name}",
+			Input:      "io.Reader",
+			Name:       "Upload",
+			Permission: "file:write",
+			Result:     "FileUploadResponse",
+		}, {
 			Doc:        "Replace a file",
 			Examples:   1,
 			HTTP:       "PUT /api/file/{name}",
+			Input:      "io.Reader",
 			Name:       "Update",
 			Permission: "file:write",
 			Result:     "FileUploadResponse",

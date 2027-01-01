@@ -88,6 +88,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 		AgentUID:    uint32(os.Getuid()),
 		Enabled:     s.enabled,
 		Binary:      "/opt/osapi",
+		Staging:     "/var/lib/osapi/agent/staging",
 		Run: func(_ context.Context, argv []string, _ string) (privileged.Output, error) {
 			s.argv = append(s.argv, argv)
 
@@ -206,7 +207,7 @@ func (s *ClientPublicTestSuite) TestPing() {
 			if tc.socket != "" {
 				c.Socket = filepath.Join(s.dir, tc.socket)
 			}
-			err := c.Ping(context.Background())
+			staging, err := c.Ping(context.Background())
 			s.Empty(s.argv)
 			span, _ := s.span()
 			s.Equal("privileged.ping", span.Name())
@@ -217,6 +218,7 @@ func (s *ClientPublicTestSuite) TestPing() {
 				return
 			}
 			s.NoError(err)
+			s.Equal("/var/lib/osapi/agent/staging", staging)
 			s.Equal(codes.Unset, span.Status().Code)
 		})
 	}
@@ -535,8 +537,11 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			}
 			s.NoError(err)
 			s.JSONEq(tc.want, string(got))
-			s.Equal([]string{"/opt/osapi", "agent", "privileged", "run", owner, tc.step},
-				s.argv[0][len(s.argv[0])-6:])
+			// The broker names its staging directory to each step.
+			s.Equal([]string{
+				"/opt/osapi", "agent", "privileged", "run", owner, tc.step,
+				privileged.StagingFlag, "/var/lib/osapi/agent/staging",
+			}, s.argv[0][len(s.argv[0])-8:])
 			span, attrs := s.span()
 			s.Equal("privileged.step", span.Name())
 			for k, v := range tc.wantAttrs {

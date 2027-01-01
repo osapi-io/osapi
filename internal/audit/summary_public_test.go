@@ -309,6 +309,34 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 
 // TestJobIDSink covers the channel by which an entry learns its job ID without
 // every handler reporting one.
+func (s *SummaryPublicTestSuite) TestDescribe() {
+	tests := []struct {
+		name        string
+		contentType string
+		size        int64
+		want        string
+	}{
+		{
+			name:        "when the size is known, it is the type and the size",
+			contentType: "application/octet-stream",
+			size:        4,
+			want:        "[application/octet-stream, 4 bytes]",
+		},
+		{
+			name:        "when the size is not known, as of a stream with no Content-Length, it is the type",
+			contentType: "application/octet-stream",
+			size:        -1,
+			want:        "[application/octet-stream]",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, audit.Describe(tt.contentType, tt.size))
+		})
+	}
+}
+
 func (s *SummaryPublicTestSuite) TestJobIDSink() {
 	s.Run("a context with no sink records nothing and does not panic", func() {
 		ctx := context.Background()

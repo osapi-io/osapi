@@ -765,3 +765,16 @@ func (o objects) Object(
 
 	return []byte(g.Content), g.ContentType, nil
 }
+
+// Open streams the object name, as Object reads it.
+func (o objects) Open(
+	ctx context.Context,
+	name string,
+) (io.ReadCloser, int64, types.ContentType, error) {
+	content, contentType, err := o.Object(ctx, name)
+	if err != nil {
+		return nil, 0, "", err
+	}
+
+	return io.NopCloser(bytes.NewReader(content)), int64(len(content)), contentType, nil
+}

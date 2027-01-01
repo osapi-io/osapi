@@ -142,7 +142,13 @@ func handlers(
 			// The routes of an extension that a person disabled are refused.
 			endpointserver.Gate{Refusal: extensionRefusal(d.jobs)},
 			extensionDeps(d),
-			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
+			fileDeps(
+				d.nats,
+				d.objBucket,
+				d.fileStateBucket,
+				d.jobs,
+				d.cfg.Controller.API.MaxUpload,
+			),
 			secretsDeps(d),
 			secretDeps(d),
 			pkiDeps(d),

@@ -25,7 +25,6 @@ import { ResultCard } from "@/components/domain/result-card";
 import { RunLinks } from "@/components/domain/run-links";
 import { JobChain } from "@/components/domain/job-chain";
 import { RunBar } from "@/components/domain/run-bar";
-import { deleteFileByName } from "@/sdk/gen/file-management-api-file-operations/file-management-api-file-operations";
 import { runMethod } from "@/lib/run-method";
 import { splitRefusal } from "@/lib/refusal";
 import type { StepDef } from "@/lib/catalog-index";
@@ -52,7 +51,7 @@ async function fetchJob(id: string): Promise<JobDetailResponse | undefined> {
   const res = await getJobByID(id);
   return res.status === 200 ? (res.data as JobDetailResponse) : undefined;
 }
-import { runController } from "@/lib/run-controller";
+import { runCardAction, runController } from "@/lib/run-controller";
 
 /**
  * Plan is the composer: steps that run in order, each a method of a behavior
@@ -263,14 +262,7 @@ export function Plan() {
             method={def.method}
             title={def.title}
             result={step.result}
-            onAction={async (action, name) => {
-              if (action !== "objectstore.delete") return;
-              try {
-                await deleteFileByName(name);
-              } catch {
-                // The list does not change, which shows that it failed.
-              }
-            }}
+            onAction={runCardAction}
           />
           {typeof jobId === "string" && <JobChain jobId={jobId} />}
         </div>,

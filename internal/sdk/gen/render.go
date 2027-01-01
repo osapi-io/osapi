@@ -670,6 +670,10 @@ func writeSpec(
 			if me.Input != nil {
 				d[jen.Id("Input")] = jen.Lit(me.Input.Name)
 			}
+			// A stream is the body that the method takes as an io.Reader.
+			if me.Stream {
+				d[jen.Id("Input")] = jen.Lit("io.Reader")
+			}
 			if me.Program {
 				d[jen.Id("Program")] = jen.True()
 			}

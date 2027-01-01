@@ -553,6 +553,17 @@ func (s *LoadPublicTestSuite) TestDecode() {
 			},
 		},
 		{
+			name: "when the data has a setting of a behavior, the settings of the behavior have it",
+			data: "behaviors: {kv: {dir: /srv/kv}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				got, ok := c.Settings("behaviors.kv").(kvSettings)
+				s.Require().True(ok)
+				s.Equal("/srv/kv", got.Dir)
+				s.Nil(c.Settings("behaviors.none"))
+			},
+		},
+		{
 			name: "when the data is not YAML, it is an error",
 			data: "agent: [\n",
 			validateFunc: func(_ config.Config, err error) {

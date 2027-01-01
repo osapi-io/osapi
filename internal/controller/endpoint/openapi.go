@@ -23,6 +23,7 @@ package endpoint
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -44,6 +45,23 @@ const (
 	inForm  = "form"
 	inBody  = "body"
 )
+
+// StreamType is the content type of a body that is a stream: an io.Reader
+// tagged in:"body".
+const StreamType = "application/octet-stream"
+
+// StreamDigest is the query field of an input whose body is a stream: the
+// SHA-256 of the stream in hex. The client hashes a stream that it can
+// seek and sends it, so the command has no flag for it.
+const StreamDigest = "sha256"
+
+// IsStream is whether f is the body as a stream: an io.Reader tagged
+// in:"body", which the handler reads and the server holds none of.
+func IsStream(
+	f reflect.StructField,
+) bool {
+	return f.Tag.Get("in") == inBody && f.Type == reflect.TypeFor[io.Reader]()
+}
 
 // bearer is the security scheme of every endpoint that is not public.
 const bearer = "BearerAuth"
@@ -255,11 +273,15 @@ func (b *builder) operation(
 			return nil, err
 		}
 		rb := openapi3.NewRequestBody().WithRequired(required)
-		// A field tagged in:"form" makes the body a multipart form, as an
+		// A field tagged in:"form" makes the body a multipart form. An
+		// io.Reader tagged in:"body" is the body as a stream of bytes, as the
 		// upload of a file is.
-		if form {
+		switch {
+		case form:
 			rb = rb.WithFormDataSchemaRef(s)
-		} else {
+		case IsStream(body[0]):
+			rb = rb.WithContent(openapi3.NewContentWithSchemaRef(s, []string{StreamType}))
+		default:
 			rb = rb.WithJSONSchemaRef(s)
 		}
 		op.RequestBody = &openapi3.RequestBodyRef{Value: rb}
@@ -334,6 +356,12 @@ func (b *builder) fail(
 func (b *builder) body(
 	fs []reflect.StructField,
 ) (*openapi3.SchemaRef, bool, error) {
+	if len(fs) == 1 && IsStream(fs[0]) {
+		bytes := openapi3.NewStringSchema()
+		bytes.Format = "binary"
+
+		return openapi3.NewSchemaRef("", bytes), validates(fs[0], "required"), nil
+	}
 	if len(fs) == 1 && fs[0].Tag.Get("in") == inBody {
 		s, err := b.ref(fs[0].Type)
 

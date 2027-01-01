@@ -168,6 +168,21 @@ func (m *MockObjectReader) EXPECT() *MockObjectReaderMockRecorder {
 	return m.recorder
 }
 
+// ObjectGet mocks base method.
+func (m *MockObjectReader) ObjectGet(ctx context.Context, bucket, name string) (jetstream.ObjectResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ObjectGet", ctx, bucket, name)
+	ret0, _ := ret[0].(jetstream.ObjectResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ObjectGet indicates an expected call of ObjectGet.
+func (mr *MockObjectReaderMockRecorder) ObjectGet(ctx, bucket, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ObjectGet", reflect.TypeOf((*MockObjectReader)(nil).ObjectGet), ctx, bucket, name)
+}
+
 // ObjectGetBytes mocks base method.
 func (m *MockObjectReader) ObjectGetBytes(ctx context.Context, bucket, name string) ([]byte, error) {
 	m.ctrl.T.Helper()
@@ -223,11 +238,12 @@ func (m *MockBroker) EXPECT() *MockBrokerMockRecorder {
 }
 
 // Ping mocks base method.
-func (m *MockBroker) Ping(ctx context.Context) error {
+func (m *MockBroker) Ping(ctx context.Context) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Ping", ctx)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Ping indicates an expected call of Ping.

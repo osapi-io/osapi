@@ -366,7 +366,8 @@ func text(
 	case string:
 		return strings.TrimSpace(t)
 	case float64:
-		return fmt.Sprintf("%v", t)
+		// A large number is still digits, as the API wrote it, not 6.7e+07.
+		return strconv.FormatFloat(t, 'f', -1, 64)
 	case bool:
 		return fmt.Sprintf("%t", t)
 	default:
@@ -964,7 +965,8 @@ func (s *ScenarioTestSuite) TestChecks() {
 		{"hostname":"b","state":"Pending","n":3,"ok":false,"op":{"type":"node.y.create"}}],
 		"join":"tls://nats.example.com:4222?token=SECRET-TOKEN&user=u&pass=SECRET-PASS&fp=old",
 		"value":"glpat-SECRET",
-		"note":"token=SECRET-TOKEN"}`), &doc))
+		"note":"token=SECRET-TOKEN",
+		"size":67108864}`), &doc))
 	none := func(string) bool { return false }
 	tests := []struct {
 		name   string
@@ -973,6 +975,11 @@ func (s *ScenarioTestSuite) TestChecks() {
 		fail   bool
 		reason string
 	}{
+		{
+			name: "a large number is its digits, not e-notation",
+			path: "size",
+			c:    check{op: "==", want: "67108864"},
+		},
 		{
 			name: "a filter, a value with a dot",
 			path: "items[state=Ready].hostname",

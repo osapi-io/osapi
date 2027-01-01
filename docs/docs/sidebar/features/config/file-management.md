@@ -43,18 +43,29 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.
 
 ### File upload flow
 
-1. The CLI or the SDK calculates the SHA-256 of the local file. Then it asks the
-   Object Store if it already has the same content. If the SHA is the same, the
-   upload stops, and no bytes go over the network.
-1. If the file is new or the SHA is different, the CLI sends the file in a
-   multipart upload.
-1. On the server, if a file with the same name exists and the content is
-   different, the server rejects the upload with **409 Conflict**.
-1. If the content is the same, the server returns `changed: false` and does not
-   write the object again.
+1. The CLI or the SDK reads the local file one time to calculate its SHA-256.
+   Then it goes back to the start of the file.
+1. It sends `POST /api/file/{name}`. The body of the request is the file. The
+   query has the content type and the SHA-256. The client asks the server to
+   continue before it sends the body.
+1. If a file with the same name exists, the server answers before it reads the
+   body. When the stored file has the same SHA-256, the answer is
+   `changed: false`, and the client sends none of the file. Otherwise the server
+   rejects the upload with **409 Conflict**.
+1. The server streams the body to the Object Store. No hop holds the whole file
+   in memory. The server refuses the body with **400** at the first byte over
+   `controller.api.max_upload`, when the body is empty, or when its SHA-256 is
+   not the SHA-256 of the query. Then the Object Store keeps no part of it, and
+   the file before stays. A template is at most 1 MiB, because its check reads
+   the whole template. `osapi config default get` prints the default of
+   `controller.api.max_upload`.
 1. To replace a file, use `osapi client file update`, which sends
-   `PUT /api/file/{name}`. The server writes the new content and answers 200, or
-   201 when the name is new. The same content changes nothing.
+   `PUT /api/file/{name}` in the same way. The server writes the new content and
+   answers 200. The same SHA-256 changes nothing. A name that is not there is
+   **404**: `osapi client file upload` creates it.
+1. A client that cannot go back to the start of the file, such as the UI, sends
+   no SHA-256. The server then reads the whole body. Thus an upload of a name
+   that is there is **409**, also when the content is the same.
 1. When the Object Store is full, the server rejects the upload or the update
    with **507 Insufficient Storage**. To get space, list the files with
    `osapi client file list`, and delete each file that no deploy needs with
@@ -76,6 +87,38 @@ and records the new SHA-256.
 The agent compares with the disk, not with the record of the last deploy. A
 configuration that somebody changed by hand still has the SHA that the record
 keeps. A comparison with the record shows no change, and the drift stays.
+
+The agent streams the object from the Object Store, and a template is 1 MiB or
+less. A file of 48 KiB or less goes to the root broker in the input of the
+`write` step. A larger file goes through a staged copy, so no hop holds the file
+in memory:
+
+1. The agent writes the file to a staged file in
+   `behaviors.managedfile.staging`, in the state directory of the agent.
+2. The `copy` step copies the staged file as root. Its input has the name, the
+   size and the SHA-256 of the file, never the content. The step copies exactly
+   the size, then it requires the end of the file. It renames the copy over the
+   target only when the SHA-256 agrees. It does not write a file that already
+   has the SHA-256.
+3. The agent removes the staged file when the write ends. When it starts, it
+   removes each staged file that is older than
+   `behaviors.managedfile.stale_after`.
+
+A stage and a copy each keep `behaviors.managedfile.free_disk` free on their
+disk. The agent gives the value to the `copy` step in its input. The agent
+refuses a file larger than `behaviors.managedfile.max_size`, and a file when
+`behaviors.managedfile.max_staged` staged files are there.
+`osapi config default get` gives the defaults. The unit of the `copy` step runs
+for at most `agent.broker.runtime`, which the install gives the broker.
+
+`staging` is a directory in `/var/lib/osapi/agent`, which the unit of the agent
+lets it write. To stage larger files, mount a larger disk there. The root broker
+reads no config. Thus the install writes `staging` into the unit of the broker,
+and the broker names the directory to the `copy` step. The agent does not start
+when the broker names a different directory. Then run `osapi install` again.
+
+When systemd stops the `copy` step at the end of its runtime, the step removes
+its temporary file, and the target keeps the file that it had.
 
 The write is atomic. The agent writes the content to a temporary file next to
 the target, gives it the requested mode, and renames it over the target. Thus a

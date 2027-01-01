@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -58,4 +59,14 @@ func Render(
 	data TemplateData,
 ) (string, error) {
 	return behavior.Render(text, behavior.TemplateData(data))
+}
+
+// RenderTo renders text, a Go template, with data to w, as Render does. A
+// writer with a limit stops the render at its error.
+func RenderTo(
+	w io.Writer,
+	text string,
+	data TemplateData,
+) error {
+	return behavior.RenderTo(w, text, behavior.TemplateData(data))
 }

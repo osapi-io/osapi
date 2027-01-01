@@ -23,6 +23,7 @@
 package integration_test
 
 import (
+	"bytes"
 	"encoding"
 	"encoding/json"
 	"errors"
@@ -169,7 +170,8 @@ func (p *specProxy) replay(
 		return
 	}
 	req := sdkRequest{path: params, query: r.URL.Query(), body: body}
-	if k.method.Multipart {
+	// A stream is the body as it came: its form is the query.
+	if k.method.Multipart && !k.method.Stream {
 		r.Body = io.NopCloser(strings.NewReader(string(body)))
 		if err := r.ParseMultipartForm(64 << 20); err != nil {
 			http.Error(w, "the form: "+err.Error(), http.StatusBadRequest)
@@ -302,10 +304,19 @@ func (k sdkCall) args(
 		case argInput:
 			err = k.input(v, req)
 		case argForm:
-			if req.form != nil && len(req.form.Value[a.name]) > 0 {
+			switch {
+			case k.method.Stream && req.query.Has(a.name):
+				err = setText(v, req.query.Get(a.name))
+			case req.form != nil && len(req.form.Value[a.name]) > 0:
 				err = setText(v, req.form.Value[a.name][0])
 			}
 		case argFile:
+			if k.method.Stream {
+				// It can seek, so the SDK hashes it as the CLI did.
+				v.Set(reflect.ValueOf(bytes.NewReader(req.body)))
+
+				break
+			}
 			err = setFile(v, req.form, a.name)
 		}
 		if err != nil {

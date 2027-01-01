@@ -29,7 +29,9 @@ package commandgen
 import (
 	"fmt"
 	"go/token"
+	"io"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -38,6 +40,7 @@ import (
 	"github.com/dave/jennifer/jen"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -153,6 +156,20 @@ func Commands(
 					jen.If(jen.Op("!").Id("ok")).Block(ret(isLocal)))
 				help = "Path to the local file with " + lowerRune(help)
 			}
+			// An io.Reader is a file that the command streams: its flag is
+			// the path of a local file, which the command opens, and the
+			// client hashes and sends.
+			if fld.Type == reflect.TypeFor[io.Reader]() {
+				path := local
+				local += "File"
+				reads = append(reads,
+					jen.List(jen.Id(local), jen.Id("ok")).Op(":=").
+						Qual(commandPath, "OpenFile").Call(jen.Id(path)),
+					jen.If(jen.Op("!").Id("ok")).Block(ret(isLocal)),
+					jen.Defer().Func().Params().Block(
+						jen.Id("_").Op("=").Id(local).Dot("Close").Call()).Call())
+				help = "Path to the local file with " + lowerRune(help)
+			}
 			// A secret is a reference, or - for standard input: Secret and
 			// Secrets refuse a literal value, which the shell history keeps.
 			switch fld.Type {
@@ -219,6 +236,10 @@ func Commands(
 		}
 		var fields []jen.Code
 		for _, fld := range jsontag.Fields(m.Input()) {
+			// The SHA-256 of a stream is no flag: the client hashes the file.
+			if streamDigest(m.Input(), fld) {
+				continue
+			}
 			if fld.Tag.Get("in") != "body" || fld.Type.Kind() != reflect.Struct {
 				fields = append(fields, flagFor(fld, ""))
 
@@ -389,6 +410,19 @@ func flagKind(
 	default:
 		return "String", jen.Lit(d)
 	}
+}
+
+// streamDigest is whether fld is the query field StreamDigest of in, an
+// input whose body is a stream.
+func streamDigest(
+	in reflect.Type,
+	fld reflect.StructField,
+) bool {
+	if jsontag.Name(fld) != endpoint.StreamDigest || fld.Tag.Get("in") != "query" {
+		return false
+	}
+
+	return slices.ContainsFunc(jsontag.Fields(in), endpoint.IsStream)
 }
 
 func validates(

@@ -30,6 +30,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -52,6 +54,18 @@ func (suite *FilePublicTestSuite) TestUpload() {
 	fileContent := []byte("content")
 	hash := sha256.Sum256(fileContent)
 	contentSHA := fmt.Sprintf("%x", hash)
+	created := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write(
+			[]byte(
+				`{"name":"nginx.conf","sha256":"abc123","size":1024,"changed":true,"content_type":"raw"}`,
+			),
+		)
+	}
+	received := &atomic.Int64{}
+	big := &largeBody{s: suite, size: 64 << 20, window: 16 << 20, received: received}
+	sent := &countedFile{Reader: bytes.NewReader(fileContent)}
 
 	tests := []struct {
 		name         string
@@ -61,20 +75,17 @@ func (suite *FilePublicTestSuite) TestUpload() {
 		validateFunc func(*client.Response[client.FileUploadResponse], error)
 	}{
 		{
-			name: "when uploading new file returns result",
+			name: "when a file can seek, it is the body, with its SHA-256 in the query",
 			handler: func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusNotFound)
-					_, _ = w.Write([]byte(`{"error":"file not found"}`))
-					return
-				}
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write(
-					[]byte(
-						`{"name":"nginx.conf","sha256":"abc123","size":1024,"changed":true,"content_type":"raw"}`,
-					),
-				)
+				suite.Equal(http.MethodPost, r.Method)
+				suite.Equal("/api/file/nginx.conf", r.URL.Path)
+				suite.Equal("raw", r.URL.Query().Get("content_type"))
+				suite.Equal(contentSHA, r.URL.Query().Get("sha256"))
+				suite.Equal("application/octet-stream", r.Header.Get("Content-Type"))
+				data, err := io.ReadAll(r.Body)
+				suite.Require().NoError(err)
+				suite.Equal(fileContent, data)
+				created(w)
 			},
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
 				suite.NoError(err)
@@ -87,40 +98,76 @@ func (suite *FilePublicTestSuite) TestUpload() {
 			},
 		},
 		{
-			name: "when pre-check SHA matches skips upload",
+			name: "when the stored file has the SHA-256, the controller answers first, " +
+				"and none of the file is sent",
+			file: sent,
 			handler: func(w http.ResponseWriter, r *http.Request) {
+				suite.Equal(contentSHA, r.URL.Query().Get("sha256"))
 				w.Header().Set("Content-Type", "application/json")
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusOK)
-					_, _ = fmt.Fprintf(
-						w,
-						`{"name":"nginx.conf","sha256":"%s","size":7,"content_type":"raw"}`,
-						contentSHA,
-					)
-					return
-				}
-				// POST should NOT be called. Fail if it is.
-				w.WriteHeader(http.StatusInternalServerError)
-				_, _ = w.Write([]byte(`{"error":"unexpected POST"}`))
+				w.WriteHeader(http.StatusOK)
+				_, _ = fmt.Fprintf(
+					w,
+					`{"name":"nginx.conf","sha256":"%s","size":7,"changed":false,"content_type":"raw"}`,
+					contentSHA,
+				)
 			},
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
-				suite.NoError(err)
-				suite.NotNil(resp)
-				suite.Equal("nginx.conf", resp.Data.Name)
-				suite.Equal(contentSHA, resp.Data.SHA256)
+				suite.Require().NoError(err)
 				suite.False(resp.Data.Changed)
-				suite.Nil(resp.RawJSON())
+				suite.Zero(sent.afterSeek)
+			},
+		},
+		{
+			name: "when a file cannot seek, it streams with no SHA-256",
+			file: io.MultiReader(bytes.NewReader(fileContent)),
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				suite.False(r.URL.Query().Has("sha256"))
+				data, err := io.ReadAll(r.Body)
+				suite.Require().NoError(err)
+				suite.Equal(fileContent, data)
+				created(w)
+			},
+			validateFunc: func(_ *client.Response[client.FileUploadResponse], err error) {
+				suite.NoError(err)
+			},
+		},
+		{
+			name: "when a file cannot go back to its start, such as a pipe, it streams with no SHA-256",
+			file: pipe{Reader: bytes.NewReader(fileContent)},
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				suite.False(r.URL.Query().Has("sha256"))
+				data, err := io.ReadAll(r.Body)
+				suite.Require().NoError(err)
+				suite.Equal(fileContent, data)
+				created(w)
+			},
+			validateFunc: func(_ *client.Response[client.FileUploadResponse], err error) {
+				suite.NoError(err)
+			},
+		},
+		{
+			name: "when a file is larger than memory, it streams: the client holds none of it whole",
+			file: big,
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				chunk := make([]byte, 128<<10)
+				for {
+					n, err := r.Body.Read(chunk)
+					received.Add(int64(n))
+					if err != nil {
+						break
+					}
+				}
+				created(w)
+			},
+			validateFunc: func(_ *client.Response[client.FileUploadResponse], err error) {
+				suite.NoError(err)
+				suite.Equal(big.size, received.Load())
 			},
 		},
 		{
 			name: "when server returns 409 returns ConflictError",
-			handler: func(w http.ResponseWriter, r *http.Request) {
+			handler: func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusNotFound)
-					_, _ = w.Write([]byte(`{"error":"file not found"}`))
-					return
-				}
 				w.WriteHeader(http.StatusConflict)
 				_, _ = w.Write([]byte(`{"error":"file already exists"}`))
 			},
@@ -135,15 +182,10 @@ func (suite *FilePublicTestSuite) TestUpload() {
 		},
 		{
 			name: "when server returns 400 returns ValidationError",
-			handler: func(w http.ResponseWriter, r *http.Request) {
+			handler: func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusNotFound)
-					_, _ = w.Write([]byte(`{"error":"not found"}`))
-					return
-				}
 				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(`{"error":"name is required"}`))
+				_, _ = w.Write([]byte(`{"error":"the file is empty"}`))
 			},
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
 				suite.Error(err)
@@ -180,28 +222,47 @@ func (suite *FilePublicTestSuite) TestUpload() {
 		},
 		{
 			name: "when server returns 201 with no JSON body returns a decode error",
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusNotFound)
-					return
-				}
-				w.WriteHeader(http.StatusCreated)
-			},
-			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
-				suite.Nil(resp)
-				suite.ErrorContains(err, "POST /api/file: decode response")
-			},
-		},
-		{
-			name: "when file reader returns error",
-			file: &errReader{err: errors.New("read failed")},
 			handler: func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusCreated)
 			},
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
-				suite.Error(err)
 				suite.Nil(resp)
-				suite.Contains(err.Error(), "read file")
+				suite.ErrorContains(err, "POST /api/file/nginx.conf: decode response")
+			},
+		},
+		{
+			name: "when a file that can seek fails to read, the hash is the error",
+			file: &errSeeker{err: errors.New("read failed")},
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusCreated)
+			},
+			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
+				suite.Nil(resp)
+				suite.ErrorContains(err, "hash the body: read failed")
+			},
+		},
+		{
+			name: "when a file does not seek back to its start after the hash, it is the error",
+			file: &noRewind{Reader: strings.NewReader("data")},
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusCreated)
+			},
+			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
+				suite.Nil(resp)
+				suite.ErrorContains(err, "hash the body: no rewind")
+			},
+		},
+		{
+			name: "when a file that cannot seek fails to read, the send is the error",
+			file: &errReader{err: errors.New("read failed")},
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				// The answer is the same whether the read fails.
+				_, _ = io.ReadAll(r.Body)
+				w.WriteHeader(http.StatusCreated)
+			},
+			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
+				suite.Nil(resp)
+				suite.ErrorContains(err, "read failed")
 			},
 		},
 	}
@@ -260,10 +321,14 @@ func (suite *FilePublicTestSuite) TestUpdate() {
 		validateFunc func(*client.Response[client.FileUploadResponse], error)
 	}{
 		{
-			name: "when the file existed, it is replaced: 200",
+			name: "when the file existed, it is replaced from the body: 200",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				suite.Equal(http.MethodPut, r.Method)
 				suite.Equal("/api/file/nginx.conf", r.URL.Path)
+				suite.Len(r.URL.Query().Get("sha256"), 64)
+				data, err := io.ReadAll(r.Body)
+				suite.Require().NoError(err)
+				suite.Equal("content", string(data))
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusOK)
 				_, _ = w.Write([]byte(body(true)))
@@ -271,19 +336,6 @@ func (suite *FilePublicTestSuite) TestUpdate() {
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
 				suite.Require().NoError(err)
 				suite.True(resp.Data.Changed)
-			},
-		},
-		{
-			name: "when the name is new, it is created: 201",
-			handler: func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("Location", "/api/file/nginx.conf")
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write([]byte(body(true)))
-			},
-			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
-				suite.Require().NoError(err)
-				suite.Equal("nginx.conf", resp.Data.Name)
 			},
 		},
 		{
@@ -309,7 +361,9 @@ func (suite *FilePublicTestSuite) TestUpdate() {
 		},
 		{
 			name: "when the answer has no body returns a decode error",
-			handler: func(w http.ResponseWriter, _ *http.Request) {
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				// The answer is the same whether the read fails.
+				_, _ = io.ReadAll(r.Body)
 				w.WriteHeader(http.StatusOK)
 			},
 			validateFunc: func(resp *client.Response[client.FileUploadResponse], err error) {
@@ -334,17 +388,6 @@ func (suite *FilePublicTestSuite) TestUpdate() {
 			))
 		})
 	}
-
-	sut := client.New("http://127.0.0.1:0", "test-token", client.WithLogger(slog.Default()))
-
-	resp, err := sut.File.Update(
-		suite.ctx,
-		"nginx.conf",
-		"raw",
-		&errReader{err: errors.New("read failed")},
-	)
-	suite.Nil(resp)
-	suite.ErrorContains(err, "read file")
 }
 
 func (suite *FilePublicTestSuite) TestChanged() {
@@ -488,6 +531,101 @@ func (r *errReader) Read(
 	_ []byte,
 ) (int, error) {
 	return 0, r.err
+}
+
+// errSeeker is a file that can seek and fails each read.
+type errSeeker struct {
+	errReader
+}
+
+func (*errSeeker) Seek(
+	_ int64,
+	_ int,
+) (int64, error) {
+	return 0, nil
+}
+
+// noRewind is a file that tells where it is, and fails a seek to its start.
+type noRewind struct {
+	*strings.Reader
+}
+
+func (f *noRewind) Seek(
+	offset int64,
+	whence int,
+) (int64, error) {
+	if whence == io.SeekStart {
+		return 0, errors.New("no rewind")
+	}
+
+	return f.Reader.Seek(offset, whence)
+}
+
+// pipe is a file that has Seek, as an *os.File of a pipe does, and cannot
+// seek.
+type pipe struct {
+	io.Reader
+}
+
+func (pipe) Seek(
+	_ int64,
+	_ int,
+) (int64, error) {
+	return 0, errors.New("illegal seek")
+}
+
+// countedFile is a file that counts the bytes read after its last seek:
+// the bytes that the client sent after its hash.
+type countedFile struct {
+	*bytes.Reader
+	afterSeek int
+}
+
+func (f *countedFile) Read(
+	p []byte,
+) (int, error) {
+	n, err := f.Reader.Read(p)
+	f.afterSeek += n
+
+	return n, err
+}
+
+func (f *countedFile) Seek(
+	offset int64,
+	whence int,
+) (int64, error) {
+	f.afterSeek = 0
+
+	return f.Reader.Seek(offset, whence)
+}
+
+// largeBody is a file of size bytes that cannot seek, and fails the test
+// when a read gets more than window bytes ahead of what the server
+// received: a client that holds the whole file reads all of it first.
+type largeBody struct {
+	s        *FilePublicTestSuite
+	size     int64
+	window   int64
+	read     int64
+	received *atomic.Int64
+}
+
+func (b *largeBody) Read(
+	p []byte,
+) (int, error) {
+	if b.read == b.size {
+		return 0, io.EOF
+	}
+	if ahead := b.read - b.received.Load(); ahead > b.window {
+		b.s.Failf("the file was read into memory", "%d bytes ahead of the server", ahead)
+
+		return 0, errors.New("read into memory")
+	}
+	n := int(min(int64(len(p)), b.size-b.read))
+	clear(p[:n])
+	b.read += int64(n)
+
+	return n, nil
 }
 
 func TestFilePublicTestSuite(t *testing.T) {

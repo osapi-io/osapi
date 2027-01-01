@@ -11,6 +11,7 @@ package mocks
 
 import (
 	context "context"
+	io "io"
 	reflect "reflect"
 
 	jetstream "github.com/nats-io/nats.go/jetstream"
@@ -137,6 +138,23 @@ func (m *MockObjects) Object(ctx context.Context, name string) ([]byte, types.Co
 func (mr *MockObjectsMockRecorder) Object(ctx, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Object", reflect.TypeOf((*MockObjects)(nil).Object), ctx, name)
+}
+
+// Open mocks base method.
+func (m *MockObjects) Open(ctx context.Context, name string) (io.ReadCloser, int64, types.ContentType, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Open", ctx, name)
+	ret0, _ := ret[0].(io.ReadCloser)
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(types.ContentType)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// Open indicates an expected call of Open.
+func (mr *MockObjectsMockRecorder) Open(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockObjects)(nil).Open), ctx, name)
 }
 
 // MockBuilds is a mock of Builds interface.

@@ -82,6 +82,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// Root writes the file, through these steps. A file at each path is
 	// root.
 	behavior.Options(managedfile.Steps(true, writes...)...),
+	managedfile.Copy(true, writes...),
 	sumStep(),
 	behavior.Validator(
 		"plain_mode",

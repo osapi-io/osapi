@@ -100,7 +100,7 @@ func Summarize(
 	}
 
 	if !strings.Contains(contentType, "json") {
-		return fmt.Sprintf("[%s, %d bytes]", describeContentType(contentType), len(body))
+		return Describe(contentType, int64(len(body)))
 	}
 
 	var parsed any
@@ -136,6 +136,20 @@ func Summarize(
 	}
 
 	return truncate(string(encoded))
+}
+
+// Describe is the summary of a body that is not JSON: its content type
+// and its size, or only its type when its size is not known, as the
+// Content-Length of a stream that has none. It keeps no content.
+func Describe(
+	contentType string,
+	size int64,
+) string {
+	if size < 0 {
+		return fmt.Sprintf("[%s]", describeContentType(contentType))
+	}
+
+	return fmt.Sprintf("[%s, %d bytes]", describeContentType(contentType), size)
 }
 
 // describeContentType names a content type for the summary, without letting an

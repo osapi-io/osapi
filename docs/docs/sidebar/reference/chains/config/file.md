@@ -51,23 +51,23 @@ The behaviors that file calls, and each call that its examples make.
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | file update           | object_name=example.conf path=/etc/osapi-file-example.conf             | changed=true path=/etc/osapi-file-example.conf sha256=0083dacc561dfd0… |
-| └─ object get         | name=example.conf                                                      | content="listen 8080\n" content_type=raw name=example.conf sha256=008… |
+| └─ object get         | name=example.conf stream=true                                          | content_type=raw name=example.conf size=12                             |
 | └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=true path=/etc/osapi-file-example.conf                         |
 
 ## Render a template (update)
 
-| CALL                  | SENDS                                                                  | GETS                                                                                                           |
-| --------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| file update           | object_name=example.conf.tmpl path=/etc/osapi-file-example.conf vars=… | changed=true path=/etc/osapi-file-example.conf sha256=28ef41e1ff26302…                                         |
-| └─ object get         | name=example.conf.tmpl                                                 | content="host &#123;&#123; .Hostname &#125;&#125; port &#123;&#123; .Vars.port &#125;&#125;\n" content_type=t… |
-| └─ managedfile update | content="host test-host port 8080\n" content_type=template object=exa… | changed=true path=/etc/osapi-file-example.conf                                                                 |
+| CALL                  | SENDS                                                                  | GETS                                                                   |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| file update           | object_name=example.conf.tmpl path=/etc/osapi-file-example.conf vars=… | changed=true path=/etc/osapi-file-example.conf sha256=28ef41e1ff26302… |
+| └─ object get         | name=example.conf.tmpl stream=true                                     | content_type=template name=example.conf.tmpl size=43                   |
+| └─ managedfile update | content="host test-host port 8080\n" content_type=template object=exa… | changed=true path=/etc/osapi-file-example.conf                         |
 
 ## A file that holds the object (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | file update           | object_name=example.conf path=/etc/osapi-file-example.conf             | changed=false path=/etc/osapi-file-example.conf sha256=0083dacc561dfd… |
-| └─ object get         | name=example.conf                                                      | content="listen 8080\n" content_type=raw name=example.conf sha256=008… |
+| └─ object get         | name=example.conf stream=true                                          | content_type=raw name=example.conf size=12                             |
 | └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=false path=/etc/osapi-file-example.conf                        |
 
 ## Deploy content with no object (update)

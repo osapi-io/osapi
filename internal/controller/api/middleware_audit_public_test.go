@@ -409,6 +409,25 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			},
 		},
 		{
+			name:        "a stream is not read: the summary is its type and its size",
+			path:        "/api/file/app.conf",
+			method:      http.MethodPost,
+			contentType: "application/octet-stream",
+			subject:     "user@example.com",
+			wantWrite:   true,
+			setupReq: func(req *http.Request) *http.Request {
+				// A read of the body fails, so a summary that read it says
+				// [body unreadable].
+				req.Body = io.NopCloser(failingReader{})
+				req.ContentLength = 4
+
+				return req
+			},
+			validateFunc: func(entry audit.Entry) {
+				s.Equal("[application/octet-stream, 4 bytes]", entry.RequestSummary)
+			},
+		},
+		{
 			name:        "a body that cannot be read says so",
 			path:        "/api/node/command/shell",
 			method:      http.MethodPost,

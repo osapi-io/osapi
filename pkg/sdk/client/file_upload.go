@@ -21,112 +21,69 @@
 package client
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// The two methods of the file group that send a multipart form, PostFile and
+// The two methods of the file group that stream their body, PostFile and
 // PutFileByName, are written here by hand: the generator writes a method
 // only for a JSON body. It writes their examples, which call each one with
 // the arguments in the order of FormArgs in internal/sdk/gen/sdkmodel: the
-// keys of the path, the required fields of the form, the optional ones, and
-// then the file.
+// keys of the path, the query parameters but sha256, and then the file.
 
-// Upload creates a file in the Object Store. It computes the SHA-256 of
-// the content first, and skips the upload when the stored file has the
-// same content. A file with other content is a ConflictError: Update
-// replaces it.
+// Upload creates a file in the Object Store. It streams file as the body:
+// no hop holds the whole file. A file that can seek, such as an *os.File,
+// is hashed first, so a stored file with the same content answers with
+// Changed false, and none of the file is sent. A file with other content
+// is a ConflictError: Update replaces it.
 func (s *FileService) Upload(
 	ctx context.Context,
 	name string,
 	contentType types.ContentType,
 	file io.Reader,
 ) (*Response[FileUploadResponse], error) {
-	fileData, err := io.ReadAll(file)
-	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
-	}
-
-	sha256Hex := fmt.Sprintf("%x", sha256.Sum256(fileData))
-	// The read only finds an upload that it can skip. Any error, such as a
-	// 404 for a new file or a 403 for a token that can write but not read,
-	// goes on to the upload, which reports its own error.
-	if existing, err := s.Get(ctx, name); err == nil && existing.Data.SHA256 == sha256Hex {
-		return NewResponse(FileUploadResponse{
-			Name:        name,
-			SHA256:      sha256Hex,
-			Size:        len(fileData),
-			Changed:     false,
-			ContentType: contentType,
-		}, nil), nil
-	}
-
-	body, formType := fileForm(name, contentType, fileData)
-
-	return s.sendForm(ctx, http.MethodPost, "/api/file", formType, body)
+	return s.stream(ctx, http.MethodPost, name, contentType, file)
 }
 
-// Update replaces a file that exists in the Object Store. A name that is
-// not there is a NotFoundError: Upload creates it.
+// Update replaces a file that exists in the Object Store, as Upload streams
+// it. A name that is not there is a NotFoundError: Upload creates it.
 func (s *FileService) Update(
 	ctx context.Context,
 	name string,
 	contentType types.ContentType,
 	file io.Reader,
 ) (*Response[FileUploadResponse], error) {
-	fileData, err := io.ReadAll(file)
-	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
-	}
-
-	body, formType := fileForm("", contentType, fileData)
-
-	return s.sendForm(ctx, http.MethodPut, "/api/file/"+url.PathEscape(name), formType, body)
+	return s.stream(ctx, http.MethodPut, name, contentType, file)
 }
 
-// sendForm sends a multipart form, and decodes the answer of the write.
-func (s *FileService) sendForm(
+// stream sends file as the body of the write of name, and decodes the
+// answer of the write.
+func (s *FileService) stream(
 	ctx context.Context,
 	method string,
-	path string,
-	formType string,
-	body []byte,
+	name string,
+	contentType types.ContentType,
+	file io.Reader,
 ) (*Response[FileUploadResponse], error) {
-	resp, err := s.client.Send(ctx, method, path, formType, body)
+	path := "/api/file/" + url.PathEscape(name)
+	target := path
+	if contentType != "" {
+		target += "?" + url.Values{"content_type": {string(contentType)}}.Encode()
+	}
+	resp, err := s.client.Stream(ctx, method, target, file)
 	if err != nil {
 		return nil, err
 	}
 
 	return decode[FileUploadResponse](method, path, resp)
-}
-
-// fileForm is the multipart form of a file: its name when the body names
-// it, its content type and its content.
-func fileForm(
-	name string,
-	contentType types.ContentType,
-	data []byte,
-) ([]byte, string) {
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	if name != "" {
-		_ = writer.WriteField("name", name)
-	}
-	_ = writer.WriteField("content_type", string(contentType))
-	part, _ := writer.CreateFormFile("file", "upload")
-	_, _ = part.Write(data)
-	_ = writer.Close()
-
-	return body.Bytes(), writer.FormDataContentType()
 }
 
 // FileChanged is whether content differs from the file of the same name in
@@ -141,20 +98,19 @@ type FileChanged struct {
 	Changed bool `json:"changed"`
 }
 
-// GetChanged computes the SHA-256 of the content and compares it with the
-// SHA-256 of the stored file. Changed is true when the content differs, or
-// the file does not exist yet.
+// GetChanged computes the SHA-256 of the content as it reads it, and
+// compares it with the SHA-256 of the stored file. Changed is true when the
+// content differs, or the file does not exist yet.
 func (s *FileService) GetChanged(
 	ctx context.Context,
 	name string,
 	file io.Reader,
 ) (*Response[FileChanged], error) {
-	fileData, err := io.ReadAll(file)
-	if err != nil {
+	sum := sha256.New()
+	if _, err := io.Copy(sum, file); err != nil {
 		return nil, fmt.Errorf("read file: %w", err)
 	}
-
-	sha256Hex := fmt.Sprintf("%x", sha256.Sum256(fileData))
+	sha256Hex := hex.EncodeToString(sum.Sum(nil))
 
 	existing, err := s.Get(ctx, name)
 	if err != nil {

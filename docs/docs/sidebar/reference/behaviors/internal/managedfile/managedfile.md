@@ -23,7 +23,7 @@ show the same.
 | Next            | no                                                                                                                                                                                                                                                                                                                    |
 | Platforms       | debian, linux                                                                                                                                                                                                                                                                                                         |
 | Root            | none                                                                                                                                                                                                                                                                                                                  |
-| Privileged      | write, remove                                                                                                                                                                                                                                                                                                         |
+| Privileged      | write, remove, copy                                                                                                                                                                                                                                                                                                   |
 | Root equivalent | yes                                                                                                                                                                                                                                                                                                                   |
 | Runs            | none                                                                                                                                                                                                                                                                                                                  |
 | Writes          | \*                                                                                                                                                                                                                                                                                                                    |
@@ -42,16 +42,22 @@ show the same.
 
 ### Types (4)
 
-| NAME                     | INPUT                                                                                                                  | OUTPUT                                                                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [get](#method-get)       | GetInput &#123; path\* &#125;                                                                                          | Record &#123; path, sha256, metadata, undeployed, object_sha256, mode, owner, group, pending_job, pending_sha256, pending_removal, pending_rescue_at &#125; |
-| [status](#method-status) | GetInput &#123; path\* &#125;                                                                                          | StatusResult &#123; state, deployed, record &#125;                                                                                                          |
-| [update](#method-update) | UpdateInput &#123; path\*, content\*, mode, owner, group, secret, metadata, object, content_type, object_sha256 &#125; | Result &#123; path, changed &#125;                                                                                                                          |
-| [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                       | Result &#123; path, changed &#125;                                                                                                                          |
+| NAME                     | INPUT                                                                                                                                      | OUTPUT                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [get](#method-get)       | GetInput &#123; path\* &#125;                                                                                                              | Record &#123; path, sha256, metadata, undeployed, object_sha256, mode, owner, group, pending_job, pending_sha256, pending_removal, pending_rescue_at &#125; |
+| [status](#method-status) | GetInput &#123; path\* &#125;                                                                                                              | StatusResult &#123; state, deployed, record &#125;                                                                                                          |
+| [update](#method-update) | UpdateInput &#123; path\*, content, mode, owner, group, secret, metadata, object, content_type, object_sha256, staged, size, sha256 &#125; | Result &#123; path, changed &#125;                                                                                                                          |
+| [delete](#method-delete) | DeleteInput &#123; path\* &#125;                                                                                                           | Result &#123; path, changed &#125;                                                                                                                          |
 
-### Settings (0)
+### Settings (5)
 
-None. Declare them with behavior.Config.
+| KEY                               | AGENT FLAG                | TYPE   | DEFAULT                      |
+| --------------------------------- | ------------------------- | ------ | ---------------------------- |
+| behaviors.managedfile.staging     | --managedfile-staging     | string | /var/lib/osapi/agent/staging |
+| behaviors.managedfile.max_size    | --managedfile-max-size    | int    | 1073741824                   |
+| behaviors.managedfile.free_disk   | --managedfile-free-disk   | int    | 268435456                    |
+| behaviors.managedfile.max_staged  | --managedfile-max-staged  | int    | 4                            |
+| behaviors.managedfile.stale_after | --managedfile-stale-after | string | 1h                           |
 
 ## Telemetry
 
@@ -61,7 +67,7 @@ None. Declare them with behavior.Config.
 | Child spans     | file.write, file.remove, file.chmod, kv.get, kv.put                                                             |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
-| Recorded inputs | path (get, status, update, delete)                                                                              |
+| Recorded inputs | path (get, status, update, delete), staged (update), size (update), sha256 (update)                             |
 
 ## Method get
 
@@ -150,12 +156,12 @@ None. Declare them with behavior.Config.
 | Input type  | UpdateInput                                                                                                                                                                                                                                                                                                                                                                                   |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                        |
 
-### Input (10)
+### Input (13)
 
 | FIELD         | TYPE    | REQUIRED | CONSTRAINTS                       | DESCRIPTION                                                                                    |
 | ------------- | ------- | -------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | path          | string  | yes      | pattern ^/                        | Absolute path of the file                                                                      |
-| content       | string  | yes      |                                   | The file's whole content                                                                       |
+| content       | string  | no       |                                   | The file's whole content, or empty for a staged file                                           |
 | mode          | string  | no       | pattern ^\[0-7]&#123;3,4&#125;$   | Permissions in octal, such as 0600; when empty, a file keeps its mode and a new file gets 0644 |
 | owner         | string  | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | User that owns the file; left as written when empty                                            |
 | group         | string  | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$ | Group that owns the file; left as written when empty                                           |
@@ -164,6 +170,9 @@ None. Declare them with behavior.Config.
 | object        | string  | no       |                                   | The object of the object store that the content came from; empty when it came from no object   |
 | content_type  | string  | no       | one of raw template               | How the content was made from its object: raw or template                                      |
 | object_sha256 | string  | no       |                                   | SHA-256 of the object that the content came from, in hex                                       |
+| staged        | string  | no       | min length 32, max length 32      | The name of the staged file that holds the content, in place of content                        |
+| size          | integer | no       | min 1                             | The length of the staged file, in bytes                                                        |
+| sha256        | string  | no       | pattern ^\[0-9a-f]&#123;64&#125;$ | SHA-256 of the staged file, in hex                                                             |
 
 ### Output (2)
 
@@ -174,12 +183,12 @@ None. Declare them with behavior.Config.
 
 ### Examples (4)
 
-| EXAMPLE                               | INPUT                                                                                                                                                | OUTPUT                                     |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| A new file                            | path=/etc/osapi/example.conf, content=on , mode=, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=         | path=/etc/osapi/example.conf, changed=true |
-| A secret only root reads              | path=/etc/myapp/token, content=s3cret , mode=0600, owner=root, group=root, secret=true, metadata=&lt;nil&gt;, object=, content_type=, object_sha256= | path=/etc/myapp/token, changed=true        |
-| A file whose mode was changed by hand | path=/etc/osapi/example.conf, content=on , mode=0600, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=     | path=/etc/osapi/example.conf, changed=true |
-| A file edited by hand                 | path=/etc/osapi/example.conf, content=on , mode=, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=         | path=/etc/osapi/example.conf, changed=true |
+| EXAMPLE                               | INPUT                                                                                                                                                                          | OUTPUT                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| A new file                            | path=/etc/osapi/example.conf, content=on , mode=, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=, staged=, size=0, sha256=         | path=/etc/osapi/example.conf, changed=true |
+| A secret only root reads              | path=/etc/myapp/token, content=s3cret , mode=0600, owner=root, group=root, secret=true, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=, staged=, size=0, sha256= | path=/etc/myapp/token, changed=true        |
+| A file whose mode was changed by hand | path=/etc/osapi/example.conf, content=on , mode=0600, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=, staged=, size=0, sha256=     | path=/etc/osapi/example.conf, changed=true |
+| A file edited by hand                 | path=/etc/osapi/example.conf, content=on , mode=, owner=, group=, secret=false, metadata=&lt;nil&gt;, object=, content_type=, object_sha256=, staged=, size=0, sha256=         | path=/etc/osapi/example.conf, changed=true |
 
 ## Method delete
 

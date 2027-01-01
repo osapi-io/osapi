@@ -883,7 +883,7 @@ func (r *run) agent(
 	}
 	cfg := r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing())
 	// runs is the config that the agent runs with: the unit of the broker
-	// takes agent.broker.runtime of it.
+	// takes agent.broker.runtime and behaviors.managedfile.staging of it.
 	runs := cfg.body
 	switch {
 	case in.KeepConfig:
@@ -904,7 +904,7 @@ func (r *run) agent(
 		}
 		runs = cfg.body
 	}
-	runtime, err := brokerRuntime(runs)
+	broker, err := brokerFlags(runs)
 	if err != nil {
 		return err
 	}
@@ -915,7 +915,7 @@ func (r *run) agent(
 	r.limits[Agent] = ls
 
 	return r.component(ctx, agentUnit, cfg,
-		agentUnits(in.Binary, internalbehavior.GroupsOf(names), runtime, ls.lines), ls)
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), broker, ls.lines), ls)
 }
 
 // managed is f, the config of component c that a new install writes, as a

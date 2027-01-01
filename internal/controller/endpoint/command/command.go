@@ -32,6 +32,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/url"
 	"reflect"
@@ -46,7 +47,8 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
-// Caller sends one request to the API. The SDK client satisfies it.
+// Caller sends one request to the API. The SDK client satisfies it. Stream
+// sends a body that is a stream, as the upload of a file.
 type Caller interface {
 	Send(
 		ctx context.Context,
@@ -54,6 +56,12 @@ type Caller interface {
 		path string,
 		contentType string,
 		body []byte,
+	) (*client.Response[json.RawMessage], error)
+	Stream(
+		ctx context.Context,
+		method string,
+		path string,
+		body io.Reader,
 	) (*client.Response[json.RawMessage], error)
 }
 
@@ -110,7 +118,12 @@ func send(
 		return nil, false
 	}
 
-	resp, err := caller().Send(cmd.Context(), m.HTTPMethod(), path, contentType, body)
+	var resp *client.Response[json.RawMessage]
+	if stream := streamOf(in); stream != nil {
+		resp, err = caller().Stream(cmd.Context(), m.HTTPMethod(), path, stream)
+	} else {
+		resp, err = caller().Send(cmd.Context(), m.HTTPMethod(), path, contentType, body)
+	}
 	data, ok := answered(m, err)
 	if err != nil && !ok {
 		clicommand.Report(err)
@@ -157,8 +170,26 @@ func withField[In any](
 	return in
 }
 
+// streamOf is the body of in that is a stream, an io.Reader tagged
+// in:"body", or nil when it has none.
+func streamOf(
+	in any,
+) io.Reader {
+	v := reflect.ValueOf(in)
+	for _, f := range jsontag.Fields(v.Type()) {
+		if endpoint.IsStream(f) {
+			r, _ := v.FieldByIndex(f.Index).Interface().(io.Reader)
+
+			return r
+		}
+	}
+
+	return nil
+}
+
 // Build is the request that sends in to method m of g: the key in the path,
-// the query fields in the query, and the other fields as the JSON body.
+// the query fields in the query, and the other fields as the JSON body. A
+// stream is not in the body that Build gives: send streams it.
 func Build(
 	g *endpoint.Group,
 	m *endpoint.Method,
@@ -184,6 +215,9 @@ func Build(
 				continue
 			}
 			value := v.Field(i)
+			if endpoint.IsStream(f) {
+				continue
+			}
 			switch f.Tag.Get("in") {
 			case "path":
 				path = strings.Replace(path, "{"+name+"}",

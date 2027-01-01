@@ -1162,13 +1162,6 @@ const sidebar: SidebarsConfig = {
             },
             {
               type: "doc",
-              id: "gen/api/post-file",
-              label: "Upload a file",
-              className: "api-method post",
-              key: "object-store-file-management-api-file-operations-gen-api-post-file",
-            },
-            {
-              type: "doc",
               id: "gen/api/delete-file-by-name",
               label: "Delete a file",
               className: "api-method delete",
@@ -1180,6 +1173,13 @@ const sidebar: SidebarsConfig = {
               label: "Get file metadata",
               className: "api-method get",
               key: "object-store-file-management-api-file-operations-gen-api-get-file-by-name",
+            },
+            {
+              type: "doc",
+              id: "gen/api/post-file",
+              label: "Upload a file",
+              className: "api-method post",
+              key: "object-store-file-management-api-file-operations-gen-api-post-file",
             },
             {
               type: "doc",

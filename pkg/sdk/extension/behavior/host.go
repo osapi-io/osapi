@@ -142,6 +142,15 @@ type Objects interface {
 		ctx context.Context,
 		name string,
 	) (content []byte, contentType types.ContentType, err error)
+	// Open streams the content of the object name, with its size and its
+	// content type. The reader fails at the end, in place of io.EOF, when
+	// the content does not have the digest of the object. The caller
+	// closes it. An object that is not there is an error that wraps
+	// ErrNotFound.
+	Open(
+		ctx context.Context,
+		name string,
+	) (content io.ReadCloser, size int64, contentType types.ContentType, err error)
 }
 
 // Builds reads the build keys of the fleet and the signature of each build,

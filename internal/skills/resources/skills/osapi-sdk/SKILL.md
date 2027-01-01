@@ -92,6 +92,12 @@ if err != nil {
 job, err := c.Job.Wait(ctx, resp.Data.JobID)
 ```
 
+## A file to upload
+
+`c.File.Upload` and `c.File.Update` stream an `io.Reader`. Give them an open
+file, not its content: the client hashes it, and an unchanged file sends none of
+it.
+
 ## The extension kit
 
 The built-in behaviors, endpoint groups and reconcilers of osapi are written on

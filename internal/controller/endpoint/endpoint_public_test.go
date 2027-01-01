@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"reflect"
 	"slices"
@@ -111,6 +112,20 @@ type formInput struct {
 
 type bytesInput struct {
 	Data []byte `json:"data"`
+}
+
+type streamInput struct {
+	Name   string    `json:"name"   in:"path"`
+	Sha256 string    `json:"sha256" in:"query"`
+	File   io.Reader `json:"file"   in:"body"  validate:"required"`
+}
+
+type streamNoDigestInput struct {
+	File io.Reader `json:"file" in:"body" validate:"required"`
+}
+
+type readerInJSONInput struct {
+	File io.Reader `json:"file" validate:"required"`
 }
 
 type namedBodyInput struct {
@@ -616,6 +631,20 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 					"500=application/json:ErrorResponse]",
 				"op POST /api/node/raw id=PostNodeRawRaw tags=[node] auth=BearerAuth:node:write " +
 					"params=[] body=application/json:{data:string/byte} " +
+					"responses=[200=application/json:Node 400=application/json:ErrorResponse " +
+					"401=application/json:ErrorResponse 403=application/json:ErrorResponse " +
+					"500=application/json:ErrorResponse]",
+			},
+		},
+		{
+			name: "when the body is an io.Reader, it is a stream of bytes",
+			methods: []endpoint.Option{
+				endpoint.Post[streamInput, Node]("stream").Sub("stream"),
+			},
+			want: []string{
+				"op POST /api/node/stream/{name} id=PostNodeStreamStream tags=[node] " +
+					"auth=BearerAuth:node:write params=[path:name!:string query:sha256:string] " +
+					"body=application/octet-stream:string/binary! " +
 					"responses=[200=application/json:Node 400=application/json:ErrorResponse " +
 					"401=application/json:ErrorResponse 403=application/json:ErrorResponse " +
 					"500=application/json:ErrorResponse]",
@@ -1225,6 +1254,34 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			),
 			want: []string{
 				`input field q is tagged in:"qeury"; the values are path, query, form and body.`,
+			},
+		},
+		{
+			name: "when an io.Reader is the body, with its sha256 in the query, the stream rule passes",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Post[streamInput, Node]("stream").Sub("stream").Key("name").
+					Fails("no file", streamInput{Name: "a"}),
+			),
+			// streamInput has no validate tags for its other fields.
+			want: []string{
+				"input field name has no validate tag.",
+				"input field sha256 has no validate tag.",
+			},
+		},
+		{
+			name: "when an io.Reader is not the body, or the body has no sha256 in the query",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Post[streamNoDigestInput, Node]("bare").Sub("bare").
+					Fails("no file", streamNoDigestInput{}),
+				endpoint.Post[readerInJSONInput, Node]("json").Sub("json").
+					Fails("no file", readerInJSONInput{}),
+			),
+			want: []string{
+				`input field file is an io.Reader: tag it in:"body", with a string field sha256 ` +
+					`tagged in:"query", the SHA-256 that the client hashes the stream into.`,
+				`input field file is an io.Reader: tag it in:"body", with a string field sha256 ` +
+					`tagged in:"query", the SHA-256 that the client hashes the stream into.`,
+				"input field file holds a value of type any; a secret in it is sealed but never resolved.",
 			},
 		},
 		{

@@ -173,6 +173,9 @@ func file(
 		ContentType:  in.ContentType,
 		ObjectSHA256: in.ObjectSHA256,
 	}
+	if in.Staged != "" {
+		f.Staged = &Staged{Name: in.Staged, Size: in.Size, SHA256: in.SHA256}
+	}
 	if in.Mode != "" {
 		mode, err := strconv.ParseUint(in.Mode, 8, 32)
 		if err != nil || mode > 0o7777 {

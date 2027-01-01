@@ -24,6 +24,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -367,6 +369,75 @@ func (s *AtomicPublicTestSuite) runSpanOps(
 			}
 			s.Equal(tt.want, got)
 			s.Equal(tt.wantCode, span.Status().Code)
+		})
+	}
+}
+
+func (s *AtomicPublicTestSuite) TestStream() {
+	const target = "/etc/app/app.conf"
+
+	previous := otel.GetTracerProvider()
+	defer otel.SetTracerProvider(previous)
+	errFill := errors.New("the copy does not match")
+
+	tests := []struct {
+		name         string
+		fill         func(w io.Writer) error
+		validateFunc func(avfs.VFS, error, sdktrace.ReadOnlySpan)
+	}{
+		{
+			name: "when fill writes the content, path has it and the span has the size",
+			fill: func(w io.Writer) error {
+				_, err := io.Copy(w, strings.NewReader("listen 80\n"))
+
+				return err
+			},
+			validateFunc: func(vfs avfs.VFS, err error, span sdktrace.ReadOnlySpan) {
+				s.Require().NoError(err)
+				got, err := vfs.ReadFile(target)
+				s.Require().NoError(err)
+				s.Equal("listen 80\n", string(got))
+				s.Equal("file.write", span.Name())
+				attrs := map[string]string{}
+				for _, kv := range span.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.String()
+				}
+				s.Equal("10", attrs["file.size"])
+			},
+		},
+		{
+			name: "when fill fails, path keeps its file and no temporary file stays",
+			fill: func(w io.Writer) error {
+				_, _ = w.Write([]byte("half"))
+
+				return errFill
+			},
+			validateFunc: func(vfs avfs.VFS, err error, span sdktrace.ReadOnlySpan) {
+				s.ErrorIs(err, errFill)
+				got, readErr := vfs.ReadFile(target)
+				s.Require().NoError(readErr)
+				s.Equal("old\n", string(got))
+				entries, readErr := vfs.ReadDir("/etc/app")
+				s.Require().NoError(readErr)
+				s.Len(entries, 1)
+				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			vfs := memfs.New()
+			s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
+			s.Require().NoError(vfs.WriteFile(target, []byte("old\n"), 0o644))
+			ctx, job := otel.Tracer("test").Start(context.Background(), "job")
+
+			err := atomicfile.Stream(ctx, vfs, target, 10, 0o600, tc.fill)
+			job.End()
+
+			tc.validateFunc(vfs, err, recorder.Ended()[0])
 		})
 	}
 }

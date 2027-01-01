@@ -44,7 +44,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00"                  | changed=true name=osapitest                                                      |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -61,7 +61,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00" user=no…         | changed=true name=osapitest                                                      |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -78,7 +78,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule create         | name=osapitest object=osapitest.cmd schedule="Mon..Fri 08:00 America/…            | changed=true name=osapitest                                                      |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -95,7 +95,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule create         | name=osapitest object=osapitest.date schedule="\*-\*-\* 02:00:00"                 | changed=true name=osapitest                                                      |
-| └─ object get           | name=osapitest.date                                                               | content="/bin/sh -c 'date +%F &gt; $HOME/day'\n" content_type=raw name=o…        |
+| └─ object get           | name=osapitest.date stream=false                                                  | content="/bin/sh -c 'date +%F &gt; $HOME/day'\n" content_type=raw name=o…        |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…      |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -112,7 +112,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | schedule create         | content_type=template name=osapitest object=osapitest.tmpl schedule="…            | changed=true name=osapitest                                                                |
-| └─ object get           | name=osapitest.tmpl                                                               | content="/usr/local/bin/backup &#123;&#123; .Vars.target &#125;&#125;\n" content_type=raw… |
+| └─ object get           | name=osapitest.tmpl stream=false                                                  | content="/usr/local/bin/backup &#123;&#123; .Vars.target &#125;&#125;\n" content_type=raw… |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                                |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…                |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                              |
@@ -129,7 +129,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                                  | GETS                                                                                  |
 | ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | schedule create         | limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"memory":"512M",…            | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
-| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ object get           | name=osapitest.cmd stream=false                                                        | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
 | └─ service create       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…           |
 | · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
@@ -146,7 +146,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | CALL                    | SENDS                                                                             | GETS                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule create         | name=osapitest object=osapitest.cmd schedule="\*-\*-\* 02:00:00"                  | changed=false name=osapitest                                                     |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service create       | content=&lt;7 lines&gt; name=osapitest                                            | changed=false name=osapitest                                                     |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.service                   |
@@ -164,7 +164,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule update         | name=osapitest object=osapitest-v2.cmd                                            | changed=true name=osapitest                                                      |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
-| └─ object get           | name=osapitest-v2.cmd                                                             | content="/usr/local/bin/backup --full\n" content_type=raw name=osapit…           |
+| └─ object get           | name=osapitest-v2.cmd stream=false                                                | content="/usr/local/bin/backup --full\n" content_type=raw name=osapit…           |
 | └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -180,7 +180,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule update         | name=osapitest schedule="Mon..Fri 08:00"                                          | changed=true name=osapitest                                                      |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -196,7 +196,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule update         | name=osapitest user=nobody                                                        | changed=true name=osapitest                                                      |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=true name=osapitest                                                      |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.service                    |
@@ -212,7 +212,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | schedule update         | limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"memory":"512M",…            | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…      |
-| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ object get           | name=osapitest.cmd stream=false                                                        | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
 | └─ service update       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…      |
 | · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
@@ -228,7 +228,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | schedule update         | name=osapitest user=nobody                                                             | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
-| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ object get           | name=osapitest.cmd stream=false                                                        | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
 | └─ service update       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
 | · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
@@ -244,7 +244,7 @@ The behaviors that schedule calls, and each call that its examples make.
 | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | schedule update         | name=osapitest object=osapitest.cmd                                               | changed=false name=osapitest                                                     |
 | └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
-| └─ object get           | name=osapitest.cmd                                                                | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
+| └─ object get           | name=osapitest.cmd stream=false                                                   | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…            |
 | └─ service update       | content=&lt;7 lines&gt; name=osapitest                                            | changed=false name=osapitest                                                     |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                  | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
 | · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=false path=/etc/systemd/system/osapi-osapitest.service                   |

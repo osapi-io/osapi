@@ -133,23 +133,24 @@ method has no changed field leaves it out.
 
 ## What is written by hand
 
-| File                                                                             | Why it is written by hand                             |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `osapi.go`, `transport.go`                                                       | The constructor, the options and the authentication   |
-| `request.go`                                                                     | `Send` and `Request`, which each method sends through |
-| `response.go`                                                                    | `Response[T]` and the trace ID                        |
-| `collection.go`                                                                  | `Collection[T]` and `First`                           |
-| `errors.go`, `check_error.go`                                                    | The error types, and how a status becomes one         |
-| `file_upload.go`                                                                 | The multipart upload of a file, and `GetChanged`      |
-| `job_steps.go`, `status.go`, `operations.go`, `file_deploy.go`, `permissions.go` | Types and constants that osapi's own packages use     |
+| File                                                                             | Why it is written by hand                                       |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `osapi.go`, `transport.go`                                                       | The constructor, the options and the authentication             |
+| `request.go`                                                                     | `Send`, `Request` and `Stream`, which each method sends through |
+| `response.go`                                                                    | `Response[T]` and the trace ID                                  |
+| `collection.go`                                                                  | `Collection[T]` and `First`                                     |
+| `errors.go`, `check_error.go`                                                    | The error types, and how a status becomes one                   |
+| `file_upload.go`                                                                 | The streamed upload of a file, and `GetChanged`                 |
+| `job_steps.go`, `status.go`, `operations.go`, `file_deploy.go`, `permissions.go` | Types and constants that osapi's own packages use               |
 
 The generator writes a method only for a JSON body. `File.Upload` and
-`File.Update` send a multipart form. Thus a person writes them.
+`File.Update` stream the file, an `io.Reader`, through `Client.Stream`. Thus a
+person writes them.
 
 ## Errors
 
-Each method sends through `Client.Send`. An answer outside 2xx becomes a typed
-error, with the message and the reason of the answer's body:
+Each method sends through `Client.Send` or `Client.Stream`. An answer outside
+2xx becomes a typed error, with the message and the reason of the answer's body:
 
 | Status   | Error                    |
 | -------- | ------------------------ |

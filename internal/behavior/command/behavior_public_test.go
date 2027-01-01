@@ -22,6 +22,7 @@ package command_test
 
 import (
 	"context"
+	"io"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -80,6 +81,13 @@ type BehaviorcmdPublicTestSuite struct {
 	suite.Suite
 }
 
+// streamIn is the input of an upload: its SHA-256 is the client's.
+type streamIn struct {
+	Name   string    `json:"name"   doc:"The name"`
+	Sha256 string    `json:"sha256" doc:"The SHA-256" in:"query"`
+	File   io.Reader `json:"file"                     in:"body"`
+}
+
 // stepSetIn has a field that the step before the method sets.
 type stepSetIn struct {
 	Password secret.Value `json:"password" doc:"The password"`
@@ -101,6 +109,17 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 				Kind: reflect.String,
 				Usage: "The password (a secret: secret://<vault>/<key>, " +
 					"or - to read it from standard input)",
+				Index: []int{0},
+			}},
+		},
+		{
+			name: "when the body is a stream, its SHA-256 and the stream have no flag",
+			t:    reflect.TypeFor[streamIn](),
+			want: []command.Flag{{
+				Name:  "name",
+				JSON:  "name",
+				Kind:  reflect.String,
+				Usage: "The name",
 				Index: []int{0},
 			}},
 		},

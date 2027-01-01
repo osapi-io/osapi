@@ -39,6 +39,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 // PreflightResult holds the outcome of a single preflight check. A failed
@@ -51,9 +52,10 @@ type PreflightResult struct {
 }
 
 // Broker is what preflight asks of the root broker: whether it answers,
-// with the declarations of the agent.
+// with the declarations of the agent, and the staging directory that it
+// names to each step.
 type Broker interface {
-	Ping(ctx context.Context) error
+	Ping(ctx context.Context) (string, error)
 }
 
 // procSelfStatus is the status of the agent's process on Linux.
@@ -97,7 +99,8 @@ func xattr(
 // RunPreflight checks that the agent has no path to root but the root
 // broker. A group that gives root and a capability each fail the start.
 // sudo is not checked: the unit of the agent has NoNewPrivileges=yes, so no
-// sudo rule can raise its privilege. A broker that does
+// sudo rule can raise its privilege. A broker that names another staging
+// directory than the agent fails the start too. A broker that does
 // not answer, and a group that no enabled behavior declares, are warnings.
 // The checks are fatal only when the agent runs as its own user, as its
 // unit runs it: osapi agent start in a test runs as the user that starts it,
@@ -109,7 +112,8 @@ func RunPreflight(
 	platform string,
 ) ([]PreflightResult, bool) {
 	results := append(groupChecks(platform), capabilityChecks(appFs)...)
-	results = append(results, brokerCheck(ctx, broker), zyppCheck(appFs))
+	results = append(results, brokerChecks(ctx, broker)...)
+	results = append(results, zyppCheck(appFs))
 	asAgent := false
 	if u, err := currentUser(); err == nil {
 		asAgent = u.Username == behavior.AgentUser
@@ -200,19 +204,31 @@ func capabilityChecks(
 	return out
 }
 
-// brokerCheck warns when the root broker does not answer, or has other
-// declarations than the agent: each call and step fails then.
-func brokerCheck(
+// brokerChecks warn when the root broker does not answer, or has other
+// declarations than the agent: each call and step fails then. When the
+// broker answers, they fail when it names another staging directory than
+// the agent, as each copy of a file that is larger than 48 KiB fails then.
+func brokerChecks(
 	ctx context.Context,
 	broker Broker,
-) PreflightResult {
+) []PreflightResult {
 	r := PreflightResult{Name: "broker", Passed: true}
-	if err := broker.Ping(ctx); err != nil {
+	staging, err := broker.Ping(ctx)
+	if err != nil {
 		r.Passed = false
 		r.Error = err.Error() + "; each write that needs root fails"
+
+		return []PreflightResult{r}
+	}
+	own := managedfile.Staging()
+	s := PreflightResult{Name: "staging", Passed: staging == own, Fatal: true}
+	if !s.Passed {
+		s.Error = fmt.Sprintf("%s is %q, and the root broker names %q; run osapi install "+
+			"again, which writes the setting into the unit of the broker",
+			managedfile.StagingKey, own, staging)
 	}
 
-	return r
+	return []PreflightResult{r, s}
 }
 
 // zyppCache is the cache of libzypp, the package library of zypper.

@@ -36,6 +36,7 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -43,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
@@ -56,7 +58,9 @@ var brokerRuntime string
 
 // agentPrivilegedServeCmd is the root broker: systemd starts it as root
 // for each connection to its socket, with the connection as its standard
-// input and output. It reads no config file and no environment.
+// input and output. It reads no config file and no environment. Its unit
+// gives it --runtime and --managedfile-staging, which the install writes
+// from the config of the agent.
 var agentPrivilegedServeCmd = &cobra.Command{
 	Use:    "serve",
 	Short:  "Answer one request of the agent on the socket of the root broker",
@@ -87,6 +91,12 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		if err != nil || runtime <= 0 {
 			return fmt.Errorf("--runtime %q: a Go duration above zero", brokerRuntime)
 		}
+		// The flag of the key that the agent reads, bound to viper, names the
+		// staging directory to each step (ADR 0067 of specs).
+		staging := viper.GetString(managedfile.StagingKey)
+		if err := managedfile.SetStaging(cmd.Context(), staging); err != nil {
+			return err
+		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
 		defer cancel()
 		// Each call and step runs in a transient unit, which the broker
@@ -111,6 +121,7 @@ var agentPrivilegedServeCmd = &cobra.Command{
 			ReadTimeout: privileged.RequestTimeout,
 			Grace:       privileged.StopGrace,
 			Runtime:     runtime,
+			Staging:     staging,
 		}
 
 		return s.Serve(ctx, struct {
@@ -123,7 +134,8 @@ var agentPrivilegedServeCmd = &cobra.Command{
 // agentPrivilegedRunCmd runs one privileged step of a behavior as root.
 // Only the broker runs it, in the transient unit of the step, with the
 // input as JSON on standard input. It reads no config file and no
-// environment.
+// environment. The broker names the staging directory with
+// --managedfile-staging.
 var agentPrivilegedRunCmd = &cobra.Command{
 	Use:    "run <behavior> <step>",
 	Short:  "Run a privileged step of a behavior as root",
@@ -136,16 +148,19 @@ var agentPrivilegedRunCmd = &cobra.Command{
 			return fmt.Errorf("read the hostname: %w", err)
 		}
 
-		err = privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
-			cmd.OutOrStdout(), host.Host{
-				Platform: behavior.PlatformName(family.Detect()),
-				Hostname: func() string { return name },
-				Logger:   log,
-				FS:       osfs.New(),
-				// The step runs as root, so it runs each program itself.
-				Exec: exec.New(log, execTimeout()),
-				Now:  time.Now,
-			})
+		err = managedfile.SetStaging(cmd.Context(), viper.GetString(managedfile.StagingKey))
+		if err == nil {
+			err = privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
+				cmd.OutOrStdout(), host.Host{
+					Platform: behavior.PlatformName(family.Detect()),
+					Hostname: func() string { return name },
+					Logger:   log,
+					FS:       osfs.New(),
+					// The step runs as root, so it runs each program itself.
+					Exec: exec.New(log, execTimeout()),
+					Now:  time.Now,
+				})
+		}
 		if err == nil {
 			return nil
 		}

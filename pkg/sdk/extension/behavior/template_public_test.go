@@ -22,6 +22,7 @@ package behavior_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,6 +67,42 @@ func (s *TemplatePublicTestSuite) TestRender() {
 				Vars:     map[string]string{"env": "prod"},
 				Hostname: "web-01",
 			}))
+		})
+	}
+}
+
+func (s *TemplatePublicTestSuite) TestRenderTo() {
+	tests := []struct {
+		name         string
+		text         string
+		validateFunc func(out string, err error)
+	}{
+		{
+			name: "when the template names the data, it is rendered to the writer",
+			text: "{{ .Hostname }} {{ .Vars.env }}",
+			validateFunc: func(out string, err error) {
+				s.Require().NoError(err)
+				s.Equal("web-01 prod", out)
+			},
+		},
+		{
+			name: "when the template does not parse, an error",
+			text: "{{ .Hostname",
+			validateFunc: func(_ string, err error) {
+				s.ErrorContains(err, "parse template")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var out strings.Builder
+			err := behavior.RenderTo(&out, tc.text, behavior.TemplateData{
+				Vars:     map[string]string{"env": "prod"},
+				Hostname: "web-01",
+			})
+
+			tc.validateFunc(out.String(), err)
 		})
 	}
 }

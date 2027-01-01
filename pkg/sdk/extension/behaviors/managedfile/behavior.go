@@ -39,10 +39,13 @@ const (
 // Fails.
 const notAContentType = "zip"
 
-// path and token are where the examples write.
+// path and token are where the examples write. staged and stagedSHA are a
+// staged file of the examples that fail.
 const (
-	path  = "/etc/osapi/example.conf"
-	token = "/etc/myapp/token"
+	path      = "/etc/osapi/example.conf"
+	token     = "/etc/myapp/token"
+	staged    = "0123456789abcdef0123456789abcdef"
+	stagedSHA = "b6ac5bc39377e44ee783dff946f6703a994f5eb31a438e69dc0735b40060d2e8"
 )
 
 // Behavior is the managedfile definition.
@@ -60,6 +63,8 @@ var Behavior = behavior.Register(behavior.Define(
 	// through them with Through. These hold each path, so they are root
 	// equivalent.
 	behavior.Options(Steps(true, "*")...),
+	Copy(true, "*"),
+	behavior.Config(defaults),
 	// It writes the path its caller names. Each behavior that requires it
 	// declares the paths it writes through it.
 	behavior.Writes("*"),
@@ -158,6 +163,20 @@ var Behavior = behavior.Register(behavior.Define(
 			}, "invalid owner or group").
 		Fails("A relative path",
 			UpdateInput{Path: examplePath, Content: exampleContent}, "want an absolute path").
+		Fails("No content and no staged file", UpdateInput{Path: path}, "content").
+		Fails("A staged file with a short name",
+			UpdateInput{Path: path, Staged: "0a", Size: 1, SHA256: stagedSHA}, "staged").
+		Fails("Content and a staged file",
+			UpdateInput{Path: path, Content: "on\n", Staged: staged, Size: 1, SHA256: stagedSHA},
+			"staged").
+		Fails("A staged file with no size",
+			UpdateInput{Path: path, Staged: staged, SHA256: stagedSHA}, "size").
+		Fails("A staged file with a size below one",
+			UpdateInput{Path: path, Staged: staged, Size: -1, SHA256: stagedSHA}, "size").
+		Fails("A staged file with no SHA-256",
+			UpdateInput{Path: path, Staged: staged, Size: 1}, "sha256").
+		Fails("A staged file with a SHA-256 that is not hex",
+			UpdateInput{Path: path, Staged: staged, Size: 1, SHA256: "x"}, "sha256").
 		Example("A file whose mode was changed by hand",
 			UpdateInput{Path: path, Content: exampleContent, Mode: "0600"},
 			Result{Path: path, Changed: true},

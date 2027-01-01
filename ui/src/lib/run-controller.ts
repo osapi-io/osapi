@@ -15,15 +15,31 @@ export async function runController(
     case "objectstore.list":
       return getFiles();
     case "objectstore.upload":
-      return postFile({
-        name: step.with.name as string,
-        content_type: ((step.with.content_type as string) ||
-          ContentType.raw) as ContentType,
-        file: step.with._file as globalThis.File,
-      });
+      // The file is the body, which the browser streams from disk. It
+      // sends no sha256: the controller hashes the body as it stores it.
+      // The name is a path segment, so a /, ? or # in it is escaped.
+      return postFile(
+        encodeURIComponent(step.with.name as string),
+        step.with._file as globalThis.File,
+        {
+          content_type: ((step.with.content_type as string) ||
+            ContentType.raw) as ContentType,
+        },
+      );
     case "objectstore.delete":
-      return deleteFileByName(step.with.name as string);
+      return deleteFileByName(encodeURIComponent(step.with.name as string));
     default:
       return getFileStale();
+  }
+}
+
+/** Runs the action of a result card: the delete of a stored file. */
+export async function runCardAction(action: string, name: string) {
+  if (action !== "objectstore.delete") return;
+  try {
+    // The name is a path segment, so a /, ? or # in it is escaped.
+    await deleteFileByName(encodeURIComponent(name));
+  } catch {
+    // The list does not change, which shows that it failed.
   }
 }

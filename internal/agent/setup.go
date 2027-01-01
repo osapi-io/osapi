@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"time"
@@ -242,6 +243,7 @@ func fileStores(
 // *natsclient.Client is one.
 type ObjectReader interface {
 	ObjectGetBytes(ctx context.Context, bucket string, name string) ([]byte, error)
+	ObjectGet(ctx context.Context, bucket string, name string) (jetstream.ObjectResult, error)
 	ObjectInfo(ctx context.Context, bucket string, name string) (*jetstream.ObjectInfo, error)
 }
 
@@ -268,12 +270,46 @@ func (o storeObjects) Object(
 	if err != nil {
 		return nil, "", fmt.Errorf("info of object %q: %w", name, err)
 	}
-	contentType := types.ContentRaw
+
+	return content, contentTypeOf(info), nil
+}
+
+// contentTypeOf is the content type of the object of info, from the
+// Osapi-Content-Type header that the upload gave it: raw when it has none.
+func contentTypeOf(
+	info *jetstream.ObjectInfo,
+) types.ContentType {
 	if ct := info.Headers.Get("Osapi-Content-Type"); ct != "" {
-		contentType = types.ContentType(ct)
+		return types.ContentType(ct)
 	}
 
-	return content, contentType, nil
+	return types.ContentRaw
+}
+
+// Open streams the object name through ObjectGet of nats-client, which
+// pulls its chunks and fails at the end when the content does not have the
+// digest of the object. Its span and its metric end when the caller closes
+// the reader.
+func (o storeObjects) Open(
+	ctx context.Context,
+	name string,
+) (io.ReadCloser, int64, types.ContentType, error) {
+	r, err := o.store.ObjectGet(ctx, o.bucket, name)
+	if errors.Is(err, jetstream.ErrObjectNotFound) {
+		return nil, 0, "", fmt.Errorf("object %q: %w", name, behavior.ErrNotFound)
+	}
+	if err != nil {
+		return nil, 0, "", fmt.Errorf("object %q: %w", name, err)
+	}
+	info, err := r.Info()
+	if err != nil {
+		// The reader read nothing, and Open gives the error of the info.
+		_ = r.Close()
+
+		return nil, 0, "", fmt.Errorf("info of object %q: %w", name, err)
+	}
+
+	return r, int64(info.Size), contentTypeOf(info), nil
 }
 
 // subComponents returns the parts of the agent that its heartbeat reports.

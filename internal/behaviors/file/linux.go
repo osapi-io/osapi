@@ -21,9 +21,12 @@
 package file
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"strings"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
@@ -64,67 +67,113 @@ func newLinux(
 	}, nil
 }
 
-// Deploy reads the object, or takes the content of the input, renders it
-// when it is a template, and writes it through managedfile, which records it.
+// ErrTemplateSize is the error of a template that is longer than
+// types.MaxTemplate.
+var ErrTemplateSize = fmt.Errorf(
+	"a template is at most %d bytes: %w",
+	types.MaxTemplate,
+	behavior.ErrInvalid,
+)
+
+// Deploy streams the object, or takes the content of the input, renders it
+// when it is a template, and writes it through managedfile, which records
+// it. The content goes through a spool of managedfile: a file of more than
+// managedfile.MaxContent bytes goes through a staged file and the copy
+// step, so no hop holds it in memory. The staged file is removed when the
+// write ends.
 func (l *linux) Deploy(
 	ctx context.Context,
 	in UpdateInput,
 ) (UpdateResult, error) {
 	// Content in the input reads no object, so a host with no object store,
 	// such as one that osapi install sets up, deploys it.
-	obj := object.Object{Content: in.Content}
+	var src io.Reader = strings.NewReader(in.Content)
+	var objectType types.ContentType
+	size := int64(len(in.Content))
 	if in.Content == "" {
 		if l.objects == nil {
 			return UpdateResult{}, errNoObjects
 		}
-		var err error
-		obj, err = behavior.Call(ctx, object.Behavior, object.Get, l.objects,
-			object.GetInput{Name: in.ObjectName})
+		obj, err := behavior.Call(ctx, object.Behavior, object.Get, l.objects,
+			object.GetInput{Name: in.ObjectName, Stream: true})
 		if err != nil {
 			return UpdateResult{}, err
 		}
+		// A close of an object that was only read has nothing to tell.
+		defer func() { _ = obj.Close() }()
+		src, size, objectType = obj, obj.Size, obj.ContentType
+	}
+	contentType := cmp.Or(in.ContentType, objectType, types.ContentRaw)
+
+	spool := managedfile.NewSpool(l.h.FS, size, l.h.Time)
+	// A staged file that stays is stale, and the next stage removes it.
+	defer func() { _ = spool.Remove(ctx) }()
+	objectSHA, err := l.fill(spool, src, contentType, in.Vars)
+	if err = errors.Join(err, spool.Close()); err != nil {
+		return UpdateResult{}, err
+	}
+	if in.Content != "" {
+		objectSHA = ""
 	}
 
-	var err error
-	contentType := in.ContentType
-	if contentType == "" {
-		contentType = obj.ContentType
+	up := managedfile.UpdateInput{
+		Path:         in.Path,
+		Content:      spool.Content(),
+		Mode:         in.Mode,
+		Owner:        in.Owner,
+		Group:        in.Group,
+		Object:       in.ObjectName,
+		ContentType:  contentType,
+		ObjectSHA256: objectSHA,
 	}
-	if contentType == "" {
-		contentType = types.ContentRaw
+	if spool.Staged() != "" {
+		up.Staged, up.Size, up.SHA256 = spool.Staged(), spool.Size(), spool.SHA256()
 	}
-	content := obj.Content
-	if contentType == types.ContentTemplate {
-		content, err = behavior.Render(content, behavior.TemplateData{
-			Facts:    l.factsNow(),
-			Vars:     in.Vars,
-			Hostname: l.h.Name(),
-		})
-		if err != nil {
-			return UpdateResult{}, err
-		}
-	}
-
-	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, l.files,
-		managedfile.UpdateInput{
-			Path:         in.Path,
-			Content:      content,
-			Mode:         in.Mode,
-			Owner:        in.Owner,
-			Group:        in.Group,
-			Object:       in.ObjectName,
-			ContentType:  contentType,
-			ObjectSHA256: obj.SHA256,
-		})
+	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, l.files, up)
 	if err != nil {
 		return UpdateResult{}, err
 	}
 
 	return UpdateResult{
 		Path:    in.Path,
-		SHA256:  managedfile.Checksum([]byte(content)),
+		SHA256:  spool.SHA256(),
 		Changed: result.Changed,
 	}, nil
+}
+
+// fill writes the content of src to spool: as it is, or rendered with vars
+// when it is a template, which is at most types.MaxTemplate bytes. It
+// returns the SHA-256 of src, the checksum of the object that the record
+// keeps.
+func (l *linux) fill(
+	spool *managedfile.Spool,
+	src io.Reader,
+	contentType types.ContentType,
+	vars map[string]string,
+) (string, error) {
+	if contentType != types.ContentTemplate {
+		if _, err := io.Copy(spool, src); err != nil {
+			return "", fmt.Errorf("read the content: %w", err)
+		}
+
+		return spool.SHA256(), nil
+	}
+	text, err := io.ReadAll(io.LimitReader(src, types.MaxTemplate+1))
+	if err != nil {
+		return "", fmt.Errorf("read the template: %w", err)
+	}
+	if len(text) > types.MaxTemplate {
+		return "", ErrTemplateSize
+	}
+	if err := behavior.RenderTo(spool, string(text), behavior.TemplateData{
+		Facts:    l.factsNow(),
+		Vars:     vars,
+		Hostname: l.h.Name(),
+	}); err != nil {
+		return "", err
+	}
+
+	return managedfile.Checksum(text), nil
 }
 
 // Undeploy removes the file through managedfile, which keeps its record.

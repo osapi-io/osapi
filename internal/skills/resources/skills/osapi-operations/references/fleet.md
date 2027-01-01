@@ -311,6 +311,7 @@ osapi dsl reconciler list --json                  # the reconcilers this binary 
 
 ```sh
 osapi client file upload --name nginx.conf --file ./nginx.conf --content-type template --json
+osapi client file update --name nginx.conf --file ./nginx.conf --json   # replace; each streams the file
 osapi client file list --json
 osapi client file stale list --json             # deployments whose file changed since
 osapi client secret vault list --json

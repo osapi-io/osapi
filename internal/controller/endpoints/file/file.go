@@ -44,6 +44,10 @@ var (
 	ErrNoState = errors.New("the file state KV is not configured")
 	// ErrStoreFull is an Object Store at its max_bytes.
 	ErrStoreFull = errors.New("the Object Store is full")
+	// ErrBody is a body that is not a file to store: over the limit, empty,
+	// with another SHA-256 than the query, or a template that does not
+	// check.
+	ErrBody = errors.New("the body is not a valid file")
 )
 
 // notAContentType is a content type that the API refuses, for the Fails of
@@ -54,6 +58,12 @@ const notAContentType = "zip"
 // Store.
 var noStore503 = endpoint.Unavailable(ErrNoStore,
 	"The Object Store is not configured on the controller.")
+
+// body400 is the 400 of a write whose body is not a file to store.
+var body400 = endpoint.Invalid(
+	ErrBody,
+	"The request is not valid, or the body is over the upload limit, empty, has another SHA-256 than the query, or is a template that does not check.",
+)
 
 // full507 is the 507 of a write, when the Object Store is at its max_bytes.
 var full507 = endpoint.InsufficientStorage(ErrStoreFull,
@@ -83,20 +93,16 @@ var Group = endpoint.Register(endpoint.Define(
 		// file:write is the permission of the file behavior too, which
 		// writes as root, so it is admin only.
 		AdminOnly().
-		Fails("no name", UploadInput{File: content}).
 		Fails("no file", UploadInput{Name: sampleName}).
-		Fails("a name over 255 characters", UploadInput{Name: long, File: content}).
-		Fails("a content type that is not raw or template", UploadInput{Name: sampleName, ContentType: notAContentType, File: content}).
-		Fails("an empty file", UploadInput{Name: sampleName, File: []byte{}}).
-		Fails("a template that reads the facts as a whole", UploadInput{
-			Name:        sampleName,
-			ContentType: types.ContentTemplate,
-			File:        []byte("{{ .Facts.architecture }}"),
-		}).
+		Fails("a name over 255 characters", UploadInput{Name: long}).
+		Fails("a content type that is not raw or template", UploadInput{Name: sampleName, ContentType: notAContentType}).
+		Fails("a SHA-256 that is not 64 hex characters", UploadInput{Name: sampleName, Sha256: "abc"}).
 		Handle(Upload).
 		ID("PostFile").
 		Describe("Upload a file").
-		Explain("Upload a file to the Object Store.").
+		Explain("Upload a file to the Object Store. The body is the file, which the controller "+
+			"streams to the store: a body over controller.api.max_upload, an empty body, or a body "+
+			"with another SHA-256 than the query is 400, and the store keeps no part of it.").
 		Returns("The file is new.").
 		Status(http.StatusCreated).
 		Location("name").
@@ -105,13 +111,16 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Conflict(ErrExists,
 				"The file exists with different content. Replace it with PUT /api/file/{name}."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),
+			body400,
 			noStore503,
 			full507,
 		).
 		Command("Upload a file to the Object Store",
-			"An upload of the same content changes nothing (`Changed: false`). If the\n"+
-				"file exists with different content, the command rejects the upload with 409\n"+
-				"Conflict. `file update` replaces the file.").
+			"The command streams the file to the controller, with its SHA-256 in the\n"+
+				"query. An upload of the same content changes nothing (`Changed: false`), and\n"+
+				"the controller does not read the body. If the file exists with different\n"+
+				"content, the command rejects the upload with 409 Conflict. `file update`\n"+
+				"replaces the file.").
 		Example("--name app.conf --file /tmp/app.conf").
 		Prints(sampleUpload).
 		Check("client file get", "--name app.conf",
@@ -138,28 +147,26 @@ var Group = endpoint.Register(endpoint.Define(
 		ID("PutFileByName").
 		Describe("Replace a file").
 		Explain("Replace a file that exists in the Object Store. A name that is not there is "+
-			"404: upload creates it.").
+			"404: upload creates it. The body is the file, as the upload streams it, and the file "+
+			"before stays when the body is refused.").
 		Returns("The file after the update. changed says whether its content changed.").
 		Command("Replace a file in the Object Store",
-			"The command replaces the content of a stored file. The same content\n"+
-				"changes nothing (`Changed: false`). A name that is not there is refused\n"+
+			"The command streams the new content of a stored file, with its SHA-256 in\n"+
+				"the query. The same content changes nothing (`Changed: false`), and the\n"+
+				"controller does not read the body. A name that is not there is refused\n"+
 				"with 404: `file upload` creates it.").
 		Example("--name app.conf --file /tmp/app.conf").
 		Prints(sampleUpload).
 		Check("client file get", "--name app.conf",
 			"name", sampleName, "sha256", "{out.sha256}", "content_type", "raw").
 		Fails("no file", UpdateInput{Name: sampleName}).
-		Fails("a name over 255 characters", UpdateInput{Name: long, File: content}).
-		Fails("a content type that is not raw or template", UpdateInput{Name: sampleName, ContentType: notAContentType, File: content}).
-		Fails("an empty file", UpdateInput{Name: sampleName, File: []byte{}}).
-		Fails("a template that reads the facts as a whole", UpdateInput{
-			Name:        sampleName,
-			ContentType: types.ContentTemplate,
-			File:        []byte("{{ .Facts.architecture }}"),
-		}).
+		Fails("a name over 255 characters", UpdateInput{Name: long}).
+		Fails("a content type that is not raw or template", UpdateInput{Name: sampleName, ContentType: notAContentType}).
+		Fails("a SHA-256 that is not 64 hex characters", UpdateInput{Name: sampleName, Sha256: "abc"}).
 		Errors(
-			endpoint.NotFound(ErrNotFound, "No file has that name. Upload it with POST /api/file."),
+			endpoint.NotFound(ErrNotFound, "No file has that name. Upload it with POST /api/file/{name}."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),
+			body400,
 			noStore503,
 			full507,
 		),
@@ -204,9 +211,6 @@ var Group = endpoint.Register(endpoint.Define(
 		),
 ))
 
-// long is a name over the 255 characters a file name may have, and content
-// is a file's content, for the inputs that Fails declares.
-var (
-	long    = strings.Repeat("a", 256)
-	content = []byte("data")
-)
+// long is a name over the 255 characters a file name may have, for the
+// inputs that Fails declares.
+var long = strings.Repeat("a", 256)

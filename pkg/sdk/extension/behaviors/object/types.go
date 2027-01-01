@@ -20,11 +20,18 @@
 
 package object
 
-import "github.com/osapi-io/osapi/pkg/sdk/types"
+import (
+	"io"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // GetInput names the object to read.
 type GetInput struct {
 	Name string `json:"name" validate:"required,min=1,max=255" doc:"The name of the object, as osapi client file upload stored it, such as nginx.conf" telemetry:"attr"`
+	// Stream reads the content as a stream, which the caller reads and
+	// closes, in place of Content.
+	Stream bool `json:"stream" validate:"omitempty" doc:"Stream the content: the object has its size and no content or SHA-256, and the caller reads it"`
 }
 
 // Object is an object of the object store.
@@ -33,4 +40,8 @@ type Object struct {
 	Content     string            `json:"content"      doc:"The content of the object"`
 	ContentType types.ContentType `json:"content_type" doc:"raw, or template for an object whose content is a Go template"`
 	SHA256      string            `json:"sha256"       doc:"The SHA-256 of the content, in hex"`
+	// Size is the length of the content of a stream.
+	Size int64 `json:"size,omitempty" doc:"The length of the content of a stream, in bytes"`
+	// r is the content of a stream.
+	r io.ReadCloser
 }

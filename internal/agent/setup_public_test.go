@@ -24,10 +24,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go"
@@ -466,6 +469,90 @@ func (s *SetupPublicTestSuite) TestFileStores() {
 				Return(nil, tc.wantErr)
 			_, _, err := objects.Object(context.Background(), "a")
 			s.ErrorIs(err, tc.wantErr)
+		})
+	}
+}
+
+func (s *SetupPublicTestSuite) TestOpen() {
+	tests := []struct {
+		name         string
+		getErr       error
+		info         *jetstream.ObjectInfo
+		infoErr      error
+		readErr      error
+		validateFunc func(r io.ReadCloser, size int64, ct types.ContentType, err error)
+	}{
+		{
+			name: "when the object is there streams it with its size and type",
+			info: &jetstream.ObjectInfo{ObjectMeta: jetstream.ObjectMeta{
+				Headers: nats.Header{"Osapi-Content-Type": []string{"template"}},
+			}, Size: 3},
+			validateFunc: func(r io.ReadCloser, size int64, ct types.ContentType, err error) {
+				s.Require().NoError(err)
+				s.Equal(int64(3), size)
+				s.Equal(types.ContentTemplate, ct)
+				data, err := io.ReadAll(r)
+				s.Require().NoError(err)
+				s.Equal("abc", string(data))
+				s.Require().NoError(r.Close())
+			},
+		},
+		{
+			name:    "when the digest does not agree the read returns its error",
+			info:    &jetstream.ObjectInfo{Size: 3},
+			readErr: jetstream.ErrDigestMismatch,
+			validateFunc: func(r io.ReadCloser, _ int64, _ types.ContentType, err error) {
+				s.Require().NoError(err)
+				_, err = io.ReadAll(r)
+				s.ErrorIs(err, jetstream.ErrDigestMismatch)
+				s.Require().NoError(r.Close())
+			},
+		},
+		{
+			name:   "when the store does not have the object is not found",
+			getErr: jetstream.ErrObjectNotFound,
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
+			},
+		},
+		{
+			name:   "when the get fails returns its error",
+			getErr: errors.New("store down"),
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
+				s.EqualError(err, `object "a": store down`)
+			},
+		},
+		{
+			name:    "when the info does not read closes the reader",
+			infoErr: errors.New("boom"),
+			validateFunc: func(_ io.ReadCloser, _ int64, _ types.ContentType, err error) {
+				s.EqualError(err, `info of object "a": boom`)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			reader := agentMocks.NewMockObjectReader(ctrl)
+			result := agentMocks.NewMockObjectResult(ctrl)
+			reader.EXPECT().ObjectGet(gomock.Any(), "b", "a").Return(result, tc.getErr)
+			if tc.getErr == nil {
+				result.EXPECT().Info().Return(tc.info, tc.infoErr)
+				result.EXPECT().Close().Return(nil)
+			}
+			if tc.info != nil {
+				r := io.Reader(strings.NewReader("abc"))
+				if tc.readErr != nil {
+					r = iotest.ErrReader(tc.readErr)
+				}
+				result.EXPECT().Read(gomock.Any()).DoAndReturn(r.Read).AnyTimes()
+			}
+
+			r, size, ct, err := agent.ExportStoreObjects(reader, "b").
+				Open(context.Background(), "a")
+
+			tc.validateFunc(r, size, ct, err)
 		})
 	}
 }

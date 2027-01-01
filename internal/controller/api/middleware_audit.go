@@ -47,9 +47,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// maxAuditBodyBytes bounds what the middleware will read of a request body. A
-// file upload is a multipart stream that no audit entry should hold, and reading
-// one into memory to describe it is worse than saying it was too large.
+// maxAuditBodyBytes bounds what the middleware will read of a JSON request
+// body. A larger body is one that no audit entry should hold, and reading it
+// into memory to describe it is worse than saying it was too large.
 const maxAuditBodyBytes = 64 * 1024
 
 // excludedAuditPaths lists path prefixes that should not generate audit entries.
@@ -626,6 +626,16 @@ func summarizeRequest(
 	req := c.Request()
 	if req.Body == nil {
 		return ""
+	}
+	// A body that is not JSON is not read: the entry keeps none of its
+	// content, and a stream, such as an upload, goes to its handler unread,
+	// which can answer before the client sends it.
+	if contentType := req.Header.Get("Content-Type"); !strings.Contains(contentType, "json") {
+		if req.ContentLength == 0 {
+			return ""
+		}
+
+		return audit.Describe(contentType, req.ContentLength)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(req.Body, maxAuditBodyBytes+1))

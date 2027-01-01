@@ -22,6 +22,8 @@ package object_test
 
 import (
 	"context"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -29,8 +31,10 @@ import (
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	behaviorMocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodsPublicTestSuite struct {
@@ -72,6 +76,42 @@ func (s *MethodsPublicTestSuite) TestNoObjectStore() {
 			_, err := internalbehavior.Lookup(object.Behavior.Name()).
 				Provider(internalbehavior.PlatformDebian, tc.h)
 			s.ErrorIs(err, behavior.ErrUnsupported)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestOpen() {
+	tests := []struct {
+		name         string
+		validateFunc func(r io.ReadCloser, size int64, ct types.ContentType, err error)
+	}{
+		{
+			name: "when the store has the object, it streams from the store",
+			validateFunc: func(r io.ReadCloser, size int64, ct types.ContentType, err error) {
+				s.Require().NoError(err)
+				s.Equal(int64(1), size)
+				s.Equal(types.ContentRaw, ct)
+				data, err := io.ReadAll(r)
+				s.Require().NoError(err)
+				s.Equal("x", string(data))
+				s.NoError(r.Close())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			objects := behaviorMocks.NewMockObjects(gomock.NewController(s.T()))
+			objects.EXPECT().Open(gomock.Any(), "a").
+				Return(io.NopCloser(strings.NewReader("x")), int64(1), types.ContentRaw, nil)
+			p, err := internalbehavior.Lookup(object.Behavior.Name()).
+				Provider(internalbehavior.PlatformDebian, behavior.Host{Objects: objects})
+			s.Require().NoError(err)
+
+			r, err := object.Get(context.Background(), p.(object.Provider),
+				object.GetInput{Name: "a", Stream: true})
+
+			tc.validateFunc(r, r.Size, r.ContentType, err)
 		})
 	}
 }

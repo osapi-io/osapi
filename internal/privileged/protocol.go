@@ -130,4 +130,7 @@ type Response struct {
 	RunEnd   time.Time `json:"run_end,omitzero"`
 	// PeerUID is the user ID of the peer, from SO_PEERCRED.
 	PeerUID uint32 `json:"peer_uid,omitempty"`
+	// Staging is the staging directory that the broker names to each step,
+	// in the answer to a ping.
+	Staging string `json:"staging,omitempty"`
 }

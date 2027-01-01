@@ -55,3 +55,18 @@ func (mr *MockProviderMockRecorder) Object(ctx, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Object", reflect.TypeOf((*MockProvider)(nil).Object), ctx, name)
 }
+
+// Open mocks base method.
+func (m *MockProvider) Open(ctx context.Context, name string) (object.Object, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Open", ctx, name)
+	ret0, _ := ret[0].(object.Object)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Open indicates an expected call of Open.
+func (mr *MockProviderMockRecorder) Open(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockProvider)(nil).Open), ctx, name)
+}
