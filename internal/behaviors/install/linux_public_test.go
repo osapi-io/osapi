@@ -4808,7 +4808,6 @@ func failingOn(
 	dir string,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, fp *failfs.FailParam) error {
 		if got == fn && (fp.Path == dir || strings.HasSuffix(dir, "/") &&
 			strings.HasPrefix(fp.Path, dir)) {
