@@ -54,6 +54,10 @@ const (
 	sampleFactFile = "/etc/acme/fact.conf"
 	// sampleHelloFile is the file that the behavior acme.hello writes.
 	sampleHelloFile = "/etc/acme/hello"
+	// sampleOldStore is the file that the migration acme.move-store moves to
+	// sampleStore, when the install of the suite runs it.
+	sampleOldStore = "/var/lib/acme/old.db"
+	sampleStore    = "/var/lib/acme/store/db"
 	// sampleText is the line of the fact file and the greeting of acme.hello.
 	sampleText  = "int"
 	sampleSink  = "int-acme"
@@ -149,11 +153,24 @@ func buildSample() error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("osapi xbuild: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(sampleFactFile), 0o755); err != nil {
-		return err
+	for _, f := range []struct {
+		path string
+		mode os.FileMode
+	}{
+		// The agent, which runs as its own user, reads the fact file.
+		{sampleFactFile, 0o644},
+		// The install of the suite runs the migration, which moves it.
+		{sampleOldStore, 0o600},
+	} {
+		if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(f.path, []byte(sampleText+"\n"), f.mode); err != nil {
+			return err
+		}
 	}
-	// The agent, which runs as its own user, reads the file.
-	return os.WriteFile(sampleFactFile, []byte(sampleText+"\n"), 0o644)
+
+	return nil
 }
 
 // sampleBuild is the osapi xbuild of the sample to out, with the osapi of
@@ -286,8 +303,9 @@ func (s *ExtensionSuite) SetupSuite() {
 func (s *ExtensionSuite) TearDownSuite() {
 	if extensionsRun {
 		// The uninstall removes the state of the controller, and not the files
-		// of the sample in /etc.
+		// of the sample in /etc and /var/lib.
 		s.NoError(os.RemoveAll(filepath.Dir(sampleFactFile)))
+		s.NoError(os.RemoveAll(filepath.Dir(sampleOldStore)))
 	}
 }
 
@@ -478,6 +496,40 @@ func (s *ExtensionSuite) TestKinds() {
 				}
 				s.Require().NotEmpty(facts)
 				s.Contains(facts[0], `"`+sampleText+`"`)
+			},
+		},
+		{
+			name:  "the install ran the migration acme.move-store, which moved the store of the sample",
+			kind:  types.ExtensionMigration,
+			args:  func() []string { return []string{"client", "agent", "list", "--json"} },
+			until: func(stdout string) bool { return strings.Contains(stdout, `"acme.move-store"`) },
+			validateFunc: func(stdout, stderr string, code int) {
+				s.T().Log(stderr)
+				s.Require().Zero(code)
+				var list struct {
+					Items []struct {
+						Migrations []struct {
+							Name   string `json:"name"`
+							Module string `json:"module"`
+							Result string `json:"result"`
+						} `json:"migrations"`
+					} `json:"items"`
+				}
+				s.Require().NoError(parseJSON(stdout, &list))
+				var results []string
+				for _, a := range list.Items {
+					for _, m := range a.Migrations {
+						if m.Name == "acme.move-store" {
+							s.Equal(sampleModules[0], m.Module)
+							results = append(results, m.Result)
+						}
+					}
+				}
+				s.Equal([]string{"ok"}, slices.Compact(results))
+				s.NoFileExists(sampleOldStore)
+				data, err := os.ReadFile(sampleStore)
+				s.Require().NoError(err)
+				s.Equal(sampleText+"\n", string(data))
 			},
 		},
 		{
