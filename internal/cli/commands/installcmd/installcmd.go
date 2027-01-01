@@ -54,7 +54,8 @@ var Group = command.Register(command.Define(
 			"flag but --url it installs NATS, the controller and the agent, and the\n"+
 			"agent joins the controller of this host with a join token of one use.\n"+
 			"--url is where a person reaches the controller: its API and its UI. An\n"+
-			"https URL turns on TLS, with a certificate that names its host. With\n"+
+			"https URL keeps the TLS of the controller, with a certificate that\n"+
+			"names its host. An http URL turns TLS off. With\n"+
 			"--url, NATS listens on each interface on port 4222, so that the agents\n"+
 			"of other hosts join it. With no --url, it listens on loopback. With\n"+
 			"--agent it installs only the agent, with the join string that --join -\n"+

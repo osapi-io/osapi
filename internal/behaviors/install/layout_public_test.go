@@ -95,9 +95,11 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 			},
 		},
 		{
-			name: "when the URL is of http, TLS stays off",
+			name: "when the URL is of http, it turns TLS off",
 			url:  "http://ops.example.com",
 			validateFunc: func(got string) {
+				s.Contains(got, "url: http://ops.example.com\n")
+				s.Contains(got, "tls:\n            enabled: false\n")
 				s.Contains(got, "ui:\n        url: http://ops.example.com\n")
 				s.NotContains(got, "enabled: true")
 			},
