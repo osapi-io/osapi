@@ -396,9 +396,11 @@ func (r *run) checkUpgrade(
 	ctx context.Context,
 	data []byte,
 ) error {
-	// A directory that stays from a stop goes, so the new one has this mode.
-	// MkdirAll fails on a directory that does not go.
-	_ = r.l.fs.RemoveAll(PlanDir)
+	// A directory that stays from a stop goes, so the new one has this mode:
+	// MkdirAll keeps the mode of a directory that is there.
+	if err := r.l.fs.RemoveAll(PlanDir); err != nil {
+		return fmt.Errorf("remove the directory of the plan of the upgrade: %w", err)
+	}
 	if err := r.l.fs.MkdirAll(PlanDir, 0o700); err != nil {
 		return fmt.Errorf("make the directory of the plan of the upgrade: %w", err)
 	}

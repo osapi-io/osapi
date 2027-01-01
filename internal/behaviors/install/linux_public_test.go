@@ -3161,6 +3161,20 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		updateRow{
+			name: "when the directory of the plan of the upgrade that stays cannot be " +
+				"removed, the broker refuses the upgrade",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", later: true, fs: failingOn(avfs.FnRemoveAll, install.PlanDir),
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "remove the directory of the plan of the upgrade")
+			},
+		},
+		updateRow{
 			name: "when the directory of the plan of the upgrade cannot be made, the broker " +
 				"refuses the upgrade",
 			host: host{
