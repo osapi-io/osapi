@@ -174,88 +174,90 @@ func (s *StepsTestSuite) TestNeeds() {
 }
 
 // TestTrustWrites: the steps install and uninstall declare the files of the
-// trust and the other paths of the install, and no other path.
+// trust and the other paths of the install, and no other path. Their unit
+// opens the directory of each policy file, and binds no policy file: a
+// rename of atomicfile over a bound file fails with EBUSY.
 func (s *StepsTestSuite) TestTrustWrites() {
+	declared := func(d bool, _ []string) { s.True(d) }
+	notDeclared := func(d bool, _ []string) { s.False(d) }
 	tests := []struct {
-		name string
-		path string
-		want bool
+		name         string
+		path         string
+		validateFunc func(declared bool, unit []string)
 	}{
-		{name: "when it is the keys of the agent", path: AgentKeyDir + "/agent.key", want: true},
+		{
+			name: "when it is the keys of the agent", path: AgentKeyDir + "/agent.key",
+			validateFunc: declared,
+		},
 		{
 			name: "when it is the credentials of NATS of the controller",
-			path: controllerAuth + "/" + controllerCreds, want: true,
+			path: controllerAuth + "/" + controllerCreds, validateFunc: declared,
 		},
-		{name: "when it is the keys of the signer", path: SignerDir + "/signer.key", want: true},
-		{name: "when it is the store of NATS", path: NATSStoreDir + "/jetstream", want: true},
 		{
-			name: "when it is the enabled list of the broker",
-			path: privileged.EnabledPath,
-			want: true,
+			name: "when it is the keys of the signer", path: SignerDir + "/signer.key",
+			validateFunc: declared,
 		},
-		{name: "when it is the SELinux module", path: PolicyFile, want: true},
-		{name: "when it is the AppArmor profile", path: ProfileFile, want: true},
-		{name: "when it is the config of a component", path: NATSConfig, want: true},
-		{name: "when it is the state of a component", path: BinarySum, want: true},
-		{name: "when it is the binary", path: Binary, want: true},
-		{name: "when it is a unit", path: initsys.SystemdPath("osapi-agent"), want: true},
+		{
+			name: "when it is the store of NATS", path: NATSStoreDir + "/jetstream",
+			validateFunc: declared,
+		},
+		{
+			name: "when it is the enabled list of the broker", path: privileged.EnabledPath,
+			validateFunc: declared,
+		},
+		{name: "when it is the SELinux module", path: PolicyFile, validateFunc: declared},
+		{name: "when it is the AppArmor profile", path: ProfileFile, validateFunc: declared},
+		{name: "when it is the config of a component", path: NATSConfig, validateFunc: declared},
+		{name: "when it is the state of a component", path: BinarySum, validateFunc: declared},
+		{name: "when it is the binary", path: Binary, validateFunc: declared},
+		{
+			name: "when it is a unit", path: initsys.SystemdPath("osapi-agent"),
+			validateFunc: declared,
+		},
 		{
 			name: "when it is the socket of the broker",
-			path: initsys.SystemdPath("osapi-privileged.socket"), want: true,
+			path: initsys.SystemdPath("osapi-privileged.socket"), validateFunc: declared,
 		},
 		{
-			name: "when it is a slice",
-			path: initsys.SystemdDir + "/" + initsys.WorkSlice,
-			want: true,
+			name: "when it is a slice", path: initsys.SystemdDir + "/" + initsys.WorkSlice,
+			validateFunc: declared,
 		},
 		{
 			name: "when it is the conf of the range of ping",
-			path: sysctl.ConfDir + "/osapi-" + pingRange + ".conf", want: true,
+			path: sysctl.ConfDir + "/osapi-" + pingRange + ".conf", validateFunc: declared,
 		},
-		{name: "when it is a file of the host", path: "/etc/shadow"},
-		{name: "when it is a binary outside the install", path: "/usr/bin/osapi"},
-		{name: "when it is a unit of the host", path: initsys.SystemdPath("sshd")},
-		{name: "when it is a conf of sysctl of the host", path: sysctl.ConfDir + "/99-host.conf"},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			for _, step := range []string{stepInstall, stepUninstall} {
-				writes := internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(step).WritePaths
-				s.Equal(tc.want, slices.ContainsFunc(writes, func(w string) bool {
-					return internalbehavior.MatchWrite(w, tc.path)
-				}))
-			}
-		})
-	}
-}
-
-// TestTrustUnit: the unit of the steps install and uninstall opens the
-// directory of each policy file, and binds no policy file: a rename of
-// atomicfile over a bound file fails with EBUSY.
-func (s *StepsTestSuite) TestTrustUnit() {
-	tests := []struct {
-		name string
-		line string
-		want bool
-	}{
+		{name: "when it is a file of the host", path: "/etc/shadow", validateFunc: notDeclared},
 		{
-			name: "when it opens the directory of the AppArmor profile",
-			line: "ReadWritePaths=-" + filepath.Dir(ProfileFile), want: true,
+			name: "when it is a binary outside the install", path: "/usr/bin/osapi",
+			validateFunc: notDeclared,
 		},
 		{
-			name: "when it opens the directory of the SELinux module",
-			line: "ReadWritePaths=-" + filepath.Dir(PolicyFile), want: true,
+			name: "when it is a unit of the host", path: initsys.SystemdPath("sshd"),
+			validateFunc: notDeclared,
 		},
-		{name: "when it binds the AppArmor profile", line: "ReadWritePaths=-" + ProfileFile},
-		{name: "when it binds the SELinux module", line: "ReadWritePaths=-" + PolicyFile},
+		{
+			name: "when it is a conf of sysctl of the host", path: sysctl.ConfDir + "/99-host.conf",
+			validateFunc: notDeclared,
+		},
+		{
+			name: "when the unit opens the directories of the policy files and binds neither",
+			validateFunc: func(_ bool, unit []string) {
+				s.Contains(unit, "ReadWritePaths=-"+filepath.Dir(ProfileFile))
+				s.Contains(unit, "ReadWritePaths=-"+filepath.Dir(PolicyFile))
+				s.NotContains(unit, "ReadWritePaths=-"+ProfileFile)
+				s.NotContains(unit, "ReadWritePaths=-"+PolicyFile)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			b := internalbehavior.Lookup(Behavior.Name())
 			for _, step := range []string{stepInstall, stepUninstall} {
-				s.Equal(tc.want, slices.Contains(b.StepUnit(b.PrivilegedStep(step)), tc.line))
+				st := b.PrivilegedStep(step)
+				tc.validateFunc(slices.ContainsFunc(st.WritePaths, func(w string) bool {
+					return internalbehavior.MatchWrite(w, tc.path)
+				}), b.StepUnit(st))
 			}
 		})
 	}
