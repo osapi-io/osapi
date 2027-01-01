@@ -251,7 +251,7 @@ func startServer(
 	stdout, stderr, code := runService(
 		// The suite wrote the config of the controller, which the install
 		// keeps, so the URL is only the flag that the install requires.
-		"install", "--url", "http://localhost", "--privileged", strings.Join(names, ","), "--json",
+		"install", "--url", "https://localhost", "--privileged", strings.Join(names, ","), "--json",
 	)
 	if code != 0 {
 		return fmt.Errorf("osapi install: %s%s", redact(stdout), redact(stderr))

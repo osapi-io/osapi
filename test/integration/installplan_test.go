@@ -74,7 +74,7 @@ func (s *InstallPlanSuite) TestDryRun() {
 				s.T().
 					Skip("the dry run reads the configs of the suite's own server, which runs only as root")
 			}
-			args := append([]string{"install", "--dry-run", "--url", "http://localhost", "--json"},
+			args := append([]string{"install", "--dry-run", "--url", "https://localhost", "--json"},
 				tt.args...)
 
 			stdout, stderr, code := runService(args...)

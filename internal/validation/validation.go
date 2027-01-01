@@ -447,6 +447,17 @@ func init() {
 		return sizeBytes(fl.Field().String()) <= sizeBytes(most.String())
 	}))
 
+	// api_https validates the servers whose certificate an install loads:
+	// api needs the URL of the same input to be https, as an http URL turns
+	// the TLS of the API off.
+	register(instance.RegisterValidation("api_https", func(fl validator.FieldLevel) bool {
+		servers, _ := fl.Field().Interface().([]string)
+		url := fl.Parent().FieldByName("URL")
+
+		return !slices.Contains(servers, "api") ||
+			url.IsValid() && strings.HasPrefix(url.String(), "https://")
+	}))
+
 	// package_version validates a package version; PackageVersionPattern
 	// says what it permits.
 	register(instance.RegisterValidation("package_version", func(fl validator.FieldLevel) bool {
@@ -700,6 +711,8 @@ func init() {
 		rule.Describe("It is more than 0."),
 	))
 	rule.Register("limit_reserve", rule.Describe("It is at most the memory of the same limits."))
+	rule.Register("api_https", rule.Describe(
+		"With api, the URL is https: an http URL turns the TLS of the API off."))
 	rule.Register(tagNoOsapiSlice, rule.Describe("Its Slice= is not osapi.slice or a slice "+
 		"whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi."))
 	for _, tag := range []string{tagSuiteSigningKey, tagSuiteEncryptionKey, tagSuiteSignature} {
@@ -892,6 +905,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	"limit_reserve": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is more than the memory of the limits", fe.Value())
+	},
+	"api_https": func(_ context.Context, _ validator.FieldError) string {
+		return "api needs an https URL: an http URL turns the TLS of the API off"
 	},
 	"package_version": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is not a valid package version, such as 8.5.0-2ubuntu10", fe.Value())

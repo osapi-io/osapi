@@ -7,33 +7,34 @@ this process: the groups, the users, the directories, the configs and the units
 of each component, then it starts them. With no flag but --url it installs NATS,
 the controller and the agent, and the agent joins the controller of this host
 with a join token of one use. --url is where a person reaches the controller:
-its API and its UI. An https URL turns on TLS, with a certificate that names its
-host. With --url, NATS listens on each interface on port 4222, so that the
-agents of other hosts join it. With no --url, it listens on loopback. With
---agent it installs only the agent, with the join string that --join - reads
-from standard input, so ps does not show it. To run NATS and the controller on
-two hosts, run it with --nats on the one, and then with --controller on the
-other, each with the same --nats-url. --nats-auth - reads the files that the
-controller takes from the host of NATS, as one JSON object. The install writes
-them in /var/lib/osapi/controller/nats-auth, and the certificate of NATS as
-nats-ca.pem in the key directory of the controller. osapi cluster apply runs
-both for you. The install writes the content of the config of NATS and of the
-controller only when the host does not have it. In the config of the agent that
-the host has, it sets the labels of --labels and removes each other label. It
-sets the owner and the mode of each config on each run. A second run changes
-only what drifted, and restarts a component only when its unit, its config or
-this binary changed. To upgrade, replace the binary and run it again. The first
-install trusts this binary. When the host has an install of a different binary,
-this binary must be a release whose attestation verifies, as osapi cluster apply
-checks a release, or have the signature of the fleet beside it as
-&lt;binary&gt;.sig, which a controller key of the host endorsed: osapi xbuild
---sign writes it, and osapi cluster apply copies it. --allow-unsigned installs a
-development build with neither. --tracing is the OTLP endpoint, host:port, that
-NATS, the controller and the agent send their traces to, and --tracing-tls,
---tracing-server-name and --tracing-ca-file are the TLS of that connection, as
-telemetry.tracing.tls of the config of each component has them. --dry-run prints
-each step that it would change, and changes nothing. With --tls-credentials, the
-steps have the change of the TLS keys of each config that the host has.
+its API and its UI. An https URL keeps the TLS of the controller, with a
+certificate that names its host. An http URL turns TLS off. With --url, NATS
+listens on each interface on port 4222, so that the agents of other hosts join
+it. With no --url, it listens on loopback. With --agent it installs only the
+agent, with the join string that --join - reads from standard input, so ps does
+not show it. To run NATS and the controller on two hosts, run it with --nats on
+the one, and then with --controller on the other, each with the same --nats-url.
+--nats-auth - reads the files that the controller takes from the host of NATS,
+as one JSON object. The install writes them in
+/var/lib/osapi/controller/nats-auth, and the certificate of NATS as nats-ca.pem
+in the key directory of the controller. osapi cluster apply runs both for you.
+The install writes the content of the config of NATS and of the controller only
+when the host does not have it. In the config of the agent that the host has, it
+sets the labels of --labels and removes each other label. It sets the owner and
+the mode of each config on each run. A second run changes only what drifted, and
+restarts a component only when its unit, its config or this binary changed. To
+upgrade, replace the binary and run it again. The first install trusts this
+binary. When the host has an install of a different binary, this binary must be
+a release whose attestation verifies, as osapi cluster apply checks a release,
+or have the signature of the fleet beside it as &lt;binary&gt;.sig, which a
+controller key of the host endorsed: osapi xbuild --sign writes it, and osapi
+cluster apply copies it. --allow-unsigned installs a development build with
+neither. --tracing is the OTLP endpoint, host:port, that NATS, the controller
+and the agent send their traces to, and --tracing-tls, --tracing-server-name and
+--tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls of
+the config of each component has them. --dry-run prints each step that it would
+change, and changes nothing. With --tls-credentials, the steps have the change
+of the TLS keys of each config that the host has.
 
 ```bash
 osapi install [flags]

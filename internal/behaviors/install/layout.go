@@ -363,9 +363,9 @@ func (in UpdateInput) natsURL() string {
 }
 
 // controllerConfig is the config of the controller: its key directory, the
-// URL where a person reaches its API and its UI, TLS for an https URL, with
-// the credentials of NATS, the paths of each copy, and the tracing of t. nats
-// is the config of the NATS of this host, or nil.
+// URL where a person reaches its API and its UI, TLS as the scheme of the URL
+// says, with the credentials of NATS, the paths of each copy, and the tracing
+// of t. nats is the config of the NATS of this host, or nil.
 func controllerConfig(
 	creds bool,
 	url string,
@@ -375,13 +375,13 @@ func controllerConfig(
 	join := map[string]any{}
 	controller := map[string]any{"pki": map[string]any{cfgKeyDir: ControllerKeyDir}}
 	if url != "" {
-		// An https URL turns on TLS: the controller makes its self-signed
-		// certificate with the host of the URL as a name.
-		api := map[string]any{"url": url}
-		if strings.HasPrefix(url, "https://") {
-			api["tls"] = map[string]any{cfgEnabled: true}
+		// The controller serves TLS by default, with a self-signed
+		// certificate that names the host of the URL: an http URL turns it
+		// off, so the controller serves what the URL says.
+		controller["api"] = map[string]any{
+			"url": url,
+			"tls": map[string]any{cfgEnabled: strings.HasPrefix(url, "https://")},
 		}
-		controller["api"] = api
 		controller["ui"] = map[string]any{"url": url}
 		// The join string of each agent carries where it reaches NATS:
 		// the host of the URL, on the port of NATS.
