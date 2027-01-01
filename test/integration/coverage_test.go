@@ -286,22 +286,21 @@ var methodCases = func() map[string]methodCase {
 	}
 	add("object get", internalCase("pkg/sdk/extension/behaviors/object",
 		"file, certificate, service and schedule"), debianAndLinux...)
+	// The scenario of the target runs update and delete through the
+	// controller on a host that runs only the agent.
+	targetInstall := inScenario("install update and install delete of the agent of the target")
 	add("install update", methodCase{
-		skip: "a disruptive write: it installs osapi again on the host of the test and restarts " +
-			"it, and its live test on a host that runs only the agent waits for the upgrade " +
-			"scenario to pass (osapi-io/osapi#2444)",
+		skip: "a disruptive write: it installs osapi again on the host of the test and restarts it",
 		// osapi install runs its provider.
 		test: []by{
 			inRun("server"), inScenario(scenarioKinds["install"]),
-			inScenario(scenarioKinds["upgrade"]),
+			inScenario(scenarioKinds["upgrade"]), targetInstall,
 		},
 	}, behavior.PlatformLinux)
 	add("install delete", methodCase{
-		skip: "a disruptive write: it removes osapi from the host of the test, and its live test " +
-			"on a host that runs only the agent waits for the upgrade scenario to pass " +
-			"(osapi-io/osapi#2444)",
+		skip: "a disruptive write: it removes osapi from the host of the test",
 		// osapi uninstall runs its provider.
-		test: []by{inScenario(scenarioKinds["install"])},
+		test: []by{inScenario(scenarioKinds["install"]), targetInstall},
 	}, behavior.PlatformLinux)
 	add("power reboot", methodCase{
 		test: []by{inScenario("a reboot of a lab VM brings its agent back on a new boot")},
@@ -718,10 +717,7 @@ func (s *CoverageTestSuite) TestEachScenarioRuns() {
 
 // scenarioWaits are the scenarios that pass in no job of CI yet, with the
 // open issue that makes them pass.
-var scenarioWaits = map[string]string{
-	scenarioKinds["upgrade"]: "osapi-io/osapi#2444",
-	"upgrade the agent of the target from the newest release to its build": "osapi-io/osapi#2444",
-}
+var scenarioWaits = map[string]string{}
 
 // scenarioPass is the line of go test -v of a scenario that passed.
 var scenarioPass = regexp.MustCompile(`--- PASS: TestScenarioSuite/TestScenarios/([^/\s]+) \(`)

@@ -24,11 +24,10 @@ package integration_test
 // of scenario_test.go checks against the command tree.
 
 import (
-	"crypto/fips140"
-	"fmt"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // scenarios is each flow that the suite runs as a table of steps.
@@ -1328,31 +1327,25 @@ func agentServiceScenarios() []scenario {
 // directory is root's alone.
 const serviceBinary = "/usr/local/bin/osapi"
 
-// latestRelease prints the newest release of osapi as JSON, and with
-// osapi install downloads its binary of the CPU of the host to $1 and checks
-// its SHA-256 against the checksums.txt of the release. The format verb is
-// the name of the binary.
+// latestRelease prints the newest release of osapi as JSON, downloads its
+// binary of the CPU of the host to $1, and checks its SHA-256 against the
+// checksums.txt of the release.
 const latestRelease = `set -eu
-url=$(curl -fsSLI -o /dev/null -w '%%{url_effective}' https://github.com/osapi-io/osapi/releases/latest)
+url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/osapi-io/osapi/releases/latest)
 tag=${url##*/}
-# osapi install is in v0.4.0 and later.
-if [ "$(printf '%%s\n' v0.4.0 "$tag" | sort -V | head -n 1)" != v0.4.0 ]; then
-	printf '{"tag":"%%s","install":false,"binary":"none"}\n' "$tag"
-	exit 0
-fi
 case $(uname -m) in
 x86_64) cpu=amd64 ;;
 aarch64 | arm64) cpu=arm64 ;;
 *) cpu=$(uname -m) ;;
 esac
 mkdir -p "$1"
-name=%s_${tag#v}_linux_$cpu
+name=osapi_${tag#v}_linux_$cpu
 base=https://github.com/osapi-io/osapi/releases/download/$tag
 curl -fsSL -o "$1/osapi" "$base/$name"
 sum=$(curl -fsSL "$base/checksums.txt" | awk -v n="$name" '$2 == n { print $1 }')
 echo "$sum  $1/osapi" | sha256sum -c - > /dev/null
 chmod 0755 "$1/osapi"
-printf '{"tag":"%%s","install":true,"binary":"%%s"}\n' "$tag" "$1/osapi"`
+printf '{"tag":"%s","binary":"%s"}\n' "$tag" "$1/osapi"`
 
 // serviceUnitNames are the units of each component that a full install
 // makes.
@@ -1372,22 +1365,15 @@ echo done`
 // units run the old one until they start again.
 const replaceBinary = `install -m 0755 "$1" "$2" && echo ok`
 
-// releaseStep downloads the newest release of osapi to dir. No release
-// before v0.4.0 has osapi install, so the scenario skips until one has.
+// releaseStep downloads the newest release of osapi to dir.
 func releaseStep(
 	dir string,
 ) step {
-	name := "osapi"
-	if fips140.Enabled() {
-		name = "osapi-fips"
-	}
-
 	return step{
 		name:    "download the newest release",
-		exec:    []string{"sh", "-c", fmt.Sprintf(latestRelease, name), "sh", dir},
+		exec:    []string{"sh", "-c", latestRelease, "sh", dir},
 		checks:  []check{{path: "tag", op: "nonempty"}},
 		capture: map[string]string{"release": "binary"},
-		skipIf:  &check{path: "install", op: "==", want: "false"},
 	}
 }
 
@@ -1459,32 +1445,101 @@ func upgradeScenarios() []scenario {
 			name: "uninstall", on: onFixtureHost,
 			cli: []string{"uninstall", "--purge", "--json"},
 		}},
-	}, targetUpgradeScenario()}
+	}, targetUpgradeScenario(), targetInstallScenario()}
 }
 
 // upgradeDir is the directory of the upgrade on the target: the release,
-// and the copy of the build that the target ran. The cleanup removes it.
+// and the copies of the build and of the config of the agent that the
+// target ran. The cleanup removes it.
 const upgradeDir = "/var/tmp/osapi-integration-upgrade"
 
 // agentOnly prints agent when the target runs only the agent of osapi, as a
-// unit of systemd with the binary $1, and else other.
+// unit of systemd with the binary $1, and else other. An error of systemctl
+// prints other: the host has no controller only when systemd says not-found.
 const agentOnly = `pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
-if [ "$(readlink "/proc/$pid/exe" 2> /dev/null)" = "$1" ] &&
-	! systemctl cat osapi-controller > /dev/null 2>&1; then
+controller=$(systemctl show -P LoadState osapi-controller 2> /dev/null) || controller=
+if [ "$(readlink "/proc/$pid/exe" 2> /dev/null)" = "$1" ] && [ "$controller" = not-found ]; then
 	echo agent
 else
 	echo other
 fi`
 
-// keepBuild copies the binary $2 to $1/build.
-const keepBuild = `cp "$2" "$1/build" && echo ok`
+// keepBuild copies the binary $2 to $1/build, and the config of the agent
+// $3 to $1/agent.yaml.
+const keepBuild = `mkdir -p "$1" && cp "$2" "$1/build" && cp -p "$3" "$1/agent.yaml" && echo ok`
 
-// restoreBuild puts $1/build in place of $2 and installs the agent with it
-// again, when a step copied it, and removes $1.
-const restoreBuild = `if [ -f "$1/build" ]; then
-	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --json
+// restoreBuild puts the target back after a scenario of the target. It
+// waits, at most 60 s, for an uninstall of the agent that a delete started:
+// the unit osapi-uninstall removes the agent 5 s after the job. It then puts
+// $1/build in place of $2 and installs the agent with it again, when a step
+// copied it and the agent does not run it. A new copy of the same build in
+// place of the one that the agent runs would leave the agent on a deleted
+// file, which agentOnly does not take. It puts $1/agent.yaml back in place of
+// the config of the agent $3, because the install sets its labels and its
+// tracing, and removes $1.
+const restoreBuild = `i=0
+while [ "$i" -lt 60 ] && {
+	[ "$(systemctl show -P SubState osapi-uninstall.timer 2> /dev/null)" = waiting ] ||
+		systemctl is-active -q osapi-uninstall.service
+}; do
+	sleep 1
+	i=$((i + 1))
+done
+pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
+if [ -f "$1/build" ] && { ! cmp -s "$1/build" "$2" ||
+	[ "$(readlink "/proc/$pid/exe" 2> /dev/null)" != "$2" ]; }; then
+	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --restart --json
+fi
+if [ -f "$1/agent.yaml" ] && ! cmp -s "$1/agent.yaml" "$3"; then
+	cp -p "$1/agent.yaml" "$3" && systemctl restart osapi-agent
 fi
 rm -rf "$1"`
+
+// uninstalled prints done when the unit file $1 is not on the host and the
+// unit of the uninstall, osapi-uninstall, does not run, and else waits. The
+// unit removes the agent first, and then the root broker and its socket.
+const uninstalled = `if [ ! -e "$1" ] && ! systemctl is-active -q osapi-uninstall.service; then
+	echo done
+else
+	echo waits
+fi`
+
+// The steps of the agent of the target that its scenarios share.
+var (
+	agentOnlyStep = step{
+		name: "the target runs only the agent of osapi", on: onTarget,
+		exec:   []string{"sh", "-c", agentOnly, "sh", serviceBinary},
+		checks: []check{{path: "", op: "nonempty"}},
+		skipIf: &check{path: "", op: "==", want: "other"},
+	}
+	keepBuildStep = step{
+		name: "keep the build and the config of the target", on: onTarget,
+		exec: []string{
+			"sh", "-c", keepBuild, "sh", upgradeDir, serviceBinary, install.AgentConfig,
+		},
+		checks: []check{{path: "", op: "==", want: "ok"}},
+	}
+	agentActive = step{
+		name: "the agent is active", on: onTarget,
+		exec:   []string{"systemctl", "is-active", "osapi-agent"},
+		wait:   60 * time.Second,
+		pause:  time.Second,
+		checks: []check{{path: "", op: "==", want: "active"}},
+	}
+	agentAnswers = step{
+		name:   "the agent of the target answers",
+		cli:    []string{"client", "node", "hostname", "get", "--target", "{target}", "--json"},
+		wait:   2 * time.Minute,
+		pause:  2 * time.Second,
+		checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
+	}
+	putBuildBack = step{
+		name: "put the build back", on: onTarget,
+		exec: []string{
+			"sh", "-c", restoreBuild, "sh", upgradeDir, serviceBinary, install.AgentConfig,
+		},
+	}
+)
 
 // targetUpgradeScenario upgrades the agent of the target from the newest
 // release to the build that the target runs, over
@@ -1499,37 +1554,14 @@ rm -rf "$1"`
 func targetUpgradeScenario() scenario {
 	release := releaseStep(upgradeDir)
 	release.on = onTarget
-	answers := step{
-		name:   "the agent of the target answers",
-		cli:    []string{"client", "node", "hostname", "get", "--target", "{target}", "--json"},
-		wait:   2 * time.Minute,
-		pause:  2 * time.Second,
-		checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
-	}
-	active := step{
-		name: "the agent is active", on: onTarget,
-		exec:   []string{"systemctl", "is-active", "osapi-agent"},
-		wait:   60 * time.Second,
-		pause:  time.Second,
-		checks: []check{{path: "", op: "==", want: "active"}},
-	}
 
 	return scenario{
 		name:    "upgrade the agent of the target from the newest release to its build",
 		writeOp: "INSTALL", target: true,
 		steps: []step{
-			{
-				name: "the target runs only the agent of osapi", on: onTarget,
-				exec:   []string{"sh", "-c", agentOnly, "sh", serviceBinary},
-				checks: []check{{path: "", op: "nonempty"}},
-				skipIf: &check{path: "", op: "==", want: "other"},
-			},
+			agentOnlyStep,
 			release,
-			{
-				name: "keep the build of the target", on: onTarget,
-				exec:   []string{"sh", "-c", keepBuild, "sh", upgradeDir, serviceBinary},
-				checks: []check{{path: "", op: "==", want: "ok"}},
-			},
+			keepBuildStep,
 			{
 				name: "put the release in place of the binary of the agent", on: onTarget,
 				exec:   []string{"sh", "-c", replaceBinary, "sh", "{release}", serviceBinary},
@@ -1540,8 +1572,8 @@ func targetUpgradeScenario() scenario {
 				cli:    []string{"install", "--agent", "--json"},
 				checks: []check{{path: "changed", op: "==", want: "true"}},
 			},
-			active,
-			answers,
+			agentActive,
+			agentAnswers,
 			{
 				name: "put the build in place of the release", on: onTarget,
 				exec: []string{
@@ -1564,13 +1596,96 @@ func targetUpgradeScenario() scenario {
 				pause:  time.Second,
 				checks: []check{{path: "", op: "==", want: "done"}},
 			},
-			active,
-			answers,
+			agentActive,
+			agentAnswers,
 		},
-		cleanup: []step{{
-			name: "put the build back", on: onTarget,
-			exec: []string{"sh", "-c", restoreBuild, "sh", upgradeDir, serviceBinary},
-		}},
+		cleanup: []step{putBuildBack},
+	}
+}
+
+// targetInstallScenario runs install update and install delete of the agent
+// of the target through the controller, as the upgrade of the target does
+// over OSAPI_INTEGRATION_HOST_SHELL: the agent runs each job on itself. The
+// update restarts the agent, and the delete removes it and its root broker
+// in the unit osapi-uninstall. When that unit is done, the target installs
+// the agent again with its build, and keeps its config and its keys, because
+// the delete does not purge them. The cleanup puts the build and the config
+// back, also when a step fails. A target that also runs the controller
+// skips, as for the upgrade of the target.
+func targetInstallScenario() scenario {
+	mainPID := step{
+		name: "read the process of the agent", on: onTarget,
+		exec:    []string{"systemctl", "show", "-P", "MainPID", "osapi-agent"},
+		checks:  []check{{path: "", op: "nonempty"}},
+		capture: map[string]string{"pid": ""},
+	}
+
+	return scenario{
+		name:    "install update and install delete of the agent of the target",
+		writeOp: "INSTALL", target: true,
+		steps: []step{
+			agentOnlyStep,
+			keepBuildStep,
+			mainPID,
+			{
+				name: "update the agent, with a restart",
+				cli: []string{
+					"client", "node", "install", "update", "--target", "{target}",
+					"--components", "agent", "--binary", serviceBinary, "--restart", "--json",
+				},
+				checks: []check{
+					{path: "results[0].status", op: "==", want: "ok"},
+					{path: "results[0].restarted[*]", op: "has", want: "osapi-agent"},
+				},
+			},
+			{
+				// The agent restarts five seconds after its result.
+				name:  "the agent runs in a new process",
+				on:    onTarget,
+				exec:  []string{"systemctl", "show", "-P", "MainPID", "osapi-agent"},
+				wait:  60 * time.Second,
+				pause: time.Second,
+				checks: []check{
+					{path: "", op: "!=", want: "{pid}"},
+					{path: "", op: "!=", want: "0"},
+				},
+			},
+			agentActive,
+			agentAnswers,
+			{
+				name: "delete the agent",
+				cli: []string{
+					"client", "node", "install", "delete", "--target", "{target}",
+					"--components", "agent", "--json",
+				},
+				checks: []check{
+					{path: "results[0].status", op: "==", want: "ok"},
+					{path: "results[0].steps[0].item", op: "==", want: "agent"},
+				},
+			},
+			{
+				// A timer removes the agent five seconds after its result.
+				name: "the uninstall of the agent is done", on: onTarget,
+				exec:   []string{"sh", "-c", uninstalled, "sh", install.AgentUnit},
+				wait:   60 * time.Second,
+				pause:  time.Second,
+				checks: []check{{path: "", op: "==", want: "done"}},
+			},
+			{
+				name: "install the agent again", on: onTarget,
+				cli:    []string{"install", "--agent", "--allow-unsigned", "--json"},
+				checks: []check{{path: "changed", op: "==", want: "true"}},
+			},
+			agentActive,
+			agentAnswers,
+			{
+				// Each write of the agent goes through the root broker.
+				name: "the socket of the root broker is active", on: onTarget,
+				exec:   []string{"systemctl", "is-active", initsys.BrokerSocketName},
+				checks: []check{{path: "", op: "==", want: "active"}},
+			},
+		},
+		cleanup: []step{putBuildBack},
 	}
 }
 
