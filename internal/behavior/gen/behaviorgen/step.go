@@ -1,4 +1,4 @@
-// Copyright (c) 2026 John Dewey
+// Copyright (c) 2027 John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -119,7 +119,8 @@ func stepKind(
 
 // stepFunc adds the step of method m of b to f: <Type><Method>, which
 // sends the request of m to the hosts of the target, and gives a host
-// result for each row.
+// result for each row. The step of a list also takes the params of the
+// list, <Type><Method>Params.
 func stepFunc(
 	f *jen.File,
 	b *behavior.Behavior,
@@ -129,14 +130,19 @@ func stepFunc(
 	name := b.TypeName() + title(m.Name)
 	kind := stepKind(m)
 	row := jen.Qual(gen, b.TypeName()+elemOf(m.Out).Name())
-	f.Line()
-	comment(f, fmt.Sprintf("%s makes a %s step that runs %s %s on the hosts of target: %s.",
-		name, kind, b.Name, m.Name, lowerFirst(strings.TrimSuffix(m.Doc, "."))))
-	f.Func().Id(name).Add(layout.Params(
+	params := []jen.Code{
 		jen.Id("o").Op("*").Qual(orchestratorPath, "Orchestrator"),
 		jen.Id("target").String(),
 		jen.Id("input").Add(typeOf(m.In)),
-	)).Op("*").Qual(orchestratorPath, "Step").Block(
+	}
+	if m.List() {
+		listParams(f, name, m)
+		params = append(params, jen.Id("params").Id(name+"Params"))
+	}
+	f.Line()
+	comment(f, fmt.Sprintf("%s makes a %s step that runs %s %s on the hosts of target: %s.",
+		name, kind, b.Name, m.Name, lowerFirst(strings.TrimSuffix(m.Doc, "."))))
+	f.Func().Id(name).Add(layout.Params(params...)).Op("*").Qual(orchestratorPath, "Step").Block(
 		jen.Id("call").Op(":=").Func().Add(layout.Params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("hostname").String(),
@@ -161,6 +167,32 @@ func stepFunc(
 	)
 }
 
+// listParams adds the params of the step name of the list m to f: the
+// match when the items of m have a field that the match reads, and the
+// limit. The zero value of each leaves it out of the query.
+func listParams(
+	f *jen.File,
+	name string,
+	m *behavior.Method,
+) {
+	var fields []jen.Code
+	field := func(name string, doc string, t *jen.Statement) {
+		text := fmt.Sprintf("%s is the %s of the query: %s. The zero value leaves it out.",
+			name, strings.ToLower(name), lowerFirst(doc))
+		for _, line := range wrap(text, 72) {
+			fields = append(fields, jen.Comment(line))
+		}
+		fields = append(fields, jen.Id(name).Add(t))
+	}
+	if m.MatchKey() != "" {
+		field("Match", m.MatchDoc(), jen.String())
+	}
+	field("Limit", behavior.LimitDoc, jen.Int())
+	f.Line()
+	comment(f, fmt.Sprintf("%sParams are the params of %s that a plan can leave out.", name, name))
+	f.Type().Id(name + "Params").Struct(fields...)
+}
+
 // lowerFirst is text with its first letter in lower case, unless the
 // first word is an acronym, such as DNS.
 func lowerFirst(
@@ -176,13 +208,19 @@ func lowerFirst(
 // stepRequest is the request of method m of b that the step sends to the
 // host hostname, made from its input in: the key in the path, and the
 // rest in the query of a read or the body of a write, as input is the
-// reverse of it.
+// reverse of it. A list also sends the match and the limit of params.
 func stepRequest(
 	b *behavior.Behavior,
 	m *behavior.Method,
 ) *jen.Statement {
 	gen := pkgPath(b) + "/gen"
 	values := []jen.Code{jen.Id("Hostname").Op(":").Id("hostname")}
+	if m.MatchKey() != "" {
+		values = append(values, jen.Id("Match").Op(":").Id("params").Dot("Match"))
+	}
+	if m.List() {
+		values = append(values, jen.Id("Limit").Op(":").Id("params").Dot("Limit"))
+	}
 	var body []jen.Code
 	for i := range m.In.NumField() {
 		fld := m.In.Field(i)

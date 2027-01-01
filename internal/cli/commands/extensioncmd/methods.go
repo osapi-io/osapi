@@ -383,8 +383,9 @@ type pkg struct {
 
 // Generate runs the generators of osapi on the extension module in in.Dir,
 // in two passes, each with a program that links the module and the osapi
-// that it requires. When the first pass writes the typed steps, gen/step,
-// it then runs go mod tidy in the module. The run is a root span
+// that it requires. Then it runs go mod tidy in the module, because the
+// first pass writes or removes the typed steps, gen/step, which import
+// osapi-orchestrator. The run is a root span
 // extension.generate. It writes no audit entry: it changes no host and no
 // store of osapi.
 func Generate(
@@ -455,21 +456,27 @@ func Generate(
 	out.Generated = generated(pkgs, module)
 	// A reconciler, or a behavior with no API and no CLI, has no generated
 	// code.
+	if len(out.Generated) > 0 {
+		if _, err := p.run(
+			ctx,
+			extensiongen.PassGroups,
+			append(parts, out.Generated...),
+		); err != nil {
+			return GenerateOutput{}, err
+		}
+	}
+	// The first pass writes gen/step, which imports osapi-orchestrator, or
+	// removes it, so the module then requires what its code imports.
+	if _, err := r.Execute(ctx, "go", "-C", dir, "mod", "tidy"); err != nil {
+		return GenerateOutput{}, fmt.Errorf("require the modules of the generated code: %w", err)
+	}
+	if _, err := d.FS.Stat(filepath.Join(dir, "gen", "step", "step.go")); err == nil {
+		out.Generated = append(out.Generated, module+"/gen/step")
+	}
 	if len(out.Generated) == 0 {
 		out.Next = []Step{xbuildStep}
 
 		return out, nil
-	}
-	if _, err := p.run(ctx, extensiongen.PassGroups, append(parts, out.Generated...)); err != nil {
-		return GenerateOutput{}, err
-	}
-	// The typed steps of the behaviors import osapi-orchestrator, so the
-	// module requires it once the first pass writes them.
-	if _, err := d.FS.Stat(filepath.Join(dir, "gen", "step", "step.go")); err == nil {
-		if _, err := r.Execute(ctx, "go", "-C", dir, "mod", "tidy"); err != nil {
-			return GenerateOutput{}, fmt.Errorf("require the modules of the typed steps: %w", err)
-		}
-		out.Generated = append(out.Generated, module+"/gen/step")
 	}
 	out.Next = []Step{
 		{Step: goTest},

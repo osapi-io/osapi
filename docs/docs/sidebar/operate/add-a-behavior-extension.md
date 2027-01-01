@@ -133,7 +133,10 @@ It also writes `gen/step`: a typed step of
 [osapi-orchestrator](https://github.com/osapi-io/osapi-orchestrator) for each
 method of the behavior, such as `AcmeHelloGet`. The package imports
 osapi-orchestrator, thus generate runs `go mod tidy`, and the module then
-requires osapi-orchestrator. Commit `gen/step`, `go.mod` and `go.sum` too.
+requires osapi-orchestrator. Commit `gen/step`, `go.mod` and `go.sum` too. The
+tidy takes the latest release of osapi-orchestrator. When that release requires
+a newer osapi, the module then requires that osapi too. Then generate again,
+with that osapi.
 
 ## Build osapi with the extension
 

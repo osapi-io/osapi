@@ -235,7 +235,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				want := append([]string{"list module", "list osapi", "list packages"}, build...)
 				want = append(want, "pass parts", "list packages")
 				want = append(want, build...)
-				s.Equal(append(want, "pass groups"), s.calls)
+				s.Equal(append(want, "pass groups", "mod tidy of the module"), s.calls)
 				// The first pass links the packages that import no gen
 				// package, and the second the gen packages too.
 				s.Require().Len(s.linked, 2)
@@ -282,6 +282,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					{Step: "osapi xbuild --with " + module + "=" + dir},
 				}, out.Next)
 				s.NotContains(s.calls, "pass groups")
+				s.Contains(s.calls, "mod tidy of the module")
 				s.Len(s.linked, 1)
 			},
 		},
@@ -299,14 +300,9 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			},
 		},
 		{
-			name: "when the module does not get the modules of the typed steps, the run stops",
-			setup: func() {
-				s.Require().NoError(s.fs.MkdirAll(dir+"/gen/step", 0o755))
-				s.Require().NoError(s.fs.WriteFile(dir+"/gen/step/step.go",
-					[]byte("package step\n"), 0o644))
-				s.fail["mod tidy of the module"] = errors.New("no network")
-			},
-			wantErr: "require the modules of the typed steps: no network",
+			name:    "when the module does not get the modules of its code, the run stops",
+			setup:   func() { s.fail["mod tidy of the module"] = errors.New("no network") },
+			wantErr: "require the modules of the generated code: no network",
 		},
 		{
 			name:    "when the module registers no part, the run refuses it",

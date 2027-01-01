@@ -1,4 +1,4 @@
-// Copyright (c) 2026 John Dewey
+// Copyright (c) 2027 John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -57,6 +57,32 @@ func getItem(
 	return stepItem{Name: in.Name + in.note}, nil
 }
 
+// stepFilter is the input of a list: the kind of its items, in the query.
+type stepFilter struct {
+	Kind string `json:"kind"`
+}
+
+// stepSize is an item of a list with no name, whose match reads nothing.
+type stepSize struct {
+	Size int `json:"size"`
+}
+
+func listItems(
+	_ context.Context,
+	_ struct{},
+	_ stepFilter,
+) ([]stepItem, error) {
+	return nil, nil
+}
+
+func listSizes(
+	_ context.Context,
+	_ struct{},
+	_ stepFilter,
+) ([]stepSize, error) {
+	return nil, nil
+}
+
 // stepNone is the input of an action that takes none.
 type stepNone struct{}
 
@@ -82,6 +108,10 @@ func (s *StepTestSuite) TestSteps() {
 		behavior.Action("restart", restart).Always().Describe("Restart it"),
 		behavior.Action("reboot", restart).Disrupts("the host goes down").Describe("Reboot it"),
 	)
+	lists := behavior.Define("acme.item", "Lists", behavior.Node, behavior.API,
+		behavior.Read("list", listItems).Describe("List the items"))
+	sizes := behavior.Define("acme.sizes", "Lists with no match", behavior.Node, behavior.API,
+		behavior.Read("list", listSizes).Describe("List the sizes"))
 	internal := behavior.Define("acme.inner", "Internal", behavior.Node,
 		behavior.Write("set", setSize).Describe("Set the size"))
 
@@ -123,6 +153,30 @@ func (s *StepTestSuite) TestSteps() {
 				s.Contains(code, "gen.RestartRequest{Hostname: hostname}")
 				s.Contains(code, `"reboot-acme.size", orchestrator.UnsafeWrite,`)
 				s.NotContains(code, "AcmeInner")
+			},
+		},
+		{
+			name:   "when a method is a list, its step takes the match and the limit as params",
+			module: stepModule,
+			bs:     []*behavior.Behavior{lists, sizes},
+			validateFunc: func(root string) {
+				data, err := os.ReadFile(filepath.Join(root, stepFile))
+				s.Require().NoError(err)
+				code := string(data)
+				s.Contains(code, "type AcmeItemListParams struct {\n\t// Match is the match of "+
+					"the query: only the items whose name matches this\n\t// pattern, such as "+
+					"nginx*. The zero value leaves it out.\n\tMatch string\n")
+				s.Contains(code, "\tLimit int\n}")
+				s.Contains(
+					code,
+					"\tinput behaviorgen.stepFilter,\n\tparams AcmeItemListParams,\n) "+
+						"*orchestrator.Step {",
+				)
+				s.Contains(code, "gen.ListRequest{Hostname: hostname, Match: params.Match, "+
+					"Limit: params.Limit, Kind: in.Kind}")
+				s.Contains(code, "type AcmeSizesListParams struct {\n\t// Limit is")
+				s.Contains(code, "gen.ListRequest{Hostname: hostname, Limit: params.Limit, "+
+					"Kind: in.Kind}")
 			},
 		},
 		{
@@ -182,27 +236,35 @@ func (s *StepTestSuite) TestSteps() {
 
 func (s *StepTestSuite) TestLowerFirst() {
 	tests := []struct {
-		name string
-		text string
-		want string
+		name         string
+		text         string
+		validateFunc func(got string)
 	}{
 		{
-			name: "when the text starts with a word, its first letter is lower case",
-			text: "Get it",
-			want: "get it",
+			name:         "when the text starts with a word, its first letter is lower case",
+			text:         "Get it",
+			validateFunc: func(got string) { s.Equal("get it", got) },
 		},
 		{
-			name: "when the text starts with an acronym, it stays",
-			text: "DNS of it",
-			want: "DNS of it",
+			name:         "when the text starts with an acronym, it stays",
+			text:         "DNS of it",
+			validateFunc: func(got string) { s.Equal("DNS of it", got) },
 		},
-		{name: "when the text is one letter, it is lower case", text: "A", want: "a"},
-		{name: "when the text is empty, it stays", text: "", want: ""},
+		{
+			name:         "when the text is one letter, it is lower case",
+			text:         "A",
+			validateFunc: func(got string) { s.Equal("a", got) },
+		},
+		{
+			name:         "when the text is empty, it stays",
+			text:         "",
+			validateFunc: func(got string) { s.Empty(got) },
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, lowerFirst(tc.text))
+			tc.validateFunc(lowerFirst(tc.text))
 		})
 	}
 }
