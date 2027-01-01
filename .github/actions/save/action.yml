@@ -3,7 +3,7 @@ name: Save the Go caches
 description: >-
   Save the build cache that the setup action restored, with only the entries
   that the job used, and the modules when the key is new. A job runs it as
-  its last step, on main and by hand only: a pull request only restores.
+  its last step, on main only: another ref only restores.
 
 inputs:
   go-cache:

@@ -78,7 +78,7 @@ jobs:
           version: ${{ steps.lint.outputs.version }}
           args: --config .golangci.yml
       - uses: ./.github/actions/save
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           go-cache: vet
           mod: "true"
@@ -129,7 +129,7 @@ jobs:
       - name: Quick checks
         run: for check in $(just --evaluate go_quick_checks); do just "$check"; done
       - uses: ./.github/actions/save
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           go-cache: generated
 
@@ -173,7 +173,7 @@ jobs:
           done
           exit "$rc"
       - uses: ./.github/actions/save
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           go-cache: check-${{ matrix.group }}
 
@@ -221,7 +221,7 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - uses: ./.github/actions/save
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           go-cache: unit-${{ matrix.shard }}
 
@@ -248,16 +248,17 @@ jobs:
       - name: The tests of internal/dslcheck
         run: go test ./internal/dslcheck/
       - uses: ./.github/actions/save
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           go-cache: fips
 
-  # Each push to main saves the build cache of each job, and the modules
-  # when go.sum changed. prune keeps the newest cache of each name on main
-  # and deletes the others, so that the caches stay below the limit of the
+  # Each run on main saves the build cache of each job, and the modules
+  # when go.sum changed. No other ref saves, because its caches would evict
+  # those of main. prune keeps the newest cache of each name on main and
+  # deletes the others, so that the caches stay below the limit of the
   # repository, 10 GB. It runs only when each job saved its cache.
   prune:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: [lint, generated, check, unit, fips]
     runs-on: ubuntu-latest
     permissions:

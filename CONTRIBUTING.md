@@ -662,16 +662,16 @@ change the result of a Go job, the Go jobs skip, and `go-ok` passes.
 Each Go job has a build cache of its own, such as `unit-0`.
 `.github/actions/setup` restores the newest cache of that name, and
 `.github/actions/save` saves it again on `main`, with only the entries that the
-job used. The modules have one cache, keyed on `go.sum`. A pull request only
-restores. Thus `go test` takes the result of each package whose test binary and
-inputs did not change since `main`, and a unit shard runs only the packages that
-the change can reach. `go test` compares the size and the mtime of each file of
-the module that a test opened, so the setup gives each file of the checkout an
-mtime from its content. A push to `main` and a run by hand run each test again
-(`go clean -testcache`), so that each result in a cache is a result of `main`.
-The job `prune` keeps the newest cache of each name on `main`. There are four
-unit shards (`go_shard_max`), and the generated job fails when `go.yml` has a
-different number.
+job used. The modules have one cache, keyed on `go.sum`. A run on a different
+ref, such as a pull request, only restores. Thus `go test` takes the result of
+each package whose test binary and inputs did not change since `main`, and a
+unit shard runs only the packages that the change can reach. `go test` compares
+the size and the mtime of each file of the module that a test opened, so the
+setup gives each file of the checkout an mtime from its content. A push to
+`main` and a run by hand run each test again (`go clean -testcache`), so that
+each result in a cache is a result of `main`. The job `prune` keeps the newest
+cache of each name on `main`. There are four unit shards (`go_shard_max`), and
+the generated job fails when `go.yml` has a different number.
 
 The checks that need no Go build are steps of one job, `lint` of
 `.github/workflows/lint.yml`: the commit messages, the dependency review, the
