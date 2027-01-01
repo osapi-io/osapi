@@ -26,7 +26,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
@@ -114,7 +114,7 @@ func (s *MigratePublicTestSuite) TestAllWrites() {
 
 		return m
 	}
-	step := internalbehavior.Lookup(install.Behavior.Name()).PrivilegedStep("install")
+	step := behavior.Lookup(install.Behavior.Name()).PrivilegedStep("install")
 	tests := []struct {
 		name         string
 		migrations   []*migration.Migration

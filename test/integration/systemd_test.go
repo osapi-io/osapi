@@ -161,7 +161,7 @@ func (s *SystemdTestSuite) TestUnitProperties() {
 				units = append(units, c.From.CallUnit(c.Call, privileged.SELinuxRefuses))
 			}
 			for _, g := range b.GrantedSteps(p) {
-				units = append(units, g.From.Unit(g.Step.WritePaths, g.Step.Caps,
+				units = append(units, g.From.Unit(g.Step.AllWrites(), g.Step.Caps,
 					g.Step.Relaxed...))
 			}
 			for _, props := range units {
