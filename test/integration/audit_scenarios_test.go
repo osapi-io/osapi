@@ -21,16 +21,23 @@
 package integration_test
 
 import (
+	"bufio"
+	"cmp"
+	"context"
+	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/sinks"
 )
 
@@ -38,13 +45,44 @@ import (
 // entry.
 const downSink = "127.0.0.1:1"
 
-// syslogReceiver is the address of a syslog server of the suite, which takes
-// each connection and reads each message that comes. It starts once.
-var syslogReceiver = sync.OnceValue(func() string {
+// sinkActions is the file where the syslog receivers of the suite keep what
+// each sink got: a JSON object of the name of each sink to the action of each
+// entry, as the filter of a sink reads it. Each message writes it again.
+var sinkActions = filepath.Join(os.TempDir(), "osapi-int-sink-actions.json")
+
+// receivers are the syslog receivers of the suite by the name of their sink:
+// the address of each, and the actions that each got.
+var receivers = struct {
+	sync.Mutex
+	addr    map[string]string
+	actions map[string][]string
+}{addr: map[string]string{}, actions: map[string][]string{}}
+
+// syslogReceiver is the address of a syslog server of the suite for the sink
+// name, which takes each connection, reads each message that comes, and keeps
+// the action of its entry in sinkActions. It starts once for each name, and
+// writes sinkActions with no action for it, so the file of an earlier run is
+// not read.
+func syslogReceiver(
+	name string,
+) string {
+	receivers.Lock()
+	defer receivers.Unlock()
+	if addr, ok := receivers.addr[name]; ok {
+		return addr
+	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return downSink
 	}
+	receivers.actions[name] = []string{}
+	if err := writeSinkActions(); err != nil {
+		_ = l.Close()
+		delete(receivers.actions, name)
+
+		return downSink
+	}
+	receivers.addr[name] = l.Addr().String()
 	go func() {
 		for {
 			conn, err := l.Accept()
@@ -53,13 +91,64 @@ var syslogReceiver = sync.OnceValue(func() string {
 			}
 			go func() {
 				defer func() { _ = conn.Close() }()
-				_, _ = io.Copy(io.Discard, conn)
+				keepActions(conn, func(action string) {
+					receivers.Lock()
+					defer receivers.Unlock()
+					receivers.actions[name] = append(receivers.actions[name], action)
+					// A file that is not written fails the step that reads it.
+					_ = writeSinkActions()
+				})
 			}()
 		}
 	}()
 
-	return l.Addr().String()
-})
+	return receivers.addr[name]
+}
+
+// keepActions reads each message of conn, which has its length before it
+// (octet counting, RFC 6587) and the entry as JSON after " - audit - ", and
+// gives keep the action of the entry: its action, or its operation ID, which
+// the filter of a sink reads.
+func keepActions(
+	conn io.Reader,
+	keep func(action string),
+) {
+	r := bufio.NewReader(conn)
+	for {
+		var n int
+		if _, err := fmt.Fscan(r, &n); err != nil {
+			return
+		}
+		// The space after the length, then the message.
+		msg := make([]byte, n+1)
+		if _, err := io.ReadFull(r, msg); err != nil {
+			return
+		}
+		_, data, _ := strings.Cut(string(msg), " - audit - ")
+		var e struct {
+			Action      string `json:"action"`
+			OperationID string `json:"operation_id"`
+		}
+		if err := json.Unmarshal([]byte(data), &e); err != nil {
+			// An entry that does not parse has no action: no filter takes it.
+			keep("")
+
+			continue
+		}
+		keep(cmp.Or(e.Action, e.OperationID))
+	}
+}
+
+// writeSinkActions writes the actions of receivers to sinkActions. The caller
+// holds the lock of receivers.
+func writeSinkActions() error {
+	data, err := json.Marshal(receivers.actions)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(sinkActions, data, 0o600)
+}
 
 // otlpReceiver is the URL of the logs of a fake OTLP receiver over TLS, which
 // takes each export, and the file of its certificate, which the sink
@@ -164,9 +253,10 @@ func auditWriteScenarios() []scenario {
 }
 
 // auditSinkScenarios push the audit log of a fixture to its sinks: a syslog
-// sink, an OTLP sink and a webhook that take each entry, and one that is
-// down. The webhook reads its key from the vault, where the first step puts
-// it: until then each delivery to it fails, and the sink tries again.
+// sink, an OTLP sink and a webhook that take each entry, a syslog sink with a
+// filter, and one that is down. The webhook reads its key from the vault,
+// where the first step puts it: until then each delivery to it fails, and
+// the sink tries again.
 func auditSinkScenarios() []scenario {
 	return []scenario{
 		{
@@ -183,18 +273,19 @@ func auditSinkScenarios() []scenario {
 						"name":   "int-syslog",
 						"type":   "syslog",
 						"start":  "all",
-						"config": map[string]any{"address": syslogReceiver()},
+						"config": map[string]any{"address": syslogReceiver("int-syslog")},
 					},
 					map[string]any{
 						"name": "int-down", "type": "syslog", "start": "all",
 						"config": map[string]any{"address": downSink},
 					},
 					// The filter leaves out each entry of the start but the
-					// make of the consumers, audit_sink.create.
+					// make of the consumers, audit_sink.create. Its own
+					// receiver keeps what it got.
 					map[string]any{
 						"name": "int-filter", "type": "syslog", "start": "all",
 						"actions": []any{"audit_sink."},
-						"config":  map[string]any{"address": syslogReceiver()},
+						"config":  map[string]any{"address": syslogReceiver("int-filter")},
 					},
 					func() map[string]any {
 						url, ca := otlpReceiver()
@@ -258,12 +349,27 @@ func auditSinkScenarios() []scenario {
 							op:   "==",
 							want: "audit-sink-int-down",
 						},
+						// The step does not check the backlog of the filter. The
+						// log gets entries while it polls: each poll writes one,
+						// and the webhook writes one for each batch, because it
+						// reads its key from the vault through the signer, which
+						// writes signer.open for each read, and the webhook then
+						// sends that entry in its next batch. An entry that the
+						// filter leaves out waits in a pull for up to
+						// controller.audit.wait, so its backlog is seldom 0. The
+						// next step reads what the filter sent.
 						{path: "items[name=int-filter].delivered_at", op: "nonempty"},
-						// The filter acks each entry that it leaves out. The
-						// signer writes the entry of the token of this check just
-						// before the read, so that one can be on its way.
-						{path: "items[name=int-filter].backlog", op: "<=", want: "1"},
 						{path: "total_items", op: "==", want: "5"},
+					},
+					wait:  time.Minute,
+					pause: 2 * time.Second,
+				},
+				{
+					name: "the sink with a filter sends only its actions, and the one with none the others",
+					exec: []string{"sh", "-c", `cat "$1"`, "sh", sinkActions},
+					checks: []check{
+						{path: "int-filter[*]", op: "prefix", want: "audit_sink."},
+						{path: "int-syslog[*]", op: "has", want: "signer.open"},
 					},
 					wait:  time.Minute,
 					pause: 2 * time.Second,
@@ -333,5 +439,79 @@ func auditSinkScenarios() []scenario {
 				},
 			},
 		},
+	}
+}
+
+// TestKeepActions: keepActions reads what the syslog sink sends, and keeps
+// the action that the filter of a sink reads.
+func (s *ScenarioTestSuite) TestKeepActions() {
+	tests := []struct {
+		name    string
+		entries []string
+		want    []string
+	}{
+		{
+			name:    "an entry with an action",
+			entries: []string{`{"action":"audit_sink.create"}`},
+			want:    []string{"audit_sink.create"},
+		},
+		{
+			name:    "a summary with the separator and braces",
+			entries: []string{`{"action":"signer.open","request_summary":"a - audit - {b}"}`},
+			want:    []string{"signer.open"},
+		},
+		{
+			name:    "an entry with an operation ID and no action",
+			entries: []string{`{"operation_id":"PutNode"}`},
+			want:    []string{"PutNode"},
+		},
+		{
+			name:    "an entry with neither",
+			entries: []string{`{"method":"GET"}`},
+			want:    []string{""},
+		},
+		{
+			name:    "an entry that does not parse",
+			entries: []string{`not json`},
+			want:    []string{""},
+		},
+		{
+			name: "a batch of entries on one connection",
+			entries: []string{
+				`{"action":"audit_sink.create"}`,
+				`{"action":"signer.open"}`,
+				`{"operation_id":"PutNode"}`,
+			},
+			want: []string{"audit_sink.create", "signer.open", "PutNode"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			s.Require().NoError(err)
+			defer func() { _ = l.Close() }()
+			typ, ok := sink.Lookup(sinks.Syslog.Name())
+			s.Require().True(ok)
+			cfg, err := typ.Decode(map[string]any{"address": l.Addr().String()})
+			s.Require().NoError(err)
+			sender, err := typ.Open(cfg, sink.Env{Hostname: "controller.example.com"})
+			s.Require().NoError(err)
+			batch := make([]sink.Entry, 0, len(tc.entries))
+			for _, e := range tc.entries {
+				batch = append(batch, sink.Entry{Time: time.Now(), JSON: []byte(e)})
+			}
+
+			// The sender writes the batch and closes the connection, which
+			// ends the read of keepActions.
+			s.Require().NoError(sender.Send(context.Background(), batch))
+			conn, err := l.Accept()
+			s.Require().NoError(err)
+			defer func() { _ = conn.Close() }()
+			var got []string
+			keepActions(conn, func(action string) { got = append(got, action) })
+
+			s.Equal(tc.want, got)
+		})
 	}
 }
