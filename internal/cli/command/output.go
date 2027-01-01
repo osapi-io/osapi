@@ -1009,7 +1009,8 @@ func tableColumns(
 // object prints v, an object of type t, under its heading: its values as a
 // key-value block, then each object in it as a section and each list in it
 // as a table, in the order of the fields. A field in skip is left out, such
-// as the field that is the heading.
+// as the field that is the heading, and so is a field with omitempty and no
+// value or the zero that JSON leaves out.
 func object(
 	p Printer,
 	heading string,
@@ -1026,7 +1027,7 @@ func object(
 		case slices.Contains(skip, c.JSON):
 		case isObject(c.Type) || isList(c.Type):
 		case isFree(c.Type) && isMap(value):
-		case c.OmitEmpty && c.None == "" && (!ok || noValue(c, value) || zero(value)):
+		case c.OmitEmpty && c.None == "" && (!ok || noValue(c, value) || zero(c.Type, value)):
 		default:
 			pairs = append(pairs, c.Label, c.FormatKV(p, value))
 		}
@@ -1119,19 +1120,25 @@ func flatten(
 }
 
 // zero reports whether v is the zero value of its JSON kind, which a field
-// with omitempty leaves out: false, 0, or an empty list or object.
+// of type t with omitempty leaves out: false, 0, or an empty list or object.
+// JSON keeps a false or a 0 of a pointer or an interface, which is a value
+// and not the same as null, so it is not zero.
 func zero(
+	t reflect.Type,
 	v any,
 ) bool {
-	switch t := v.(type) {
+	if t.Kind() == reflect.Pointer || t.Kind() == reflect.Interface {
+		return false
+	}
+	switch x := v.(type) {
 	case bool:
-		return !t
+		return !x
 	case float64:
-		return t == 0
+		return x == 0
 	case []any:
-		return len(t) == 0
+		return len(x) == 0
 	case map[string]any:
-		return len(t) == 0
+		return len(x) == 0
 	}
 
 	return false

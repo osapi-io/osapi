@@ -25,15 +25,29 @@ const health: StatusResponse = {
       age: "3h",
       version: "v0.2.1-0.20261119003517-f6bc5af55ceb",
       fips: "off",
-      components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
+      fips_approved: false,
+      components: [
+        {
+          type: "api",
+          status: "ok",
+          address: "0.0.0.0:8080",
+          fips_approved: null,
+        },
+      ],
     },
     {
       type: "nats",
       hostname: "hub",
       status: "ok",
       age: "3h",
+      fips_approved: null,
       components: [
-        { type: "server", status: "error", error: "no route to the leaf" },
+        {
+          type: "server",
+          status: "error",
+          error: "no route to the leaf",
+          fips_approved: null,
+        },
       ],
     },
   ],

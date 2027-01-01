@@ -19,8 +19,11 @@ export interface ClusterHostStatus {
   from?: string;
   /** The hostname of the agent of the host, from the registry. Absent when it is not there. */
   hostname?: string;
-  /** The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. */
-  jobs?: number;
+  /**
+     * The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. Null in the other steps.
+     * @nullable
+     */
+  jobs: number | null;
   /** The machine ID of the agent of the host. */
   machine_id: string;
   /** The migrations of the upgrade of the host: each migration of the build of the controller that did not run on the host before its upgrade started, with its state in the ledger that the agent sends with its registration. */

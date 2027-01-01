@@ -153,7 +153,9 @@ func (s *AgentPublicTestSuite) TestRoutes() {
 					Return(&job.AgentInfo{Hostname: "server1"}, nil)
 			},
 			wantCode: http.StatusOK,
+			// A value that the agent did not give is null: not known.
 			wantBody: `{"hostname":"server1","state":"Ready","key_stored":false,"verified":false,` +
+				`"fips_approved":null,"pending_changes":null,` +
 				`"limits":{"applies":false,"reason":"the host has no cgroups"}}`,
 		},
 		{

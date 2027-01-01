@@ -124,6 +124,10 @@ const factRow = (key: string) =>
 const base: AgentInfo = {
   hostname: "web-01",
   state: AgentState.Ready,
+  fips_approved: null,
+  pending_changes: null,
+  key_stored: false,
+  verified: false,
   machine_id: "0123456789abcdef",
   labels: { distro: "ubuntu" },
   label_owners: { distro: "file" },
@@ -415,10 +419,20 @@ describe("AgentPage", () => {
         slice: {
           name: "osapi.slice",
           memory_current: 1024,
+          memory_peak: null,
+          tasks: null,
+          cpu_seconds: null,
           io_read_bytes: 0,
           io_write_bytes: 2048,
         },
-        pressure: [{ resource: "memory", some_avg10: 0.5, some_avg60: 0.25 }],
+        pressure: [
+          {
+            resource: "memory",
+            some_avg10: 0.5,
+            some_avg60: 0.25,
+            full_avg60: null,
+          },
+        ],
       },
     };
     show();
@@ -431,6 +445,8 @@ describe("AgentPage", () => {
     expect(marked.className).toContain("text-status-pending");
     expect(screen.getByText("osapi.slice")).toBeTruthy();
     expect(screen.getByText("0.25")).toBeTruthy();
+    // A value that the host does not give is null, and has no pair.
+    expect(screen.queryByText("Memory peak:")).toBeNull();
   });
 
   test("a host where the limits do not apply has the reason, not a table", async () => {

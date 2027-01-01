@@ -7,7 +7,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
-import { formatDuration, formatTime, summarize } from "@/lib/format";
+import { formatDuration, formatTime, summarize, yesNo } from "@/lib/format";
 import { hostSteps, jobDone, jobHosts } from "@/lib/steps";
 import { ChainSection } from "@/components/domain/step-tree";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -136,6 +136,7 @@ export function JobView({
             ["Hosts", jobHosts(job).join(", ")],
             ["Created", job.created && formatTime(job.created)],
             ["Updated", job.updated_at && formatTime(job.updated_at)],
+            ["Changed", yesNo(job.changed)],
             [
               "Error",
               job.error && (
@@ -178,6 +179,18 @@ export function JobView({
                   </Badge>
                 ),
               },
+              // As the CLI's CHANGED column: left out when no host has a
+              // value, and empty for a host with none.
+              ...(responses.some((r) => r.changed != null)
+                ? [
+                    {
+                      header: "Changed",
+                      className: thirdWidth,
+                      cell: (r: (typeof responses)[number]) =>
+                        r.changed == null ? "" : yesNo(r.changed),
+                    },
+                  ]
+                : []),
               {
                 header: "Data",
                 className: thirdWidth,

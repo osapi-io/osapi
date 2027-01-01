@@ -276,7 +276,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `Facts`             | `map[string]any`             | The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat gives them.                                                                                                                                                                                                                                         |
 | `Fingerprint`       | `string`                     | The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys.                                                                                                                                                                                                                                                                                                                |
 | `Fips`              | `string`                     | The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.                                                                                                                                                                                                                         |
-| `FipsApproved`      | `bool`                       | Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved.                                                                                                                                                                                                                                                            |
+| `FipsApproved`      | `*bool`                      | Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the agent reports no crypto.                                                                                                                                                                                                                     |
 | `FipsMode`          | `FIPSMode`                   | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                                                                                                                                                                                                                                       |
 | `FQDN`              | `string`                     | Fully qualified domain name.                                                                                                                                                                                                                                                                                                                                                                               |
 | `GohaiVersion`      | `string`                     | The version of gohai in the agent binary, which collects the facts. Absent for an agent that does not report it.                                                                                                                                                                                                                                                                                           |
@@ -297,7 +297,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `NATSCertNext`      | `string`                     | The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.                                                                                                                                                                                                                                                                                                     |
 | `OSInfo`            | `OSInfoResponse`             | Operating system information.                                                                                                                                                                                                                                                                                                                                                                              |
 | `PackageMgr`        | `string`                     | Package manager.                                                                                                                                                                                                                                                                                                                                                                                           |
-| `PendingChanges`    | `int`                        | The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them.                                                                                                                                                                                                             |
+| `PendingChanges`    | `*int`                       | The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Null when the agent could not read them.                                                                                                                                                                                                               |
 | `PrimaryInterface`  | `string`                     | Name of the interface used for the default route.                                                                                                                                                                                                                                                                                                                                                          |
 | `RegisteredAt`      | `time.Time`                  | When the agent last refreshed its heartbeat.                                                                                                                                                                                                                                                                                                                                                               |
 | `ReportedLabels`    | `map[string]string`          | The labels that the agent reports and that the controller does not count: a key that neither its join token nor the controller's config sets, or a different value.                                                                                                                                                                                                                                        |
@@ -473,12 +473,12 @@ A `string`, one of `off`, `on`, `only`.
 
 ### HostPressure
 
-| Field       | Type      | Description                                                                                                                 |
-| ----------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `FullAvg60` | `float64` | The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU. |
-| `Resource`  | `string`  | The resource: cpu, memory or io.                                                                                            |
-| `SomeAvg10` | `float64` | The percent of the last 10 seconds in which at least one task stalled on the resource.                                      |
-| `SomeAvg60` | `float64` | The percent of the last 60 seconds in which at least one task stalled on the resource.                                      |
+| Field       | Type       | Description                                                                                                                |
+| ----------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `FullAvg60` | `*float64` | The percent of the last 60 seconds in which each task that was not idle stalled. Null for the CPU on a kernel before 5.13. |
+| `Resource`  | `string`   | The resource: cpu, memory or io.                                                                                           |
+| `SomeAvg10` | `float64`  | The percent of the last 10 seconds in which at least one task stalled on the resource.                                     |
+| `SomeAvg60` | `float64`  | The percent of the last 60 seconds in which at least one task stalled on the resource.                                     |
 
 ### JoinResponse
 
@@ -602,15 +602,15 @@ A network routing table entry.
 
 ### SliceUse
 
-| Field           | Type      | Description                                                            |
-| --------------- | --------- | ---------------------------------------------------------------------- |
-| `CPUSeconds`    | `float64` | The CPU time of the slice since it started, in seconds.                |
-| `IoReadBytes`   | `int`     | The bytes that the slice read, on all disks.                           |
-| `IoWriteBytes`  | `int`     | The bytes that the slice wrote, on all disks.                          |
-| `MemoryCurrent` | `int`     | The memory of the slice now, in bytes.                                 |
-| `MemoryPeak`    | `int`     | The most memory of the slice since it started, in bytes.               |
-| `Name`          | `string`  | The slice.                                                             |
-| `Tasks`         | `int`     | The tasks of the slice now. Absent when the pids controller is not on. |
+| Field           | Type       | Description                                                          |
+| --------------- | ---------- | -------------------------------------------------------------------- |
+| `CPUSeconds`    | `*float64` | The CPU time of the slice since it started, in seconds.              |
+| `IoReadBytes`   | `int`      | The bytes that the slice read, on all disks.                         |
+| `IoWriteBytes`  | `int`      | The bytes that the slice wrote, on all disks.                        |
+| `MemoryCurrent` | `*int`     | The memory of the slice now, in bytes.                               |
+| `MemoryPeak`    | `*int`     | The most memory of the slice since it started, in bytes.             |
+| `Name`          | `string`   | The slice.                                                           |
+| `Tasks`         | `*int`     | The tasks of the slice now. Null when the pids controller is not on. |
 
 ### SumStatus
 

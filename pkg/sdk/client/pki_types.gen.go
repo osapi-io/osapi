@@ -34,8 +34,8 @@ type PKICert struct {
 	// The component that serves it: controller, nats or agent.
 	Component string `json:"component"`
 
-	// The days that are left until it expires.
-	DaysLeft int `json:"days_left,omitempty"`
+	// The days that are left until it expires. Null when it is not known.
+	DaysLeft *int `json:"days_left"`
 
 	// When the certificate expires.
 	Expires time.Time `json:"expires,omitzero"`
@@ -50,8 +50,8 @@ type PKICert struct {
 	Fingerprint string `json:"fingerprint,omitempty"`
 
 	// Whether FIPS 186-5 and SP 800-131A approve the key and the signature
-	// algorithms.
-	FipsApproved bool `json:"fips_approved,omitempty"`
+	// algorithms. Null when it is not known.
+	FipsApproved *bool `json:"fips_approved"`
 
 	// The host that serves the certificate.
 	Hostname string `json:"hostname"`
@@ -195,8 +195,8 @@ type PKISoonestCert struct {
 
 // PKITLSCert is the PKITLSCert of the spec.
 type PKITLSCert struct {
-	// The days that are left until it expires.
-	DaysLeft int `json:"days_left,omitempty"`
+	// The days that are left until it expires. Null when it is not known.
+	DaysLeft *int `json:"days_left"`
 
 	// When the certificate expires.
 	Expires time.Time `json:"expires,omitzero"`
@@ -205,8 +205,8 @@ type PKITLSCert struct {
 	Expiry Expiry `json:"expiry"`
 
 	// Whether FIPS 186-5 and SP 800-131A approve the key and the signature
-	// algorithms.
-	FipsApproved bool `json:"fips_approved,omitempty"`
+	// algorithms. Null when it is not known.
+	FipsApproved *bool `json:"fips_approved"`
 
 	// The issuer of the certificate. The subject again for a self-signed one.
 	Issuer string `json:"issuer,omitempty"`
@@ -257,8 +257,8 @@ type PKITLSSection struct {
 	Component Component `json:"component"`
 
 	// The days that are left until the certificate that expires first expires: -1
-	// when it expired. Absent when the expiry is unknown.
-	DaysLeft int `json:"days_left,omitempty"`
+	// when it expired. Null when the expiry is not known.
+	DaysLeft *int `json:"days_left"`
 
 	// Expiry is the property expiry.
 	Expiry Expiry `json:"expiry"`
@@ -267,9 +267,9 @@ type PKITLSSection struct {
 	Fips string `json:"fips"`
 
 	// Whether the component's process is in FIPS 140-3 mode and each TLS listener
-	// and each algorithm is approved: the FIPS verdict that ends in approved.
-	// Absent when the component reports no crypto.
-	FipsApproved bool `json:"fips_approved,omitempty"`
+	// and each algorithm is approved: the FIPS verdict that ends in approved. Null
+	// when the component reports no crypto.
+	FipsApproved *bool `json:"fips_approved"`
 
 	// FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
 	// once, at the start of the process, from GODEBUG=fips140.

@@ -333,6 +333,7 @@ components:
         behavior:
           type: string
         changed:
+          nullable: true
           type: boolean
         duration_ms:
           format: int64
@@ -354,6 +355,7 @@ components:
       required:
         - behavior
         - method
+        - changed
         - duration_ms
       type: object
   securitySchemes:

@@ -9,6 +9,7 @@ const nats: PKITLSSection = {
   hostname: "hub",
   summary: "FIPS off · cert 12d",
   fips: "off",
+  fips_approved: false,
   expiry: "soon",
   days_left: 12,
   reasons: [
@@ -79,11 +80,11 @@ describe("TLSSummary", () => {
   });
 
   // The summary is the FIPS line alone: the words are of expiry and days_left.
-  test.each<[PKITLSSection["expiry"], number | undefined, string, string]>([
+  test.each<[PKITLSSection["expiry"], number | null, string, string]>([
     ["ok", 62, "cert 62d", "text-text-muted"],
     ["soon", 12, "cert 12d", "text-status-pending"],
     ["expired", -1, "cert expired", "text-status-error"],
-    ["unknown", undefined, "no certificate", "text-text-muted"],
+    ["unknown", null, "no certificate", "text-text-muted"],
   ])(
     "a certificate with expiry %s and days_left %p is %s",
     (expiry, days, words, tone) => {
@@ -124,7 +125,9 @@ describe("TLSSection", () => {
           hostname: "web-01",
           summary: "FIPS unknown",
           fips: "",
+          fips_approved: null,
           expiry: "unknown",
+          days_left: null,
         }}
       />,
     );

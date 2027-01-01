@@ -99,6 +99,10 @@ const (
 	// reads a page after the next one: a misspelled field read the first
 	// page again and again.
 	RulePages = "pages"
+	// RuleNullable: no pointer to a scalar of an output type has omitempty
+	// or omitzero. The spec makes such a pointer required and nullable, so
+	// the SDK keeps a false or a 0 apart from null, which is not known.
+	RuleNullable = "nullable"
 )
 
 // inValues are the values of the in tag: where a field of a request comes
@@ -161,6 +165,11 @@ func pagesFields(
 // rule, so an author or an agent can read the rules before breaking one.
 // The tests trigger each rule, and fail on a rule without a check.
 var Checks = guide.Checks{
+	{
+		Rule:     RuleNullable,
+		Requires: "No field of an output type, at any depth, is a pointer to a bool, a number or a string with omitempty or omitzero in its json tag. Without them, the spec makes the pointer required and nullable, the API sends null for nil, and the SDK field is a pointer too. With omitempty, the SDK field is a value, and it gives a false or a 0 the same value as null.",
+		Fix:      "Remove ,omitempty from the field's json tag, such as json:\"days_left\", and say in its doc when it is null. A value that is always known is not a pointer.",
+	},
 	{
 		Rule:     RuleStutter,
 		Requires: "No type of the group's package that a method uses repeats the name of its package, such as agent.AgentInfo: Go code reads it as agent.Info. revive's exported rule refuses it too.",
@@ -345,6 +354,9 @@ func Validate(
 
 	for _, msg := range stutters(g) {
 		add("", RuleStutter, msg)
+	}
+	for _, msg := range omitted(g) {
+		add("", RuleNullable, msg)
 	}
 
 	names := map[string]bool{}
@@ -705,6 +717,62 @@ func stutters(
 	slices.Sort(out)
 
 	return out
+}
+
+// omitted are the fields of the group's output types, at any depth, that
+// are a pointer to a bool, a number or a string with omitempty or omitzero,
+// in order.
+func omitted(
+	g *Group,
+) []string {
+	var out []string
+	seen := map[reflect.Type]bool{}
+	var walk func(t reflect.Type)
+	walk = func(t reflect.Type) {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice ||
+			t.Kind() == reflect.Array || t.Kind() == reflect.Map {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.Struct || seen[t] {
+			return
+		}
+		seen[t] = true
+		for _, f := range jsontag.Fields(t) {
+			if f.Type.Kind() == reflect.Pointer && scalarKind(f.Type.Elem()) &&
+				(jsontag.HasOption(f, "omitempty") || jsontag.HasOption(f, "omitzero")) {
+				out = append(out, fmt.Sprintf(
+					"%s.%s is a %s with omitempty or omitzero: the SDK cannot tell its false or 0 from not known.",
+					t,
+					f.Name,
+					f.Type,
+				))
+			}
+			walk(f.Type)
+		}
+	}
+	for _, m := range g.Methods {
+		if m.Out != nil {
+			walk(m.Out)
+		}
+	}
+	slices.Sort(out)
+
+	return out
+}
+
+// scalarKind reports whether t is a bool, a number or a string of Go's own,
+// not a named type, which the spec makes a $ref.
+func scalarKind(
+	t reflect.Type,
+) bool {
+	switch t.Kind() {
+	case reflect.Bool, reflect.String, reflect.Float32, reflect.Float64,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return t.PkgPath() == ""
+	}
+
+	return false
 }
 
 // holdsAny reports whether a value of t can hold a value of type any: t is

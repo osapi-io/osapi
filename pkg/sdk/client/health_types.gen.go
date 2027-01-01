@@ -129,8 +129,9 @@ type ComponentEntry struct {
 	Fips string `json:"fips,omitempty"`
 
 	// Whether the component's process is in FIPS 140-3 mode and each TLS listener
-	// and each algorithm is approved: the FIPS verdict that ends in approved.
-	FipsApproved bool `json:"fips_approved,omitempty"`
+	// and each algorithm is approved: the FIPS verdict that ends in approved. Null
+	// when the component reports no crypto.
+	FipsApproved *bool `json:"fips_approved"`
 
 	// FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
 	// once, at the start of the process, from GODEBUG=fips140.

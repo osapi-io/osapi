@@ -77,12 +77,11 @@ export function LimitsSection({ limits }: { limits: HostLimits }) {
             ["Slice", slice.name],
             [
               "Memory",
-              slice.memory_current !== undefined &&
-                formatBytes(slice.memory_current),
+              slice.memory_current != null && formatBytes(slice.memory_current),
             ],
             [
               "Memory peak",
-              slice.memory_peak !== undefined && formatBytes(slice.memory_peak),
+              slice.memory_peak != null && formatBytes(slice.memory_peak),
             ],
             ["CPU seconds", slice.cpu_seconds?.toFixed(2)],
             ["IO read", formatBytes(slice.io_read_bytes)],

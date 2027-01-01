@@ -316,25 +316,25 @@ A `string`, one of `off`, `on`, `only`.
 
 ### PKICert
 
-| Field          | Type        | Description                                                                                      |
-| -------------- | ----------- | ------------------------------------------------------------------------------------------------ |
-| `Component`    | `string`    | The component that serves it: controller, nats or agent.                                         |
-| `DaysLeft`     | `int`       | The days that are left until it expires.                                                         |
-| `Expires`      | `time.Time` | When the certificate expires.                                                                    |
-| `Expiry`       | `Expiry`    |                                                                                                  |
-| `File`         | `string`    | The certificate's file on the host.                                                              |
-| `Fingerprint`  | `string`    | The SHA-256 fingerprint of the certificate.                                                      |
-| `FipsApproved` | `bool`      | Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.                 |
-| `Hostname`     | `string`    | The host that serves the certificate.                                                            |
-| `Issuer`       | `string`    | The issuer of the certificate, as a distinguished name. The subject again for a self-signed one. |
-| `Key`          | `string`    | The algorithm and size of the public key, such as ECDSA P-256.                                   |
-| `Name`         | `string`    | The name of the certificate, such as api or agent-metrics.                                       |
-| `Names`        | `[]string`  | The DNS names and the IP addresses that the certificate is for.                                  |
-| `NotBefore`    | `time.Time` | When the certificate starts to be valid.                                                         |
-| `Signature`    | `string`    | The algorithm that signed the certificate, such as ECDSA-SHA256.                                 |
-| `Source`       | `string`    | self-signed, which osapi made, or cert_file, the operator's.                                     |
-| `State`        | `string`    | ok; not made, when the component has not started on the host; or unreadable, with the reason.    |
-| `Subject`      | `string`    | The subject of the certificate, as a distinguished name.                                         |
+| Field          | Type        | Description                                                                                                 |
+| -------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `Component`    | `string`    | The component that serves it: controller, nats or agent.                                                    |
+| `DaysLeft`     | `*int`      | The days that are left until it expires. Null when it is not known.                                         |
+| `Expires`      | `time.Time` | When the certificate expires.                                                                               |
+| `Expiry`       | `Expiry`    |                                                                                                             |
+| `File`         | `string`    | The certificate's file on the host.                                                                         |
+| `Fingerprint`  | `string`    | The SHA-256 fingerprint of the certificate.                                                                 |
+| `FipsApproved` | `*bool`     | Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. Null when it is not known. |
+| `Hostname`     | `string`    | The host that serves the certificate.                                                                       |
+| `Issuer`       | `string`    | The issuer of the certificate, as a distinguished name. The subject again for a self-signed one.            |
+| `Key`          | `string`    | The algorithm and size of the public key, such as ECDSA P-256.                                              |
+| `Name`         | `string`    | The name of the certificate, such as api or agent-metrics.                                                  |
+| `Names`        | `[]string`  | The DNS names and the IP addresses that the certificate is for.                                             |
+| `NotBefore`    | `time.Time` | When the certificate starts to be valid.                                                                    |
+| `Signature`    | `string`    | The algorithm that signed the certificate, such as ECDSA-SHA256.                                            |
+| `Source`       | `string`    | self-signed, which osapi made, or cert_file, the operator's.                                                |
+| `State`        | `string`    | ok; not made, when the component has not started on the host; or unreadable, with the reason.               |
+| `Subject`      | `string`    | The subject of the certificate, as a distinguished name.                                                    |
 
 ### PKICertList
 
@@ -394,20 +394,20 @@ A `string`, one of `off`, `on`, `only`.
 
 ### PKITLSCert
 
-| Field          | Type        | Description                                                                                    |
-| -------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `DaysLeft`     | `int`       | The days that are left until it expires.                                                       |
-| `Expires`      | `time.Time` | When the certificate expires.                                                                  |
-| `Expiry`       | `Expiry`    |                                                                                                |
-| `FipsApproved` | `bool`      | Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.               |
-| `Issuer`       | `string`    | The issuer of the certificate. The subject again for a self-signed one.                        |
-| `Key`          | `string`    | The algorithm and size of the public key, such as ECDSA P-256.                                 |
-| `Name`         | `string`    | The name of the certificate, such as api or agent-metrics.                                     |
-| `Names`        | `[]string`  | The DNS names and the IP addresses that the certificate is for: its subject alternative names. |
-| `NotBefore`    | `time.Time` | When the certificate starts to be valid.                                                       |
-| `Source`       | `string`    | self-signed, which osapi made, or cert_file, the operator's.                                   |
-| `State`        | `string`    | ok; not made, when the component has not started on the host; or unreadable, with the reason.  |
-| `Subject`      | `string`    | The subject of the certificate, as a distinguished name.                                       |
+| Field          | Type        | Description                                                                                                 |
+| -------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `DaysLeft`     | `*int`      | The days that are left until it expires. Null when it is not known.                                         |
+| `Expires`      | `time.Time` | When the certificate expires.                                                                               |
+| `Expiry`       | `Expiry`    |                                                                                                             |
+| `FipsApproved` | `*bool`     | Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. Null when it is not known. |
+| `Issuer`       | `string`    | The issuer of the certificate. The subject again for a self-signed one.                                     |
+| `Key`          | `string`    | The algorithm and size of the public key, such as ECDSA P-256.                                              |
+| `Name`         | `string`    | The name of the certificate, such as api or agent-metrics.                                                  |
+| `Names`        | `[]string`  | The DNS names and the IP addresses that the certificate is for: its subject alternative names.              |
+| `NotBefore`    | `time.Time` | When the certificate starts to be valid.                                                                    |
+| `Source`       | `string`    | self-signed, which osapi made, or cert_file, the operator's.                                                |
+| `State`        | `string`    | ok; not made, when the component has not started on the host; or unreadable, with the reason.               |
+| `Subject`      | `string`    | The subject of the certificate, as a distinguished name.                                                    |
 
 ### PKITLSList
 
@@ -418,22 +418,22 @@ A `string`, one of `off`, `on`, `only`.
 
 ### PKITLSSection
 
-| Field          | Type                | Description                                                                                                                                                                                      |
-| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Algorithms`   | `[]CryptoAlgorithm` | Each algorithm that the component uses, with whether FIPS 140-3 approves it.                                                                                                                     |
-| `Certificates` | `[]PKITLSCert`      | Each certificate that the component serves, from the certificates of pki cert list.                                                                                                              |
-| `Component`    | `Component`         |                                                                                                                                                                                                  |
-| `DaysLeft`     | `int`               | The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.                                                                  |
-| `Expiry`       | `Expiry`            |                                                                                                                                                                                                  |
-| `Fips`         | `string`            | The FIPS 140-3 mode, then what is not approved, by kind, or approved.                                                                                                                            |
-| `FipsApproved` | `bool`              | Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto. |
-| `FipsMode`     | `FIPSMode`          | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                             |
-| `Go`           | `string`            | The Go version that built the component.                                                                                                                                                         |
-| `Hostname`     | `string`            | The host of the component.                                                                                                                                                                       |
-| `Listeners`    | `[]CryptoListener`  | Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.                                                                |
-| `Module`       | `string`            | The version of the Go Cryptographic Module in the component.                                                                                                                                     |
-| `Reasons`      | `[]string`          | Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.                                     |
-| `Summary`      | `string`            | The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.                                                                          |
+| Field          | Type                | Description                                                                                                                                                                                    |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Algorithms`   | `[]CryptoAlgorithm` | Each algorithm that the component uses, with whether FIPS 140-3 approves it.                                                                                                                   |
+| `Certificates` | `[]PKITLSCert`      | Each certificate that the component serves, from the certificates of pki cert list.                                                                                                            |
+| `Component`    | `Component`         |                                                                                                                                                                                                |
+| `DaysLeft`     | `*int`              | The days that are left until the certificate that expires first expires: -1 when it expired. Null when the expiry is not known.                                                                |
+| `Expiry`       | `Expiry`            |                                                                                                                                                                                                |
+| `Fips`         | `string`            | The FIPS 140-3 mode, then what is not approved, by kind, or approved.                                                                                                                          |
+| `FipsApproved` | `*bool`             | Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the component reports no crypto. |
+| `FipsMode`     | `FIPSMode`          | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                           |
+| `Go`           | `string`            | The Go version that built the component.                                                                                                                                                       |
+| `Hostname`     | `string`            | The host of the component.                                                                                                                                                                     |
+| `Listeners`    | `[]CryptoListener`  | Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.                                                              |
+| `Module`       | `string`            | The version of the Go Cryptographic Module in the component.                                                                                                                                   |
+| `Reasons`      | `[]string`          | Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.                                   |
+| `Summary`      | `string`            | The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.                                                                        |
 
 ## Example
 

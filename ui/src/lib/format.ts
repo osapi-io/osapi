@@ -123,6 +123,12 @@ export function shortFingerprint(fp: string): string {
   return fp.length > 20 ? `${fp.slice(0, 20)}...` : fp;
 }
 
+/** A bool as the CLI prints it, yes or no, and "-" for no value. */
+export function yesNo(value?: boolean | null): string {
+  if (value == null) return "-";
+  return value ? "yes" : "no";
+}
+
 /**
  * A value for one cell or key-value pair, as the CLI's Summarize prints it:
  * a scalar as itself, a list by its length, an object by its field count,

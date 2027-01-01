@@ -6,8 +6,11 @@
  */
 
 export interface HostPressure {
-  /** The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU. */
-  full_avg60?: number;
+  /**
+     * The percent of the last 60 seconds in which each task that was not idle stalled. Null for the CPU on a kernel before 5.13.
+     * @nullable
+     */
+  full_avg60: number | null;
   /** The resource: cpu, memory or io. */
   resource: string;
   /** The percent of the last 10 seconds in which at least one task stalled on the resource. */

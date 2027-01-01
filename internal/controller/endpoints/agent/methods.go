@@ -401,11 +401,11 @@ func lookup(
 
 // buildAgentInfo is the registry's record of an agent in the API's shape.
 // An empty or zero value is left out, as the hand-written handler left it
-// out; key_stored and verified are always there.
+// out; key_stored and verified are always there, and so is each pointer,
+// null when it is not known.
 func buildAgentInfo(
 	a *job.AgentInfo,
 ) Info {
-	keyStored, verified := a.KeyStored, a.Verified
 	info := Info{
 		MachineID:         a.MachineID,
 		Fingerprint:       a.Fingerprint,
@@ -430,8 +430,8 @@ func buildAgentInfo(
 		PrimaryInterface:  a.PrimaryInterface,
 		PendingChanges:    a.PendingChanges,
 		State:             job.EffectiveState(a.State, false),
-		KeyStored:         &keyStored,
-		Verified:          &verified,
+		KeyStored:         a.KeyStored,
+		Verified:          a.Verified,
 	}
 	for _, r := range a.Migrations {
 		info.Migrations = append(info.Migrations, MigrationRow{

@@ -118,7 +118,8 @@ components:
           example: agent
           type: string
         days_left:
-          description: The days that are left until it expires.
+          description: The days that are left until it expires. Null when it is not known.
+          nullable: true
           type: integer
         expires:
           description: When the certificate expires.
@@ -133,7 +134,8 @@ components:
           description: The SHA-256 fingerprint of the certificate.
           type: string
         fips_approved:
-          description: Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.
+          description: Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. Null when it is not known.
+          nullable: true
           type: boolean
         hostname:
           description: The host that serves the certificate.
@@ -179,6 +181,8 @@ components:
         - component
         - source
         - file
+        - days_left
+        - fips_approved
       type: object
     PKICertList:
       properties:
@@ -322,7 +326,8 @@ components:
     PKITLSCert:
       properties:
         days_left:
-          description: The days that are left until it expires.
+          description: The days that are left until it expires. Null when it is not known.
+          nullable: true
           type: integer
         expires:
           description: When the certificate expires.
@@ -331,7 +336,8 @@ components:
         expiry:
           $ref: '#/components/schemas/Expiry'
         fips_approved:
-          description: Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.
+          description: Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. Null when it is not known.
+          nullable: true
           type: boolean
         issuer:
           description: The issuer of the certificate. The subject again for a self-signed one.
@@ -370,7 +376,9 @@ components:
         - name
         - state
         - source
+        - days_left
         - expiry
+        - fips_approved
       type: object
     PKITLSList:
       properties:
@@ -400,7 +408,8 @@ components:
         component:
           $ref: '#/components/schemas/Component'
         days_left:
-          description: 'The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.'
+          description: 'The days that are left until the certificate that expires first expires: -1 when it expired. Null when the expiry is not known.'
+          nullable: true
           type: integer
         expiry:
           $ref: '#/components/schemas/Expiry'
@@ -409,7 +418,8 @@ components:
           example: "off"
           type: string
         fips_approved:
-          description: 'Whether the component''s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto.'
+          description: 'Whether the component''s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the component reports no crypto.'
+          nullable: true
           type: boolean
         fips_mode:
           $ref: '#/components/schemas/FIPSMode'
@@ -444,7 +454,9 @@ components:
         - hostname
         - summary
         - fips
+        - fips_approved
         - expiry
+        - days_left
       type: object
   securitySchemes:
     BearerAuth:

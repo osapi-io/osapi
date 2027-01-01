@@ -125,7 +125,8 @@ components:
           description: The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.
           type: string
         fips_approved:
-          description: 'Whether the agent''s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved.'
+          description: 'Whether the agent''s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the agent reports no crypto.'
+          nullable: true
           type: boolean
         fips_mode:
           $ref: '#/components/schemas/FIPSMode'
@@ -197,8 +198,9 @@ components:
           example: apt
           type: string
         pending_changes:
-          description: 'The number of the changes on the host that wait for the controller''s confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them.'
+          description: 'The number of the changes on the host that wait for the controller''s confirm, which osapi client node pending list shows: 0 when the host has none. Null when the agent could not read them.'
           example: 1
+          nullable: true
           type: integer
         primary_interface:
           description: Name of the interface used for the default route.
@@ -246,6 +248,10 @@ components:
       required:
         - hostname
         - state
+        - fips_approved
+        - pending_changes
+        - key_stored
+        - verified
       type: object
     AgentMigration:
       properties:
@@ -614,9 +620,10 @@ components:
     HostPressure:
       properties:
         full_avg60:
-          description: The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU.
+          description: The percent of the last 60 seconds in which each task that was not idle stalled. Null for the CPU on a kernel before 5.13.
           example: 0.1
           format: double
+          nullable: true
           type: number
         resource:
           description: 'The resource: cpu, memory or io.'
@@ -636,6 +643,7 @@ components:
         - resource
         - some_avg10
         - some_avg60
+        - full_avg60
       type: object
     JoinRequest:
       properties:
@@ -927,6 +935,7 @@ components:
           description: The CPU time of the slice since it started, in seconds.
           example: 5120.5
           format: double
+          nullable: true
           type: number
         io_read_bytes:
           description: The bytes that the slice read, on all disks.
@@ -939,21 +948,28 @@ components:
         memory_current:
           description: The memory of the slice now, in bytes.
           example: 734003200
+          nullable: true
           type: integer
         memory_peak:
           description: The most memory of the slice since it started, in bytes.
           example: 1073741824
+          nullable: true
           type: integer
         name:
           description: The slice.
           example: osapi.slice
           type: string
         tasks:
-          description: The tasks of the slice now. Absent when the pids controller is not on.
+          description: The tasks of the slice now. Null when the pids controller is not on.
           example: 37
+          nullable: true
           type: integer
       required:
         - name
+        - memory_current
+        - memory_peak
+        - tasks
+        - cpu_seconds
         - io_read_bytes
         - io_write_bytes
       type: object

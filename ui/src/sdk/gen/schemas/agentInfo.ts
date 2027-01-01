@@ -61,8 +61,11 @@ export interface AgentInfo {
   fingerprint?: string;
   /** The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. */
   fips?: string;
-  /** Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. */
-  fips_approved?: boolean;
+  /**
+     * Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the agent reports no crypto.
+     * @nullable
+     */
+  fips_approved: boolean | null;
   fips_mode?: FIPSMode;
   /** Fully qualified domain name. */
   fqdn?: string;
@@ -74,7 +77,7 @@ export interface AgentInfo {
   /** OS kernel version. */
   kernel_version?: string;
   /** Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement. */
-  key_stored?: boolean;
+  key_stored: boolean;
   /** The owner of each label of labels: file, a key that the stored Cluster spec declares for the host of the agent, which osapi cluster apply changes, or hand, a key that a person sets with osapi client agent config update. Absent when the controller cannot read the spec. */
   label_owners?: AgentInfoLabelOwners;
   /** The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. */
@@ -96,8 +99,11 @@ export interface AgentInfo {
   os_info?: OSInfoResponse;
   /** Package manager. */
   package_mgr?: string;
-  /** The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them. */
-  pending_changes?: number;
+  /**
+     * The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Null when the agent could not read them.
+     * @nullable
+     */
+  pending_changes: number | null;
   /** Name of the interface used for the default route. */
   primary_interface?: string;
   /** When the agent last refreshed its heartbeat. */
@@ -116,7 +122,7 @@ export interface AgentInfo {
   /** The system uptime. */
   uptime?: string;
   /** Whether this agent's registration was signed by its stored key and claims the hostname it enrolled under. Only a verified registration decides where work is routed. True when the controller is not enforcing verification. */
-  verified?: boolean;
+  verified: boolean;
   /** The build version of the agent binary. Absent for an agent that does not report it. */
   version?: string;
 }

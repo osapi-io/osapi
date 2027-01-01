@@ -9,8 +9,14 @@ describe("ComponentRow", () => {
   test("shows the error of a sub-component that has one", () => {
     const [pki] = subRows({
       type: "controller",
+      fips_approved: null,
       components: [
-        { type: "pki", status: "error", error: "join-requests: no bucket" },
+        {
+          type: "pki",
+          status: "error",
+          error: "join-requests: no bucket",
+          fips_approved: null,
+        },
       ],
     });
     render(<ComponentRow {...pki!} />, { wrapper: WithCatalog });

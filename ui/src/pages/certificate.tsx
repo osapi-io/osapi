@@ -81,7 +81,7 @@ export function CertificatePage() {
                           [
                             "Not after",
                             c.expires &&
-                              `${formatTime(c.expires)}${c.days_left === undefined ? "" : `, ${expiresIn(c.days_left)}`}`,
+                              `${formatTime(c.expires)}${c.days_left == null ? "" : `, ${expiresIn(c.days_left)}`}`,
                           ],
                           [
                             "Fingerprint",
@@ -91,7 +91,7 @@ export function CertificatePage() {
                           ["Signature", c.signature],
                           [
                             "FIPS",
-                            c.fips_approved === undefined
+                            c.fips_approved == null
                               ? undefined
                               : c.fips_approved
                                 ? "approved algorithms"

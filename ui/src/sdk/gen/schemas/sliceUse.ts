@@ -6,18 +6,30 @@
  */
 
 export interface SliceUse {
-  /** The CPU time of the slice since it started, in seconds. */
-  cpu_seconds?: number;
+  /**
+     * The CPU time of the slice since it started, in seconds.
+     * @nullable
+     */
+  cpu_seconds: number | null;
   /** The bytes that the slice read, on all disks. */
   io_read_bytes: number;
   /** The bytes that the slice wrote, on all disks. */
   io_write_bytes: number;
-  /** The memory of the slice now, in bytes. */
-  memory_current?: number;
-  /** The most memory of the slice since it started, in bytes. */
-  memory_peak?: number;
+  /**
+     * The memory of the slice now, in bytes.
+     * @nullable
+     */
+  memory_current: number | null;
+  /**
+     * The most memory of the slice since it started, in bytes.
+     * @nullable
+     */
+  memory_peak: number | null;
   /** The slice. */
   name: string;
-  /** The tasks of the slice now. Absent when the pids controller is not on. */
-  tasks?: number;
+  /**
+     * The tasks of the slice now. Null when the pids controller is not on.
+     * @nullable
+     */
+  tasks: number | null;
 }

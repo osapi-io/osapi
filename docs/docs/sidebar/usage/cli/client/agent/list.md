@@ -188,7 +188,9 @@ With `--json`, the API's response:
           "level": "raid1",
           "members": ["sda", "sdb"]
         }
-      }
+      },
+      "key_stored": false,
+      "verified": false
     },
     {
       "hostname": "db-01",
@@ -209,8 +211,11 @@ With `--json`, the API's response:
       "binary_sha256": "5d0f6c1e2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5",
       "extension_count": "3",
       "gohai_version": "v1.33.0",
+      "fips_approved": null,
       "pending_changes": 0,
-      "registered_at": "2026-01-15T09:59:52Z"
+      "registered_at": "2026-01-15T09:59:52Z",
+      "key_stored": false,
+      "verified": false
     }
   ],
   "total_items": 2

@@ -17,13 +17,19 @@ export interface PKITLSSection {
   /** Each certificate that the component serves, from the certificates of pki cert list. */
   certificates?: PKITLSCert[];
   component: Component;
-  /** The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown. */
-  days_left?: number;
+  /**
+     * The days that are left until the certificate that expires first expires: -1 when it expired. Null when the expiry is not known.
+     * @nullable
+     */
+  days_left: number | null;
   expiry: Expiry;
   /** The FIPS 140-3 mode, then what is not approved, by kind, or approved. */
   fips: string;
-  /** Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto. */
-  fips_approved?: boolean;
+  /**
+     * Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the component reports no crypto.
+     * @nullable
+     */
+  fips_approved: boolean | null;
   fips_mode?: FIPSMode;
   /** The Go version that built the component. */
   go?: string;

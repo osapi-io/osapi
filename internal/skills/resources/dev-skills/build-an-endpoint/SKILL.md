@@ -206,6 +206,12 @@ in the server and in the spec. A secret is a field of type `secret.Value`
 it, and its flag takes a reference or `-` for standard input. Send it in the
 body: the `secret` rule refuses one `in:"path"` or `in:"query"`.
 
+In an output type, a value that can be not known, such as the `days_left` of a
+certificate, is a pointer with no `omitempty`. The spec makes it nullable, the
+API sends `null` for nil, and the SDK field is a pointer. Thus a `false` or a
+`0` stays a value. The `nullable` rule fails a pointer to a bool, a number or a
+string with `omitempty`.
+
 The generated route checks these rules before the handler runs. Do not write the
 check in the handler; declare the rule. Do not call a handler from other code:
 that skips the check, and `TestHandlersRunFromRoutes` fails it.
