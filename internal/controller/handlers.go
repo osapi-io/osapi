@@ -63,6 +63,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	uiassets "github.com/osapi-io/osapi/ui"
 )
 
@@ -423,7 +424,9 @@ func clusterDeps(
 		return cluster.Deps{}
 	}
 
-	deps := cluster.Deps{Store: d.cluster, Components: d.jobs, Agents: d.jobs}
+	deps := cluster.Deps{
+		Store: d.cluster, Components: d.jobs, Agents: d.jobs, Migrations: migration.All,
+	}
 	if id, err := identityFn(hostFS, ""); err == nil {
 		deps.MachineID = id.MachineID
 	} else {

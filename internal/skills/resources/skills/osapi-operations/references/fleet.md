@@ -155,6 +155,7 @@ sudo osapi install --url https://ops.example.com --dry-run --json  # migrations:
 osapi cluster migration status --json           # the state of each migration on each host
 osapi client agent get --hostname web-01 --json # migrations: the ledger that the agent sends
 osapi cluster migration get --name move-audit-log --json  # what it changes where it is pending
+osapi client cluster rollout get --json         # migrations: the ones of each upgrade of a host
 osapi cluster apply --dry-run --json            # what the upgrade changes on each host
 ```
 

@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 type RolloutPublicTestSuite struct {
@@ -90,10 +91,20 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 		hostA: {Hostname: "web-01"}, hostB: {Hostname: "web-02", RunningJobs: new(2)},
 		hostC: {Hostname: "web-03", RunningJobs: new(1)},
 	}
+	// ms are the migrations of the build, and row a row of the ledger of one.
+	ms := []*migration.Migration{
+		migration.Define(1, "move-a", "v0.3.0", "Move a", nil, nil),
+		migration.Define(2, "move-b", "v0.3.0", "Move b", nil, nil),
+		migration.Define(3, "move-c", "v0.3.0", "Move c", nil, nil),
+	}
+	row := func(n int, name string, result string) migration.Row {
+		return migration.Row{Name: name, Number: n, Time: at, Build: "v0.3.0", Result: result}
+	}
 	tests := []struct {
 		name         string
 		spec         clusterspec.Spec
 		progress     clusterspec.Progress
+		agents       map[string]clusterspec.Agent
 		validateFunc func(clusterspec.Status)
 	}{
 		{
@@ -227,6 +238,54 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 			},
 		},
 		{
+			name: "when hosts upgrade, each has the migrations that did not run before " +
+				"its upgrade, with their state in its ledger",
+			spec: planned(),
+			progress: progress(func(p *clusterspec.Progress) {
+				canary(p)
+				p.Hosts[hostA] = clusterspec.HostEnd{
+					State: clusterspec.HostDone, At: at, Started: at, Ledger: 1,
+				}
+				p.Batches[1].Started = at
+				p.Hosts[hostB] = clusterspec.HostEnd{State: clusterspec.HostFailed, At: at}
+				p.Runs = map[string]clusterspec.HostRun{
+					hostC: {Step: clusterspec.StepRestart, Started: at, Ledger: 5},
+				}
+			}),
+			agents: map[string]clusterspec.Agent{
+				hostA: {Migrations: []migration.Row{
+					row(1, "move-a", migration.ResultOK), row(2, "move-b", migration.ResultOK),
+					row(3, "move-c", "the files differ"), row(9, "acme.move", migration.ResultOK),
+				}},
+				hostB: {Migrations: []migration.Row{row(1, "move-a", migration.ResultOK)}},
+				hostC: {Migrations: []migration.Row{row(1, "move-a", "the files differ")}},
+			},
+			validateFunc: func(st clusterspec.Status) {
+				s.Equal([]clusterspec.HostMigration{
+					{Number: 2, Name: "move-b", State: "ran", Time: at},
+					{
+						Number: 3, Name: "move-c", State: "failed",
+						Time: at, Why: "the files differ",
+					},
+				}, st.Batches[0].Hosts[0].Migrations)
+				s.Nil(st.Batches[1].Hosts[0].Migrations)
+				s.Equal([]clusterspec.HostMigration{
+					{
+						Number: 1, Name: "move-a", State: "failed",
+						Time: at, Why: "the files differ",
+					},
+					{
+						Number: 2, Name: "move-b", State: "pending",
+						Why: "waits for 0001 move-a, which failed",
+					},
+					{
+						Number: 3, Name: "move-c", State: "pending",
+						Why: "waits for 0001 move-a, which failed",
+					},
+				}, st.Batches[1].Hosts[1].Migrations)
+			},
+		},
+		{
 			name: "when an admin denied a gate, the rollout stopped",
 			spec: planned(),
 			progress: progress(func(p *clusterspec.Progress) {
@@ -244,7 +303,10 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(clusterspec.StatusOf(tc.spec, 7, tc.progress, agents))
+			if tc.agents == nil {
+				tc.agents = agents
+			}
+			tc.validateFunc(clusterspec.StatusOf(tc.spec, 7, tc.progress, tc.agents, ms))
 		})
 	}
 }

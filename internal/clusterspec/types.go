@@ -263,13 +263,15 @@ type Progress struct {
 }
 
 // HostRun is the upgrade of a host of the plan while it runs: its step, the
-// version of osapi of its agent before, the version of the spec, and when it
-// started.
+// version of osapi of its agent before, the version of the spec, when it
+// started, and the count of the rows of the ledger of the migrations of its
+// host then.
 type HostRun struct {
 	Step    HostStep  `json:"step"`
 	From    string    `json:"from,omitempty"`
 	To      string    `json:"to,omitempty"`
 	Started time.Time `json:"started"`
+	Ledger  int       `json:"ledger,omitempty"`
 }
 
 // HostStep is the step of the upgrade of a host that runs.
@@ -323,10 +325,12 @@ type HostEnd struct {
 	State HostState `json:"state"`
 	Error string    `json:"error,omitempty"`
 	At    time.Time `json:"at"`
-	// From, To and Started are of the run of the host, when it had one.
+	// From, To, Started and Ledger are of the run of the host, when it had
+	// one.
 	From    string    `json:"from,omitempty"`
 	To      string    `json:"to,omitempty"`
 	Started time.Time `json:"started,omitzero"`
+	Ledger  int       `json:"ledger,omitempty"`
 }
 
 // HostState is the state of a host of a rollout.
@@ -481,15 +485,30 @@ type GateStatus struct {
 type HostStatus struct {
 	_ struct{} `schema:"ClusterHostStatus"`
 
-	MachineID string    `json:"machine_id"         doc:"The machine ID of the agent of the host."                                                                                                                             example:"d530664edc1c431eb5ef1e9dfd6617a5" label:"Machine ID" table:"-"`
-	Address   string    `json:"address"            doc:"The address of the host in the spec."                                                                                                                                 example:"192.0.2.11"`
-	Hostname  string    `json:"hostname,omitempty" doc:"The hostname of the agent of the host, from the registry. Absent when it is not there."                                                                               example:"web-01"                                                        none:"-"`
-	State     HostState `json:"state"              doc:"The state of the host: waiting, running, done, failed or held."                                                                                                       example:"done"                                                                         render:"status"`
-	Error     string    `json:"error,omitempty"    doc:"Why the update of the host failed, or why it is held."`
-	At        time.Time `json:"at,omitzero"        doc:"When the host got its end."                                                                                                                                                                                      label:"Ended"`
-	Step      HostStep  `json:"step,omitempty"     doc:"The step of the upgrade of a host that runs: quiet, the drain that waits for the jobs that run on it; sent, the install update; restart, the wait for the new agent." example:"quiet"                                                         none:"-"`
-	From      string    `json:"from,omitempty"     doc:"The version of osapi of the agent of the host when its upgrade started."                                                                                              example:"0.2.0"                                                         none:"-"`
-	To        string    `json:"to,omitempty"       doc:"The version of osapi of the spec that the upgrade installs."                                                                                                          example:"0.3.0"                                                         none:"-"`
-	Started   time.Time `json:"started,omitzero"   doc:"When the upgrade of the host started. Absent before."                                                                                                                                                                                         none:"not yet"`
-	Jobs      *int      `json:"jobs,omitempty"     doc:"The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them."                                                        example:"2"                                                             none:"-"`
+	MachineID  string          `json:"machine_id"           doc:"The machine ID of the agent of the host."                                                                                                                                                                                   example:"d530664edc1c431eb5ef1e9dfd6617a5" label:"Machine ID" table:"-"`
+	Address    string          `json:"address"              doc:"The address of the host in the spec."                                                                                                                                                                                       example:"192.0.2.11"`
+	Hostname   string          `json:"hostname,omitempty"   doc:"The hostname of the agent of the host, from the registry. Absent when it is not there."                                                                                                                                     example:"web-01"                                                        none:"-"`
+	State      HostState       `json:"state"                doc:"The state of the host: waiting, running, done, failed or held."                                                                                                                                                             example:"done"                                                                         render:"status"`
+	Error      string          `json:"error,omitempty"      doc:"Why the update of the host failed, or why it is held."`
+	At         time.Time       `json:"at,omitzero"          doc:"When the host got its end."                                                                                                                                                                                                                                            label:"Ended"`
+	Step       HostStep        `json:"step,omitempty"       doc:"The step of the upgrade of a host that runs: quiet, the drain that waits for the jobs that run on it; sent, the install update; restart, the wait for the new agent."                                                       example:"quiet"                                                         none:"-"`
+	From       string          `json:"from,omitempty"       doc:"The version of osapi of the agent of the host when its upgrade started."                                                                                                                                                    example:"0.2.0"                                                         none:"-"`
+	To         string          `json:"to,omitempty"         doc:"The version of osapi of the spec that the upgrade installs."                                                                                                                                                                example:"0.3.0"                                                         none:"-"`
+	Started    time.Time       `json:"started,omitzero"     doc:"When the upgrade of the host started. Absent before."                                                                                                                                                                                                                                               none:"not yet"`
+	Jobs       *int            `json:"jobs,omitempty"       doc:"The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them."                                                                                                              example:"2"                                                             none:"-"`
+	Migrations []HostMigration `json:"migrations,omitempty" doc:"The migrations of the upgrade of the host: each migration of the build of the controller that did not run on the host before its upgrade started, with its state in the ledger that the agent sends with its registration."                                                               table:"-"`
+}
+
+// HostMigration is one migration of the upgrade of a host: its order, its
+// name, its module, its state, when it ran or failed, and why it did not
+// run.
+type HostMigration struct {
+	_ struct{} `schema:"ClusterHostMigration"`
+
+	Number int       `json:"number"        doc:"The order of the migration in its module."                                                         example:"5"`
+	Name   string    `json:"name"          doc:"The name of the migration, such as move-audit-log, or acme.move-store of an extension."            example:"move-audit-log"`
+	Module string    `json:"module"        doc:"The Go module of the migration: osapi, or the module of an extension."                             example:"github.com/osapi-io/osapi"`
+	State  string    `json:"state"         doc:"The state of the migration on the host: ran, pending or failed."                                   example:"ran"                       render:"status"`
+	Time   time.Time `json:"time,omitzero" doc:"When the install ran the migration, or when it failed. Absent for a pending migration."`
+	Why    string    `json:"why,omitempty" doc:"Why the migration did not run: the error of its last run, or the migration that failed before it."`
 }

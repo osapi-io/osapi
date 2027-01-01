@@ -47,6 +47,18 @@
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mrunning[0m  0 of 3 hosts
+  3 hosts: 2 connected, [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.10[0m  restarts nats and controller at once
+
+[1;38;2;0;213;255mMigrations (1):[0m
+  [1m192.0.2.10[0m  0005 move-audit-log  ran
+[12A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mrunning[0m  1 of 3 hosts
   3 hosts: 2 connected, 1 updated
 [6A[J
@@ -95,7 +107,7 @@
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 7s
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 8s
   3 hosts: 1 updated, 2 planned
 [8A[J
 [1;38;2;0;213;255mCluster apply:[0m
@@ -103,7 +115,7 @@
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 8s
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 9s
   3 hosts: 2 planned, [38;5;222m1 waiting[0m
 [8A[J
 [1;38;2;0;213;255mCluster apply:[0m
@@ -111,7 +123,7 @@
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 9s
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 10s
   3 hosts: 1 planned, [38;5;222m2 waiting[0m
 [8A[J
 [1;38;2;0;213;255mCluster apply:[0m
@@ -119,7 +131,7 @@
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 10s
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 11s
   3 hosts: [38;5;222m3 waiting[0m
 [8A[J
 [1;38;2;0;213;255mCluster apply:[0m
@@ -127,20 +139,9 @@
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 11s
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 12s
   3 hosts: [38;5;222m2 waiting[0m, [38;2;103;234;147m1 done[0m
 [8A[J
-[1;38;2;0;213;255mCluster apply:[0m
-  [1mcheck  [0m  [38;2;103;234;147mdone[0m
-  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
-  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
-  [1mspec   [0m  [38;2;103;234;147mdone[0m
-  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 12s
-  3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
-
-[1;38;2;0;213;255mUpgrading (1):[0m
-  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for 2 jobs, for 12s
-[11A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
@@ -150,7 +151,7 @@
   3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
 
 [1;38;2;0;213;255mUpgrading (1):[0m
-  [1m192.0.2.11[0m  0.2.0 to 0.3.0, install update sent, for 13s
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for 2 jobs, for 13s
 [11A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
@@ -161,31 +162,117 @@
   3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
 
 [1;38;2;0;213;255mUpgrading (1):[0m
-  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for the new agent, for 14s
-[11A[J
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for 2 jobs, for 14s
+
+[1;38;2;0;213;255mMigrations (1):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  [38;5;222mpending[0m  the install did not run it yet
+[14A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
   [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 15s
-  3 hosts: [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m
+  3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
 
-[1;38;2;255;0;255mAttention (1):[0m
-  [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start
-[11A[J
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for 2 jobs, for 15s
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  [38;5;222mpending[0m  the install did not run it yet
+  [1m192.0.2.11[0m  0006 move-store      [38;5;222mpending[0m  the install did not run it yet
+[15A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
   [1mspec   [0m  [38;2;103;234;147mdone[0m
   [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 16s
+  3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, install update sent, for 16s
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  [38;5;222mpending[0m  the install did not run it yet
+  [1m192.0.2.11[0m  0006 move-store      [38;5;222mpending[0m  the install did not run it yet
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1mspec   [0m  [38;2;103;234;147mdone[0m
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 17s
+  3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, install update sent, for 17s
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;5;222mpending[0m  the install did not run it yet
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1mspec   [0m  [38;2;103;234;147mdone[0m
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 18s
+  3 hosts: [38;2;103;234;147m1 running[0m, [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.11[0m  0.2.0 to 0.3.0, waits for the new agent, for 18s
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;5;222mpending[0m  the install did not run it yet
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1mspec   [0m  [38;2;103;234;147mdone[0m
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 19s
+  3 hosts: [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;5;222mpending[0m  the install did not run it yet
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1mspec   [0m  [38;2;103;234;147mdone[0m
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 20s
+  3 hosts: [38;5;222m1 waiting[0m, [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;2;239;68;68mfailed[0m  the files of /var/lib/osapi/store differ
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mcheck  [0m  [38;2;103;234;147mdone[0m
+  [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1minstall[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
+  [1mspec   [0m  [38;2;103;234;147mdone[0m
+  [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 1 of 3, running, for 21s
   3 hosts: [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m, [38;5;222m1 held[0m
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;2;239;68;68mfailed[0m  the files of /var/lib/osapi/store differ
 
 [1;38;2;255;0;255mAttention (2):[0m
   [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start
   [1m192.0.2.12[0m  [38;5;222mheld[0m    the registry had no admitted agent for it one minute after its batch started
-[12A[J
+[16A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m     3 of 3 hosts
@@ -194,10 +281,14 @@
   [1mwait   [0m  [38;2;103;234;147mrunning[0m  batch 2 of 3, waiting for the approval of gate 7-2
   3 hosts: [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m, [38;5;222m1 held[0m
 
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;2;239;68;68mfailed[0m  the files of /var/lib/osapi/store differ
+
 [1;38;2;255;0;255mAttention (2):[0m
   [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start
   [1m192.0.2.12[0m  [38;5;222mheld[0m    the registry had no admitted agent for it one minute after its batch started
-[12A[J
+[16A[J
 [1;38;2;0;213;255mCluster apply:[0m
   [1mcheck  [0m  [38;2;103;234;147mdone[0m
   [1mconnect[0m  [38;2;103;234;147mdone[0m  3 of 3 hosts
@@ -205,6 +296,10 @@
   [1mspec   [0m  [38;2;103;234;147mdone[0m
   [1mwait   [0m  [38;2;103;234;147mdone[0m  batch 2 of 3, waiting for the approval of gate 7-2
   3 hosts: [38;2;103;234;147m1 done[0m, [38;2;239;68;68m1 failed[0m, [38;5;222m1 held[0m
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.11[0m  0005 move-audit-log  ran
+  [1m192.0.2.11[0m  0006 move-store      [38;2;239;68;68mfailed[0m  the files of /var/lib/osapi/store differ
 
 [1;38;2;255;0;255mAttention (2):[0m
   [1m192.0.2.11[0m  [38;2;239;68;68mfailed[0m  install update exited 1: the unit did not start

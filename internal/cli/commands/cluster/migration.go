@@ -28,10 +28,12 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -267,16 +269,9 @@ func MigrationStatus(
 		if !ok {
 			continue
 		}
-		res, err := try(ctx, sh, h.Address, []string{"cat", migration.LedgerFile}, nil)
+		l, err := ledgerOf(ctx, sh, h.Address)
 		if err != nil {
 			return out, err
-		}
-		// A host with no ledger, or an empty one, ran no migration.
-		l := migration.Ledger{}
-		if res.Code == 0 && len(bytes.TrimSpace(res.Stdout)) > 0 {
-			if err := json.Unmarshal(res.Stdout, &l); err != nil {
-				return out, fmt.Errorf("on %s, the ledger of the migrations: %w", h.Address, err)
-			}
 		}
 		host := MigrationHost{Address: h.Address, Migrations: []install.Migration{}}
 		for _, s := range migration.StatusOf(d.Migrations(), l) {
@@ -286,6 +281,28 @@ func MigrationStatus(
 	}
 
 	return out, nil
+}
+
+// ledgerOf is the ledger of the migrations of host, through sh. A host with
+// no ledger, or an empty one, ran no migration.
+func ledgerOf(
+	ctx context.Context,
+	sh Shell,
+	host string,
+) (migration.Ledger, error) {
+	res, err := try(ctx, sh, host, []string{"cat", migration.LedgerFile}, nil)
+	if err != nil {
+		return migration.Ledger{}, err
+	}
+	var l migration.Ledger
+	if res.Code != 0 || len(bytes.TrimSpace(res.Stdout)) == 0 {
+		return l, nil
+	}
+	if err := json.Unmarshal(res.Stdout, &l); err != nil {
+		return migration.Ledger{}, fmt.Errorf("on %s, the ledger of the migrations: %w", host, err)
+	}
+
+	return l, nil
 }
 
 // MigrationGet is what the migration of in changes on each host of the
@@ -390,6 +407,53 @@ func dryRun(
 	}
 
 	return out, nil
+}
+
+// show gives live each migration that the install of host ran, and each
+// one that stopped or waits after its install failed, with its state and
+// why it did not run.
+func (s *store) show(
+	live *cli.Live,
+	host string,
+) {
+	for _, h := range append(slices.Clone(s.migrated), s.stopped...) {
+		if h.host != host {
+			continue
+		}
+		for _, m := range h.migrations {
+			live.Migration(host, cli.MigrationView{
+				Number: m.Number, Name: m.Name, State: m.State, Reason: m.Why,
+			})
+		}
+	}
+}
+
+// stop keeps, for the view, the migration that failed on host and each one
+// that waits, from the ledger of the host, whose install failed: an install
+// that fails prints no result. The install keeps their audit entries on the
+// host. A ledger that does not read keeps none: the error of the install is
+// the error of the run.
+func (s *store) stop(
+	ctx context.Context,
+	sh Shell,
+	host string,
+) {
+	if s.d.Migrations == nil {
+		return
+	}
+	l, err := ledgerOf(ctx, sh, host)
+	if err != nil {
+		return
+	}
+	var ms []install.Migration
+	for _, st := range migration.StatusOf(s.d.Migrations(), l) {
+		if !st.Done() {
+			ms = append(ms, install.MigrationOf(st))
+		}
+	}
+	if len(ms) > 0 {
+		s.stopped = append(s.stopped, hostMigrations{host: host, migrations: ms})
+	}
 }
 
 // ran keeps the migrations that the install of host ran, for their audit

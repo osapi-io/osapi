@@ -148,7 +148,7 @@ func rolloutCheck(
 
 		return c
 	}
-	st := clusterspec.StatusOf(spec, revision, p, nil)
+	st := clusterspec.StatusOf(spec, revision, p, nil, nil)
 	switch st.State {
 	case clusterspec.RolloutWaiting:
 		c.Status = checkWaiting

@@ -164,11 +164,12 @@ type hostWait struct {
 const noAgent = "the registry has no admitted agent for it"
 
 // hostState is the state of a host in the wait, and its reason. A host of
-// the plan of a rollout also has its upgrade.
+// the plan of a rollout also has its upgrade, and the migrations of it.
 type hostState struct {
-	state  HostState
-	reason string
-	up     cli.HostView
+	state      HostState
+	reason     string
+	up         cli.HostView
+	migrations []cli.MigrationView
 }
 
 // read reads the hosts of the spec, one time, and the result of each host.
@@ -202,6 +203,7 @@ func (w *hostWait) read(
 		if st, ok := staged[h.MachineID]; ok {
 			w.states[h.Address] = hostState{
 				state: HostState(st.State), reason: st.Error, up: upgradeOf(st),
+				migrations: migrationsOf(st),
 			}
 			// A host of the plan waits only while the rollout runs: a rollout
 			// that waits at a gate, stopped or is done ends the wait for it,
@@ -255,13 +257,17 @@ func (w *hostWait) read(
 }
 
 // show gives live the state of each host of the last read, in the order of
-// the spec, with its upgrade, and the rollout, with the times of its batch.
+// the spec, with its upgrade and its migrations, and the rollout, with the
+// times of its batch.
 func (w *hostWait) show() {
 	for _, h := range w.hosts {
 		if st, ok := w.states[h.Address]; ok {
 			v := st.up
 			v.State, v.Reason = string(st.state), st.reason
 			w.live.HostAt(h.Address, v)
+			for _, m := range st.migrations {
+				w.live.Migration(h.Address, m)
+			}
 		}
 	}
 	if r := w.rollout; r != nil {
@@ -294,6 +300,21 @@ func upgradeOf(
 	}
 
 	return v
+}
+
+// migrationsOf is each migration of the upgrade of h, a host of the plan,
+// with its state and why it did not run.
+func migrationsOf(
+	h client.ClusterHostStatus,
+) []cli.MigrationView {
+	out := make([]cli.MigrationView, 0, len(h.Migrations))
+	for _, m := range h.Migrations {
+		out = append(out, cli.MigrationView{
+			Number: m.Number, Name: m.Name, State: m.State, Reason: m.Why,
+		})
+	}
+
+	return out
 }
 
 // batchOf is the number of the batch of r that runs or waits: the first that

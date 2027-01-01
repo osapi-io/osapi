@@ -262,6 +262,8 @@ func startNATS(
 	installed, ran, err := runInstall(ctx, sh, h.Address, args, nil, again)
 	st.ran(h.Address, ran)
 	if err != nil {
+		st.stop(ctx, sh, h.Address)
+
 		return nil, false, err
 	}
 	auth, err := natsFiles(ctx, sh, h.Address)

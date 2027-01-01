@@ -77,6 +77,7 @@ export * from './clusterGate';
 export * from './clusterGateStatus';
 export * from './clusterHost';
 export * from './clusterHostLabels';
+export * from './clusterHostMigration';
 export * from './clusterHostStatus';
 export * from './clusterRollout';
 export * from './clusterRolloutStatus';

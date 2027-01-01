@@ -345,6 +345,7 @@ func run(
 	track := func(ctx context.Context, step clusterspec.HostStep) error {
 		return mark(ctx, d, revision, r.Key, clusterspec.HostRun{
 			Step: step, From: agent.AgentVersion, To: spec.Version, Started: now().UTC(),
+			Ledger: len(agent.Migrations),
 		})
 	}
 	res, err := update(ctx, d, r, spec, i, *agent, track)
@@ -394,7 +395,7 @@ func end(
 		delete(p.Runs, machineID)
 		p.Hosts[machineID] = clusterspec.HostEnd{
 			State: state, Error: message, At: now().UTC(),
-			From: run.From, To: run.To, Started: run.Started,
+			From: run.From, To: run.To, Started: run.Started, Ledger: run.Ledger,
 		}
 		ended, stopped, done = true, !was && p.Stopped(), p.Done()
 		// The end of the last host of a batch ends the batch.
@@ -427,8 +428,8 @@ func end(
 }
 
 // mark writes run as the run of the host machineID in the record of the
-// rollout at revision, with the start of its first step. A host with an end,
-// or of another revision, gets no run.
+// rollout at revision, with the start of its first step and the ledger then.
+// A host with an end, or of another revision, gets no run.
 func mark(
 	ctx context.Context,
 	d Deps,
@@ -441,7 +442,7 @@ func mark(
 			return false, nil
 		}
 		if was, ok := p.Runs[machineID]; ok {
-			run.Started = was.Started
+			run.Started, run.Ledger = was.Started, was.Ledger
 		}
 		if p.Runs == nil {
 			p.Runs = map[string]clusterspec.HostRun{}

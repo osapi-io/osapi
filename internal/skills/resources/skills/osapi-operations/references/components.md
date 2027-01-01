@@ -132,9 +132,12 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 While apply runs, it shows its phases: `check`, `connect`, `install`, `spec`,
 `wait`, and `ready` with `--wait`. With `--json` it prints one JSON object on
 its own line for each event, then its result on the last line. An event has
-`event` (`phase`, `host` or `rollout`), `time`, `phase` and `state`, and `host`,
-`error`, `hosts`, `batch`, `batches` and `gate` when they apply. Read the result
-with `tail -n 1`. The result has `state_counts`, the count of the hosts in each
+`event` (`phase`, `host`, `rollout` or `migration`), `time`, `phase` and
+`state`, and `host`, `error`, `hosts`, `batch`, `batches` and `gate` when they
+apply. An event of a host that upgrades also has `from`, `to`, `step`, `jobs`,
+`started` and `ended`. An event of a migration of a host has `migration`, its
+name, and `number`, and `error` tells why it did not run. Read the result with
+`tail -n 1`. The result has `state_counts`, the count of the hosts in each
 state, `hosts`, each host, and `attention`, each host with an `error`.
 
 At its end, apply waits until the Cluster reconciler is done on each host that

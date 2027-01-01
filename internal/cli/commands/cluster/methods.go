@@ -200,7 +200,12 @@ func Apply(
 	var auth []byte
 	var natsChanged bool
 	if f.split() {
-		auth, natsChanged, err = startNATS(ctx, f, st, order[0], shells[order[0].Address])
+		// The install of NATS restarts it at once: each agent loses its
+		// connection.
+		nats := order[0].Address
+		live.HostAt(nats, cli.HostView{State: cli.PhaseRunning, Restarts: string(RoleNATS)})
+		auth, natsChanged, err = startNATS(ctx, f, st, order[0], shells[nats])
+		st.show(live, nats)
 		if err != nil {
 			return out, err
 		}
@@ -225,7 +230,8 @@ func Apply(
 		// each agent loses its connection, and each request the API.
 		var restarts []string
 		for _, r := range []Role{RoleNATS, RoleController} {
-			if h.has(r) {
+			// The NATS of a split cluster started before the loop.
+			if h.has(r) && (r != RoleNATS || !f.split()) {
 				restarts = append(restarts, string(r))
 			}
 		}
@@ -233,6 +239,7 @@ func Apply(
 			State: cli.PhaseRunning, Restarts: strings.Join(restarts, ","),
 		})
 		state, err := apply(ctx, f, st, h, sh, controller, auth)
+		st.show(live, h.Address)
 		if err != nil {
 			return out, err
 		}
@@ -614,6 +621,8 @@ func apply(
 	}
 	switch {
 	case err != nil:
+		st.stop(ctx, sh, h.Address)
+
 		return "", err
 	case !joined:
 		return HostInstalled, nil
@@ -819,8 +828,10 @@ type store struct {
 	// the run, by platform.
 	unsigned bool
 	pre      *client.Client
-	// migrated are the migrations that the install of each host ran.
+	// migrated are the migrations that the install of each host ran, and
+	// stopped those that failed or wait on a host whose install failed.
 	migrated   []hostMigrations
+	stopped    []hostMigrations
 	signatures map[string]types.BuildSignature
 }
 

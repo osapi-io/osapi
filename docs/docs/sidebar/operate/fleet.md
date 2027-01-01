@@ -190,6 +190,10 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   answers no result, so the migrations that ran before it in the same run have
   no entry. A request with `--no-wait`, and an answer after the timeout, have no
   entry.
+- `osapi client cluster rollout get --json` gives each host that upgrades the
+  migrations of its upgrade in `migrations`: each migration of the build of the
+  controller that did not run on the host before its upgrade started.
+  `osapi cluster apply` and `osapi cluster status --watch` show them.
 
 [Migration DSL](../development/dsl/migration.md) tells how to write a migration.
 
@@ -216,7 +220,10 @@ rollout:
    each phase, the count of the hosts in each state, the batch, its time and its
    gate. Each host that upgrades shows its versions, its step and its time: the
    drain that waits for its jobs, with their count, the install update, and the
-   wait for the new agent. The install of the hosts of NATS and of the
+   wait for the new agent. Each migration of a host that runs or needs attention
+   shows its state, and why it did not run. After an install over SSH that
+   failed, apply reads the ledger of the host, and shows the migration that
+   failed and each one that waits. The install of the hosts of NATS and of the
    controller shows that it restarts them at once. The hosts of the plan are
    `planned`, and the run ends when the rollout waits at its first gate. `next`
    of the output is the command that the rollout waits for.

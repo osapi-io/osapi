@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
@@ -551,16 +552,21 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name: "when a host of the plan upgrades, the record has its step, " +
-				"and its end has its versions and its start",
+			name: "when a host of the plan upgrades, the record has its step and the rows " +
+				"of its ledger, and its end has its versions, its start and the rows",
 			key: canaryID,
 			setup: func() {
 				s.keep(record(func(p *clusterspec.Progress) {
 					started(p, 0, s.clock)
 				}))
 				old := &job.AgentInfo{
-					Verified: true, Architecture: "x86_64", AgentVersion: "0.2.0",
-					StartedAt: s.clock.Add(-time.Hour),
+					Verified:     true,
+					Architecture: "x86_64",
+					AgentVersion: "0.2.0",
+					StartedAt: s.clock.Add(
+						-time.Hour,
+					),
+					Migrations: []migration.Row{{Name: "move-a"}},
 				}
 				reads := 0
 				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).
@@ -585,6 +591,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 							From:    "0.2.0",
 							To:      "0.3.0",
 							Started: s.clock,
+							Ledger:  1,
 						}, s.stored.Runs[canaryID])
 
 						return reconciler.Fixed{Results: []map[string]any{
@@ -604,6 +611,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Equal("0.2.0", end.From)
 				s.Equal("0.3.0", end.To)
 				s.Equal(s.clock, end.Started)
+				s.Equal(1, end.Ledger)
 				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
 			},
 		},

@@ -17457,6 +17457,37 @@ components:
         - machine_id
         - roles
       type: object
+    ClusterHostMigration:
+      properties:
+        module:
+          description: 'The Go module of the migration: osapi, or the module of an extension.'
+          example: github.com/osapi-io/osapi
+          type: string
+        name:
+          description: The name of the migration, such as move-audit-log, or acme.move-store of an extension.
+          example: move-audit-log
+          type: string
+        number:
+          description: The order of the migration in its module.
+          example: 5
+          type: integer
+        state:
+          description: 'The state of the migration on the host: ran, pending or failed.'
+          example: ran
+          type: string
+        time:
+          description: When the install ran the migration, or when it failed. Absent for a pending migration.
+          format: date-time
+          type: string
+        why:
+          description: 'Why the migration did not run: the error of its last run, or the migration that failed before it.'
+          type: string
+      required:
+        - number
+        - name
+        - module
+        - state
+      type: object
     ClusterHostStatus:
       properties:
         address:
@@ -17486,6 +17517,11 @@ components:
           description: The machine ID of the agent of the host.
           example: d530664edc1c431eb5ef1e9dfd6617a5
           type: string
+        migrations:
+          description: 'The migrations of the upgrade of the host: each migration of the build of the controller that did not run on the host before its upgrade started, with its state in the ledger that the agent sends with its registration.'
+          items:
+            $ref: '#/components/schemas/ClusterHostMigration'
+          type: array
         started:
           description: When the upgrade of the host started. Absent before.
           format: date-time

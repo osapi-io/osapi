@@ -132,6 +132,30 @@ type ClusterHost struct {
 	Roles []HostRole `json:"roles"`
 }
 
+// ClusterHostMigration is the ClusterHostMigration of the spec.
+type ClusterHostMigration struct {
+	// The Go module of the migration: osapi, or the module of an extension.
+	Module string `json:"module"`
+
+	// The name of the migration, such as move-audit-log, or acme.move-store of an
+	// extension.
+	Name string `json:"name"`
+
+	// The order of the migration in its module.
+	Number int `json:"number"`
+
+	// The state of the migration on the host: ran, pending or failed.
+	State string `json:"state"`
+
+	// When the install ran the migration, or when it failed. Absent for a pending
+	// migration.
+	Time time.Time `json:"time,omitzero"`
+
+	// Why the migration did not run: the error of its last run, or the migration
+	// that failed before it.
+	Why string `json:"why,omitempty"`
+}
+
 // ClusterHostStatus is the ClusterHostStatus of the spec.
 type ClusterHostStatus struct {
 	// The address of the host in the spec.
@@ -156,6 +180,11 @@ type ClusterHostStatus struct {
 
 	// The machine ID of the agent of the host.
 	MachineID string `json:"machine_id"`
+
+	// The migrations of the upgrade of the host: each migration of the build of
+	// the controller that did not run on the host before its upgrade started, with
+	// its state in the ledger that the agent sends with its registration.
+	Migrations []ClusterHostMigration `json:"migrations,omitempty"`
 
 	// When the upgrade of the host started. Absent before.
 	Started time.Time `json:"started,omitzero"`

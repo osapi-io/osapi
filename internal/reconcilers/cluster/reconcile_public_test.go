@@ -51,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -495,6 +496,44 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.Equal(
 					map[string]int64{"failed 0.2.0 0.3.0 restart": 1},
 					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
+		{
+			// The job client writes install.migrate from the answer of the
+			// install update, so a second entry from the reconciler doubles it.
+			name: "when the update of an upgrade ran migrations, it writes no entry " +
+				"install.migrate",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(n int) *job.AgentInfo {
+					a := as(types.AgentReady, true)
+					switch n {
+					case 0:
+						a = before()
+					case 1:
+						a = as(types.AgentCordoned, false)
+					}
+					a.Migrations = []migration.Row{{Name: "move-a", Number: 1, Result: "ok"}}
+					if n > 1 {
+						a.Migrations = append(a.Migrations,
+							migration.Row{Name: "move-b", Number: 2, Result: "ok"})
+					}
+
+					return a
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Agent)), nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
 				)
 			},
 		},
