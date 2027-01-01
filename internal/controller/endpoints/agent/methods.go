@@ -150,7 +150,7 @@ func withMigrations(
 // withLimits is info with the limits of the host of a: each directive of
 // the agent and of each controller and NATS server on the host, with why
 // it has no effect there, and the use of osapi.slice. The API computes them,
-// so the CLI and the UI show the same (ADR 0030). A registry of the
+// so the CLI and the UI show the same. A registry of the
 // components that cannot be read is an error, because the limits of a
 // controller or a NATS server on the host would be missing.
 func withLimits(

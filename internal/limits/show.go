@@ -99,7 +99,7 @@ type HostCondition struct {
 // its agent, whose conditions are agent, then of each component of
 // components on the host. The API gives them, so a list of the hosts finds
 // a host whose NATS nears a cap, which the conditions of its agent do not
-// have (ADR 0030).
+// have.
 func HostConditions(
 	agent []job.Condition,
 	components []job.ComponentRegistration,
