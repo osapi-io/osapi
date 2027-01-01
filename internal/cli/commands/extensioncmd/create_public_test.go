@@ -360,7 +360,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 		{
 			name:    "when the name is error, which the test of an endpoint names, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.error", Kind: "endpoint"},
-			wantErr: `the files of a new module use "error", so it cannot be the Go package`,
+			wantErr: `"error" is a predeclared name of Go`,
 		},
 		{
 			name:    "when the name is extensiontest, which the test of a behavior imports, it is refused",
@@ -390,7 +390,17 @@ func (s *CreatePublicTestSuite) TestCreate() {
 		{
 			name:    "when the name is new, which each test calls, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.new", Kind: "behavior"},
-			wantErr: `the files of a new module use "new", so it cannot be the Go package`,
+			wantErr: `"new" is a predeclared name of Go`,
+		},
+		{
+			name:    "when the name is bool, a predeclared name that the test of a migration uses, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.bool", Kind: "migration"},
+			wantErr: `"bool" is a predeclared name of Go, such as bool or true`,
+		},
+		{
+			name:    "when the name is nil, a predeclared name that the test of a vault uses, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.nil", Kind: "vault"},
+			wantErr: `"nil" is a predeclared name of Go`,
 		},
 		{
 			name:    "when the name is migrationtest, which the test of a migration imports, it is refused",
@@ -410,7 +420,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 		{
 			name:    "when the name is string, which each test names, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.string", Kind: "behavior"},
-			wantErr: `the files of a new module use "string", so it cannot be the Go package`,
+			wantErr: `"string" is a predeclared name of Go`,
 		},
 		{
 			name:    "when the name is suite, which each test imports, it is refused",
