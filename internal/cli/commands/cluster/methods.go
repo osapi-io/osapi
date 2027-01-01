@@ -589,7 +589,11 @@ func apply(
 	args = append(args, tracingArgs(f.Tracing)...)
 	args = append(args, st.unsignedArgs()...)
 	installed, ran, err := runInstall(ctx, sh, h.Address, args, stdin, again)
-	st.ran(h.Address, ran)
+	if controller != nil {
+		// The install of the host of the controller writes the entry of each
+		// of its migrations to the audit log of that controller.
+		st.ran(h.Address, ran)
+	}
 	switch {
 	case err != nil:
 		return "", err

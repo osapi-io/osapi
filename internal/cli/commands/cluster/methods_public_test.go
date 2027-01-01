@@ -4490,10 +4490,10 @@ telemetry:
 			},
 		},
 		{
-			name: "when the install of a host runs a migration, the run keeps its entry " +
-				"install.migrate for the controller",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
-				"/usr/local/bin/osapi install --json --url": {Stdout: []byte(`{"changed":true,` +
+			name: "when the install of a host with no controller runs a migration, the run " +
+				"keeps its entry install.migrate for the controller",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"/usr/local/bin/osapi install --json --agent": {Stdout: []byte(`{"changed":true,` +
 					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
 					`"build":"v1.0.0","changes":["/a: move to /b"]},{"number":6,"name":"move-keys",` +
 					`"module":"m","state":"failed","build":"v1.0.0","why":"no disk"}]}`)},
@@ -4510,16 +4510,38 @@ telemetry:
 				s.Require().NoError(rerr)
 				s.Contains(string(data), `"action":"install.migrate"`)
 				s.Contains(string(data), `"target":"move-audit-log"`)
-				s.Contains(string(data), "host=192.0.2.10 number=5 module=m build=v1.0.0 changes=1")
+				s.Contains(string(data), "host=192.0.2.11 number=5 module=m build=v1.0.0 changes=1")
 				s.Contains(string(data), `"target":"move-keys"`)
 				s.Contains(string(data), "no disk")
 			},
 		},
 		{
-			name: "when the install of a host runs a migration, the recorder gets its entry " +
-				"install.migrate after the entry cluster.apply",
+			name: "when the install of the host of the controller runs a migration, the run " +
+				"keeps no entry of it, because that install writes it",
 			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
 				"/usr/local/bin/osapi install --json --url": {Stdout: []byte(`{"changed":true,` +
+					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
+					`"build":"v1.0.0"}]}`)},
+			}}},
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"action":"cluster.apply"`)
+				s.NotContains(string(data), `"action":"install.migrate"`)
+			},
+		},
+		{
+			name: "when the install of a host with no controller runs a migration, the " +
+				"recorder gets its entry install.migrate after the entry cluster.apply",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"/usr/local/bin/osapi install --json --agent": {Stdout: []byte(`{"changed":true,` +
 					`"migrations":[{"number":5,"name":"move-audit-log","module":"m","state":"ran",` +
 					`"build":"v1.0.0"}]}`)},
 			}}},

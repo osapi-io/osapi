@@ -189,11 +189,12 @@ job has `operation.words`, such as `pending · list` for `behavior.pending.list`
 `audit list` and `job list` print them.
 
 `cluster apply` and `cluster reset` write `cluster.apply` and `cluster.reset`,
-of the actor `local`, with the user and the machine. Each migration that an
-install ran writes `install.migrate`, with its name as the target. An entry
-waits in `osapi-cluster.audit` until the controller answers. `uninstall` writes
-`osapi.uninstall` first. A reset or an uninstall that fails writes a second
-entry, with 500 and the error.
+of the actor `local`, with the user and the machine. Each migration that the
+install of a host with no controller ran writes `install.migrate`, with its name
+as the target. The install of the host of the controller writes the entry of its
+own migrations. An entry waits in `osapi-cluster.audit` until the controller
+answers. `uninstall` writes `osapi.uninstall` first. A reset or an uninstall
+that fails writes a second entry, with 500 and the error.
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
