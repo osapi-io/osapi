@@ -32,7 +32,8 @@
 # with the writes of the sample. Its binary is not the binary of the other
 # runs, so it runs alone.
 # deployment: each VM of CI and each VM of the lab. It upgrades the agent of
-# a target that runs only the agent, over OSAPI_INTEGRATION_HOST_SHELL.
+# a target that runs only the agent, over OSAPI_INTEGRATION_HOST_SHELL, and
+# runs install update and install delete of it through the controller.
 # cluster-hosts: osapi cluster apply from the runner, with NATS on one host
 # and the controller on another, each a container with systemd and sshd: an
 # apply, a second apply, an upgrade apply and a reset. The job cluster (two
