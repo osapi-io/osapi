@@ -35,8 +35,9 @@ type Step struct {
 	// Method is the method of the behavior, such as update.
 	Method string `json:"method"`
 	// Changed is true when the step changed the host, and false when it did
-	// not. It is nil for a method whose output has no changed field.
-	Changed *bool `json:"changed,omitempty"`
+	// not. It is nil, null in JSON, for a method whose output has no changed
+	// field.
+	Changed *bool `json:"changed"`
 	// Error is the error of a step that failed.
 	Error string `json:"error,omitempty"`
 	// DurationMS is how long the step ran, in milliseconds.

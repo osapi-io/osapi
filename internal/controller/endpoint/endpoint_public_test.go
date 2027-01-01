@@ -146,7 +146,7 @@ type Node struct {
 	Children []Node            `json:"children,omitempty"`
 	Pair     [2]bool           `json:"pair,omitempty"`
 	Done     *bool             `json:"done"`
-	Ready    *bool             `json:"ready,omitempty"`
+	Ready    bool              `json:"ready,omitempty"`
 	Inline   struct {
 		Value int `json:"value"`
 	} `json:"inline"`
@@ -165,6 +165,22 @@ type BadNamed struct {
 type EndpointNode struct {
 	Name string `json:"name"`
 }
+
+// omittedOut has a list of omittedItem, whose pointers with omitempty or
+// omitzero lose a false or a 0 in the SDK. Done has neither, so it is
+// nullable, and Level is a named type, a $ref.
+type omittedOut struct {
+	Items []omittedItem `json:"items"`
+}
+
+type omittedItem struct {
+	Days  *int   `json:"days,omitempty"`
+	Ready *bool  `json:"ready,omitzero"`
+	Done  *bool  `json:"done"`
+	Level *level `json:"level,omitempty"`
+}
+
+type level string
 
 // tagged has the schema name of Twin, with a title for the CLI beside it.
 type tagged struct {
@@ -760,6 +776,13 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 		"schema Node.parent = Node",
 		"schema Node.ready = boolean",
 		"schema Node.seen = string/date-time",
+	})
+	// A pointer with omitempty, which the nullable rule refuses in an
+	// endpoint, is optional and not nullable: each row field of a behavior.
+	s.Subset(s.contract(endpoint.Define("node", "The nodes",
+		endpoint.Get[noInput, omittedOut]("list"))), []string{
+		"schema omittedItem.days = integer",
+		"schema omittedItem.done! = boolean|null",
 	})
 
 	s.Run("when a body has validate tags its schema has their limits", func() {
@@ -1385,6 +1408,18 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			want: []string{
 				"type endpoint_test.EndpointNode repeats its package: name it Node, and give it " +
 					"_ struct{} `schema:\"EndpointNode\"` to keep its schema name.",
+			},
+		},
+		{
+			name: "when an output has a pointer to a scalar with omitempty",
+			group: endpoint.Define("node", "The nodes",
+				endpoint.Get[noInput, omittedOut]("list"),
+			),
+			want: []string{
+				"endpoint_test.omittedItem.Days is a *int with omitempty or omitzero: " +
+					"the SDK cannot tell its false or 0 from not known.",
+				"endpoint_test.omittedItem.Ready is a *bool with omitempty or omitzero: " +
+					"the SDK cannot tell its false or 0 from not known.",
 			},
 		},
 		{

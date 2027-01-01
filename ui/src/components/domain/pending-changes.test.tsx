@@ -66,7 +66,9 @@ describe("PendingBadge", () => {
     expect(container.textContent).toBe("");
   });
   test("says unknown when the agent could not read its changes", () => {
-    const { container } = render(<PendingBadge hostname="web-1" />);
+    const { container } = render(
+      <PendingBadge hostname="web-1" count={null} />,
+    );
     expect(container.textContent).toBe("pending unknown");
   });
   test("shows the count and opens the list that it reads from the host", async () => {

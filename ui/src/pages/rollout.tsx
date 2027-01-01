@@ -113,7 +113,7 @@ function Batch({ batch }: { batch: ClusterBatchStatus }) {
             header: "Step",
             cell: (h) =>
               h.step
-                ? `${h.step}${h.jobs !== undefined ? ` · ${h.jobs} jobs` : ""}`
+                ? `${h.step}${h.jobs != null ? ` · ${h.jobs} jobs` : ""}`
                 : "-",
           },
           {

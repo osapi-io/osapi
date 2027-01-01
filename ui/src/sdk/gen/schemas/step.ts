@@ -7,7 +7,8 @@
 
 export interface Step {
   behavior: string;
-  changed?: boolean;
+  /** @nullable */
+  changed: boolean | null;
   duration_ms: number;
   error?: string;
   method: string;

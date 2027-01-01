@@ -73,6 +73,9 @@ const agent: AgentInfo = {
   fips: "off · 1 TLS listener not approved",
   fips_mode: "off",
   fips_approved: false,
+  pending_changes: null,
+  key_stored: false,
+  verified: false,
   crypto: { gaps: ["X25519 on :9090"] } as AgentInfo["crypto"],
   nats: {
     url: "tls://nats.example.com:4222",
@@ -88,8 +91,8 @@ describe("AgentCard", () => {
       <AgentCard
         agent={agent}
         components={[
-          { type: "heartbeat", status: "ok" },
-          { type: "metrics", status: "error" },
+          { type: "heartbeat", status: "ok", fips_approved: null },
+          { type: "metrics", status: "error", fips_approved: null },
         ]}
       />,
       { wrapper: Wrapper },

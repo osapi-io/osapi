@@ -36,7 +36,14 @@ const base: StatusResponse = {
         server_name: "nats-1",
         addr: "192.0.2.10:4222",
       },
-      components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
+      components: [
+        {
+          type: "api",
+          status: "ok",
+          address: "0.0.0.0:8080",
+          fips_approved: null,
+        },
+      ],
     },
   ],
   agents: { ready: 2, total: 2, admitted: 2, tone: "ok" },
@@ -139,6 +146,7 @@ const cert = (days: number, expiry: Expiry): PKICert => ({
   source: "self-signed",
   state: "ok",
   days_left: days,
+  fips_approved: null,
   expiry,
 });
 
@@ -481,7 +489,8 @@ describe("Dashboard", () => {
           type: "nats",
           hostname: "hub",
           status: "ok",
-          components: [{ type: "server", status: "ok" }],
+          fips_approved: null,
+          components: [{ type: "server", status: "ok", fips_approved: null }],
         },
       ],
     };
@@ -503,6 +512,10 @@ describe("Dashboard", () => {
     agents = Array.from({ length: 10 }, (_, i) => ({
       hostname: `web-${String(i).padStart(2, "0")}`,
       state: AgentState.Ready,
+      fips_approved: null,
+      pending_changes: null,
+      key_stored: false,
+      verified: false,
     }));
     show();
     expect(screen.getAllByRole("link", { name: /^web-\d\d$/ }).length).toBe(10);

@@ -175,6 +175,7 @@ With `--json`, the API's response:
       "cpu_percent": 0.4,
       "mem_bytes": 31457280,
       "version": "v1.4.0",
+      "fips_approved": null,
       "nats": {
         "server_name": "osapi-01",
         "addr": "192.0.2.10:4222"

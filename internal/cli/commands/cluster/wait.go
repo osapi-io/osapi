@@ -297,14 +297,9 @@ func (w *hostWait) show() {
 func upgradeOf(
 	h client.ClusterHostStatus,
 ) cli.HostView {
-	v := cli.HostView{
-		From: h.From, To: h.To, Step: string(h.Step), Started: h.Started, Ended: h.At,
+	return cli.HostView{
+		From: h.From, To: h.To, Step: string(h.Step), Started: h.Started, Ended: h.At, Jobs: h.Jobs,
 	}
-	if h.Jobs > 0 {
-		v.Jobs = &h.Jobs
-	}
-
-	return v
 }
 
 // readBuilt reads the list of the agents for a live view of a spec with no

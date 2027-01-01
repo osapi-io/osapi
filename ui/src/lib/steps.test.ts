@@ -43,12 +43,14 @@ const job: JobDetailResponse = {
         {
           behavior: "netconfig",
           method: "update",
+          changed: null,
           duration_ms: 30,
           steps: [
             {
               behavior: "managedfile",
               method: "update",
               error: "permission denied",
+              changed: null,
               duration_ms: 5,
             },
           ],
@@ -90,15 +92,19 @@ describe("stepRows", () => {
       {
         behavior: "a",
         method: "m",
+        changed: null,
         duration_ms: 1,
         steps: [
           {
             behavior: "b",
             method: "m",
+            changed: null,
             duration_ms: 1,
-            steps: [{ behavior: "c", method: "m", duration_ms: 1 }],
+            steps: [
+              { behavior: "c", method: "m", changed: null, duration_ms: 1 },
+            ],
           },
-          { behavior: "d", method: "m", duration_ms: 1 },
+          { behavior: "d", method: "m", changed: null, duration_ms: 1 },
         ],
       },
     ]);
@@ -112,7 +118,10 @@ describe("stepRows", () => {
 
   test("labels a method as behavior.method and root work as root:", () => {
     const cases: [Parameters<typeof stepLabel>[0], string][] = [
-      [{ behavior: "dns", method: "update", duration_ms: 1 }, "dns.update"],
+      [
+        { behavior: "dns", method: "update", changed: null, duration_ms: 1 },
+        "dns.update",
+      ],
       [
         {
           behavior: "managedfile",
@@ -120,6 +129,7 @@ describe("stepRows", () => {
           root: true,
           requester: "dns",
           target: "path=/etc/netplan/60-osapi.yaml",
+          changed: null,
           duration_ms: 1,
         },
         "root: write path=/etc/netplan/60-osapi.yaml",
@@ -129,6 +139,7 @@ describe("stepRows", () => {
           behavior: "netconfig",
           method: "netplan",
           root: true,
+          changed: null,
           duration_ms: 1,
         },
         "root: netplan",
@@ -138,6 +149,7 @@ describe("stepRows", () => {
           behavior: "agent",
           method: "config.set",
           target: "version 7",
+          changed: null,
           duration_ms: 1,
         },
         "agent.config.set version 7",

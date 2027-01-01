@@ -32,8 +32,11 @@ export interface ComponentEntry {
   extensions?: Extension[];
   /** The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. */
   fips?: string;
-  /** Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. */
-  fips_approved?: boolean;
+  /**
+     * Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Null when the component reports no crypto.
+     * @nullable
+     */
+  fips_approved: boolean | null;
   fips_mode?: FIPSMode;
   /** The worst tone of a component, from its status, its conditions and its sub-components: ok, warn or err. Absent on a sub-component. */
   health?: string;

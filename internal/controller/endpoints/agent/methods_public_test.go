@@ -696,8 +696,8 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 					agent.TimelineActor{Kind: job.ActorUser, Name: "ops@example.com"},
 					got.Timeline[0].Actor,
 				)
-				s.True(*got.KeyStored)
-				s.True(*got.Verified)
+				s.True(got.KeyStored)
+				s.True(got.Verified)
 			},
 		},
 		{
@@ -720,8 +720,8 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.Nil(got.Routes)
 				s.Nil(got.Conditions)
 				s.Nil(got.Timeline)
-				s.False(*got.KeyStored)
-				s.False(*got.Verified)
+				s.False(got.KeyStored)
+				s.False(got.Verified)
 			},
 		},
 		{

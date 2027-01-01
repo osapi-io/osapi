@@ -112,8 +112,9 @@ type AgentInfo struct {
 	Fips string `json:"fips,omitempty"`
 
 	// Whether the agent's process is in FIPS 140-3 mode and each TLS listener and
-	// each algorithm is approved: the FIPS verdict that ends in approved.
-	FipsApproved bool `json:"fips_approved,omitempty"`
+	// each algorithm is approved: the FIPS verdict that ends in approved. Null
+	// when the agent reports no crypto.
+	FipsApproved *bool `json:"fips_approved"`
 
 	// FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
 	// once, at the start of the process, from GODEBUG=fips140.
@@ -138,7 +139,7 @@ type AgentInfo struct {
 	// Whether the controller holds this agent's public key, recorded when its
 	// enrollment was accepted. False for an agent that has not enrolled since the
 	// key store existed, which is what to re-enrol before enabling enforcement.
-	KeyStored bool `json:"key_stored,omitempty"`
+	KeyStored bool `json:"key_stored"`
 
 	// The owner of each label of labels: file, a key that the stored Cluster spec
 	// declares for the host of the agent, which osapi cluster apply changes, or
@@ -197,8 +198,8 @@ type AgentInfo struct {
 
 	// The number of the changes on the host that wait for the controller's
 	// confirm, which osapi client node pending list shows: 0 when the host has
-	// none. Absent when the agent could not read them.
-	PendingChanges int `json:"pending_changes,omitempty"`
+	// none. Null when the agent could not read them.
+	PendingChanges *int `json:"pending_changes"`
 
 	// Name of the interface used for the default route.
 	PrimaryInterface string `json:"primary_interface,omitempty"`
@@ -233,7 +234,7 @@ type AgentInfo struct {
 	// Whether this agent's registration was signed by its stored key and claims
 	// the hostname it enrolled under. Only a verified registration decides where
 	// work is routed. True when the controller is not enforcing verification.
-	Verified bool `json:"verified,omitempty"`
+	Verified bool `json:"verified"`
 
 	// The build version of the agent binary. Absent for an agent that does not
 	// report it.
@@ -326,8 +327,8 @@ type HostLimits struct {
 // HostPressure is the HostPressure of the spec.
 type HostPressure struct {
 	// The percent of the last 60 seconds in which each task that was not idle
-	// stalled. A kernel before 5.13 has none for the CPU.
-	FullAvg60 float64 `json:"full_avg60,omitempty"`
+	// stalled. Null for the CPU on a kernel before 5.13.
+	FullAvg60 *float64 `json:"full_avg60"`
 
 	// The resource: cpu, memory or io.
 	Resource string `json:"resource"`
@@ -486,7 +487,7 @@ type RouteResponse struct {
 // SliceUse is the SliceUse of the spec.
 type SliceUse struct {
 	// The CPU time of the slice since it started, in seconds.
-	CPUSeconds float64 `json:"cpu_seconds,omitempty"`
+	CPUSeconds *float64 `json:"cpu_seconds"`
 
 	// The bytes that the slice read, on all disks.
 	IoReadBytes int `json:"io_read_bytes"`
@@ -495,16 +496,16 @@ type SliceUse struct {
 	IoWriteBytes int `json:"io_write_bytes"`
 
 	// The memory of the slice now, in bytes.
-	MemoryCurrent int `json:"memory_current,omitempty"`
+	MemoryCurrent *int `json:"memory_current"`
 
 	// The most memory of the slice since it started, in bytes.
-	MemoryPeak int `json:"memory_peak,omitempty"`
+	MemoryPeak *int `json:"memory_peak"`
 
 	// The slice.
 	Name string `json:"name"`
 
-	// The tasks of the slice now. Absent when the pids controller is not on.
-	Tasks int `json:"tasks,omitempty"`
+	// The tasks of the slice now. Null when the pids controller is not on.
+	Tasks *int `json:"tasks"`
 }
 
 // TimelineActor is the TimelineActor of the spec.

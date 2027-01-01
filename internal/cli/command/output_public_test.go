@@ -177,8 +177,12 @@ type (
 		Tags  []string          `json:"tags,omitempty"`
 		Meta  map[string]any    `json:"meta,omitempty"`
 		Env   map[string]string `json:"env,omitempty"`
-		Name  string            `json:"name,omitempty"`
-		Facts map[string]any    `json:"facts,omitempty" render:"flat"`
+		// Ready, Left and Result keep a false or a 0 in JSON.
+		Ready  *bool          `json:"ready,omitempty"`
+		Left   *int           `json:"left,omitempty"`
+		Result any            `json:"result,omitempty"`
+		Name   string         `json:"name,omitempty"`
+		Facts  map[string]any `json:"facts,omitempty"  render:"flat"`
 	}
 	osInfo struct {
 		Name    string `json:"name"`
@@ -361,6 +365,18 @@ func (s *OutputPublicTestSuite) TestOutput() {
 			name:   "when a field with omitempty has its zero value, it is left out",
 			method: "values",
 			answer: `{"on":false,"count":0,"tags":[],"meta":{},"env":{},"name":"x"}`,
+			want:   "# Zzderive\nName: x\n",
+		},
+		{
+			name:   "when a pointer or an any with omitempty has a false or a 0, it is shown",
+			method: "values",
+			answer: `{"ready":false,"left":0,"result":false,"name":"x"}`,
+			want:   "# Zzderive\nReady: no\nLeft: 0\nResult: no\nName: x\n",
+		},
+		{
+			name:   "when a pointer with omitempty is null, it is left out",
+			method: "values",
+			answer: `{"ready":null,"left":null,"name":"x"}`,
 			want:   "# Zzderive\nName: x\n",
 		},
 		{

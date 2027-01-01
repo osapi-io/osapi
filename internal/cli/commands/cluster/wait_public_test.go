@@ -317,7 +317,8 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				quiet := rolloutOf(client.RolloutStateRunning, "", client.HostStateRunning, "")
 				quiet.Batches[0].Started = started
 				quiet.Batches[0].Hosts[0].Step = client.HostStepQuiet
-				quiet.Batches[0].Hosts[0].Jobs = 2
+				// 0 jobs is a count, not a count that is not known.
+				quiet.Batches[0].Hosts[0].Jobs = new(0)
 				quiet.Batches[0].Hosts[0].From, quiet.Batches[0].Hosts[0].To = "0.2.0", "0.3.0"
 				quiet.Batches[0].Hosts[0].Started = started
 				done := rolloutOf(client.RolloutStateDone, "", client.HostStateDone, "")
@@ -332,7 +333,7 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			wantRollout: &cluster.RolloutResult{Revision: 3, State: "done", MaxFailures: 1},
 			wantLines: "wait: running, 2 hosts\n" +
 				"wait: 192.0.2.10 done\n" +
-				"wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for 2 jobs, for 1m30s\n" +
+				"wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for 0 jobs, for 1m30s\n" +
 				"wait: rollout running, batch 1 of 1, for 1m30s\n" +
 				"wait: 192.0.2.11 done, 0.2.0 to 0.3.0, in 2m0s\n" +
 				"wait: rollout done, batch 1 of 1, in 2m0s\n",

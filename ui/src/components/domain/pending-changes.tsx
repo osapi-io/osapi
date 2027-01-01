@@ -33,10 +33,10 @@ export function PendingBadge({
   count,
 }: {
   hostname: string;
-  count?: number;
+  count?: number | null;
 }) {
   const [open, setOpen] = useState(false);
-  if (count === undefined)
+  if (count == null)
     return (
       <Badge
         variant="muted"

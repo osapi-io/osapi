@@ -319,7 +319,8 @@ With `--json`, the API's response:
       {
         "resource": "cpu",
         "some_avg10": 1.5,
-        "some_avg60": 0.8
+        "some_avg60": 0.8,
+        "full_avg60": null
       },
       {
         "resource": "memory",
@@ -341,7 +342,9 @@ With `--json`, the API's response:
       "level": "raid1",
       "members": ["sda", "sdb"]
     }
-  }
+  },
+  "key_stored": false,
+  "verified": false
 }
 ```
 

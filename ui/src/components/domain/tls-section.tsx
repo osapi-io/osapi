@@ -3,7 +3,7 @@ import { Info } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
-import { formatTime } from "@/lib/format";
+import { formatTime, yesNo } from "@/lib/format";
 import type {
   CryptoAlgorithm,
   CryptoListener,
@@ -24,7 +24,7 @@ function tone(section: PKITLSSection): string {
 // the mode.
 function certWords(section: PKITLSSection): string {
   if (section.expiry === "expired") return "cert expired";
-  if (section.days_left === undefined) return "no certificate";
+  if (section.days_left == null) return "no certificate";
   return `cert ${section.days_left}d`;
 }
 
@@ -32,11 +32,6 @@ function expiryTone(cert: PKITLSCert): string {
   if (cert.expiry === "expired") return "text-status-error";
   if (cert.expiry === "soon") return "text-status-pending";
   return "";
-}
-
-function yesNo(value?: boolean): string {
-  if (value === undefined) return "-";
-  return value ? "yes" : "no";
 }
 
 // TLSSummary is the certificate of a component in one line, such as cert
@@ -124,7 +119,7 @@ export function TLSSection({ section }: { section: PKITLSSection }) {
                 <span className={expiryTone(c)}>
                   {c.expiry === "expired"
                     ? "expired"
-                    : c.days_left !== undefined
+                    : c.days_left != null
                       ? `${c.days_left}d`
                       : c.state}
                 </span>

@@ -96,7 +96,8 @@ With `--json`, the API's response:
           "address": "192.0.2.11",
           "hostname": "web-01",
           "state": "done",
-          "at": "2026-12-29T09:01:00Z"
+          "at": "2026-12-29T09:01:00Z",
+          "jobs": null
         }
       ]
     },
@@ -116,13 +117,15 @@ With `--json`, the API's response:
           "machine_id": "0cc175b9c0f1b6a831c399e269772661",
           "address": "192.0.2.12",
           "hostname": "web-02",
-          "state": "waiting"
+          "state": "waiting",
+          "jobs": null
         },
         {
           "machine_id": "92eb5ffee6ae2fec3ad71c777531578f",
           "address": "192.0.2.13",
           "hostname": "web-03",
-          "state": "waiting"
+          "state": "waiting",
+          "jobs": null
         }
       ]
     }

@@ -7,13 +7,19 @@
 import type { Expiry } from './expiry';
 
 export interface PKITLSCert {
-  /** The days that are left until it expires. */
-  days_left?: number;
+  /**
+     * The days that are left until it expires. Null when it is not known.
+     * @nullable
+     */
+  days_left: number | null;
   /** When the certificate expires. */
   expires?: string;
   expiry: Expiry;
-  /** Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. */
-  fips_approved?: boolean;
+  /**
+     * Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms. Null when it is not known.
+     * @nullable
+     */
+  fips_approved: boolean | null;
   /** The issuer of the certificate. The subject again for a self-signed one. */
   issuer?: string;
   /** The algorithm and size of the public key, such as ECDSA P-256. */

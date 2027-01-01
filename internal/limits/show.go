@@ -62,15 +62,15 @@ type Directive struct {
 }
 
 // SliceUse is the use of one systemd slice, from the cgroup facts of the
-// host. A value that the host does not give is absent.
+// host. A value that the host does not give is null.
 type SliceUse struct {
-	Name          string   `json:"name"                     doc:"The slice."                                                             example:"osapi.slice"`
-	MemoryCurrent *uint64  `json:"memory_current,omitempty" doc:"The memory of the slice now, in bytes."                                 example:"734003200"   render:"bytes" label:"Memory"`
-	MemoryPeak    *uint64  `json:"memory_peak,omitempty"    doc:"The most memory of the slice since it started, in bytes."               example:"1073741824"  render:"bytes" label:"Memory peak"`
-	Tasks         *uint64  `json:"tasks,omitempty"          doc:"The tasks of the slice now. Absent when the pids controller is not on." example:"37"                         label:"Tasks"`
-	CPUSeconds    *float64 `json:"cpu_seconds,omitempty"    doc:"The CPU time of the slice since it started, in seconds."                example:"5120.5"                     label:"CPU seconds"`
-	IOReadBytes   uint64   `json:"io_read_bytes"            doc:"The bytes that the slice read, on all disks."                           example:"10485760"    render:"bytes" label:"IO read"`
-	IOWriteBytes  uint64   `json:"io_write_bytes"           doc:"The bytes that the slice wrote, on all disks."                          example:"524288000"   render:"bytes" label:"IO write"`
+	Name          string   `json:"name"           doc:"The slice."                                                           example:"osapi.slice"`
+	MemoryCurrent *uint64  `json:"memory_current" doc:"The memory of the slice now, in bytes."                               example:"734003200"   render:"bytes" label:"Memory"`
+	MemoryPeak    *uint64  `json:"memory_peak"    doc:"The most memory of the slice since it started, in bytes."             example:"1073741824"  render:"bytes" label:"Memory peak"`
+	Tasks         *uint64  `json:"tasks"          doc:"The tasks of the slice now. Null when the pids controller is not on." example:"37"                         label:"Tasks"`
+	CPUSeconds    *float64 `json:"cpu_seconds"    doc:"The CPU time of the slice since it started, in seconds."              example:"5120.5"                     label:"CPU seconds"`
+	IOReadBytes   uint64   `json:"io_read_bytes"  doc:"The bytes that the slice read, on all disks."                         example:"10485760"    render:"bytes" label:"IO read"`
+	IOWriteBytes  uint64   `json:"io_write_bytes" doc:"The bytes that the slice wrote, on all disks."                        example:"524288000"   render:"bytes" label:"IO write"`
 }
 
 // Pressure is the pressure stall information of one resource of the host:
@@ -78,10 +78,10 @@ type SliceUse struct {
 type Pressure struct {
 	_ struct{} `schema:"HostPressure"`
 
-	Resource  string   `json:"resource"             doc:"The resource: cpu, memory or io."                                                                                            example:"memory"`
-	SomeAvg10 float64  `json:"some_avg10"           doc:"The percent of the last 10 seconds in which at least one task stalled on the resource."                                      example:"0.5"    label:"Some 10s"`
-	SomeAvg60 float64  `json:"some_avg60"           doc:"The percent of the last 60 seconds in which at least one task stalled on the resource."                                      example:"0.2"    label:"Some 60s"`
-	FullAvg60 *float64 `json:"full_avg60,omitempty" doc:"The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU." example:"0.1"    label:"Full 60s"`
+	Resource  string   `json:"resource"   doc:"The resource: cpu, memory or io."                                                                                           example:"memory"`
+	SomeAvg10 float64  `json:"some_avg10" doc:"The percent of the last 10 seconds in which at least one task stalled on the resource."                                     example:"0.5"    label:"Some 10s"`
+	SomeAvg60 float64  `json:"some_avg60" doc:"The percent of the last 60 seconds in which at least one task stalled on the resource."                                     example:"0.2"    label:"Some 60s"`
+	FullAvg60 *float64 `json:"full_avg60" doc:"The percent of the last 60 seconds in which each task that was not idle stalled. Null for the CPU on a kernel before 5.13." example:"0.1"    label:"Full 60s"`
 }
 
 // HostCondition is a condition of the limits that holds now on a host, with

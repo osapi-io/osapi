@@ -848,7 +848,7 @@ func All() []TypeSpec {
 			Name: "Method",
 			Type: "string",
 		}, {
-			Doc:  "Changed is true when the step changed the host, and false when it did not. It is nil for a method whose output has no changed field.",
+			Doc:  "Changed is true when the step changed the host, and false when it did not. It is nil, null in JSON, for a method whose output has no changed field.",
 			JSON: "changed",
 			Name: "Changed",
 			Type: "*bool",

@@ -870,7 +870,11 @@ Names the field in JSON, the parameter and the schema property. In an output
 type, a field without ,omitempty or ,omitzero is required, and a required
 pointer to a value in place is nullable: the server writes null for nil.
 
-Use: On each field.
+Use: On each field. In an output type, give a value that can be not known a
+pointer with no ,omitempty, such as the days_left of a certificate, and say in
+its doc when it is null. Then the SDK field is a pointer too, and a false or a 0
+is not the same as null. The nullable rule fails a pointer to a bool, a number
+or a string with ,omitempty.
 
 ### `doc:"..."`
 

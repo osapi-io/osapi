@@ -64,7 +64,7 @@ export function Certificates() {
         {
           header: "Expires",
           cell: (c) =>
-            c.days_left === undefined ? (
+            c.days_left == null ? (
               <span className="text-text-muted">-</span>
             ) : (
               <span title={c.expires && formatTime(c.expires)}>

@@ -8,6 +8,13 @@ describes each part of a group.
 
 The rules:
 
+- `nullable`: No field of an output type, at any depth, is a pointer to a bool,
+  a number or a string with omitempty or omitzero in its json tag. Without them,
+  the spec makes the pointer required and nullable, the API sends null for nil,
+  and the SDK field is a pointer too. With omitempty, the SDK gave a false or a
+  0 the same value as not known. Fix: Remove ,omitempty from the field's json
+  tag, such as json:"days_left", and say in its doc when it is null. A value
+  that is always known is not a pointer.
 - `stutter`: No type of the group's package that a method uses repeats the name
   of its package, such as agent.AgentInfo: Go code reads it as agent.Info.
   revive's exported rule refuses it too. Fix: Drop the package's name from the

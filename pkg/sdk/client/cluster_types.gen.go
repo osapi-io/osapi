@@ -151,8 +151,8 @@ type ClusterHostStatus struct {
 	Hostname string `json:"hostname,omitempty"`
 
 	// The count of the jobs that run on the agent of the host, from the registry,
-	// while its upgrade waits for them.
-	Jobs int `json:"jobs,omitempty"`
+	// while its upgrade waits for them. Null in the other steps.
+	Jobs *int `json:"jobs"`
 
 	// The machine ID of the agent of the host.
 	MachineID string `json:"machine_id"`

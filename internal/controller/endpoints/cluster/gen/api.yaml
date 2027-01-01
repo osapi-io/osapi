@@ -265,8 +265,9 @@ components:
           example: web-01
           type: string
         jobs:
-          description: The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them.
+          description: The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. Null in the other steps.
           example: 2
+          nullable: true
           type: integer
         machine_id:
           description: The machine ID of the agent of the host.
@@ -293,6 +294,7 @@ components:
         - machine_id
         - address
         - state
+        - jobs
       type: object
     ClusterRollout:
       properties:

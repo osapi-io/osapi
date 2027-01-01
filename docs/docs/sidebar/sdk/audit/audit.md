@@ -300,7 +300,7 @@ A `string`, one of `cluster.apply`, `cluster.reset`, `install.migrate`.
 | Field        | Type     | Description |
 | ------------ | -------- | ----------- |
 | `Behavior`   | `string` |             |
-| `Changed`    | `bool`   |             |
+| `Changed`    | `*bool`  |             |
 | `DurationMS` | `int64`  |             |
 | `Error`      | `string` |             |
 | `Method`     | `string` |             |

@@ -372,7 +372,7 @@ A `string`, one of `submitted`, `processing`, `completed`, `failed`,
 | Field        | Type     | Description |
 | ------------ | -------- | ----------- |
 | `Behavior`   | `string` |             |
-| `Changed`    | `bool`   |             |
+| `Changed`    | `*bool`  |             |
 | `DurationMS` | `int64`  |             |
 | `Error`      | `string` |             |
 | `Method`     | `string` |             |

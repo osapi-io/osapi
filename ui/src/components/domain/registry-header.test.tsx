@@ -50,6 +50,7 @@ describe("RegistryHeader", () => {
             age: "1h20m16s",
             cpu_percent: 3.2,
             mem_bytes: 123456789,
+            fips_approved: null,
           }}
         />
       </WithCatalog>,
