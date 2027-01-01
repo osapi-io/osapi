@@ -107,9 +107,10 @@ type AgentKeyStore interface {
 // receives the enrollment requests and publishes the answers. A
 // *natsclient.Client is one.
 type NATSSubscriber interface {
-	Subscribe(
+	QueueSubscribe(
 		ctx context.Context,
 		subject string,
+		queue string,
 		handler natsclient.MsgHandler,
 	) (*nats.Subscription, error)
 	PublishCore(ctx context.Context, subject string, data []byte) error

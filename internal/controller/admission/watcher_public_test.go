@@ -25,9 +25,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	natsserver "github.com/nats-io/nats-server/v2/server"
+	natstest "github.com/nats-io/nats-server/v2/test"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
@@ -41,6 +44,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	auditMocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -1045,6 +1051,9 @@ func (s *WatcherPublicTestSuite) TestServeEnroll() {
 		name         string
 		subscribeErr error
 		wantErr      string
+		// controllers, when it is not nil, runs on a NATS server in place of
+		// the mock.
+		controllers func()
 	}{
 		{name: "when NATS takes the subscription, it returns it and does not block"},
 		{
@@ -1052,14 +1061,23 @@ func (s *WatcherPublicTestSuite) TestServeEnroll() {
 			subscribeErr: errors.New("subscribe error"),
 			wantErr:      "subscribe to enrollment requests: subscribe error",
 		},
+		{
+			name:        "when two controllers serve enrollment, one stores and audits each request",
+			controllers: s.enrollOnTwoControllers,
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.controllers != nil {
+				tc.controllers()
+
+				return
+			}
 			want := &nats.Subscription{Subject: "osapi.enroll.request"}
 			s.mockNC.EXPECT().
-				Subscribe(gomock.Any(), "osapi.enroll.request", gomock.Any()).
-				DoAndReturn(func(_ context.Context, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
+				QueueSubscribe(gomock.Any(), "osapi.enroll.request", "osapi-controllers", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
 					if tc.subscribeErr != nil {
 						return nil, tc.subscribeErr
 					}
@@ -1081,6 +1099,70 @@ func (s *WatcherPublicTestSuite) TestServeEnroll() {
 			s.Same(want, sub)
 		})
 	}
+}
+
+// enrollOnTwoControllers runs the enrollment of two controllers on one NATS
+// server, with the roles of osapi, and one bucket. An agent sends one request,
+// and one of the two stores and audits it.
+func (s *WatcherPublicTestSuite) enrollOnTwoControllers() {
+	auth := config.NATSServerAuth{Type: "user_pass", Users: []config.NATSServerUser{
+		{Username: "controller", Password: "c", Role: string(bus.RoleController)},
+		{Username: "agent", Password: "a", Role: string(bus.RoleAgent)},
+	}}
+	opts := natstest.DefaultTestOptions
+	opts.Port = -1
+	for _, u := range auth.Users {
+		opts.Users = append(
+			opts.Users,
+			&natsserver.User{Username: u.Username, Password: u.Password},
+		)
+	}
+	s.Require().NoError(bus.ApplyRoles(&opts, auth, "osapi", config.NATS{}))
+	srv := natstest.RunServer(&opts)
+	defer srv.Shutdown()
+
+	// Each read waits, so two handlers of one request read before either
+	// writes.
+	kv := &fakeKV{ctrl: s.mockCtrl, data: map[string][]byte{}, wait: 5 * time.Millisecond}
+	var audited atomic.Int32
+	ctx, cancel := context.WithCancel(s.ctx)
+	defer cancel()
+	for range 2 {
+		nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+			URLs: []string{srv.ClientURL()},
+			Auth: natsclient.AuthOptions{
+				AuthType: natsclient.UserPassAuth, Username: "controller", Password: "c",
+			},
+		})
+		s.Require().NoError(nc.Connect(ctx))
+		defer nc.Close()
+		w := admission.NewWatcher(
+			slog.New(slog.DiscardHandler), nc, kv, "enrollment", s.mockPKI, false, "osapi",
+		)
+		a := auditMocks.NewMockWriter(s.mockCtrl)
+		a.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(context.Context, audit.Entry) error {
+				audited.Add(1)
+
+				return nil
+			},
+		).AnyTimes()
+		w.SetAudit(a)
+		_, err := w.ServeEnroll(ctx)
+		s.Require().NoError(err)
+	}
+	agent, err := nats.Connect(srv.ClientURL(), nats.UserInfo("agent", "a"))
+	s.Require().NoError(err)
+	defer agent.Close()
+
+	msg := s.makeEnrollmentMsg("machine-001", "web-01", testFingerprint)
+	s.Require().NoError(agent.Publish("osapi.enroll.request", msg.Data))
+	s.Require().NoError(agent.Flush())
+
+	s.Require().
+		Eventually(func() bool { return audited.Load() > 0 }, 5*time.Second, 5*time.Millisecond)
+	s.Never(func() bool { return audited.Load() > 1 }, 200*time.Millisecond, 5*time.Millisecond)
+	s.Contains(kv.data, admission.KVPrefix()+"machine-001")
 }
 
 func (s *WatcherPublicTestSuite) TestEnrollSubject() {

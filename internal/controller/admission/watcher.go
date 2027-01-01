@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -146,15 +147,22 @@ func NewWatcher(
 }
 
 // ServeEnroll stores each enrollment request of an agent until ctx ends, or
-// until the subscription that it returns stops. It does not block.
+// until the subscription that it returns stops. It does not block. The
+// subscription is in bus.ControllerQueue, so one controller stores, audits and
+// admits each request.
 func (w *Watcher) ServeEnroll(
 	ctx context.Context,
 ) (*nats.Subscription, error) {
 	subject := enrollSubject(w.namespace, pki.EnrollRequestSuffix)
 
-	sub, err := w.nc.Subscribe(ctx, subject, func(ctx context.Context, msg *nats.Msg) {
-		w.handleEnrollmentRequest(ctx, msg)
-	})
+	sub, err := w.nc.QueueSubscribe(
+		ctx,
+		subject,
+		bus.ControllerQueue,
+		func(ctx context.Context, msg *nats.Msg) {
+			w.handleEnrollmentRequest(ctx, msg)
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("subscribe to enrollment requests: %w", err)
 	}

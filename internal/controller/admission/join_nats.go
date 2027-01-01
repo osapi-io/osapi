@@ -42,10 +42,6 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
-// joinQueue is the queue group of the controllers' join subscriptions, so
-// that one controller answers each join and takes one use of its token.
-const joinQueue = "osapi-controllers"
-
 // JoinListener subscribes handler to subject in queue until ctx ends: the
 // QueueSubscribe of the controller's NATS client. The handler gets the
 // context of each message, with its trace.
@@ -81,10 +77,15 @@ func (w *Watcher) ServeJoin(
 	agent AgentUser,
 ) error {
 	subject := enrollSubject(w.namespace, pki.JoinRequestSuffix)
-	if _, err := listen(ctx, subject, joinQueue, bus.Answer(w.logger, bus.Inbox(bus.RoleJoin),
-		func(ctx context.Context, msg *nats.Msg) {
-			w.respondJoin(ctx, msg, agent)
-		})); err != nil {
+	if _, err := listen(
+		ctx,
+		subject,
+		bus.ControllerQueue,
+		bus.Answer(w.logger, bus.Inbox(bus.RoleJoin),
+			func(ctx context.Context, msg *nats.Msg) {
+				w.respondJoin(ctx, msg, agent)
+			}),
+	); err != nil {
 		return subscribeError(ctx, "join requests", err)
 	}
 	w.logger.Info("join over NATS started", slog.String("subject", subject))
