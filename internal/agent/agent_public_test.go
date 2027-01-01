@@ -32,6 +32,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -157,7 +158,7 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 func loopReads(
 	jobs *mocks.MockJobClient,
 ) {
-	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return("", nil).AnyTimes()
 	jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil).AnyTimes()
 	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
@@ -1087,6 +1088,150 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.NoError(err)
 			}
 			tt.stopFunc(a)
+		})
+	}
+}
+
+func (s *AgentPublicTestSuite) TestStop() {
+	tests := []struct {
+		name string
+		// shutdown is agent.shutdown_timeout.
+		shutdown string
+		// ends is when the job that runs at the stop ends.
+		ends time.Duration
+		// untracked is a consumer that runs past the stop with no job, such
+		// as one that did not start yet.
+		untracked    bool
+		setup        func(m registryMocks)
+		validateFunc func(events []string)
+	}{
+		{
+			name:     "when a job runs at the stop, the agent waits for it before it leaves the registry",
+			shutdown: "5s",
+			ends:     100 * time.Millisecond,
+			validateFunc: func(events []string) {
+				s.Equal([]string{"job ended", "deregistered"}, events)
+			},
+		},
+		{
+			name: "when a job still runs at agent.shutdown_timeout, the agent cuts it and leaves, " +
+				"and the stop does not wait for it, so NATS gives it to the next start",
+			shutdown: "50ms",
+			ends:     time.Second,
+			setup: func(m registryMocks) {
+				m.jobClient.EXPECT().
+					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
+					Return(nil)
+			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
+			name:     "when the marker of a cut does not write, the agent still leaves",
+			shutdown: "50ms",
+			ends:     time.Second,
+			setup: func(m registryMocks) {
+				m.jobClient.EXPECT().
+					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
+					Return(errors.New("nats down"))
+			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
+			name:     "when agent.shutdown_timeout does not parse, the stop cuts the job at once",
+			shutdown: "soon",
+			ends:     time.Second,
+			setup: func(m registryMocks) {
+				m.jobClient.EXPECT().
+					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
+					Return(nil)
+			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
+			name: "when a consumer runs past agent.shutdown_timeout with no job, " +
+				"the stop cuts nothing and waits for it",
+			shutdown:  "50ms",
+			ends:      150 * time.Millisecond,
+			untracked: true,
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered", "job ended"}, events)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := s.newRegistryMocks()
+			var mu sync.Mutex
+			var events []string
+			event := func(e string) {
+				mu.Lock()
+				defer mu.Unlock()
+				events = append(events, e)
+			}
+			release := make(chan struct{})
+			// The job of a cut row ends after the stop, or at the cleanup.
+			end := sync.OnceFunc(func() { close(release) })
+			s.T().Cleanup(end)
+			var started atomic.Int32
+			m.jobClient.EXPECT().
+				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+				Return(nil).AnyTimes()
+			// One consumer runs a job that ignores the stop until it ends.
+			m.jobClient.EXPECT().
+				ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, _, name string, _ any, _ any) error {
+					started.Add(1)
+					if strings.HasSuffix(name, "modify_any") {
+						<-release
+						event("job ended")
+
+						return nil
+					}
+					<-ctx.Done()
+
+					return ctx.Err()
+				}).AnyTimes()
+			m.kv.EXPECT().KVDelete(gomock.Any(), "registry", gomock.Any()).
+				DoAndReturn(func(context.Context, string, string) error {
+					event("deregistered")
+
+					return nil
+				})
+			if tc.setup != nil {
+				tc.setup(m)
+			}
+			a := s.registryAgent(m)
+			cfg := agent.GetAgentAppConfig(a)
+			cfg.Agent.ShutdownTimeout = tc.shutdown
+			agent.SetAgentAppConfig(a, cfg)
+			agent.SetAgentState(a, types.AgentReady)
+			agent.SetAgentMachineID(a, "test-machine-id")
+			agent.SetAgentStarted(a)
+			ctx, cancel := context.WithCancel(context.Background())
+			s.T().Cleanup(cancel)
+			agent.SetAgentLifecycle(ctx, nil, a, cancel, nil)
+			agent.ExportStartConsumers(a)
+			s.Require().Eventually(func() bool { return started.Load() == 4 },
+				time.Second, time.Millisecond)
+			if !tc.untracked {
+				agent.ExportTrack(a, "job-1", "behavior.package.update", false)
+			}
+			time.AfterFunc(tc.ends, end)
+
+			stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
+			defer stop()
+			a.Stop(stopCtx)
+
+			mu.Lock()
+			defer mu.Unlock()
+			tc.validateFunc(events)
 		})
 	}
 }

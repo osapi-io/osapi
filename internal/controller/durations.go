@@ -38,6 +38,7 @@ type durations struct {
 	retiredLifetime time.Duration
 	agentTTL        time.Duration
 	secretsTimeout  time.Duration
+	quietTimeout    time.Duration
 }
 
 // parseDurations parses the durations of cfg. A value that does not parse
@@ -58,6 +59,7 @@ func parseDurations(
 		{"controller.pki.retired_key_lifetime", cfg.Controller.PKI.RetiredKeyLifetime, &d.retiredLifetime},
 		{"controller.join.agent_ttl", cfg.Controller.Join.AgentTTL, &d.agentTTL},
 		{"controller.secrets.timeout", cfg.Controller.Secrets.Timeout, &d.secretsTimeout},
+		{"controller.cluster.quiet_timeout", cfg.Controller.Cluster.QuietTimeout, &d.quietTimeout},
 	} {
 		v, err := time.ParseDuration(cmp.Or(k.value, "0"))
 		if err != nil {

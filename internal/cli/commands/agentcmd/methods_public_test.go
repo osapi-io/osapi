@@ -66,11 +66,13 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		metrics        bool
 		badMetricsCert bool
 		// metricsTLS turns on TLS of the metrics server, with no certificate.
-		metricsTLS   bool
-		level        bool
-		hostErr      error
-		tracerErr    error
-		agentErr     error
+		metricsTLS bool
+		level      bool
+		hostErr    error
+		tracerErr  error
+		agentErr   error
+		// shutdown is agent.shutdown_timeout.
+		shutdown     string
 		validateFunc func(got result)
 	}{
 		{
@@ -147,6 +149,13 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name:     "when agent.shutdown_timeout does not parse, it is the error",
+			shutdown: "soon",
+			validateFunc: func(got result) {
+				s.EqualError(got.err, `agent.shutdown_timeout: time: invalid duration "soon"`)
+			},
+		},
+		{
 			name:     "when the agent cannot start, it is the error",
 			agentErr: errors.New("no NATS"),
 			validateFunc: func(got result) {
@@ -171,6 +180,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 				Do(func(*sdkmetric.MeterProvider) { metered = true }).AnyTimes()
 			var closed, stopped bool
 			cfg := config.Config{}
+			cfg.Agent.ShutdownTimeout = tc.shutdown
 			cfg.Agent.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
 			if tc.metricsTLS {
 				cfg.Agent.Metrics.TLS = config.ServerTLS{Enabled: true}

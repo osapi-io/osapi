@@ -29,6 +29,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -42,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/jobcut"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
@@ -66,6 +69,7 @@ type provided struct {
 	NATSCert      natscert.Deps
 	Conditions    conditions.Deps
 	Pending       pendingconfirm.Deps
+	JobCut        jobcut.Deps
 	KeyCache      keycache.Deps
 	Cluster       cluster.Deps
 	// Steps are the step of each reconciler whose work is one function of the
@@ -100,6 +104,8 @@ func provide(
 		),
 		reconciler.Provide(reconciler.Lookup(pendingconfirm.Reconciler.Name()),
 			func() pendingconfirm.Deps { return d.Pending }),
+		reconciler.Provide(reconciler.Lookup(jobcut.Reconciler.Name()),
+			func() jobcut.Deps { return d.JobCut }),
 		reconciler.Provide(
 			reconciler.Lookup(keycache.Reconciler.Name()),
 			func() keycache.Deps { return d.KeyCache },
@@ -118,7 +124,8 @@ func provide(
 
 // newReconcilers makes the reconcile bucket, gives each reconciler its deps, or
 // its step of steps, and makes the manager, which Start runs. event writes the
-// lease that the controller takes or loses to its timeline.
+// lease that the controller takes or loses to its timeline. meter, or nil,
+// records the upgrades of the Cluster reconciler.
 // The controller does not start when the bucket does not open: the API's
 // reconciler group reads it. With no store of the Cluster spec, the Cluster
 // reconciler does not run.
@@ -135,6 +142,7 @@ func newReconcilers(
 	clusterStore *clusterspec.Store,
 	steps map[*reconciler.Definition]reconciler.Step,
 	event func(ctx context.Context, event string, message string),
+	meter metric.Meter,
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
@@ -169,8 +177,19 @@ func newReconcilers(
 	// of the spec, or install delete, through reconciler.Fix. It deletes the
 	// admission record of a host that leaves, and runs the rollout of the
 	// spec, with an audit entry for each start, each held host and each end.
+	// It drains a host for the upgrade of its binary, and gives the jobs that
+	// run controller.cluster.quiet_timeout.
 	spec := cluster.Deps{
 		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher, Audit: auditLog,
+		Cordon: conn.Jobs, QuietTimeout: d.quietTimeout,
+	}
+	// With no meter, such as with no metrics server, it records nothing.
+	if meter != nil {
+		m, err := cluster.NewMetrics(meter)
+		if err != nil {
+			return nil, fmt.Errorf("the metrics of the Cluster reconciler: %w", err)
+		}
+		spec.Metrics = m
 	}
 	if clusterStore != nil {
 		spec.Spec, spec.Build, spec.Rollout = clusterStore, runningBuild(log), clusterStore
@@ -187,6 +206,7 @@ func newReconcilers(
 		NATSCert:      cert,
 		Conditions:    cond,
 		Pending:       pending,
+		JobCut:        jobcut.Deps{Jobs: conn.Jobs},
 		KeyCache:      keys,
 		Cluster:       spec,
 		Steps:         steps,

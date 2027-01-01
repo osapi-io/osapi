@@ -163,10 +163,12 @@ type hostWait struct {
 // with, when its result has no error.
 const noAgent = "the registry has no admitted agent for it"
 
-// hostState is the state of a host in the wait, and its reason.
+// hostState is the state of a host in the wait, and its reason. A host of
+// the plan of a rollout also has its upgrade.
 type hostState struct {
 	state  HostState
 	reason string
+	up     cli.HostView
 }
 
 // read reads the hosts of the spec, one time, and the result of each host.
@@ -198,7 +200,9 @@ func (w *hostWait) read(
 	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
 	for _, h := range w.hosts {
 		if st, ok := staged[h.MachineID]; ok {
-			w.states[h.Address] = hostState{state: HostState(st.State), reason: st.Error}
+			w.states[h.Address] = hostState{
+				state: HostState(st.State), reason: st.Error, up: upgradeOf(st),
+			}
 			// A host of the plan waits only while the rollout runs: a rollout
 			// that waits at a gate, stopped or is done ends the wait for it,
 			// unless w watches it through a gate.
@@ -251,16 +255,45 @@ func (w *hostWait) read(
 }
 
 // show gives live the state of each host of the last read, in the order of
-// the spec, and the rollout.
+// the spec, with its upgrade, and the rollout, with the times of its batch.
 func (w *hostWait) show() {
 	for _, h := range w.hosts {
 		if st, ok := w.states[h.Address]; ok {
-			w.live.Host(h.Address, string(st.state), st.reason)
+			v := st.up
+			v.State, v.Reason = string(st.state), st.reason
+			w.live.HostAt(h.Address, v)
 		}
 	}
 	if r := w.rollout; r != nil {
-		w.live.Rollout(string(r.State), batchOf(r), len(r.Batches), r.Gate)
+		n := batchOf(r)
+		v := cli.RolloutView{
+			State:   string(r.State),
+			Batch:   n,
+			Batches: len(r.Batches),
+			Gate:    r.Gate,
+		}
+		for _, b := range r.Batches {
+			if b.Number == n {
+				v.Started, v.Ended = b.Started, b.Ended
+			}
+		}
+		w.live.RolloutAt(v)
 	}
+}
+
+// upgradeOf is the upgrade of h, a host of the plan: its versions, its step,
+// the jobs that its drain waits for, and its times.
+func upgradeOf(
+	h client.ClusterHostStatus,
+) cli.HostView {
+	v := cli.HostView{
+		From: h.From, To: h.To, Step: string(h.Step), Started: h.Started, Ended: h.At,
+	}
+	if h.Jobs > 0 {
+		v.Jobs = &h.Jobs
+	}
+
+	return v
 }
 
 // batchOf is the number of the batch of r that runs or waits: the first that

@@ -42,6 +42,7 @@ var Group = command.Register(command.Define(
 		Example("--controller-api-port 9000").
 		Flag("controller.api.port", "controller.extensions.separate_approver").
 		Flag("controller.audit.store_timeout").
+		Flag("controller.cluster.quiet_timeout").
 		Flag("controller.audit.batch").
 		Flag("controller.audit.wait").
 		Flag("controller.audit.timeout").

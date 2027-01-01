@@ -443,7 +443,7 @@ func (c *Client) overlayDrainState(
 		return
 	}
 
-	drained, err := c.CheckDrainFlag(ctx, info.MachineID)
+	flag, err := c.CheckDrainFlag(ctx, info.MachineID)
 	if err != nil {
 		c.logger.Warn(
 			"agent state shown without its drain flag",
@@ -451,7 +451,7 @@ func (c *Client) overlayDrainState(
 			slog.String("error", err.Error()),
 		)
 	}
-	info.State = job.EffectiveState(info.State, drained)
+	info.State = job.EffectiveState(info.State, flag != "")
 }
 
 // mergeFacts reads facts from the facts KV bucket and merges them into the
@@ -513,6 +513,8 @@ func agentInfoFromRegistration(
 		NATSCertNext:      reg.NATSCertNext,
 		MissingPrograms:   reg.MissingPrograms,
 		PendingChanges:    reg.PendingChanges,
+		RunningJobs:       reg.RunningJobs,
+		Trace:             reg.Trace,
 		Conditions:        reg.Conditions,
 		Limits:            reg.Limits,
 		Migrations:        reg.Migrations,

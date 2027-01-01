@@ -274,6 +274,7 @@ export * from './hostnameUpdateResponse';
 export * from './hostPressure';
 export * from './hostRole';
 export * from './hostState';
+export * from './hostStep';
 export * from './imageCollectionResponse';
 export * from './imageDeleteRequest';
 export * from './imageDeleteResponse';

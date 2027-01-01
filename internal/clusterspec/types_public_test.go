@@ -209,6 +209,11 @@ func (s *TypesPublicTestSuite) TestRolloutStates() {
 			values: len(clusterspec.HostState("").Values()), want: 5,
 		},
 		{
+			name:  "when a host restarts, it is a step of its upgrade",
+			valid: clusterspec.StepRestart.Valid(), invalid: clusterspec.HostStep("reboot").Valid(),
+			values: len(clusterspec.HostStep("").Values()), want: 3,
+		},
+		{
 			name:  "when a gate is denied, it is a state of a gate",
 			valid: clusterspec.GateDenied.Valid(), invalid: clusterspec.GateState("maybe").Valid(),
 			values: len(clusterspec.GateState("").Values()), want: 4,

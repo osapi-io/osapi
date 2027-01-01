@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { HostState } from './hostState';
+import type { HostStep } from './hostStep';
 
 export interface ClusterHostStatus {
   /** The address of the host in the spec. */
@@ -13,9 +14,18 @@ export interface ClusterHostStatus {
   at?: string;
   /** Why the update of the host failed, or why it is held. */
   error?: string;
+  /** The version of osapi of the agent of the host when its upgrade started. */
+  from?: string;
   /** The hostname of the agent of the host, from the registry. Absent when it is not there. */
   hostname?: string;
+  /** The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. */
+  jobs?: number;
   /** The machine ID of the agent of the host. */
   machine_id: string;
+  /** When the upgrade of the host started. Absent before. */
+  started?: string;
   state: HostState;
+  step?: HostStep;
+  /** The version of osapi of the spec that the upgrade installs. */
+  to?: string;
 }

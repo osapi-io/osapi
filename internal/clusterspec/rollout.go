@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // NewProgress is the record of the rollout of r, the plan of the spec at
@@ -166,15 +167,23 @@ func (p Progress) Queue() []string {
 	return out
 }
 
+// Agent is what the status of a rollout reads of the agent of a host from
+// the registry: its hostname, and the count of the jobs that it runs.
+type Agent struct {
+	Hostname    string
+	RunningJobs *int
+}
+
 // StatusOf is the status of the rollout of s at revision, from p, its record,
-// with the hostname of each agent of names, by machine ID. A record of
-// another revision is a rollout that did not start yet. A spec with no plan
-// has the state none.
+// with each agent of agents, by machine ID. A record of another revision is a
+// rollout that did not start yet. A spec with no plan has the state none. A
+// host that runs has the step, the versions and the start of its upgrade,
+// and, while the drain waits, the count of the jobs of its agent.
 func StatusOf(
 	s Spec,
 	revision uint64,
 	p Progress,
-	names map[string]string,
+	agents map[string]Agent,
 ) Status {
 	if s.Rollout == nil {
 		return Status{State: RolloutNone, Batches: []BatchStatus{}}
@@ -208,11 +217,22 @@ func StatusOf(
 			bs.Gates = append(bs.Gates, gs)
 		}
 		for _, id := range b.Hosts {
+			a := agents[id]
 			hs := HostStatus{
-				MachineID: id, Address: addresses[id], Hostname: names[id], State: HostWaiting,
+				MachineID: id, Address: addresses[id], Hostname: a.Hostname, State: HostWaiting,
 			}
 			if end, ok := p.Hosts[id]; ok {
 				hs.State, hs.Error, hs.At = end.State, end.Error, end.At
+				hs.From, hs.To, hs.Started = end.From, end.To, end.Started
+				if bs.State == BatchDone && end.At.After(bs.Ended) {
+					bs.Ended = end.At
+				}
+			} else if run, ok := p.Runs[id]; ok && !b.Started.IsZero() {
+				hs.State, hs.Step, hs.From, hs.To, hs.Started = HostRunning, run.Step, run.From,
+					run.To, run.Started
+				if run.Step == StepQuiet {
+					hs.Jobs = a.RunningJobs
+				}
 			} else if !b.Started.IsZero() {
 				hs.State = HostRunning
 			}
@@ -253,4 +273,29 @@ func batchState(
 	}
 
 	return BatchWaiting
+}
+
+// Current is the number of the batch of s that runs or waits, from 1: the
+// first that is not done, or the last when each is done, or 0 with no batch.
+// It is also how long the gate of s that is pending has waited at now, or 0
+// when no gate waits.
+func (s Status) Current(
+	now time.Time,
+) (int, time.Duration) {
+	number := 0
+	for _, b := range s.Batches {
+		number = b.Number
+		if b.State != BatchDone {
+			break
+		}
+	}
+	for _, b := range s.Batches {
+		for _, g := range b.Gates {
+			if g.ID == s.Gate {
+				return number, now.Sub(g.At)
+			}
+		}
+	}
+
+	return number, 0
 }

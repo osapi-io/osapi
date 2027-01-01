@@ -281,6 +281,35 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			wantRollout: &cluster.RolloutResult{Revision: 3, State: "done", MaxFailures: 1},
 		},
 		{
+			name:    "when a host of the plan upgrades, the view shows its versions, its step and its time",
+			answers: []results{{"web-01": done}},
+			rollouts: func() []*client.ClusterRolloutStatus {
+				// The view reads the clock: the host that runs started 90s ago.
+				started := time.Now().Add(-90 * time.Second)
+				quiet := rolloutOf(client.RolloutStateRunning, "", client.HostStateRunning, "")
+				quiet.Batches[0].Started = started
+				quiet.Batches[0].Hosts[0].Step = client.HostStepQuiet
+				quiet.Batches[0].Hosts[0].Jobs = 2
+				quiet.Batches[0].Hosts[0].From, quiet.Batches[0].Hosts[0].To = "0.2.0", "0.3.0"
+				quiet.Batches[0].Hosts[0].Started = started
+				done := rolloutOf(client.RolloutStateDone, "", client.HostStateDone, "")
+				done.Batches[0].Started, done.Batches[0].Ended = started, started.Add(2*time.Minute)
+				done.Batches[0].Hosts[0].From, done.Batches[0].Hosts[0].To = "0.2.0", "0.3.0"
+				done.Batches[0].Hosts[0].Started = started
+				done.Batches[0].Hosts[0].At = started.Add(2 * time.Minute)
+
+				return []*client.ClusterRolloutStatus{quiet, done}
+			}(),
+			wantReads:   2,
+			wantRollout: &cluster.RolloutResult{Revision: 3, State: "done", MaxFailures: 1},
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for 2 jobs, for 1m30s\n" +
+				"wait: rollout running, batch 1 of 1, for 1m30s\n" +
+				"wait: 192.0.2.11 done, 0.2.0 to 0.3.0, in 2m0s\n" +
+				"wait: rollout done, batch 1 of 1, in 2m0s\n",
+		},
+		{
 			name:    "when the rollout stopped, the run fails, and each failed host has its error",
 			answers: []results{{"web-01": done}},
 			rollouts: []*client.ClusterRolloutStatus{

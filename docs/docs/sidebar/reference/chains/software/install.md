@@ -77,9 +77,9 @@ The behaviors that install calls, and each call that its examples make.
 | └─ service create       | content=&lt;9 lines&gt; name=netplan-check@                                  | changed=true name=netplan-check@                                              |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-netplan-check@.service                        | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
 | · └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-netplan-ch… | changed=true path=/etc/systemd/system/osapi-netplan-check@.service            |
-| └─ service create       | content=&lt;40 lines&gt; name=agent                                          | changed=true name=agent                                                       |
+| └─ service create       | content=&lt;41 lines&gt; name=agent                                          | changed=true name=agent                                                       |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-agent.service                                 | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;40 lines&gt; mode=0644 path=/etc/systemd/system/osapi-agent.ser… | changed=true path=/etc/systemd/system/osapi-agent.service                     |
+| · └─ managedfile update | content=&lt;41 lines&gt; mode=0644 path=/etc/systemd/system/osapi-agent.ser… | changed=true path=/etc/systemd/system/osapi-agent.service                     |
 | └─ service enable       | name=rescue-boot                                                             | changed=false name=rescue-boot                                                |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service                           | deployed=true record=&#123;"metadata":null,"mode":"0644","path":"/etc/syst…   |
 | └─ service enable       | name=privileged.socket                                                       | changed=false name=privileged.socket                                          |

@@ -1255,7 +1255,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "drain.abc123").
-					Return(jobmocks.NewMockKeyValueEntry(s.mockCtrl), nil)
+					Return(drainEntry(s.mockCtrl), nil)
 
 				return s.newClientWithAllKVs("registry", "", "state")
 			},
@@ -1873,7 +1873,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "drain.abc123").
-					Return(jobmocks.NewMockKeyValueEntry(s.mockCtrl), nil)
+					Return(drainEntry(s.mockCtrl), nil)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
 					Return([]string{}, nil)
@@ -2775,4 +2775,14 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 			tc.validateFunc(entries)
 		})
 	}
+}
+
+// drainEntry is the entry of the drain flag of a person.
+func drainEntry(
+	ctrl *gomock.Controller,
+) *jobmocks.MockKeyValueEntry {
+	e := jobmocks.NewMockKeyValueEntry(ctrl)
+	e.EXPECT().Value().Return([]byte("1")).AnyTimes()
+
+	return e
 }

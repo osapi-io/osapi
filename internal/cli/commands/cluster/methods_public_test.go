@@ -1138,7 +1138,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					"connect: 192.0.2.11 connected\n"+
 					"connect: done\n"+
 					"install: running, 2 hosts\n"+
-					"install: 192.0.2.10 running\n"+
+					"install: 192.0.2.10 running, restarts nats and controller at once\n"+
 					"install: 192.0.2.10 installed\n"+
 					"install: 192.0.2.11 running\n"+
 					"install: 192.0.2.11 installed\n"+

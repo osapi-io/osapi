@@ -331,6 +331,11 @@ func (a *Agent) terminateMessage(
 // consumer negatively acknowledges it, so NATS gives it to another agent.
 var errGivenBack = errors.New("gave the job back")
 
+// errCordoned is the error of a job that the agent skips because the Cluster
+// reconciler cordoned it for its upgrade.
+var errCordoned = errors.New("the host is cordoned for its upgrade: " +
+	"send the job again when its agent is Ready")
+
 // cannotTake is why the agent cannot run req now, or nil: it is drained or
 // cordoned, or its binary or its platform does not have the operation.
 func (a *Agent) cannotTake(
@@ -380,6 +385,16 @@ func (a *Agent) handleJobMessage(
 			err = opspan.Status(span, err)
 		}
 	}()
+
+	// A message that NATS gives again is a job that an agent took and did
+	// not ack, such as one that a stop cut.
+	if meta, err := msg.Metadata(); err == nil && meta.NumDelivered > 1 {
+		span.AddEvent("job.redelivered", trace.WithAttributes(
+			attribute.Int64("job.deliveries", int64(meta.NumDelivered))))
+		if a.jobsRedelivered != nil {
+			a.jobsRedelivered.Add(ctx, 1)
+		}
+	}
 
 	// A redelivered message for a job this agent already answered must not
 	// run the operation again. The response and terminal status are
@@ -567,11 +582,19 @@ func (a *Agent) handleJobMessage(
 		)
 	}
 
+	// An agent that is cordoned for its upgrade runs only the jobs of the
+	// system, which no API token made: it skips each other one, with the
+	// error that says why.
+	skip := jobRequest.RequestedBy != "" && a.isCordoned()
+
 	// Resolve @fact.X references in job request data.
 	// Always attempt resolution so @fact. strings never pass through as literals.
 	// ResolveFacts handles nil cachedFacts with a clear "facts not available" error.
 	var resolveFactsErr error
-	if len(jobRequest.Data) > 0 {
+	if skip {
+		resolveFactsErr = errCordoned
+	}
+	if resolveFactsErr == nil && len(jobRequest.Data) > 0 {
 		var dataMap map[string]any
 		if err := json.Unmarshal(jobRequest.Data, &dataMap); err == nil {
 			resolved, err := ResolveFacts(dataMap, a.cachedFacts.Load(), a.currentHostname())
@@ -626,6 +649,11 @@ func (a *Agent) handleJobMessage(
 	if a.jobsActive != nil {
 		a.jobsActive.Add(ctx, 1)
 	}
+	// A stop that does not wait for the job cuts it, until its answer is out.
+	// No API token made a job of the system. A cordon waits for each other
+	// job, but not for one that it skips.
+	a.track(jobKey, operationType, jobRequest.RequestedBy == "" || skip)
+	defer a.untrack(jobKey)
 
 	// Create job response using cached hostname resolved at startup.
 	hostname := a.currentHostname()
@@ -674,7 +702,9 @@ func (a *Agent) handleJobMessage(
 				slog.String("job_id", jobKey), slog.String("error", settleErr.Error()))
 		}
 	}
-	if err != nil && errors.Is(err, provider.ErrUnsupported) {
+	if errors.Is(err, errCordoned) {
+		response.Status, response.Error = types.AgentJobStatusSkipped, err.Error()
+	} else if err != nil && errors.Is(err, provider.ErrUnsupported) {
 		a.logger.WarnContext(
 			ctx,
 			"job skipped: unsupported on this OS family",

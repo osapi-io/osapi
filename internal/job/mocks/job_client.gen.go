@@ -108,10 +108,10 @@ func (mr *MockJobClientMockRecorder) ChangeBuildKeys(ctx, change any) *gomock.Ca
 }
 
 // CheckDrainFlag mocks base method.
-func (m *MockJobClient) CheckDrainFlag(ctx context.Context, hostname string) (bool, error) {
+func (m *MockJobClient) CheckDrainFlag(ctx context.Context, hostname string) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CheckDrainFlag", ctx, hostname)
-	ret0, _ := ret[0].(bool)
+	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -747,6 +747,20 @@ func (m *MockJobClient) WriteAgentTimelineEvent(ctx context.Context, machineID, 
 func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message, actor any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockJobClient)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message, actor)
+}
+
+// WriteCut mocks base method.
+func (m *MockJobClient) WriteCut(ctx context.Context, jobID, machineID, operation string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WriteCut", ctx, jobID, machineID, operation)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// WriteCut indicates an expected call of WriteCut.
+func (mr *MockJobClientMockRecorder) WriteCut(ctx, jobID, machineID, operation any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteCut", reflect.TypeOf((*MockJobClient)(nil).WriteCut), ctx, jobID, machineID, operation)
 }
 
 // WriteJobResponse mocks base method.

@@ -458,6 +458,23 @@ The NATS settings that the join wrote stay, and so does each key that `config`
 refuses. Another edit of the file goes at the next reconcile, so put the key in
 the spec.
 
+An update that replaces the binary is an upgrade. First the reconciler cordons
+the host: it writes the drain flag `upgrade`, with the audit entry
+`cluster.cordon`. The agent then runs only the jobs of the system. It skips each
+job that an API token sent, with the status `skipped`, and gives each job of
+`_any` back to a different host. The reconciler waits for the jobs that run, up
+to `controller.cluster.quiet_timeout` (`--controller-cluster-quiet-timeout`,
+default `5m`), then sends the install update. The stop of the old agent waits
+for each job that still runs, up to `agent.shutdown_timeout`
+(`--agent-shutdown-timeout`, default `35m`), and the reconciler waits for the
+new process while the old one has a job. The stop cuts a job that runs longer:
+the controller audits it as `job.cut`, and NATS gives its message to the next
+start of the agent. When the new agent runs, the reconciler takes back the
+cordon, with the entry `cluster.uncordon`, and waits until the agent is `Ready`.
+A drain of a person stays. A cordon that an upgrade did not take back, after a
+stop of the controller or an uncordon that failed, goes at the next update of
+the host: its resync, or the resume of a failed host.
+
 A `rollout` block of the cluster file changes the hosts with only the role
 `agent` in batches, and not each host at the same time:
 
@@ -507,6 +524,11 @@ runs, and ends when it is `waiting`, `stopped` or `done`: `rollout` of its
 output has the state and `next`, the command that the rollout waits for. A
 rollout that stopped exits 1. The health check `rollout` is `waiting` or `error`
 then, and `osapi_cluster_rollout_hosts` counts the hosts in each state.
+
+A host has `from`, the version of its agent, `to`, the version of the spec, and
+`started`, when its upgrade started. While it upgrades, `step` is `quiet` (it
+waits for its jobs, and `jobs` has their count), `sent` or `restart` (it waits
+for the new agent).
 
 `osapi cluster status` reads the stored spec from the controller of the config
 of the CLI. It gives `state_counts`, `attention`, `hosts` and `rollout`, as

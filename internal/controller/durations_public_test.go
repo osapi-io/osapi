@@ -93,6 +93,16 @@ func (s *DurationsPublicTestSuite) TestParseDurations() {
 				s.EqualError(err, `controller.secrets.timeout: time: invalid duration "soon"`)
 			},
 		},
+		{
+			name: "when the quiet timeout does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Controller.Cluster.QuietTimeout = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(
+					err,
+					`controller.cluster.quiet_timeout: time: invalid duration "soon"`,
+				)
+			},
+		},
 	}
 
 	for _, tc := range tests {

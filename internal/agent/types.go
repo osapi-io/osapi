@@ -253,6 +253,17 @@ type Agent struct {
 	// the ConsumersUnavailable condition. Guarded by consumerErrMu.
 	consumerErrs  map[string]consumerErr
 	consumerErrMu sync.Mutex
+	// cordoned is whether the Cluster reconciler cordoned the agent for its
+	// upgrade: its consumers run, and it takes only the jobs of the system.
+	// Guarded by lifecycleMu.
+	cordoned bool
+	// running are the jobs that the agent runs now, by job ID: a stop that
+	// does not wait for them cuts them, and a cordon waits for each one that
+	// is not of the system. ended gets a signal at the end of each one.
+	// Guarded by runningMu.
+	running   map[string]runningJob
+	ended     chan struct{}
+	runningMu sync.Mutex
 	// consumerGen counts the consumer sets that started. Each consumer
 	// records and clears its failure under the generation of its set, so a
 	// set that stops late cannot clear a failure of the set after it, which
@@ -275,7 +286,9 @@ type Agent struct {
 	// OTEL instruments for job metrics.
 	jobsProcessed metric.Int64Counter
 	jobsActive    metric.Int64UpDownCounter
-	jobDuration   metric.Float64Histogram
+	// jobsRedelivered counts the job messages that NATS gave again.
+	jobsRedelivered metric.Int64Counter
+	jobDuration     metric.Float64Histogram
 	// meterErr is the error of the instruments, which Start returns.
 	meterErr error
 

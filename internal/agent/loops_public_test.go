@@ -269,10 +269,10 @@ func (s *AgentPublicTestSuite) TestWake() {
 				drain := make(chan struct{})
 				m.jobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string) (bool, error) {
+					DoAndReturn(func(context.Context, string) (string, error) {
 						<-drain
 
-						return true, nil
+						return "1", nil
 					}).
 					AnyTimes()
 				m.jobClient.EXPECT().ControllerKey(gomock.Any()).
@@ -500,7 +500,7 @@ func (s *AgentPublicTestSuite) TestFollowConfig() {
 			a := s.buildAgent()
 			agent.SetAgentPKIManager(a, nil)
 			agent.SetAgentMachineID(a, "m-1")
-			s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "m-1").Return(false, tc.drainErr)
+			s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "m-1").Return("", tc.drainErr)
 			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 				Return(job.AgentConfig{Version: 1, MaxJobs: 2}, nil)
 			s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).Return(denied, tc.deniedErr)

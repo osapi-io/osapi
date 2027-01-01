@@ -31,6 +31,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -43,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
@@ -110,6 +112,9 @@ type RolloutPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	ctx      context.Context
+	// reader has the metrics of metrics.
+	reader  *sdkmetric.ManualReader
+	metrics *cluster.Metrics
 }
 
 func TestRolloutPublicTestSuite(t *testing.T) {
@@ -129,6 +134,11 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.ctx, _ = otel.Tracer("test").Start(context.Background(), "reconcile")
+	s.reader = sdkmetric.NewManualReader()
+	var err error
+	s.metrics, err = cluster.NewMetrics(
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
+	s.Require().NoError(err)
 	s.spec.EXPECT().Get(gomock.Any()).Return(staged(), planned, nil).AnyTimes()
 	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, e audit.Entry) error {
@@ -143,6 +153,7 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 func (s *RolloutPublicTestSuite) TearDownSubTest() {
 	cluster.ResetNow()
 	cluster.ResetGates()
+	cluster.ResetRestartWait()
 	otel.SetTracerProvider(s.previous)
 }
 
@@ -212,8 +223,9 @@ func (s *RolloutPublicTestSuite) online(
 	id string,
 	err error,
 ) {
+	// The agent has the binary of the spec: the update is no upgrade.
 	s.agents.EXPECT().GetAgent(gomock.Any(), id).
-		Return(&job.AgentInfo{Verified: true, Architecture: "x86_64"}, nil)
+		Return(&job.AgentInfo{Verified: true, Architecture: "x86_64", BinarySHA256: "a1"}, nil)
 	s.install.EXPECT().Update(gomock.Any(), gomock.Any(), id, gomock.Any()).
 		DoAndReturn(func(
 			_ context.Context, _ reconciler.Request, _ string, in install.UpdateInput,
@@ -240,7 +252,9 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 		key   string
 		setup func()
 		// audit is the writer of the entries, the recorder of the suite when nil.
-		audit        func() audit.Writer
+		audit func() audit.Writer
+		// noMetrics is a controller with no metrics.
+		noMetrics    bool
 		validateFunc func(reconciler.Result, error)
 	}{
 		{
@@ -478,6 +492,23 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name:      "when the controller records no metrics, a held host still ends its batch",
+			key:       canaryID,
+			noMetrics: true,
+			setup: func() {
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock.Add(-2*time.Minute))
+				}))
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).
+					Return(&job.AgentInfo{Verified: false}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorIs(err, reconciler.ErrEnded)
+				s.True(s.stored.Ended(0))
+				s.Empty(upgrades(s.Require(), s.reader))
+			},
+		},
+		{
 			name: "when its agent is still offline a minute after the start, the host is held, " +
 				"not failed",
 			key: canaryID,
@@ -496,6 +527,12 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Zero(s.stored.Failures())
 				s.False(s.stored.Stopped())
 				s.Equal([]string{"cluster.rollout.hold " + canaryID}, s.actions)
+				s.Equal(
+					map[string]int64{"held unknown 0.3.0 agent": 1},
+					upgrades(s.Require(), s.reader),
+				)
+				s.Contains(s.span("cluster.rollout.step").Attributes(),
+					attribute.String("osapi.cluster.reason", "agent"))
 			},
 		},
 		{
@@ -514,6 +551,96 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when a host of the plan upgrades, the record has its step, " +
+				"and its end has its versions and its start",
+			key: canaryID,
+			setup: func() {
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock)
+				}))
+				old := &job.AgentInfo{
+					Verified: true, Architecture: "x86_64", AgentVersion: "0.2.0",
+					StartedAt: s.clock.Add(-time.Hour),
+				}
+				reads := 0
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).
+					DoAndReturn(func(context.Context, string) (*job.AgentInfo, error) {
+						reads++
+						if reads == 1 {
+							return old, nil
+						}
+
+						return &job.AgentInfo{
+							Verified:     true,
+							AgentVersion: "0.3.0",
+							StartedAt:    s.clock,
+						}, nil
+					}).AnyTimes()
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), canaryID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						s.Equal(clusterspec.HostRun{
+							Step:    clusterspec.StepSent,
+							From:    "0.2.0",
+							To:      "0.3.0",
+							Started: s.clock,
+						}, s.stored.Runs[canaryID])
+
+						return reconciler.Fixed{Results: []map[string]any{
+							{
+								"hostname":  "web-01",
+								"status":    "ok",
+								"restarted": []any{"osapi-agent"},
+							},
+						}}, nil
+					})
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.stored.Runs)
+				end := s.stored.Hosts[canaryID]
+				s.Equal(clusterspec.HostDone, end.State)
+				s.Equal("0.2.0", end.From)
+				s.Equal("0.3.0", end.To)
+				s.Equal(s.clock, end.Started)
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
+			},
+		},
+		{
+			name: "when another holder ended the host in its upgrade, the next step writes no run",
+			key:  canaryID,
+			setup: func() {
+				cluster.SetRestartWait(20*time.Millisecond, time.Millisecond)
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock)
+				}))
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).Return(&job.AgentInfo{
+					Verified: true, Architecture: "x86_64", AgentVersion: "0.2.0",
+				}, nil).AnyTimes()
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), canaryID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						s.stored.Hosts = map[string]clusterspec.HostEnd{
+							canaryID: {State: clusterspec.HostFailed, Error: "boom"},
+						}
+
+						return reconciler.Fixed{Results: []map[string]any{
+							{
+								"hostname":  "web-01",
+								"status":    "ok",
+								"restarted": []any{"osapi-agent"},
+							},
+						}}, nil
+					})
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again")
+				s.Equal(clusterspec.StepSent, s.stored.Runs[canaryID].Step)
+			},
+		},
+		{
 			name: "when the last host ends, the rollout is done, with its entry",
 			key:  thirdID,
 			setup: func() {
@@ -529,6 +656,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.NoError(err)
 				s.True(s.stored.Done())
 				s.Equal([]string{"cluster.rollout.done 3"}, s.actions)
+				s.Equal(
+					uint64(1),
+					recorded(s.Require(), s.reader, instruments.ClusterRolloutBatchTime.Name),
+				)
 			},
 		},
 		{
@@ -828,6 +959,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				Install: s.install,
 				Rollout: s.rollout,
 				Audit:   w,
+				Metrics: s.metrics,
+			}
+			if tc.noMetrics {
+				d.Metrics = nil
 			}
 
 			tc.validateFunc(

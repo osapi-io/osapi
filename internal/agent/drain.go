@@ -32,12 +32,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// checkDrainFlag checks the drain flag via the job client. Drain flags
+// checkDrainFlag reads the drain flag via the job client: "" with none,
+// job.CordonFlag for the cordon of an upgrade, and else a drain. Drain flags
 // are stored in the main KV bucket (longer TTL than registry).
 func (a *Agent) checkDrainFlag(
 	ctx context.Context,
 	machineID string,
-) (bool, error) {
+) (string, error) {
 	return a.jobClient.CheckDrainFlag(ctx, machineID)
 }
 
@@ -54,12 +55,18 @@ var drainStuckAfter = time.Minute
 // it starts the consumers and moves to Ready. An undrain that comes while the
 // agent is still Draining waits for the drain to finish, and applies at the
 // next run.
+//
+// The cordon of an upgrade, job.CordonFlag, keeps the consumers: the agent
+// moves to Draining, takes only the jobs of the system, and finishCordon
+// moves it to Cordoned when the other jobs ended. The end of the flag moves
+// it to Ready. A drain of a person while it is cordoned stops its consumers.
 func (a *Agent) handleDrainDetection(
 	ctx context.Context,
 	machineID string,
 	hostname string,
 ) error {
-	drainRequested, err := a.checkDrainFlag(ctx, machineID)
+	flag, err := a.checkDrainFlag(ctx, machineID)
+	drainRequested, cordon := flag != "" && flag != job.CordonFlag, flag == job.CordonFlag
 	if err != nil {
 		// The flag is unknown, not absent: keep the state until a read
 		// answers, so an outage does not undrain a cordoned agent.
@@ -75,16 +82,27 @@ func (a *Agent) handleDrainDetection(
 	var event, message string
 	var drained *sync.WaitGroup
 	switch {
-	case drainRequested && a.state == types.AgentReady:
+	case drainRequested && (a.state == types.AgentReady || a.cordoned):
 		a.logger.Info("drain detected, stopping job consumption")
 		drained = a.cancelConsumersLocked()
-		a.state = types.AgentDraining
+		a.state, a.cordoned = types.AgentDraining, false
 		event, message = "drain", "Drain initiated"
 		// Counted under the lock, so a Stop that waits on wg now waits for
 		// finishDrain, which starts after the unlock.
 		a.wg.Add(1)
 
-	case !drainRequested && a.state == types.AgentCordoned:
+	case cordon && a.state == types.AgentReady:
+		a.logger.Info("cordon detected, taking only the jobs of the system")
+		a.state, a.cordoned = types.AgentDraining, true
+		event, message = "cordon", "Cordoned for its upgrade: takes only the jobs of the system"
+		a.wg.Add(1)
+
+	case flag == "" && a.cordoned:
+		a.logger.Info("uncordon detected, taking each job again")
+		a.state, a.cordoned = types.AgentReady, false
+		event, message = "uncordon", "Resumed accepting jobs"
+
+	case !drainRequested && !a.cordoned && a.state == types.AgentCordoned:
 		a.logger.Info("undrain detected, resuming job consumption")
 		a.startConsumersLocked()
 		a.state = types.AgentReady
@@ -96,17 +114,67 @@ func (a *Agent) handleDrainDetection(
 		return nil
 	}
 	a.timelineEvent(ctx, hostname, event, message)
-	if event == "drain" {
+	switch event {
+	case "drain":
 		go a.finishDrain(drained, hostname)
+	case "cordon":
+		go a.finishCordon(hostname)
 	}
 
 	return nil
 }
 
+// finishCordon waits until no job that is not of the system runs, then moves
+// a cordoned agent from Draining to Cordoned: the Cluster reconciler then
+// sends the install update. An agent that a person drained, or that the end
+// of the cordon moved, stays as it is.
+func (a *Agent) finishCordon(
+	hostname string,
+) {
+	defer a.wg.Done()
+
+	// The ctx of the agent, not of the run: a job can take longer than the
+	// deadline of the run.
+	ctx := a.ctx
+	for {
+		n, ended := a.userJobs()
+		if n == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ended:
+		}
+	}
+
+	a.lifecycleMu.Lock()
+	cordoned := a.cordoned && a.state == types.AgentDraining
+	if cordoned {
+		a.state = types.AgentCordoned
+	}
+	a.lifecycleMu.Unlock()
+
+	if cordoned {
+		a.logger.Info("all jobs ended, agent cordoned for its upgrade")
+		a.timelineEvent(ctx, hostname, "cordoned", "All jobs completed")
+		a.wake(ctx, agentheartbeat.Reconciler.Name())
+	}
+}
+
+// isCordoned is whether the agent is cordoned for its upgrade.
+func (a *Agent) isCordoned() bool {
+	a.lifecycleMu.RLock()
+	defer a.lifecycleMu.RUnlock()
+
+	return a.cordoned
+}
+
 // finishDrain waits for the consumers of a drained set to stop, then moves
 // the agent from Draining to Cordoned. When they take longer than
 // drainStuckAfter it logs a warning and sets drainStuck, which the
-// heartbeat reports as the DrainStuck condition, and goes on waiting.
+// heartbeat reports as the DrainStuck condition, and goes on waiting. A
+// stop ends the wait: the stop does not wait for a job that it cut.
 func (a *Agent) finishDrain(
 	set *sync.WaitGroup,
 	hostname string,
@@ -126,6 +194,8 @@ func (a *Agent) finishDrain(
 
 		select {
 		case <-done:
+		case <-ctx.Done():
+			return
 		case <-time.After(drainStuckAfter):
 			a.logger.Warn(
 				"drain stuck: job consumers have not stopped",
@@ -134,7 +204,11 @@ func (a *Agent) finishDrain(
 			a.lifecycleMu.Lock()
 			a.drainStuck = true
 			a.lifecycleMu.Unlock()
-			<-done
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
 		}
 	}
 

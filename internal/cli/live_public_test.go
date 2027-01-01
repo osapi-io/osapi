@@ -56,12 +56,24 @@ func clock() func() time.Time {
 }
 
 // rollout is the events of osapi cluster apply with a rollout of three
-// hosts: the host of the controller updates over SSH, and the reconciler
-// updates the two hosts of the plan in their batch. One fails, one is held,
-// and the rollout waits at the gate of its second batch.
+// hosts: the host of NATS and the controller updates over SSH, which
+// restarts them at once, and the reconciler upgrades the two hosts of the
+// plan in their batch. One goes through each step of its upgrade and fails,
+// one is held, and the rollout waits at the gate of its second batch.
 func rollout(
 	l *cli.Live,
 ) {
+	batch := time.Date(2026, 12, 30, 9, 0, 10, 0, time.UTC)
+	up := cli.HostView{State: "running", From: "0.2.0", To: "0.3.0", Started: batch}
+	step := func(step string, jobs *int) cli.HostView {
+		v := up
+		v.Step, v.Jobs = step, jobs
+
+		return v
+	}
+	failed := up
+	failed.State, failed.Reason = "failed", "install update exited 1: the unit did not start"
+	failed.Ended = batch.Add(90 * time.Second)
 	hosts := []string{"192.0.2.10", "192.0.2.11", "192.0.2.12"}
 	l.Start("check", 0)
 	l.Start("connect", 3)
@@ -69,20 +81,23 @@ func rollout(
 		l.Host(h, "connected", "")
 	}
 	l.Start("install", 3)
-	l.Host(hosts[0], "running", "")
+	l.HostAt(hosts[0], cli.HostView{State: "running", Restarts: "nats,controller"})
 	l.Host(hosts[0], "updated", "")
 	l.Host(hosts[1], "planned", "")
 	l.Host(hosts[2], "planned", "")
 	l.Start("spec", 0)
 	l.Start("wait", 3)
-	l.Rollout("running", 1, 3, "")
+	l.RolloutAt(cli.RolloutView{State: "running", Batch: 1, Batches: 3, Started: batch})
 	for _, h := range hosts {
 		l.Host(h, "waiting", "")
 	}
 	// The same state again sends no event.
 	l.Host(hosts[0], "waiting", "")
 	l.Host(hosts[0], "done", "")
-	l.Host(hosts[1], "failed", "install update exited 1: the unit did not start")
+	l.HostAt(hosts[1], step("quiet", new(2)))
+	l.HostAt(hosts[1], step("sent", nil))
+	l.HostAt(hosts[1], step("restart", nil))
+	l.HostAt(hosts[1], failed)
 	l.Host(
 		hosts[2],
 		"held",
@@ -91,6 +106,26 @@ func rollout(
 	l.Rollout("waiting", 2, 3, "7-2")
 	l.Rollout("waiting", 2, 3, "7-2")
 	l.End(nil)
+}
+
+// upgrading is a wait of 8 hosts of a batch, of which 6 upgrade and 2
+// failed.
+func upgrading(
+	l *cli.Live,
+) {
+	started := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	l.Start("wait", 8)
+	for i := range 8 {
+		h := fmt.Sprintf("192.0.2.%d", 30+i)
+		if i < 6 {
+			l.HostAt(h, cli.HostView{
+				State: "running", From: "0.2.0", To: "0.3.0", Step: "sent", Started: started,
+			})
+		} else {
+			l.Host(h, "failed", "boom")
+		}
+	}
+	l.End(command.Fail())
 }
 
 // many is a wait of 12 hosts, of which 8 are late.
@@ -143,6 +178,27 @@ func (suite *LivePublicTestSuite) TestLive() {
 			width:  100,
 			height: 6,
 			events: many,
+		},
+		{
+			name: "a board with more upgrading hosts than its room", form: "board", width: 100,
+			height: 15, events: upgrading,
+		},
+		{
+			name: "a board on a terminal too short for the upgrading hosts", form: "board",
+			width: 100, height: 9, events: upgrading,
+		},
+		{
+			name:   "an upgrading host whose name is too wide for the board",
+			form:   "board",
+			width:  40,
+			height: 40,
+			events: func(l *cli.Live) {
+				l.Start("wait", 1)
+				l.HostAt("a-host-with-a-long-name.fleet.example.com", cli.HostView{
+					State: "running", Step: "restart",
+				})
+				l.End(nil)
+			},
 		},
 		{
 			name:   "a long reason is cut to the width of the terminal",

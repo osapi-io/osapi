@@ -54,7 +54,7 @@ var now = time.Now
 // Rollout is the rollout of the spec as a person reads it: the state of the
 // rollout, of each batch, of each gate and of each host, from the plan of the
 // spec and the record of its rollout, with the hostname of each agent of the
-// registry.
+// registry, and the count of the jobs that it runs.
 func Rollout(
 	ctx context.Context,
 	d Deps,
@@ -71,18 +71,21 @@ func Rollout(
 	if err != nil {
 		return clusterspec.Status{}, err
 	}
-	names := map[string]string{}
+	agents := map[string]clusterspec.Agent{}
 	if spec.Rollout != nil {
-		agents, err := d.Agents.ListAgents(ctx)
+		list, err := d.Agents.ListAgents(ctx)
 		if err != nil {
 			return clusterspec.Status{}, err
 		}
-		for _, a := range agents {
-			names[a.MachineID] = a.Hostname
+		for _, a := range list {
+			agents[a.MachineID] = clusterspec.Agent{
+				Hostname:    a.Hostname,
+				RunningJobs: a.RunningJobs,
+			}
 		}
 	}
 
-	return clusterspec.StatusOf(spec, revision, p, names), nil
+	return clusterspec.StatusOf(spec, revision, p, agents), nil
 }
 
 // Approve approves the pending approval gate of the ID of in, with the subject

@@ -83,7 +83,12 @@ type ControllerPublicTestSuite struct {
 	suite.Suite
 }
 
+// clusterUpgradesName is the name of the instrument of the upgrades, which a
+// row replaces.
+var clusterUpgradesName = instruments.ClusterUpgrades.Name
+
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
+	instruments.ClusterUpgrades.Name = clusterUpgradesName
 	controller.ResetReconcilerFns()
 	controller.ResetMeterProviderFn()
 	validation.RegisterHostnameValidator(nil)
@@ -344,7 +349,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
 			},
 			noMeter: instruments.ClusterRolloutHosts.Name,
-			wantErr: "the instrument " + instruments.ClusterRolloutHosts.Name + ": boom",
+			wantErr: "the instruments of the rollout: boom",
 		},
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -547,6 +552,17 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "create the reconcile KV bucket",
+		},
+		{
+			name: "when an instrument of the Cluster reconciler has a bad name does not start",
+			cfg: func() config.Config {
+				instruments.ClusterUpgrades.Name = "a bad name"
+				return startServer(s.T())
+			},
+			opts: []controller.Option{
+				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
+			},
+			wantErr: "the metrics of the Cluster reconciler:",
 		},
 		{
 			name: "when the cluster bucket fails does not start",

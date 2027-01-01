@@ -390,12 +390,12 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		// The flags of the others cannot be read, so they keep the state
 		// that they reported.
 		s.jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, machineID string) (bool, error) {
+			DoAndReturn(func(_ context.Context, machineID string) (string, error) {
 				if machineID == "m-drain" {
-					return true, nil
+					return "1", nil
 				}
 
-				return false, errBoom
+				return "", errBoom
 			}).
 			AnyTimes()
 		s.nc.EXPECT().
@@ -775,12 +775,22 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 	plan := clusterspec.Rollout{Batches: []clusterspec.Batch{{
 		Hosts: []string{"0cc175b9c0f1b6a831c399e269772661", "92eb5ffee6ae2fec3ad71c777531578f"},
 	}}}
+	gated := clusterspec.Rollout{Batches: []clusterspec.Batch{
+		{Hosts: []string{"0cc175b9c0f1b6a831c399e269772661"}},
+		{
+			Hosts: []string{"92eb5ffee6ae2fec3ad71c777531578f"},
+			Gates: []clusterspec.Gate{{Kind: clusterspec.GateApproval}},
+		},
+	}}
 	tests := []struct {
 		name  string
 		setup func(r *healthmocks.MockRollout)
+		want  map[string]int64
+		// rollout is the revision, the batch and the least wait of the gate,
+		// in seconds, or nil for no rollout.
+		rollout []int64
 		// fail is a meter that does not make the gauge.
 		fail bool
-		want map[string]int64
 	}{
 		{
 			name:  "when the gauge is not made returns the error",
@@ -788,7 +798,7 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 			fail:  true,
 		},
 		{
-			name: "when the spec has a plan, it reports the hosts in each state",
+			name: "when the spec has a plan, it reports the hosts in each state, its revision and its batch",
 			setup: func(r *healthmocks.MockRollout) {
 				p := clusterspec.NewProgress(7, plan)
 				p.Batches[0].Started = time.Now()
@@ -800,7 +810,38 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 					Return(clusterspec.Spec{Rollout: &plan}, uint64(7), nil)
 				r.EXPECT().Progress(gomock.Any()).Return(p, uint64(1), nil)
 			},
-			want: map[string]int64{"waiting": 0, "running": 1, "done": 0, "failed": 0, "held": 1},
+			want: map[string]int64{
+				"waiting": 0,
+				"running": 1,
+				"done":    0,
+				"failed":  0,
+				"held":    1,
+			},
+			rollout: []int64{7, 1, 0},
+		},
+		{
+			name: "when a gate is pending, it reports how long it has waited",
+			setup: func(r *healthmocks.MockRollout) {
+				p := clusterspec.NewProgress(8, gated)
+				p.Batches[0].Started = time.Now().Add(-time.Hour)
+				p.Hosts = map[string]clusterspec.HostEnd{
+					"0cc175b9c0f1b6a831c399e269772661": {State: clusterspec.HostDone},
+				}
+				p.Batches[1].Gates[0].State = clusterspec.GatePending
+				p.Batches[1].Gates[0].At = time.Now().Add(-90 * time.Second)
+				r.EXPECT().
+					Get(gomock.Any()).
+					Return(clusterspec.Spec{Rollout: &gated}, uint64(8), nil)
+				r.EXPECT().Progress(gomock.Any()).Return(p, uint64(1), nil)
+			},
+			want: map[string]int64{
+				"waiting": 1,
+				"running": 0,
+				"done":    1,
+				"failed":  0,
+				"held":    0,
+			},
+			rollout: []int64{8, 2, 90},
 		},
 		{
 			name: "when the spec has no plan, it reports nothing",
@@ -828,7 +869,7 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 			if tc.fail {
 				s.EqualError(controller.ExportRegisterRolloutMetrics(
 					failingMeter{fail: instruments.ClusterRolloutHosts.Name}, r),
-					"the instrument "+instruments.ClusterRolloutHosts.Name+": boom")
+					"the instruments of the rollout: boom")
 
 				return
 			}
@@ -838,19 +879,29 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 			s.Require().NoError(reader.Collect(context.Background(), &rm))
 
 			got := map[string]int64{}
+			var rollout []int64
 			for _, sm := range rm.ScopeMetrics {
 				for _, m := range sm.Metrics {
-					g, ok := m.Data.(metricdata.Gauge[int64])
-					if !ok || m.Name != "cluster_rollout_hosts" {
-						continue
-					}
-					for _, dp := range g.DataPoints {
-						state, _ := dp.Attributes.Value("state")
-						got[state.AsString()] = dp.Value
+					switch g := m.Data.(type) {
+					case metricdata.Gauge[int64]:
+						for _, dp := range g.DataPoints {
+							if m.Name != "cluster_rollout_hosts" {
+								rollout = append(rollout, dp.Value)
+
+								continue
+							}
+							state, _ := dp.Attributes.Value("state")
+							got[state.AsString()] = dp.Value
+						}
+					case metricdata.Gauge[float64]:
+						for _, dp := range g.DataPoints {
+							rollout = append(rollout, int64(dp.Value))
+						}
 					}
 				}
 			}
 			s.Equal(tc.want, got)
+			s.Equal(tc.rollout, rollout)
 		})
 	}
 }

@@ -344,7 +344,7 @@ type JobClient interface {
 	CheckDrainFlag(
 		ctx context.Context,
 		hostname string,
-	) (bool, error)
+	) (string, error)
 	SetDrainFlag(
 		ctx context.Context,
 		hostname string,
@@ -352,6 +352,14 @@ type JobClient interface {
 	DeleteDrainFlag(
 		ctx context.Context,
 		hostname string,
+	) error
+
+	// The cut of a job at the stop of its agent.
+	WriteCut(
+		ctx context.Context,
+		jobID string,
+		machineID string,
+		operation string,
 	) error
 
 	// Job deletion

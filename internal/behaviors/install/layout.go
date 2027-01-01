@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -597,23 +598,34 @@ func encode(
 	return append([]byte("# "+header[0]+"\n"), body...)
 }
 
-// brokerFlags are the flags of the unit of the root broker, which reads no
-// config: agent.broker.runtime and behaviors.managedfile.staging of body, a
-// config of the agent, with the default of each key that body does not
-// set, or the error of a body that does not decode. Thus the copy step
-// reads the staging directory that the agent writes.
-func brokerFlags(
+// unitArgs are the values of a config of the agent that its units give:
+// the flags of the root broker, which reads no config, and
+// agent.shutdown_timeout to the stop of the agent. The flags of the broker
+// are agent.broker.runtime and behaviors.managedfile.staging, thus the copy
+// step reads the staging directory that the agent writes.
+type unitArgs struct {
+	broker   []string
+	shutdown string
+}
+
+// unitArgsOf is the unitArgs of body, a config of the agent, with the
+// default of each key that body does not set, or the error of a body that
+// does not decode.
+func unitArgsOf(
 	body []byte,
-) ([]string, error) {
+) (unitArgs, error) {
 	c, err := config.Decode(body)
 	if err != nil {
-		return nil, fmt.Errorf("the settings of the broker of %s: %w", AgentConfig, err)
+		return unitArgs{}, fmt.Errorf("the settings of the units of %s: %w", AgentConfig, err)
 	}
 	// The registry of the binary has managedfile and its settings.
 	staged, _ := c.Settings("behaviors." + managedfile.Name).(managedfile.Settings)
 
-	return []string{
-		"--runtime", c.Agent.Broker.Runtime, privileged.StagingFlag, staged.Staging,
+	return unitArgs{
+		broker: []string{
+			"--runtime", c.Agent.Broker.Runtime, privileged.StagingFlag, staged.Staging,
+		},
+		shutdown: c.Agent.ShutdownTimeout,
 	}, nil
 }
 
@@ -698,14 +710,16 @@ func signerLimits(
 
 // agentUnits are the units of the agent, the root broker and the rescue,
 // the agent last. groups are the groups of the enabled behaviors, which
-// the agent joins. broker are the flags of the broker, brokerFlags, which
-// its unit gives it: the broker reads no config. limits are the lines of the
-// limits of the agent; the rescue is in osapi.slice with no limit of its
-// own, and the broker in osapi-work.slice.
+// the agent joins. args are the values of the config of the agent that the
+// units give, unitArgsOf: the flags of the broker, which reads no config,
+// and agent.shutdown_timeout: systemd waits 1m more for a stop of the
+// agent, so the agent cuts its jobs before systemd kills it. limits are the
+// lines of the limits of the agent; the rescue is in osapi.slice with no
+// limit of its own, and the broker in osapi-work.slice.
 func agentUnits(
 	bin string,
 	groups []string,
-	broker []string,
+	args unitArgs,
 	limits []string,
 ) []unit {
 	agent := initsys.Service{
@@ -716,6 +730,10 @@ func agentUnits(
 	}
 	slice := []string{initsys.SliceLine}
 	agent.Sandbox = initsys.AgentSandbox(groups)
+	if d, err := time.ParseDuration(args.shutdown); err == nil {
+		agent.Sandbox = append(agent.Sandbox,
+			fmt.Sprintf("TimeoutStopSec=%d", int((d+time.Minute).Seconds())))
+	}
 	// The agent gets root only through the broker: start its socket first.
 	agent.Needs = []string{initsys.BrokerSocketName}
 
@@ -723,7 +741,7 @@ func agentUnits(
 		{brokerSocket, initsys.BrokerSocket(privileged.Socket, header)},
 		{
 			unitName(initsys.BrokerServiceName[:len(initsys.BrokerServiceName)-len(".service")]),
-			initsys.BrokerService(bin, broker, header),
+			initsys.BrokerService(bin, args.broker, header),
 		},
 		{rescueBootUnit, initsys.SystemdOneshot(initsys.Service{
 			Name:        "osapi-" + rescueBootUnit,

@@ -3833,7 +3833,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 			in: install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "the settings of the broker of "+install.AgentConfig)
+				s.ErrorContains(err, "the settings of the units of "+install.AgentConfig)
 			},
 		},
 		{

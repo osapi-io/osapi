@@ -21,6 +21,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -82,6 +83,49 @@ type Event struct {
 	Batches int `json:"batches,omitempty"`
 	// Gate is the ID of the gate that waits for an admin.
 	Gate string `json:"gate,omitempty"`
+	// Restarts are the services, such as nats,controller, that the install
+	// of the host restarts at once, with a comma between two.
+	Restarts string `json:"restarts,omitempty"`
+	// From and To are the versions of osapi of the upgrade of the host.
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
+	// Step is the step of the upgrade of a host that runs: quiet, sent or
+	// restart.
+	Step string `json:"step,omitempty"`
+	// Jobs is the count of the jobs that run on a host whose upgrade waits
+	// for them.
+	Jobs *int `json:"jobs,omitempty"`
+	// Started and Ended are when the upgrade of the host, or the batch of the
+	// rollout, started and ended.
+	Started time.Time `json:"started,omitzero"`
+	Ended   time.Time `json:"ended,omitzero"`
+}
+
+// HostView is what the live view shows of a host: its state, the reason of
+// a host that needs attention, the services that its install restarts at
+// once, and its upgrade.
+type HostView struct {
+	State    string
+	Reason   string
+	Restarts string
+	From     string
+	To       string
+	Step     string
+	Jobs     *int
+	Started  time.Time
+	Ended    time.Time
+}
+
+// RolloutView is what the live view shows of a rollout: its state, the batch
+// that runs or waits, of batches, the gate that waits for an admin, and when
+// the batch started and ended.
+type RolloutView struct {
+	State   string
+	Batch   int
+	Batches int
+	Gate    string
+	Started time.Time
+	Ended   time.Time
 }
 
 // isTerminal and termSize are those of x/term, which a test replaces.
@@ -128,6 +172,8 @@ type Live struct {
 	// state of a host, in the order of its first use.
 	hosts  map[string]liveHost
 	states []string
+	// order is each host in the order of its first event.
+	order []string
 	// drawn is the count of the lines that the board drew last.
 	drawn int
 }
@@ -144,10 +190,14 @@ type livePhase struct {
 	rollout *Event
 }
 
-// liveHost is the state of a host, and why it needs attention.
+// liveHost is the state of a host, why it needs attention, and what the
+// board shows of its upgrade after its state, with its start and end.
 type liveHost struct {
-	state string
-	err   string
+	state   string
+	err     string
+	detail  string
+	started time.Time
+	ended   time.Time
 }
 
 // NewLive is the live view of the command title on w: the JSON events with
@@ -203,20 +253,85 @@ func (l *Live) Host(
 	state string,
 	reason string,
 ) {
+	l.HostAt(host, HostView{State: state, Reason: reason})
+}
+
+// HostAt is Host with the upgrade of the host: the services that its
+// install restarts at once, its versions, its step and its times. A host
+// whose state, reason and upgrade did not change sends no event.
+func (l *Live) HostAt(
+	host string,
+	v HostView,
+) {
 	p := l.current()
 	if p == nil {
 		return
 	}
-	host, state, reason = termtext.Clean(host), termtext.Clean(state), termtext.Clean(reason)
-	now := liveHost{state: state, err: reason}
+	host = termtext.Clean(host)
+	v.State, v.Reason, v.Restarts = termtext.Clean(v.State), termtext.Clean(v.Reason),
+		termtext.Clean(v.Restarts)
+	v.From, v.To, v.Step = termtext.Clean(v.From), termtext.Clean(v.To), termtext.Clean(v.Step)
+	now := liveHost{
+		state: v.State, err: v.Reason, detail: v.detail(), started: v.Started, ended: v.Ended,
+	}
 	if was, ok := p.last[host]; ok && was == now {
 		return
 	}
-	p.last[host], l.hosts[host] = now, now
-	if !slices.Contains(l.states, state) {
-		l.states = append(l.states, state)
+	if _, ok := l.hosts[host]; !ok {
+		l.order = append(l.order, host)
 	}
-	l.send(Event{Event: EventHost, Phase: p.name, Host: host, State: state, Error: reason})
+	p.last[host], l.hosts[host] = now, now
+	if !slices.Contains(l.states, v.State) {
+		l.states = append(l.states, v.State)
+	}
+	l.send(Event{
+		Event: EventHost, Phase: p.name, Host: host, State: v.State, Error: v.Reason,
+		Restarts: v.Restarts, From: v.From, To: v.To, Step: v.Step, Jobs: v.Jobs,
+		Started: v.Started, Ended: v.Ended,
+	})
+}
+
+// detail is what the view shows of the upgrade of v after its state, such
+// as "0.2.0 to 0.3.0, waits for 2 jobs", with no time.
+func (v HostView) detail() string {
+	var parts []string
+	if v.Restarts != "" {
+		parts = append(parts, "restarts "+strings.ReplaceAll(v.Restarts, ",", " and ")+" at once")
+	}
+	if v.To != "" {
+		parts = append(parts, cmp.Or(v.From, "unknown")+" to "+v.To)
+	}
+	switch v.Step {
+	case "quiet":
+		jobs := "waits for its jobs"
+		if v.Jobs != nil {
+			jobs = "waits for " + plural(*v.Jobs, "job")
+		}
+		parts = append(parts, jobs)
+	case "sent":
+		parts = append(parts, "install update sent")
+	case "restart":
+		parts = append(parts, "waits for the new agent")
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// took is how long the work of started and ended took, at now when it did
+// not end: "in 2m0s" or "for 1m5s", or "" with no start.
+func took(
+	started time.Time,
+	ended time.Time,
+	now time.Time,
+) string {
+	switch {
+	case started.IsZero():
+		return ""
+	case ended.IsZero():
+		return "for " + now.Sub(started).Round(time.Second).String()
+	}
+
+	return "in " + ended.Sub(started).Round(time.Second).String()
 }
 
 // Rollout gives the state of the rollout in the phase that runs: the batch
@@ -228,13 +343,21 @@ func (l *Live) Rollout(
 	batches int,
 	gate string,
 ) {
+	l.RolloutAt(RolloutView{State: state, Batch: batch, Batches: batches, Gate: gate})
+}
+
+// RolloutAt is Rollout with when the batch started and ended.
+func (l *Live) RolloutAt(
+	r RolloutView,
+) {
 	p := l.current()
 	if p == nil {
 		return
 	}
 	e := Event{
-		Event: EventRollout, Phase: p.name, State: termtext.Clean(state),
-		Batch: batch, Batches: batches, Gate: termtext.Clean(gate),
+		Event: EventRollout, Phase: p.name, State: termtext.Clean(r.State),
+		Batch: r.Batch, Batches: r.Batches, Gate: termtext.Clean(r.Gate),
+		Started: r.Started, Ended: r.Ended,
 	}
 	if p.rollout != nil && *p.rollout == e {
 		return
@@ -307,8 +430,17 @@ func line(
 	switch e.Event {
 	case EventHost:
 		s = e.Phase + ": " + e.Host + " " + e.State
+		v := HostView{Restarts: e.Restarts, From: e.From, To: e.To, Step: e.Step, Jobs: e.Jobs}
+		for _, part := range []string{v.detail(), took(e.Started, e.Ended, e.Time)} {
+			if part != "" {
+				s += ", " + part
+			}
+		}
 	case EventRollout:
 		s = fmt.Sprintf("%s: rollout %s, batch %d of %d", e.Phase, e.State, e.Batch, e.Batches)
+		if t := took(e.Started, e.Ended, e.Time); t != "" {
+			s += ", " + t
+		}
 		if e.Gate != "" {
 			s += ", gate " + e.Gate
 		}
@@ -332,7 +464,7 @@ func (l *Live) draw(
 	e Event,
 ) {
 	width, height, err := l.size()
-	lines, ok := l.frame(width, height)
+	lines, ok := l.frame(width, height, e.Time)
 	if err != nil || !ok {
 		l.form = formLines
 		_, _ = fmt.Fprintln(l.w, line(e))
@@ -351,13 +483,15 @@ func (l *Live) draw(
 	_, _ = fmt.Fprint(l.w, b.String())
 }
 
-// frame is each line of the board, and whether the board fits a terminal of
-// width and height: each line of the phases and the counts fits the width,
-// and the board has fewer lines than the height. The hosts that need
-// attention are cut to the room that is left, with their count.
+// frame is each line of the board at the time at, and whether the board fits
+// a terminal of width and height: each line of the phases and the counts fits
+// the width, and the board has fewer lines than the height. The hosts that
+// upgrade and the hosts that need attention are cut to the room that is
+// left, with their count.
 func (l *Live) frame(
 	width int,
 	height int,
+	at time.Time,
 ) ([]string, bool) {
 	w := l.w
 	lines := []string{"", render(w, l.heading, l.title+":")}
@@ -368,7 +502,7 @@ func (l *Live) frame(
 	for _, p := range l.phases {
 		s := "  " + render(w, NameStyle, pad(p.name, name)) + "  " +
 			render(w, statusStyle(p.state), p.state)
-		if d := p.detail(); d != "" {
+		if d := p.detail(at); d != "" {
 			s += strings.Repeat(" ", state-len(p.state)) + "  " + d
 		}
 		lines = append(lines, s)
@@ -382,6 +516,12 @@ func (l *Live) frame(
 		}
 	}
 	names := l.attending()
+	if up := l.upgrading(); len(up) > 0 {
+		var ok bool
+		if lines, ok = l.upgrades(lines, up, len(names) > 0, width, height, at); !ok {
+			return nil, false
+		}
+	}
 	if len(names) == 0 {
 		return lines, len(lines) < height
 	}
@@ -426,9 +566,73 @@ func (l *Live) frame(
 	return lines, true
 }
 
-// detail is what the board shows after the state of p: its error, the
-// rollout, or the count of its hosts that have an end.
-func (p *livePhase) detail() string {
+// upgrades is lines with the section of the hosts of up, which upgrade,
+// each with its upgrade and its time at at, cut to the room that the height
+// leaves, and with the four lines of the attention section when attention.
+// It is false when the section does not fit.
+func (l *Live) upgrades(
+	lines []string,
+	up []string,
+	attention bool,
+	width int,
+	height int,
+	at time.Time,
+) ([]string, bool) {
+	room := height - 1 - len(lines) - 2
+	// The attention section keeps its heading, a host, and its count.
+	if attention {
+		room -= 4
+	}
+	if room < 1 {
+		return nil, false
+	}
+	lines = append(lines, "", render(l.w, l.heading, fmt.Sprintf("Upgrading (%d):", len(up))))
+	shown := up
+	if len(up) > room {
+		shown = up[:room-1]
+	}
+	host := 0
+	for _, n := range shown {
+		host = max(host, len(n))
+	}
+	for _, n := range shown {
+		h := l.hosts[n]
+		d := h.detail
+		if t := took(h.started, h.ended, at); t != "" {
+			d += ", " + t
+		}
+		s := "  " + render(l.w, NameStyle, pad(n, host)) + "  "
+		if lipgloss.Width(s) > width {
+			return nil, false
+		}
+		lines = append(lines, s+cut(d, width-lipgloss.Width(s)))
+	}
+	if len(shown) < len(up) {
+		lines = append(lines, "  "+Mute(l.w, fmt.Sprintf("and %d more", len(up)-len(shown))))
+	}
+
+	return lines, true
+}
+
+// upgrading is each host that runs and has an upgrade to show, in the order
+// of its first event.
+func (l *Live) upgrading() []string {
+	var names []string
+	for _, n := range l.order {
+		if h := l.hosts[n]; h.state == PhaseRunning && h.detail != "" {
+			names = append(names, n)
+		}
+	}
+
+	return names
+}
+
+// detail is what the board shows after the state of p at the time at: its
+// error, the rollout with the time of its batch, or the count of its hosts
+// that have an end.
+func (p *livePhase) detail(
+	at time.Time,
+) string {
 	switch {
 	case p.err != "":
 		return p.err
@@ -438,6 +642,9 @@ func (p *livePhase) detail() string {
 		if r.Gate != "" {
 			s = fmt.Sprintf("batch %d of %d, waiting for the approval of gate %s",
 				r.Batch, r.Batches, r.Gate)
+		}
+		if t := took(r.Started, r.Ended, at); t != "" {
+			s += ", " + t
 		}
 
 		return s

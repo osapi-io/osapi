@@ -24,13 +24,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -39,6 +50,7 @@ import (
 	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -110,6 +122,71 @@ type ReconcilePublicTestSuite struct {
 	agents    *mocks.MockAgents
 	install   *mocks.MockInstaller
 	admission *mocks.MockAdmission
+	cordon    *mocks.MockCordon
+	audit     *auditmocks.MockWriter
+	// actions are the audit entries, as their actions and targets, and
+	// auditErr the answer of each write.
+	actions  []string
+	auditErr error
+	// recorder has the spans, under the span of the reconcile in ctx.
+	recorder *tracetest.SpanRecorder
+	previous trace.TracerProvider
+	ctx      context.Context
+	cancel   context.CancelFunc
+	// reader has the metrics of metrics.
+	reader  *sdkmetric.ManualReader
+	metrics *cluster.Metrics
+}
+
+// upgrades is the count of cluster_upgrades_total of reader, by its labels
+// result, from, to and reason, joined with a space.
+func upgrades(
+	r *require.Assertions,
+	reader *sdkmetric.ManualReader,
+) map[string]int64 {
+	var rm metricdata.ResourceMetrics
+	r.NoError(reader.Collect(context.Background(), &rm))
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok || m.Name != instruments.ClusterUpgrades.Name {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				labels := make([]string, 0, 4)
+				for _, k := range []attribute.Key{"result", "from", "to", "reason"} {
+					v, _ := dp.Attributes.Value(k)
+					labels = append(labels, v.AsString())
+				}
+				out[strings.Join(labels, " ")] += dp.Value
+			}
+		}
+	}
+
+	return out
+}
+
+// recorded is the count of the values of the histogram name of reader.
+func recorded(
+	r *require.Assertions,
+	reader *sdkmetric.ManualReader,
+	name string,
+) uint64 {
+	var rm metricdata.ResourceMetrics
+	r.NoError(reader.Collect(context.Background(), &rm))
+	n := uint64(0)
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if h, ok := m.Data.(metricdata.Histogram[float64]); ok && m.Name == name {
+				for _, dp := range h.DataPoints {
+					n += dp.Count
+				}
+			}
+		}
+	}
+
+	return n
 }
 
 func (s *ReconcilePublicTestSuite) SetupSubTest() {
@@ -118,11 +195,83 @@ func (s *ReconcilePublicTestSuite) SetupSubTest() {
 	s.agents = mocks.NewMockAgents(s.ctrl)
 	s.install = mocks.NewMockInstaller(s.ctrl)
 	s.admission = mocks.NewMockAdmission(s.ctrl)
+	s.cordon = mocks.NewMockCordon(s.ctrl)
+	s.audit = auditmocks.NewMockWriter(s.ctrl)
+	s.actions, s.auditErr = nil, nil
+	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			s.actions = append(s.actions, e.Action+" "+e.Target)
+			s.Equal(audit.ActorReconciler, e.Actor)
+
+			return s.auditErr
+		}).AnyTimes()
+	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+	ctx, cancel := context.WithCancel(context.Background())
+	s.ctx, _ = otel.Tracer("test").Start(ctx, "reconcile")
+	s.cancel = cancel
+	s.reader = sdkmetric.NewManualReader()
+	var err error
+	s.metrics, err = cluster.NewMetrics(
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(s.reader)).Meter("test"))
+	s.Require().NoError(err)
 	cluster.SetRestartWait(50*time.Millisecond, time.Millisecond)
 }
 
 func (s *ReconcilePublicTestSuite) TearDownSubTest() {
+	s.cancel()
 	cluster.ResetRestartWait()
+	otel.SetTracerProvider(s.previous)
+}
+
+// span is the attributes of the ended span name, as key=value, or nil.
+func (s *ReconcilePublicTestSuite) span(
+	name string,
+) []string {
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() != name {
+			continue
+		}
+		out := make([]string, 0, len(sp.Attributes()))
+		for _, kv := range sp.Attributes() {
+			out = append(out, string(kv.Key)+"="+kv.Value.String())
+		}
+
+		return out
+	}
+
+	return nil
+}
+
+// links is the trace ID of each link of the ended span name.
+func (s *ReconcilePublicTestSuite) links(
+	name string,
+) []string {
+	var out []string
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() == name {
+			for _, l := range sp.Links() {
+				out = append(out, l.SpanContext.TraceID().String())
+			}
+		}
+	}
+
+	return out
+}
+
+// registry answers each read of the agent of the host of the tests with the
+// agent that at gives for the read n, from 0.
+func (s *ReconcilePublicTestSuite) registry(
+	at func(n int) *job.AgentInfo,
+) {
+	n := 0
+	s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
+		DoAndReturn(func(context.Context, string) (*job.AgentInfo, error) {
+			a := at(n)
+			n++
+
+			return a, nil
+		}).AnyTimes()
 }
 
 // leaving makes the spec name the host that leaves, and the admission give
@@ -189,14 +338,442 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			{"hostname": "web-02", "status": "ok", "restarted": names},
 		}}
 	}
+	// before is the agent of the host before its upgrade: it runs one job,
+	// and its binary is not the one of the spec.
+	before := func() *job.AgentInfo {
+		return &job.AgentInfo{
+			Verified: true, AgentVersion: "0.2.0", Architecture: "x86_64", BinarySHA256: "old",
+			StartedAt: written, State: types.AgentReady, RunningJobs: new(1),
+		}
+	}
+	// as is before with state, and a new start when moved.
+	as := func(state types.AgentState, moved bool) *job.AgentInfo {
+		a := before()
+		a.State = state
+		if moved {
+			a.StartedAt, a.AgentVersion = written.Add(time.Minute), "0.3.0"
+			a.Trace = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+		}
+
+		return a
+	}
 	tests := []struct {
 		name string
 		key  string
 		// build is the binary of the controller.
-		build        cluster.Build
+		build cluster.Build
+		// quiet gives the reconcile the cordon of an upgrade, with the wait of
+		// its jobs.
+		quiet        bool
 		setup        func()
 		validateFunc func(reconciler.Result, error)
 	}{
+		{
+			name: "when the update replaces the binary, it cordons the host, waits for its jobs, " +
+				"sends the update and takes the cordon back at the new Ready",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				updated := false
+				s.registry(func(n int) *job.AgentInfo {
+					switch {
+					case n == 0:
+						return before()
+					case n == 1:
+						return as(types.AgentDraining, false)
+					case !updated:
+						return as(types.AgentCordoned, false)
+					case n == 3:
+						return as(types.AgentCordoned, false)
+					case n == 4:
+						return as(types.AgentCordoned, true)
+					}
+
+					return as(types.AgentReady, true)
+				})
+				gomock.InOrder(
+					s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						DoAndReturn(func(
+							_ context.Context, _ reconciler.Request, _ string, in install.UpdateInput,
+						) (reconciler.Fixed, error) {
+							s.Equal("a1", in.SHA256)
+							updated = true
+
+							return restarted(install.Service(install.Agent)), nil
+						}),
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
+				)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Revision: 3}, res)
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
+				)
+				s.ElementsMatch([]string{
+					"osapi.agent.machine_id=" + agentID, "osapi.cluster.cordon.own=true",
+					"osapi.cluster.quiet.done=true",
+				}, s.span("cluster.quiet"))
+				s.ElementsMatch([]string{
+					"osapi.agent.machine_id=" + agentID, "osapi.agent.version=0.3.0",
+				}, s.span("cluster.restart"))
+				s.Equal([]string{"0af7651916cd43dd8448eb211c80319c"}, s.links("cluster.restart"))
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
+				s.Equal(
+					uint64(1),
+					recorded(s.Require(), s.reader, instruments.ClusterUpgradeHost.Name),
+				)
+			},
+		},
+		{
+			name: "when the jobs do not end in controller.cluster.quiet_timeout, it sends the update, " +
+				"and waits for the new process while the stop of the old one waits for them",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				// The old process runs its job for three times the restart wait
+				// after the update.
+				var updated time.Time
+				s.registry(func(n int) *job.AgentInfo {
+					switch {
+					case n == 0:
+						return before()
+					case updated.IsZero() || time.Since(updated) < 150*time.Millisecond:
+						return as(types.AgentDraining, false)
+					}
+
+					return as(types.AgentReady, true)
+				})
+				gomock.InOrder(
+					s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						DoAndReturn(func(
+							context.Context, reconciler.Request, string, install.UpdateInput,
+						) (reconciler.Fixed, error) {
+							updated = time.Now()
+
+							return restarted(install.Service(install.Agent)), nil
+						}),
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
+				)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Contains(s.span("cluster.quiet"), "osapi.cluster.quiet.done=false")
+				s.Contains(s.span("cluster.restart"), "osapi.agent.version=0.3.0")
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
+				)
+				s.Equal(map[string]int64{"done 0.2.0 0.3.0 ": 1}, upgrades(s.Require(), s.reader))
+			},
+		},
+		{
+			name:  "when the old process reports no job that runs, the wait for the new one ends",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(int) *job.AgentInfo {
+					a := as(types.AgentCordoned, false)
+					a.RunningJobs = new(0)
+
+					return a
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Agent)), nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again in 50ms")
+				s.ErrorIs(err, context.DeadlineExceeded)
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 restart": 1},
+					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
+		{
+			name: "when the update fails, it takes the cordon back",
+			key:  agentID, quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(n int) *job.AgentInfo {
+					if n == 0 {
+						return before()
+					}
+
+					return as(types.AgentCordoned, false)
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(reconciler.Fixed{}, errors.New("the fix failed on web-01"))
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "the fix failed on web-01")
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
+				)
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 install": 1},
+					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
+		{
+			name:  "when a person drained the host, the update is sent, and the drain stays",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(n int) *job.AgentInfo {
+					if n == 0 {
+						return before()
+					}
+
+					return as(types.AgentCordoned, n > 1)
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(false, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Agent)), nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.actions)
+				s.Contains(s.span("cluster.quiet"), "osapi.cluster.cordon.own=false")
+			},
+		},
+		{
+			name:  "when the agent does not report its jobs, it sends the update with no cordon",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := before()
+				a.RunningJobs = nil
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(reconciler.Fixed{}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Nil(s.span("cluster.quiet"))
+			},
+		},
+		{
+			name:  "when the agent has the binary of the spec, it sends the update with no cordon",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := before()
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(reconciler.Fixed{}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.actions)
+			},
+		},
+		{
+			name:  "when an upgrade left its cordon on the new binary, it takes the cordon back",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentCordoned, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				gomock.InOrder(
+					s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						Return(reconciler.Fixed{}, nil),
+				)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal([]string{"cluster.uncordon " + agentID}, s.actions)
+				s.Empty(upgrades(s.Require(), s.reader))
+			},
+		},
+		{
+			name:  "when a person drained a host with the binary of the spec, the drain stays",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentDraining, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(false, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(reconciler.Fixed{}, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Empty(s.actions)
+			},
+		},
+		{
+			name:  "when the cordon that an upgrade left does not go, it is the error, and no update goes out",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				a := as(types.AgentCordoned, true)
+				a.BinarySHA256 = "a1"
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(a, nil)
+				s.cordon.EXPECT().
+					Uncordon(gomock.Any(), agentID).
+					Return(false, errors.New("nats down"))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "nats down")
+				s.Empty(s.actions)
+			},
+		},
+		{
+			name:  "when the cordon does not write, it is the error, and no update goes out",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(before(), nil)
+				s.cordon.EXPECT().
+					Cordon(gomock.Any(), agentID).
+					Return(false, errors.New("nats down"))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "nats down")
+				s.Empty(s.actions)
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 quiet": 1},
+					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
+		{
+			name:  "when the entry of the cordon does not write, it is the error, and the cordon is back",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.auditErr = errors.New("stream down")
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(before(), nil)
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "stream down")
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
+				)
+			},
+		},
+		{
+			name:  "when the reconcile ends in the wait for the jobs, it is the error, and the cordon is back",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.registry(func(n int) *job.AgentInfo {
+					if n == 0 {
+						return before()
+					}
+					s.cancel()
+
+					return as(types.AgentDraining, false)
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorIs(err, context.Canceled)
+			},
+		},
+		{
+			name:  "when the cordon does not end at the new process, it is the error",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				updated := false
+				s.registry(func(n int) *job.AgentInfo {
+					if n == 0 {
+						return before()
+					}
+
+					return as(types.AgentCordoned, updated)
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						updated = true
+
+						return restarted(install.Service(install.Agent)), nil
+					})
+				s.cordon.EXPECT().
+					Uncordon(gomock.Any(), agentID).
+					Return(false, errors.New("nats down"))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "nats down")
+				s.Equal([]string{"cluster.cordon " + agentID}, s.actions)
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 uncordon": 1},
+					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
+		{
+			name:  "when the new agent is not Ready again, it is the error, and the cordon is back",
+			key:   agentID,
+			quiet: true,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				updated := false
+				s.registry(func(n int) *job.AgentInfo {
+					if n == 0 {
+						return before()
+					}
+
+					return as(types.AgentCordoned, updated)
+				})
+				s.cordon.EXPECT().Cordon(gomock.Any(), agentID).Return(true, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					DoAndReturn(func(
+						context.Context, reconciler.Request, string, install.UpdateInput,
+					) (reconciler.Fixed, error) {
+						updated = true
+
+						return restarted(install.Service(install.Agent)), nil
+					})
+				s.cordon.EXPECT().Uncordon(gomock.Any(), agentID).Return(true, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent was not Ready again in ")
+				s.Equal(
+					[]string{"cluster.cordon " + agentID, "cluster.uncordon " + agentID},
+					s.actions,
+				)
+				s.Equal(
+					map[string]int64{"failed 0.2.0 0.3.0 ready": 1},
+					upgrades(s.Require(), s.reader),
+				)
+			},
+		},
 		{
 			name: "when the controller was installed after the spec, it sends no binary of the spec",
 			key:  agentID,
@@ -350,6 +927,29 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.ErrorContains(err, "the agent did not start again in ")
 				s.ErrorIs(err, context.DeadlineExceeded)
 				s.Equal(uint64(3), res.Revision)
+			},
+		},
+		{
+			name: "when the reconcile ends in the wait for the new process, it is the error",
+			key:  agentID,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				old := &job.AgentInfo{Verified: true, AgentVersion: "0.3.0", StartedAt: written}
+				gomock.InOrder(
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(old, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						Return(restarted(install.Service(install.Agent)), nil),
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
+						DoAndReturn(func(context.Context, string) (*job.AgentInfo, error) {
+							s.cancel()
+
+							return old, nil
+						}),
+				)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again in ")
+				s.ErrorIs(err, context.Canceled)
 			},
 		},
 		{
@@ -571,13 +1171,16 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
+			d := cluster.Deps{
+				Spec: s.spec, Agents: s.agents, Install: s.install, Admission: s.admission,
+				Build: tc.build,
+			}
+			if tc.quiet {
+				d.Cordon, d.QuietTimeout, d.Audit = s.cordon, 20*time.Millisecond, s.audit
+				d.Metrics = s.metrics
+			}
 
-			tc.validateFunc(cluster.Reconcile(context.Background(),
-				cluster.Deps{
-					Spec: s.spec, Agents: s.agents, Install: s.install, Admission: s.admission,
-					Build: tc.build,
-				},
-				reconciler.Request{Key: tc.key}))
+			tc.validateFunc(cluster.Reconcile(s.ctx, d, reconciler.Request{Key: tc.key}))
 		})
 	}
 }

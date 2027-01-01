@@ -174,6 +174,11 @@ func (a *Agent) writeRegistration(
 			reg.Migrations = l.Rows
 		}
 	}
+	a.runningMu.Lock()
+	running := len(a.running)
+	a.runningMu.Unlock()
+	reg.RunningJobs = &running
+	reg.Trace = job.TraceParent(ctx)
 	// A store that the agent cannot read leaves the count absent, not 0.
 	if a.pending != nil {
 		if changes, err := a.pending.List(); err == nil {

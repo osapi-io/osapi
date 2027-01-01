@@ -84,6 +84,8 @@ func (s *ProcessPublicTestSuite) TestServe() {
 		setup  func(context.Context, localDeps) (command.Running, error)
 		method string
 		uses   bool
+		// wait is the Wait of the process.
+		wait time.Duration
 		// extra is a second method of the group.
 		extra        *command.LocalMethod
 		validateFunc func(err error, setupCtx context.Context, p *seen, cleaned context.Context)
@@ -104,6 +106,18 @@ func (s *ProcessPublicTestSuite) TestServe() {
 				_, ok := p.stopCtx.Deadline()
 				s.True(ok)
 				s.Equal(p.stopCtx, cleaned)
+			},
+		},
+		{
+			name:   "when the process waits for its work at its stop, the stop gets the wait too",
+			method: "start",
+			uses:   true,
+			wait:   time.Hour,
+			validateFunc: func(err error, _ context.Context, p *seen, _ context.Context) {
+				s.Require().NoError(err)
+				deadline, ok := p.stopCtx.Deadline()
+				s.Require().True(ok)
+				s.Greater(time.Until(deadline), time.Hour)
 			},
 		},
 		{
@@ -233,6 +247,7 @@ func (s *ProcessPublicTestSuite) TestServe() {
 					return command.Running{
 						Components: []command.Component{c},
 						Cleanup:    func(ctx context.Context) { cleaned = ctx },
+						Wait:       tc.wait,
 					}, nil
 				}
 			}

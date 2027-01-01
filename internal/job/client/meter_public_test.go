@@ -74,24 +74,34 @@ func (s *MeterPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
-// failingProvider is a meter provider whose counter is not made.
-type failingProvider struct{ noop.MeterProvider }
+// failingProvider is a meter provider whose counter named fail is not made.
+type failingProvider struct {
+	noop.MeterProvider
+	fail string
+}
 
-func (failingProvider) Meter(
+func (p failingProvider) Meter(
 	string,
 	...metric.MeterOption,
 ) metric.Meter {
-	return failingMeter{}
+	return failingMeter{fail: p.fail}
 }
 
-// failingMeter is a meter whose counter is not made.
-type failingMeter struct{ noop.Meter }
+// failingMeter is a meter whose counter named fail is not made.
+type failingMeter struct {
+	noop.Meter
+	fail string
+}
 
-func (failingMeter) Int64Counter(
-	string,
-	...metric.Int64CounterOption,
+func (m failingMeter) Int64Counter(
+	name string,
+	opts ...metric.Int64CounterOption,
 ) (metric.Int64Counter, error) {
-	return nil, errors.New("no counter")
+	if name == m.fail {
+		return nil, errors.New("no counter")
+	}
+
+	return m.Meter.Int64Counter(name, opts...)
 }
 
 func (s *MeterPublicTestSuite) TestSetMeterProvider() {
@@ -110,8 +120,21 @@ func (s *MeterPublicTestSuite) TestSetMeterProvider() {
 		{
 			name: "when the counter is not made returns the error",
 			validateFunc: func(*metrics.Server) {
-				s.EqualError(s.jobsClient.SetMeterProvider(failingProvider{}),
-					"the instrument "+instruments.JobsCreated.Name+": no counter")
+				s.EqualError(
+					s.jobsClient.SetMeterProvider(
+						failingProvider{fail: instruments.JobsCreated.Name},
+					),
+					"the instrument "+instruments.JobsCreated.Name+": no counter",
+				)
+			},
+		},
+		{
+			name: "when the counter of the cut jobs is not made returns the error",
+			validateFunc: func(*metrics.Server) {
+				s.EqualError(
+					s.jobsClient.SetMeterProvider(failingProvider{fail: instruments.JobsCut.Name}),
+					"the instrument "+instruments.JobsCut.Name+": no counter",
+				)
 			},
 		},
 	}

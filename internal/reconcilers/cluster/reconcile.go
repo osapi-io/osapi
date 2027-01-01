@@ -32,11 +32,14 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -122,7 +125,7 @@ func fix(
 		return reconciler.Result{}, err
 	}
 
-	return update(ctx, d, r, spec, i, *agent)
+	return update(ctx, d, r, spec, i, *agent, nil)
 }
 
 // offline reports whether a read of the registry, agent and err, found no
@@ -134,7 +137,17 @@ func offline(
 	return errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified
 }
 
-// update runs install update on the host i of spec, whose agent is agent.
+// update runs install update on the host i of spec, whose agent is agent. An
+// update that replaces the binary of the agent quiets the host first: it
+// cordons it, so the agent takes no job that a person sends, and waits for the
+// jobs that run to end. The agent takes the install update in its cordon, as
+// a job of the system, and the cordon ends when the new agent runs. An update
+// that does not replace the binary takes back a cordon that an upgrade left.
+// An update that replaces the binary counts in cluster_upgrades_total, and
+// each of its errors has the reason where it stopped. track, or nil, records
+// each step of the upgrade: the record of a rollout has the step of each host
+// that runs. A step is for the view of the upgrade only: one that does not
+// write stops nothing, and its span has the error.
 func update(
 	ctx context.Context,
 	d Deps,
@@ -142,27 +155,150 @@ func update(
 	spec clusterspec.Spec,
 	i int,
 	agent job.AgentInfo,
-) (reconciler.Result, error) {
-	res := reconciler.Result{}
+	track func(ctx context.Context, step clusterspec.HostStep) error,
+) (res reconciler.Result, err error) {
 	if d.Build.newer(spec) {
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
-	fixed, err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], agent))
+	in := Input(spec, spec.Hosts[i], agent)
+	upgrade := replaces(in, agent)
+	step := func(s clusterspec.HostStep) {
+		if upgrade && track != nil {
+			// The span of the write of the record has its error.
+			_ = track(ctx, s)
+		}
+	}
+	if upgrade {
+		began := now()
+		defer func() { d.Metrics.upgraded(ctx, agent.AgentVersion, spec.Version, now().Sub(began), err) }()
+	}
+	ours := false
+	switch {
+	case upgrade && agent.RunningJobs != nil && d.Cordon != nil:
+		step(clusterspec.StepQuiet)
+		ours, err = quiet(ctx, d, r.Key, spec.Version)
+		defer func() {
+			if ours {
+				err = errors.Join(err, at(reasonUncordon, uncordon(ctx, d, r.Key)))
+			}
+		}()
+		if err != nil {
+			return res, at(reasonQuiet, err)
+		}
+	case !upgrade && d.Cordon != nil &&
+		(agent.State == types.AgentDraining || agent.State == types.AgentCordoned):
+		// A cordon that an earlier upgrade did not take back, after a stop of
+		// the controller or a failed uncordon. A drain of a person stays.
+		if err := uncordon(ctx, d, r.Key); err != nil {
+			return res, at(reasonUncordon, err)
+		}
+	}
+	step(clusterspec.StepSent)
+	fixed, err := d.Install.Update(ctx, r, r.Key, in)
 	if err != nil {
-		return res, err
+		return res, at(reasonInstall, err)
 	}
 	if restartsAgent(fixed) {
+		step(clusterspec.StepRestart)
 		if err := started(ctx, d.Agents, r.Key, agent.StartedAt); err != nil {
-			return res, err
+			return res, at(reasonRestart, err)
+		}
+		if ours {
+			ours = false
+			if err := uncordon(ctx, d, r.Key); err != nil {
+				return res, at(reasonUncordon, err)
+			}
+			if err := ready(ctx, d.Agents, r.Key); err != nil {
+				return res, at(reasonReady, err)
+			}
 		}
 	}
 	if res.Note == "" && alone(spec.Hosts[i]) && agent.AgentVersion != spec.Version {
-		return res, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
+		return res, at(reasonVersion, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
 			"run osapi cluster apply, which also carries the NATS credentials of the new version",
-			agent.AgentVersion, spec.Version)
+			agent.AgentVersion, spec.Version))
 	}
 
 	return res, nil
+}
+
+// replaces is whether the update in replaces the binary of agent: an
+// upgrade. Only an agent that reports the jobs that it runs is cordoned for
+// it: an agent of an earlier build reads the cordon as a drain, which stops
+// its consumers, and the install update would not reach it.
+func replaces(
+	in install.UpdateInput,
+	agent job.AgentInfo,
+) bool {
+	return in.SHA256 != "" && in.SHA256 != agent.BinarySHA256
+}
+
+// quiet cordons the host machineID for its upgrade to version, with the
+// entry cluster.cordon, and waits up to d.QuietTimeout until its agent is
+// Cordoned: its jobs ended. The agent skips each job that a person sends to
+// it, and gives back each job of _any. A wait that ends first is not an
+// error: the stop of the agent waits for the jobs that still run. It is
+// whether the cordon is its own: a drain of a person stays after the upgrade.
+// It runs in a cluster.quiet span.
+func quiet(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+	version string,
+) (ours bool, err error) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.quiet",
+		trace.WithAttributes(attribute.String("osapi.agent.machine_id", machineID)),
+	)
+	defer span.End()
+	quieted := false
+	defer func() {
+		span.SetAttributes(attribute.Bool("osapi.cluster.cordon.own", ours),
+			attribute.Bool("osapi.cluster.quiet.done", quieted))
+		err = opspan.Status(span, err)
+	}()
+	if ours, err = d.Cordon.Cordon(ctx, machineID); err != nil {
+		return false, err
+	}
+	if ours {
+		if err := write(ctx, d, "cluster.cordon", machineID,
+			"cordoned for its upgrade to osapi "+version); err != nil {
+			return ours, err
+		}
+	}
+	wait, cancel := context.WithTimeout(ctx, d.QuietTimeout)
+	defer cancel()
+	for {
+		a, err := d.Agents.GetAgent(wait, machineID)
+		if err == nil && a.State == types.AgentCordoned {
+			quieted = true
+
+			return ours, nil
+		}
+		select {
+		case <-wait.Done():
+			if ctx.Err() != nil {
+				return ours, ctx.Err()
+			}
+
+			return ours, nil
+		case <-time.After(restartEvery):
+		}
+	}
+}
+
+// uncordon takes back the cordon of the upgrade of the host machineID, with
+// the entry cluster.uncordon when there was one.
+func uncordon(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+) error {
+	took, err := d.Cordon.Uncordon(ctx, machineID)
+	if err != nil || !took {
+		return err
+	}
+
+	return write(ctx, d, "cluster.uncordon", machineID, "the upgrade ended: the agent takes jobs")
 }
 
 // restartWait is how long a reconcile waits for the new process of an agent
@@ -193,23 +329,78 @@ func restartsAgent(
 // started waits until the registry has the agent of machineID with a start
 // other than before. The update restarts the agent some seconds after the
 // answer of its job, and until then the registry has the old process, Ready.
-// Thus the result of the host is done only when the new process runs.
+// Thus the result of the host is done only when the new process runs. The
+// stop of the old process waits for its jobs, up to agent.shutdown_timeout,
+// so the wait goes on while the old process reports a job that runs.
+//
+// The wait is the span cluster.restart, with a link to the trace of the
+// first heartbeat of the new process, which its registration names.
 func started(
 	ctx context.Context,
 	agents Agents,
 	machineID string,
 	before time.Time,
+) (err error) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.restart",
+		trace.WithAttributes(attribute.String("osapi.agent.machine_id", machineID)),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
+
+	return poll(ctx, agents, machineID, "the agent did not start again",
+		func(a *job.AgentInfo) bool {
+			if a.StartedAt.Equal(before) {
+				return false
+			}
+			span.SetAttributes(attribute.String("osapi.agent.version", a.AgentVersion))
+			if sc := job.TraceOf(ctx, a.Trace); sc.IsValid() {
+				span.AddLink(trace.Link{SpanContext: sc})
+			}
+
+			return true
+		},
+		func(a *job.AgentInfo) bool {
+			return a.StartedAt.Equal(before) && a.RunningJobs != nil && *a.RunningJobs > 0
+		})
+}
+
+// ready waits until the registry has the agent of machineID Ready: the new
+// agent took back its cordon.
+func ready(
+	ctx context.Context,
+	agents Agents,
+	machineID string,
 ) error {
-	ctx, cancel := context.WithTimeout(ctx, restartWait)
-	defer cancel()
+	return poll(ctx, agents, machineID, "the agent was not Ready again",
+		func(a *job.AgentInfo) bool { return a.State == types.AgentReady },
+		func(*job.AgentInfo) bool { return false })
+}
+
+// poll reads the agent of machineID each restartEvery until ok, up to
+// restartWait after the last read that is busy, with the failure what.
+func poll(
+	ctx context.Context,
+	agents Agents,
+	machineID string,
+	what string,
+	ok func(a *job.AgentInfo) bool,
+	busy func(a *job.AgentInfo) bool,
+) error {
+	wait := time.NewTimer(restartWait)
+	defer wait.Stop()
 	for {
 		a, err := agents.GetAgent(ctx, machineID)
-		if err == nil && !a.StartedAt.Equal(before) {
+		if err == nil && ok(a) {
 			return nil
+		}
+		if err == nil && busy(a) {
+			wait.Reset(restartWait)
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the agent did not start again in %s: %w", restartWait, ctx.Err())
+			return fmt.Errorf("%s in %s: %w", what, restartWait, ctx.Err())
+		case <-wait.C:
+			return fmt.Errorf("%s in %s: %w", what, restartWait, context.DeadlineExceeded)
 		case <-time.After(restartEvery):
 		}
 	}

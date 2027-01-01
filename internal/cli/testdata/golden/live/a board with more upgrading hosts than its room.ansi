@@ -1,0 +1,101 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+[3A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 2s
+[7A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m2 running[0m
+
+[1;38;2;0;213;255mUpgrading (2):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 3s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 3s
+[8A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m3 running[0m
+
+[1;38;2;0;213;255mUpgrading (3):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 4s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 4s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 4s
+[9A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m4 running[0m
+
+[1;38;2;0;213;255mUpgrading (4):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 5s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 5s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 5s
+  [1m192.0.2.33[0m  0.2.0 to 0.3.0, install update sent, for 5s
+[10A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m5 running[0m
+
+[1;38;2;0;213;255mUpgrading (5):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 6s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 6s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 6s
+  [1m192.0.2.33[0m  0.2.0 to 0.3.0, install update sent, for 6s
+  [1m192.0.2.34[0m  0.2.0 to 0.3.0, install update sent, for 6s
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 8 hosts
+  8 hosts: [38;2;103;234;147m6 running[0m
+
+[1;38;2;0;213;255mUpgrading (6):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 7s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 7s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 7s
+  [1m192.0.2.33[0m  0.2.0 to 0.3.0, install update sent, for 7s
+  [1m192.0.2.34[0m  0.2.0 to 0.3.0, install update sent, for 7s
+  [1m192.0.2.35[0m  0.2.0 to 0.3.0, install update sent, for 7s
+[12A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  1 of 8 hosts
+  8 hosts: [38;2;103;234;147m6 running[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mUpgrading (6):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 8s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 8s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 8s
+  [38;2;138;138;138mand 3 more[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.36[0m  [38;2;239;68;68mfailed[0m  boom
+[13A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  2 of 8 hosts
+  8 hosts: [38;2;103;234;147m6 running[0m, [38;2;239;68;68m2 failed[0m
+
+[1;38;2;0;213;255mUpgrading (6):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 9s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 9s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 9s
+  [38;2;138;138;138mand 3 more[0m
+
+[1;38;2;255;0;255mAttention (2):[0m
+  [1m192.0.2.36[0m  [38;2;239;68;68mfailed[0m  boom
+  [1m192.0.2.37[0m  [38;2;239;68;68mfailed[0m  boom
+[14A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;239;68;68mfailed[0m  2 of 8 hosts
+  8 hosts: [38;2;103;234;147m6 running[0m, [38;2;239;68;68m2 failed[0m
+
+[1;38;2;0;213;255mUpgrading (6):[0m
+  [1m192.0.2.30[0m  0.2.0 to 0.3.0, install update sent, for 10s
+  [1m192.0.2.31[0m  0.2.0 to 0.3.0, install update sent, for 10s
+  [1m192.0.2.32[0m  0.2.0 to 0.3.0, install update sent, for 10s
+  [38;2;138;138;138mand 3 more[0m
+
+[1;38;2;255;0;255mAttention (2):[0m
+  [1m192.0.2.36[0m  [38;2;239;68;68mfailed[0m  boom
+  [1m192.0.2.37[0m  [38;2;239;68;68mfailed[0m  boom

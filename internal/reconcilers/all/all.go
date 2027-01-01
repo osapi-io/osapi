@@ -41,6 +41,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/jobcut"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/keycache"

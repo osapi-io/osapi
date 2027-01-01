@@ -149,6 +149,7 @@ func (s *PendingPublicTestSuite) msg(
 	m := agentmocks.NewMockMsg(s.ctrl)
 	m.EXPECT().Subject().Return("jobs.modify.host.test-agent").AnyTimes()
 	m.EXPECT().Data().Return([]byte(pendingJobID)).AnyTimes()
+	m.EXPECT().Metadata().Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).AnyTimes()
 	m.EXPECT().Headers().Return(nil).AnyTimes()
 	m.EXPECT().InProgress().Return(nil).AnyTimes()
 	if acks {

@@ -9,6 +9,8 @@ import type { ClusterGateStatus } from './clusterGateStatus';
 import type { ClusterHostStatus } from './clusterHostStatus';
 
 export interface ClusterBatchStatus {
+  /** When the last host of the batch got its end. Absent before. */
+  ended?: string;
   /** The gates that open the batch. */
   gates?: ClusterGateStatus[];
   /** The hosts of the batch, in the order of the plan. */

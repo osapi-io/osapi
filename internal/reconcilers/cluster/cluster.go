@@ -57,6 +57,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 		"install.update", "install.delete", "install.migrate", "agent.delete",
 		"cluster.rollout.start", "cluster.rollout.gate", "cluster.rollout.batch",
 		"cluster.rollout.hold", "cluster.rollout.stop", "cluster.rollout.done",
+		"cluster.cordon", "cluster.uncordon",
 	),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.Key, Hosts),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.RolloutKey, Queue),

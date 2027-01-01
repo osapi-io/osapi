@@ -111,10 +111,14 @@ func (a *Agent) SetMeterProvider(
 	mp *sdkmetric.MeterProvider,
 ) {
 	meter := mp.Meter("osapi-agent")
-	var errs [3]error
+	var errs [4]error
 	a.jobsProcessed, errs[0] = meter.Int64Counter(
 		instruments.JobsProcessed.Name,
 		metric.WithDescription(instruments.JobsProcessed.Doc),
+	)
+	a.jobsRedelivered, errs[3] = meter.Int64Counter(
+		instruments.JobsRedelivered.Name,
+		metric.WithDescription(instruments.JobsRedelivered.Doc),
 	)
 	a.jobsActive, errs[1] = meter.Int64UpDownCounter(
 		instruments.JobsActive.Name,
