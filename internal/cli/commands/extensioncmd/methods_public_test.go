@@ -227,7 +227,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					Generated: []string{"example.com/acme/hello/gen"},
 					Next: []extensioncmd.Step{
 						{Step: "go test ./..."},
-						{Step: "git add each gen directory, and commit"},
+						{Step: "git add each gen directory, go.mod and go.sum, and commit"},
 						{Step: "osapi xbuild --with " + module + "=" + dir},
 					},
 				}, out)

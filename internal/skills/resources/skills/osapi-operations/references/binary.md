@@ -125,20 +125,18 @@ has the flags and the JSON.
 `osapi extension generate` runs the generators of osapi on the behaviors and the
 endpoint groups of an extension module, as osapi runs them on its own. It writes
 the gen package of each part: the endpoint group of a behavior, its spec, its
-routes, its decoders, its commands and their tests. It also writes `gen/step` of
-the module: a typed step of osapi-orchestrator for each method of each behavior
-with an API, such as `AcmeHelloGet`. A plan calls it as it calls a built-in
-step. Then the command runs `go mod tidy`, because `gen/step` imports
-osapi-orchestrator. Thus `go.mod` and `go.sum` change. The module pins osapi
-with a `tool` directive, and the generators build from the osapi that the module
-requires. The command runs the go command, so the computer needs Go on `PATH`.
+routes, its decoders, its commands and their tests. It also writes `gen/step`, a
+typed step of osapi-orchestrator for each method, and runs `go mod tidy`. The
+module pins osapi with a `tool` directive, and the generators build from the
+osapi that the module requires. The command runs the go command, so the computer
+needs Go on `PATH`.
 
 The output has `module`, `dir`, `osapi`, `parts`, `generated` and `next`.
 `osapi` is the version of osapi that the generators built from, or the directory
 of a `replace`. `parts` has the `kind` and the `name` of each behavior, endpoint
 group and reconciler that the module registers. `generated` has each gen
-package, and `gen/step`. After the command, run `go test ./...`, commit each gen
-directory, `go.mod` and `go.sum`, and build a binary with
+package. After the command, run `go test ./...`, commit each gen directory,
+`go.mod` and `go.sum`, and build a binary with
 `osapi xbuild --with <module>=<dir>`.
 
 The command refuses a module that registers no part. A module whose parts have

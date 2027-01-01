@@ -68,7 +68,7 @@ $ osapi extension generate
 [1;38;2;255;209;0mNext (3):[0m
   [38;2;176;143;0mSTEP[0m
   go test ./...
-  git add each gen directory, and commit
+  git add each gen directory, go.mod and go.sum, and commit
   osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello
 ```
 
@@ -103,7 +103,7 @@ With `--json`, the command prints:
       "step": "go test ./..."
     },
     {
-      "step": "git add each gen directory, and commit"
+      "step": "git add each gen directory, go.mod and go.sum, and commit"
     },
     {
       "step": "osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello"

@@ -480,7 +480,7 @@ func Generate(
 	}
 	out.Next = []Step{
 		{Step: goTest},
-		{Step: "git add each gen directory, and commit"},
+		{Step: "git add each gen directory, go.mod and go.sum, and commit"},
 		xbuildStep,
 	}
 

@@ -114,7 +114,7 @@ Parts (1):
 Next (3):
   STEP
   go test ./...
-  git add each gen directory, and commit
+  git add each gen directory, go.mod and go.sum, and commit
   osapi xbuild --with github.com/acme/osapi-hello=/home/alice/acme-hello
 
 ?   	github.com/acme/osapi-hello	[no test files]
@@ -131,12 +131,13 @@ not current. Then tag the module, such as `v0.1.0`, and push the tag.
 
 It also writes `gen/step`: a typed step of
 [osapi-orchestrator](https://github.com/osapi-io/osapi-orchestrator) for each
-method of the behavior, such as `AcmeHelloGet`. The package imports
-osapi-orchestrator, thus generate runs `go mod tidy`, and the module then
-requires osapi-orchestrator. Commit `gen/step`, `go.mod` and `go.sum` too. The
-tidy takes the latest release of osapi-orchestrator. When that release requires
-a newer osapi, the module then requires that osapi too. Then generate again,
-with that osapi.
+method of the behavior, such as `AcmeHelloGet`. The step of a list also takes
+its params, such as `AcmeItemListParams`, with `Limit` and `Match`. The package
+imports osapi-orchestrator, thus generate runs `go mod tidy`, and the module
+then requires osapi-orchestrator. Commit `gen/step`, `go.mod` and `go.sum` too.
+The tidy takes the latest release of osapi-orchestrator. When that release
+requires a newer osapi, the module then requires that osapi too. Then generate
+again, with that osapi.
 
 ## Build osapi with the extension
 
