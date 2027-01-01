@@ -148,8 +148,8 @@ func NewWatcher(
 
 // ServeEnroll stores each enrollment request of an agent until ctx ends, or
 // until the subscription that it returns stops. It does not block. The
-// subscription is in bus.ControllerQueue, so one controller stores, audits and
-// admits each request.
+// subscription is in bus.ControllerQueue, so one controller handles each
+// request.
 func (w *Watcher) ServeEnroll(
 	ctx context.Context,
 ) (*nats.Subscription, error) {
