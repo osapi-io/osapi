@@ -69,11 +69,13 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 			for _, c := range profiles {
 				s.Contains(profile, "profile "+c.Profile+" flags=(")
 			}
-			// The trust domain of install is the one profile that is
-			// unconfined.
+			// The trust domain of install is confined too, with no
+			// unconfined exception.
 			trust := behavior.StepConfinementOf("install", "install")
-			s.Contains(profile, "profile "+trust.Profile+" flags=(unconfined) {")
-			s.Contains(module, "(typeattributeset unconfined_domain_type ("+trust.Domain+"))")
+			s.Contains(profile, "profile "+trust.Profile+" flags=(attach_disconnected) {")
+			s.Contains(module, "(typeattributeset osapi_trust_domain ("+trust.Domain+"))")
+			s.NotContains(module, "unconfined_domain_type")
+			s.NotContains(profile, "flags=(unconfined)")
 		})
 	s.Run("the kernel enforces the profile of each call and step", func() {
 		loaded, err := os.ReadFile("/sys/kernel/security/apparmor/profiles")
@@ -81,18 +83,9 @@ func (s *BehaviorSmokeSuite) TestConfinedCalls() {
 			s.T().Skip("the host has no AppArmor")
 		}
 		lines := strings.Split(string(loaded), "\n")
-		// Only the trust domain of install loads unconfined.
-		trust := []string{
-			behavior.StepConfinementOf("install", "install").Profile,
-			behavior.StepConfinementOf("install", "uninstall").Profile,
-		}
 		for _, c := range profiles {
 			s.Run(c.Profile, func() {
-				mode := " (enforce)"
-				if slices.Contains(trust, c.Profile) {
-					mode = " (unconfined)"
-				}
-				s.Contains(lines, c.Profile+mode)
+				s.Contains(lines, c.Profile+" (enforce)")
 			})
 		}
 	})

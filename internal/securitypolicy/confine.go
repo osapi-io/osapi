@@ -458,12 +458,12 @@ func ownDomainsOf(
 // that it wrote. systemd starts the program of the unit in the domain, as
 // its SELinuxContext= names it, so the type of the program is the entry of
 // the domain. A Narrow domain has the rules of selinuxRules, with its name
-// in place of osapi_agent. A Broad domain is in osapi_broad_domain, whose
-// rules selinuxTrust writes, and a Trust domain is unconfined. The domain
-// of a unit that ReadsTrust also reads the secrets. A program
-// that has its own domain changes to it when the unit runs it. A unit of a
-// call of such a program gets no domain: systemd runs the program, and the
-// policy of the host changes its domain.
+// in place of osapi_agent. A Broad domain is in osapi_broad_domain, and a
+// Trust domain is in osapi_broad_domain and osapi_trust_domain, whose rules
+// selinuxTrust writes. The domain of a unit that ReadsTrust also reads the
+// secrets. A program that has its own domain changes to it when the unit
+// runs it. A unit of a call of such a program gets no domain: systemd runs
+// the program, and the policy of the host changes its domain.
 func selinuxUnit(
 	u Unit,
 	rules []Rule,
@@ -505,8 +505,9 @@ func selinuxUnit(
 	case Broad:
 		lines = append(lines, "(typeattributeset osapi_broad_domain ("+d+"))")
 	case Trust:
-		lines = append(lines, fmt.Sprintf(
-			"(optional %s_unconfined (typeattributeset unconfined_domain_type (%s)))", prefix, d))
+		lines = append(lines,
+			"(typeattributeset osapi_broad_domain ("+d+"))",
+			"(typeattributeset osapi_trust_domain ("+d+"))")
 	}
 	if u.ReadsTrust {
 		for _, c := range fileClasses {
@@ -516,20 +517,18 @@ func selinuxUnit(
 				fmt.Sprintf("(allow %s osapi_secret_file (%s (%s)))", d, c, perms))
 		}
 	}
-	if u.Kind != Trust {
-		for _, p := range ownDomainsOf(u) {
-			to := behavior.OwnDomain(p)
-			for _, t := range programTypes(p) {
-				lines = append(lines, fmt.Sprintf("(optional %s_own_%s_%s"+
-					" (typetransition %s %s process %s)"+
-					" (allow %s %s (file (getattr open read execute map)))"+
-					" (allow %s %s (process (transition)))"+
-					" (allow %s %s (process2 (nnp_transition nosuid_transition)))"+
-					" (allow %s %s (fd (use)))"+
-					" (allow %s %s (fifo_file (getattr read write append ioctl lock)))"+
-					" (allow %s %s (process (sigchld))))",
-					prefix, to, t, d, t, to, d, t, d, to, d, to, to, d, to, d, to, d))
-			}
+	for _, p := range ownDomainsOf(u) {
+		to := behavior.OwnDomain(p)
+		for _, t := range programTypes(p) {
+			lines = append(lines, fmt.Sprintf("(optional %s_own_%s_%s"+
+				" (typetransition %s %s process %s)"+
+				" (allow %s %s (file (getattr open read execute map)))"+
+				" (allow %s %s (process (transition)))"+
+				" (allow %s %s (process2 (nnp_transition nosuid_transition)))"+
+				" (allow %s %s (fd (use)))"+
+				" (allow %s %s (fifo_file (getattr read write append ioctl lock)))"+
+				" (allow %s %s (process (sigchld))))",
+				prefix, to, t, d, t, to, d, t, d, to, d, to, to, d, to, d, to, d))
 		}
 	}
 	for _, l := range blocks {
@@ -544,21 +543,14 @@ func selinuxUnit(
 // profile, as its AppArmorProfile= names it. A Narrow profile has the rules
 // of apparmorRules, and a Broad profile lets each thing but what trust
 // denies: it writes the trees that the sandbox of its unit opens, or each
-// path. Each profile but the profile of a Trust unit denies the files of
-// the trust, the profile of a unit that ReadsTrust denies only their write,
-// and a Trust profile is unconfined.
+// path. A Trust profile has the rules of a Broad profile. Each profile but
+// the profile of a Trust unit denies the files of the trust, and the profile
+// of a unit that ReadsTrust denies only their write.
 func apparmorUnit(
 	u Unit,
 	rules []Rule,
 	trust Agent,
 ) ([]string, []Rule, error) {
-	if u.Kind == Trust {
-		return []string{
-			"# " + u.from() + ": trust",
-			"profile " + u.Profile + " flags=(unconfined) {",
-			"}",
-		}, rules, nil
-	}
 	var lines []string
 	wrote := rules
 	switch u.Kind {
@@ -568,8 +560,11 @@ func apparmorUnit(
 		if err != nil {
 			return nil, nil, err
 		}
-	case Broad:
+	case Broad, Trust:
 		lines = apparmorBroad(u, rules)
+	}
+	if u.Kind != Trust {
+		lines = append(lines, apparmorDeny(trust, u.ReadsTrust)...)
 	}
 	out := make([]string, 0, 8+len(lines))
 	out = append(out,
@@ -579,7 +574,7 @@ func apparmorUnit(
 		"  signal (send) peer="+u.Profile+"//&unconfined,",
 		"",
 	)
-	for _, l := range append(lines, apparmorDeny(trust, u.ReadsTrust)...) {
+	for _, l := range lines {
 		out = append(out, "  "+l)
 	}
 
