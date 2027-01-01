@@ -83,7 +83,12 @@ type ControllerPublicTestSuite struct {
 	suite.Suite
 }
 
+// clusterUpgradesName is the name of the instrument of the upgrades, which a
+// row replaces.
+var clusterUpgradesName = instruments.ClusterUpgrades.Name
+
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
+	instruments.ClusterUpgrades.Name = clusterUpgradesName
 	controller.ResetReconcilerFns()
 	controller.ResetMeterProviderFn()
 	validation.RegisterHostnameValidator(nil)
@@ -551,9 +556,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		{
 			name: "when an instrument of the Cluster reconciler has a bad name does not start",
 			cfg: func() config.Config {
-				name := instruments.ClusterUpgrades.Name
 				instruments.ClusterUpgrades.Name = "a bad name"
-				s.T().Cleanup(func() { instruments.ClusterUpgrades.Name = name })
 				return startServer(s.T())
 			},
 			opts: []controller.Option{
