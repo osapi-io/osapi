@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -90,7 +91,7 @@ func fillOut(
 		case !ok:
 			failed = fmt.Errorf("the example's output has no %s", path)
 		default:
-			return fmt.Sprint(v)
+			return valueText(v)
 		}
 
 		return ref
@@ -102,6 +103,18 @@ func fillOut(
 // selector is a path segment that selects an element of a list by a
 // field, such as [id=1a2b3c4d].
 var selector = regexp.MustCompile(`^\[([^=\]]+)=([^\]]*)\]$`)
+
+// valueText is a decoded JSON value as text. A number is its digits, as the
+// command wrote it: fmt.Sprint writes 1e+06 for one million.
+func valueText(
+	v any,
+) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+
+	return fmt.Sprint(v)
+}
 
 // lookup is the value at path of doc, a decoded JSON document, and whether
 // it is there. A path is JSON names joined with a dot, and a segment
@@ -127,7 +140,7 @@ func lookup(
 			found := false
 			for _, el := range list {
 				obj, ok := el.(map[string]any)
-				if ok && obj[m[1]] != nil && fmt.Sprint(obj[m[1]]) == m[2] {
+				if ok && obj[m[1]] != nil && valueText(obj[m[1]]) == m[2] {
 					cur, found = el, true
 
 					break
@@ -245,6 +258,7 @@ func (s *ReadBackTestSuite) TestLookup() {
 		"items": []any{
 			map[string]any{"id": "a", "revoked": false},
 			map[string]any{"id": "app.conf", "revoked": true},
+			map[string]any{"id": "big", "size": float64(1000000)},
 		},
 	}
 	tests := []struct {
@@ -257,6 +271,12 @@ func (s *ReadBackTestSuite) TestLookup() {
 		{name: "a field", path: "max_jobs", want: float64(4), found: true},
 		{name: "a nested field", path: "labels.group", want: "web", found: true},
 		{name: "a selected element", path: "items.[id=app.conf].revoked", want: true, found: true},
+		{
+			name:  "a selector on a large number",
+			path:  "items.[size=1000000].id",
+			want:  "big",
+			found: true,
+		},
 		{name: "a missing field", path: "labels.dc"},
 		{name: "no element selected", path: "items.[id=b].revoked"},
 		{name: "a selector on an object", path: "labels.[id=a]", wantErr: "not a list"},
@@ -335,7 +355,11 @@ func (s *ReadBackTestSuite) TestMatch() {
 }
 
 func (s *ReadBackTestSuite) TestFillOut() {
-	out := map[string]any{"id": "1a2b", "job": map[string]any{"id": "j1"}}
+	out := map[string]any{
+		"id":   "1a2b",
+		"job":  map[string]any{"id": "j1"},
+		"size": float64(67108864),
+	}
 	tests := []struct {
 		name    string
 		in      string
@@ -344,6 +368,7 @@ func (s *ReadBackTestSuite) TestFillOut() {
 	}{
 		{name: "a field", in: "--id {out.id}", want: "--id 1a2b"},
 		{name: "a nested field", in: "{out.job.id}", want: "j1"},
+		{name: "a large number is its digits", in: "--size {out.size}", want: "--size 67108864"},
 		{name: "nothing to fill", in: "--id x", want: "--id x"},
 		{name: "a missing field", in: "{out.name}", wantErr: "has no name"},
 	}
