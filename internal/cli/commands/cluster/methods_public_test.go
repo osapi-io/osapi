@@ -213,7 +213,11 @@ func newControllerAPI() *controllerAPI {
 		}
 		if kind == "audit" {
 			var in client.AuditLocalInput
-			_ = json.NewDecoder(r.Body).Decode(&in)
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+
+				return
+			}
 			a.posted = append(a.posted, string(in.Action)+" "+in.Target)
 			w.WriteHeader(http.StatusNoContent)
 
@@ -228,7 +232,11 @@ func newControllerAPI() *controllerAPI {
 		}
 		if kind == "build" {
 			var in client.BuildSignInput
-			_ = json.NewDecoder(r.Body).Decode(&in)
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+
+				return
+			}
 			a.signs = append(a.signs, in)
 			_ = json.NewEncoder(w).Encode(types.BuildSignature{
 				Key: 3, SHA256: in.SHA256, Release: in.Release, Extensions: in.Extensions,
@@ -288,7 +296,11 @@ func newControllerAPI() *controllerAPI {
 		}
 		if r.Method == http.MethodPut {
 			var in client.AgentSetconfigInput
-			_ = json.NewDecoder(r.Body).Decode(&in)
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+
+				return
+			}
 			a.puts[name] = in
 		}
 		_ = json.NewEncoder(w).Encode(a.configs[name])
