@@ -98,6 +98,8 @@ func response(
 func (s *FixPublicTestSuite) TestFix() {
 	errBoom := errors.New("boom")
 	op := job.OperationType("behavior.fixname.set")
+	// fixer is the actor of the jobs of the reconciler fixer, which has no token.
+	fixer := job.Actor{Kind: job.ActorReconciler, Name: "reconciler:fixer"}
 	allowed := reconciler.Define("fixer", "Fixes names.", handle,
 		reconciler.Allows(types.Permission("fixname:write")), reconciler.Audits("fixname.set"))
 	// undeclared has the permission and does not name the action.
@@ -126,7 +128,9 @@ func (s *FixPublicTestSuite) TestFix() {
 			request: func() reconciler.Request { return s.request(allowed, nil) },
 			setup: func() {
 				s.jobs.EXPECT().
-					Modify(gomock.Any(), "web-01", job.CategoryBehavior, op, nameIn{Name: "web-01"}).
+					Modify(gomock.Cond(func(ctx context.Context) bool {
+						return job.ActorOf(ctx) == fixer
+					}), "web-01", job.CategoryBehavior, op, nameIn{Name: "web-01"}).
 					Return("job-1", response("web-01", types.AgentJobStatusCompleted, ""), nil)
 				s.expectAudit(http.StatusOK, nil)
 			},

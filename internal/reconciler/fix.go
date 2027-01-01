@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -115,6 +116,9 @@ func fix(
 			return Fixed{}, Ended(fmt.Errorf("%w: %w", behavior.ErrInvalid, err))
 		}
 	}
+	// The job has no token: the entries that its answer makes name the
+	// reconciler.
+	ctx = job.WithActor(ctx, job.Actor{Kind: job.ActorReconciler, Name: r.def.Principal()})
 	out, err := dispatch.Run[Fixed](
 		ctx,
 		dispatch.Deps{JobClient: r.env.jobs},

@@ -3108,6 +3108,10 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.ErrorContains(err, "the migration 0002 move-key: boom")
+				// The controller reads the failed migration back from the error.
+				read, ok := install.FailedMigration(err.Error())
+				s.True(ok)
+				s.Equal("move-key", read.Name)
 				s.Equal(
 					[]string{"ran", "failed"},
 					[]string{r.Migrations[0].State, r.Migrations[1].State},

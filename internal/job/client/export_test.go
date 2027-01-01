@@ -171,6 +171,16 @@ func ExportFollowRename(
 	c.followRename(ctx, req, r)
 }
 
+// ExportRecordMigrations exposes the private recordMigrations for testing.
+func ExportRecordMigrations(
+	ctx context.Context,
+	c *Client,
+	req *job.Request,
+	r *job.Response,
+) {
+	c.recordMigrations(ctx, req, r)
+}
+
 // ExportRefused calls refused.
 func ExportRefused(
 	ctx context.Context,

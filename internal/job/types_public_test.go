@@ -162,6 +162,46 @@ func (suite *TypesPublicTestSuite) TestUserActor() {
 	}
 }
 
+func (suite *TypesPublicTestSuite) TestActorOf() {
+	reconcilerActor := job.Actor{Kind: job.ActorReconciler, Name: "reconciler:cluster"}
+	tests := []struct {
+		name         string
+		ctx          context.Context
+		validateFunc func(got job.Actor)
+	}{
+		{
+			name: "when the context has an actor, the job has it",
+			ctx: job.WithActor(
+				authtoken.WithSubject(context.Background(), "ops@example.com"),
+				reconcilerActor,
+			),
+			validateFunc: func(got job.Actor) {
+				suite.Equal(reconcilerActor, got)
+			},
+		},
+		{
+			name: "when the request has a token, the job has its user",
+			ctx:  authtoken.WithSubject(context.Background(), "ops@example.com"),
+			validateFunc: func(got job.Actor) {
+				suite.Equal(job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}, got)
+			},
+		},
+		{
+			name: "when the context has no actor and no token, the job is of the controller",
+			ctx:  context.Background(),
+			validateFunc: func(got job.Actor) {
+				suite.Equal(job.Actor{Kind: job.ActorSystem, Name: "controller"}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			tc.validateFunc(job.ActorOf(tc.ctx))
+		})
+	}
+}
+
 func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }

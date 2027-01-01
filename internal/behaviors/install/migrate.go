@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/install/migrations"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
@@ -91,6 +93,25 @@ func buildVersion() string {
 	info, _ := readBuildInfo()
 
 	return cmp.Or(info, &debug.BuildInfo{}).Main.Version
+}
+
+// failedMigration is the error of a migration that failed, as migrate writes
+// it, in the error of an install: the number, the name and the error.
+var failedMigration = pattern.New(`(?s)the migration (\d{4}) ([^\s:]+): (.+)$`)
+
+// FailedMigration is the migration that failed in msg, the error of an
+// install that the controller gets in place of its result.
+func FailedMigration(
+	msg string,
+) (Migration, bool) {
+	m := failedMigration.FindStringSubmatch(msg)
+	if m == nil {
+		return Migration{}, false
+	}
+	// The pattern gives four digits, which always parse.
+	n, _ := strconv.Atoi(m[1])
+
+	return Migration{Number: n, Name: m[2], State: string(migration.StateFailed), Why: m[3]}, true
 }
 
 // Stops is whether a pending migration of the statuses names a unit that
