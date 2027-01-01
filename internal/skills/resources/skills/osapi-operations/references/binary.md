@@ -60,13 +60,13 @@ osapi extension spec get --json               # the parts of an extension, and w
 osapi extension validate --json               # each problem of each extension, with its fix
 ```
 
-An extension is a behavior, an endpoint group or a reconciler of osapi, or a
-collector of gohai, that a build of `osapi xbuild` compiles in. Its name is
-`<vendor>.<name>`, such as `acme.hello`, and no built-in name has a dot. The dot
-stays in its route, its permission, its command and its setting:
-`/api/node/{hostname}/acme.hello`, `acme.hello:read` and
-`behaviors.acme.hello.<key>`. A behavior of an extension is on the API, as a
-built-in is.
+An extension is a behavior, an endpoint group, a reconciler, a sink type of the
+audit log, a vault type or a migration of osapi, or a collector of gohai, that a
+build of `osapi xbuild` compiles in. Its name is `<vendor>.<name>`, such as
+`acme.hello`, and no built-in name has a dot. The dot stays in its route, its
+permission, its command and its setting: `/api/node/{hostname}/acme.hello`,
+`acme.hello:read` and `behaviors.acme.hello.<key>`. A behavior of an extension
+is on the API, as a built-in is.
 
 Each part of an extension has `source`: its vendor and its `module@version`,
 such as `acme github.com/acme/osapi-backup@v0.4.0`. Each behavior and each group
@@ -79,16 +79,16 @@ built-in has no `source` in `--json`.
 
 These commands read the extensions of the binary that runs them. An item of
 `list` has `name`, `kind`, `module`, `module_version`, `sum` and `sum_status`.
-`kind` is `behavior`, `endpoint`, `reconciler` or `collector`. `sum` is the
-`go.sum` hash of the module, `h1:...`, from the build information of the binary.
-`sum_status` is `verified` when the public log of the Go checksum database has
-the hash, `private` when it does not or cannot be reached, and `devel` for a
-module with no hash, such as one that a `replace` points to a directory. A
-module of `GONOSUMDB` or `GOPRIVATE` is `private` with no lookup. `get` adds
-`privileged`, which is `true` when the extension needs the privileges of root,
-the `fields` and the `reads` of the fact of a collector, and `more`, the
-commands that show the rest of a part of osapi. `validate` checks each part with
-the rules of its kind, and exits 1 when one breaks a rule.
+`kind` is `behavior`, `endpoint`, `reconciler`, `sink`, `vault`, `migration` or
+`collector`. `sum` is the `go.sum` hash of the module, `h1:...`, from the build
+information of the binary. `sum_status` is `verified` when the public log of the
+Go checksum database has the hash, `private` when it does not or cannot be
+reached, and `devel` for a module with no hash, such as one that a `replace`
+points to a directory. A module of `GONOSUMDB` or `GOPRIVATE` is `private` with
+no lookup. `get` adds `privileged`, which is `true` when the extension needs the
+privileges of root, the `fields` and the `reads` of the fact of a collector, and
+`more`, the commands that show the rest of a part of osapi. `validate` checks
+each part with the rules of its kind, and exits 1 when one breaks a rule.
 
 [`osapi extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/list),
 [`osapi extension get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/get),

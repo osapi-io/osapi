@@ -2,8 +2,9 @@
 name: osapi-extension
 description: >-
   Write an osapi extension, a behavior, an endpoint group, a reconciler, a sink
-  type of the audit log, a vault type or a gohai collector in a Go module
-  outside osapi, test it, build osapi with it, and put the build on the hosts.
+  type of the audit log, a vault type, a migration or a gohai collector in a Go
+  module outside osapi, test it, build osapi with it, and put the build on the
+  hosts.
   Use when asked to add a behavior, a route, a reconciler, a receiver of the
   audit log or a backend of the secrets to osapi outside its repository, to
   start an extension module,
@@ -15,11 +16,11 @@ description: >-
 # Write an extension
 
 An extension is a part of osapi in a Go module outside osapi: a behavior, an
-endpoint group, a reconciler, a sink type of the audit log, a vault type or a
-gohai collector. The `init` of its package registers each part. `osapi xbuild`
-builds an osapi binary that has the extension. A part of an extension gets what
-a built-in part gets: a route, a command, a permission, a part of the API spec,
-audit entries and spans.
+endpoint group, a reconciler, a sink type of the audit log, a vault type, a
+migration of a release or a gohai collector. The `init` of its package registers
+each part. `osapi xbuild` builds an osapi binary that has the extension. A part
+of an extension gets what a built-in part gets: a route, a command, a
+permission, a part of the API spec, audit entries and spans.
 
 Decide first:
 

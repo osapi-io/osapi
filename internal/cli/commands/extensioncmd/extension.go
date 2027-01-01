@@ -33,9 +33,10 @@ import (
 var Group = command.Register(command.Define(
 	"extension", "List, describe, validate, start and generate the extensions this binary has",
 	command.Long("An extension is code from outside osapi that a build of osapi xbuild\n"+
-		"compiles in: a behavior, an endpoint group or a reconciler of osapi, or a\n"+
-		"collector of gohai. Its name is <vendor>.<name>, with a dot, which no\n"+
-		"built-in has. list, get and validate read the extensions of the binary.\n"+
+		"compiles in: a behavior, an endpoint group, a reconciler, a sink type of the\n"+
+		"audit log, a vault type or a migration of osapi, or a collector of gohai.\n"+
+		"Its name is <vendor>.<name>, with a dot, which no built-in has. list, get\n"+
+		"and validate read the extensions of the binary.\n"+
 		"Thus what they print always agrees with the build that you run. create\n"+
 		"writes a new extension module, and generate writes its generated code."),
 	command.Uses[Deps](),
@@ -89,7 +90,8 @@ var Group = command.Register(command.Define(
 		Short("Check every extension of this binary against the rules of its kind").
 		Long("It checks each behavior, endpoint group and reconciler of an extension\n"+
 			"with the rules of osapi dsl behavior, endpoint and reconciler validate,\n"+
-			"and each collector with the rules of gohai extension validate. It prints\n"+
+			"each sink type, vault type and migration with the rules of its kind, and\n"+
+			"each collector with the rules of gohai extension validate. It prints\n"+
 			"each problem with its extension, its kind and its rule, then the fix of\n"+
 			"each rule, and exits 1 when a rule fails.").
 		Example("").

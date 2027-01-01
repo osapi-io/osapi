@@ -55,7 +55,7 @@ var extensionValidateCmd = &cobra.Command{
 	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension validate\n\x1b[1;38;2;0;213;255mValidation:\x1b[0m\n  \x1b[38;2;10;143;176mExtensions:\x1b[0m  4\n  \x1b[38;2;10;143;176mValid:\x1b[0m       yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"extensions\": 4,\n  \"valid\": true\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi extension validate\n  osapi extension validate --json",
-	Long:        "It checks each behavior, endpoint group and reconciler of an extension\nwith the rules of osapi dsl behavior, endpoint and reconciler validate,\nand each collector with the rules of gohai extension validate. It prints\neach problem with its extension, its kind and its rule, then the fix of\neach rule, and exits 1 when a rule fails.",
+	Long:        "It checks each behavior, endpoint group and reconciler of an extension\nwith the rules of osapi dsl behavior, endpoint and reconciler validate,\neach sink type, vault type and migration with the rules of its kind, and\neach collector with the rules of gohai extension validate. It prints\neach problem with its extension, its kind and its rule, then the fix of\neach rule, and exits 1 when a rule fails.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return command.Run(cmd, extensioncmd.Group, "validate", extensioncmd.ValidateInput{})
 	},
