@@ -403,9 +403,9 @@ extension-generate-check:
     sums() { find . -type f ! -name go.mod ! -name go.sum -exec shasum {} + | LC_ALL=C sort -k2; }
     before=$(sums)
     go tool osapi extension generate >"$tmp/generate.out"
-    # The parts of each kind, the reconciler, the sink type and the vault type
-    # too, which have no generated code.
-    for part in 'behavior +acme.hello' 'endpoint +acme.greet' 'reconciler +acme.tick' 'sink +acme.relay' 'vault +acme.store'; do
+    # The parts of each kind, the reconciler, the sink type, the vault type
+    # and the migration too, which have no generated code.
+    for part in 'behavior +acme.hello' 'endpoint +acme.greet' 'reconciler +acme.tick' 'sink +acme.relay' 'vault +acme.store' 'migration +acme.move-store'; do
         grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
     done
     # The generated code of a part is in its gen directory, as a built-in's
@@ -461,9 +461,9 @@ extension-generate-check:
         exit 1
     }
     "$tmp/osapi" extension validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
-    # The five parts of acme and the six that create wrote.
+    # The six parts of acme and the six that create wrote.
     "$tmp/osapi" extension list --json >"$tmp/list.out"
-    [ "$(grep -o '"kind":' "$tmp/list.out" | wc -l | tr -d ' ')" = 11 ] || { cat "$tmp/list.out"; exit 1; }
+    [ "$(grep -o '"kind":' "$tmp/list.out" | wc -l | tr -d ' ')" = 12 ] || { cat "$tmp/list.out"; exit 1; }
     "$tmp/osapi" client node acme.hello get --help >/dev/null
     "$tmp/osapi" client node acme.hello update --help >/dev/null
     # acme.hello requires managedfile, which the chain of the binary has.
@@ -474,6 +474,7 @@ extension-generate-check:
     "$tmp/osapi" extension get --name acme.relay --json | grep -q '"kind": *"sink"'
     "$tmp/osapi" extension get --name acme.store --json | grep -q '"kind": *"vault"'
     "$tmp/osapi" extension get --name acme.shift --json | grep -q '"kind": *"migration"'
+    "$tmp/osapi" extension get --name acme.move-store --json | grep -q '"kind": *"migration"'
 
 # Fail when a behavior's own code is not fully covered
 #

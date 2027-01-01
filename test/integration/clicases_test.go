@@ -149,9 +149,12 @@ var treeCases = map[string][]by{
 	// the run server does.
 	"agent privileged serve": {goTests("test/integration", "TestWrites"), inRun("server")},
 	"agent privileged run":   {goTests("test/integration", "TestWrites"), inRun("server")},
-	// The install runs it in the unit of a migration of an extension, which
-	// the build of the suite does not have.
-	"agent privileged migrate": {goTests("cmd", "TestAgentTestSuite")},
+	// The install runs it in the unit of a migration of an extension: the
+	// install of the run extensions runs the migration of the sample.
+	"agent privileged migrate": {
+		goTests("cmd", "TestAgentTestSuite"),
+		goTests("test/integration", "TestExtensionSuite"), inRun("extensions"),
+	},
 }
 
 // writes reports whether the command changes what a later read shows: an
