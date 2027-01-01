@@ -1453,10 +1453,11 @@ func upgradeScenarios() []scenario {
 const upgradeDir = "/var/tmp/osapi-integration-upgrade"
 
 // agentOnly prints agent when the target runs only the agent of osapi, as a
-// unit of systemd with the binary $1, and else other.
+// unit of systemd with the binary $1, and else other. An error of systemctl
+// prints other: the host has no controller only when systemd says not-found.
 const agentOnly = `pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
-if [ "$(readlink "/proc/$pid/exe" 2> /dev/null)" = "$1" ] &&
-	! systemctl cat osapi-controller > /dev/null 2>&1; then
+controller=$(systemctl show -P LoadState osapi-controller 2> /dev/null) || controller=
+if [ "$(readlink "/proc/$pid/exe" 2> /dev/null)" = "$1" ] && [ "$controller" = not-found ]; then
 	echo agent
 else
 	echo other
