@@ -259,8 +259,7 @@ func startNATS(
 	}
 	args = slices.Concat(args, []string{"--nats", flagNATSURL, f.natsURL()},
 		tracingArgs(f.Tracing), st.unsignedArgs())
-	installed, ran, err := runInstall(ctx, sh, h.Address, args, nil, again)
-	st.ran(h.Address, ran)
+	installed, err := st.install(ctx, sh, h.Address, args, nil, again, true)
 	if err != nil {
 		return nil, false, err
 	}

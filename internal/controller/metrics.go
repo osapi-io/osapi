@@ -551,5 +551,5 @@ func rolloutStatus(
 		return clusterspec.Status{}, false
 	}
 
-	return clusterspec.StatusOf(spec, rev, p, nil), true
+	return clusterspec.StatusOf(spec, rev, p, nil, nil), true
 }

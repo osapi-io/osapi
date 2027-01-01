@@ -157,6 +157,11 @@ type ClusterHostStatus struct {
 	// The machine ID of the agent of the host.
 	MachineID string `json:"machine_id"`
 
+	// The migrations of the upgrade of the host: each migration of the build of
+	// the controller that did not run on the host before its upgrade started, with
+	// its state in the ledger that the agent sends with its registration.
+	Migrations []ClusterHostMigration `json:"migrations,omitempty"`
+
 	// When the upgrade of the host started. Absent before.
 	Started time.Time `json:"started,omitzero"`
 

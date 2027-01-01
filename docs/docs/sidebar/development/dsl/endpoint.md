@@ -534,6 +534,23 @@ Use: For a group that reads or changes the agents or the jobs, such as agent,
 job and admission. A request that runs on a host is a behavior, not a Jobs call
 of an endpoint.
 
+### `Migrations`
+
+The migrations of the build of the controller, migration.All: a group compares
+them with the ledger of each host to show the state of each migration. A test
+gives a list of its own, and nil gives none.
+
+Use: In a group that shows the migrations of a host or of an upgrade, such as
+agent and cluster.
+
+### `Build`
+
+The version of the build of the controller, as a row of the ledger of a host
+names it: install.BuildVersion(). A test gives a version of its own.
+
+Use: In a group that tells which migrations of this build a host still has to
+run, such as agent.
+
 ### `Components`
 
 Lists the components of the registry that are not agents, such as the NATS

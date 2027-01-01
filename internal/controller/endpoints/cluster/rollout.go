@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // tracerName is the tracer of the spans of the rollout.
@@ -54,7 +55,8 @@ var now = time.Now
 // Rollout is the rollout of the spec as a person reads it: the state of the
 // rollout, of each batch, of each gate and of each host, from the plan of the
 // spec and the record of its rollout, with the hostname of each agent of the
-// registry, and the count of the jobs that it runs.
+// registry, the count of the jobs that it runs, and the state of each
+// migration of the build of the controller on each host that upgrades.
 func Rollout(
 	ctx context.Context,
 	d Deps,
@@ -81,11 +83,16 @@ func Rollout(
 			agents[a.MachineID] = clusterspec.Agent{
 				Hostname:    a.Hostname,
 				RunningJobs: a.RunningJobs,
+				Migrations:  a.Migrations,
 			}
 		}
 	}
+	var ms []*migration.Migration
+	if d.Migrations != nil {
+		ms = d.Migrations()
+	}
 
-	return clusterspec.StatusOf(spec, revision, p, agents), nil
+	return clusterspec.StatusOf(spec, revision, p, agents, ms), nil
 }
 
 // Approve approves the pending approval gate of the ID of in, with the subject

@@ -7,6 +7,7 @@ connect: 192.0.2.12 connected
 connect: done
 install: running, 3 hosts
 install: 192.0.2.10 running, restarts nats and controller at once
+install: 192.0.2.10 migration 0005 move-audit-log ran
 install: 192.0.2.10 updated
 install: 192.0.2.11 planned
 install: 192.0.2.12 planned
@@ -14,15 +15,19 @@ install: done
 spec: running
 spec: done
 wait: running, 3 hosts
-wait: rollout running, batch 1 of 3, for 7s
+wait: rollout running, batch 1 of 3, for 8s
 wait: 192.0.2.10 waiting
 wait: 192.0.2.11 waiting
 wait: 192.0.2.12 waiting
 wait: 192.0.2.10 done
-wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for 2 jobs, for 12s
-wait: 192.0.2.11 running, 0.2.0 to 0.3.0, install update sent, for 13s
-wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for the new agent, for 14s
+wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for 2 jobs, for 13s
+wait: 192.0.2.11 migration 0005 move-audit-log pending: the install did not run it yet
+wait: 192.0.2.11 migration 0006 move-store pending: the install did not run it yet
+wait: 192.0.2.11 running, 0.2.0 to 0.3.0, install update sent, for 16s
+wait: 192.0.2.11 migration 0005 move-audit-log ran
+wait: 192.0.2.11 running, 0.2.0 to 0.3.0, waits for the new agent, for 18s
 wait: 192.0.2.11 failed, 0.2.0 to 0.3.0, in 1m30s: install update exited 1: the unit did not start
+wait: 192.0.2.11 migration 0006 move-store failed: the files of /var/lib/osapi/store differ
 wait: 192.0.2.12 held: the registry had no admitted agent for it one minute after its batch started
 wait: rollout waiting, batch 2 of 3, gate 7-2
 wait: done

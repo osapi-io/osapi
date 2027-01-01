@@ -121,6 +121,47 @@ describe("RolloutPage", () => {
     expect(screen.getByText(/by alice/)).toBeDefined();
   });
 
+  test("a host that upgrades shows its versions, its step, its jobs and its migrations", async () => {
+    allowed = ["GetClusterRollout"];
+    rollout = {
+      ...waiting,
+      batches: [
+        {
+          ...waiting.batches[0],
+          ended: "2026-12-29T09:02:00Z",
+          hosts: [
+            {
+              machine_id: "d530664edc1c431eb5ef1e9dfd6617a5",
+              address: "192.0.2.11",
+              state: "running",
+              step: "quiet",
+              jobs: 2,
+              from: "0.2.0",
+              to: "0.3.0",
+              started: "2026-12-29T09:00:30Z",
+              migrations: [
+                {
+                  number: 5,
+                  name: "move-audit-log",
+                  module: "github.com/osapi-io/osapi",
+                  state: "pending",
+                  why: "the install did not run it yet",
+                },
+              ],
+            },
+          ],
+        },
+        waiting.batches[1],
+      ],
+    };
+    renderPage();
+    expect(await screen.findByText("0.2.0 to 0.3.0")).toBeDefined();
+    expect(screen.getByText("quiet · 2 jobs")).toBeDefined();
+    expect(screen.getByText(/0005 move-audit-log/)).toBeDefined();
+    expect(screen.getByText(/the install did not run it yet/)).toBeDefined();
+    expect(screen.getByText(/ended/)).toBeDefined();
+  });
+
   test("a role that may only read has no Approve and no Deny", async () => {
     allowed = ["GetClusterRollout"];
     renderPage();

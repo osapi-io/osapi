@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // The machine IDs of the hosts of the plan of planned.
@@ -154,6 +155,7 @@ func (s *RolloutPublicTestSuite) TestRollout() {
 	tests := []struct {
 		name         string
 		none         bool
+		migrations   func() []*migration.Migration
 		setup        func()
 		validateFunc func(clusterspec.Status, error)
 	}{
@@ -192,6 +194,32 @@ func (s *RolloutPublicTestSuite) TestRollout() {
 				h := st.Batches[0].Hosts[0]
 				s.Equal(clusterspec.StepQuiet, h.Step)
 				s.Equal(new(3), h.Jobs)
+			},
+		},
+		{
+			name: "when a host upgrades, it has the state of each migration of the build " +
+				"in the ledger of its agent",
+			migrations: func() []*migration.Migration {
+				return []*migration.Migration{
+					migration.Define(1, "move-a", "v0.3.0", "Move a", nil, nil),
+				}
+			},
+			setup: func() {
+				p := pending(0)
+				p.Batches[0].Started = time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+				p.Runs = map[string]clusterspec.HostRun{canaryID: {Step: clusterspec.StepSent}}
+				s.store.EXPECT().Get(gomock.Any()).Return(planned(), uint64(7), nil)
+				s.store.EXPECT().Progress(gomock.Any()).Return(p, uint64(2), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{
+					MachineID: canaryID, Migrations: []migration.Row{{
+						Name: "move-a", Number: 1, Result: migration.ResultOK,
+					}},
+				}}, nil)
+			},
+			validateFunc: func(st clusterspec.Status, err error) {
+				s.Require().NoError(err)
+				s.Equal([]clusterspec.HostMigration{{Number: 1, Name: "move-a", State: "ran"}},
+					st.Batches[0].Hosts[0].Migrations)
 			},
 		},
 		{
@@ -245,7 +273,7 @@ func (s *RolloutPublicTestSuite) TestRollout() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			d := cluster.Deps{Store: s.store, Agents: s.agents}
+			d := cluster.Deps{Store: s.store, Agents: s.agents, Migrations: tc.migrations}
 			if tc.none {
 				d = cluster.Deps{}
 			} else {

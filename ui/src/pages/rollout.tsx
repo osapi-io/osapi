@@ -13,6 +13,7 @@ import { Host } from "@/components/domain/host";
 import { RolloutGateCard } from "@/components/domain/rollout-gate-card";
 import type {
   ClusterBatchStatus,
+  ClusterHostMigration,
   ClusterHostStatus,
   ClusterRolloutStatus,
 } from "@/sdk/gen/schemas";
@@ -21,7 +22,34 @@ import {
   resumeClusterRollout,
 } from "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
 
-/** Batch is one batch of the rollout: its state, its gates and its hosts. */
+/**
+ * Migrations is each migration of the upgrade of a host, with its state and
+ * why it did not run, as the API gives them.
+ */
+function Migrations({ ms }: { ms?: ClusterHostMigration[] }) {
+  const statusColor = useStatus();
+  if (!ms?.length) {
+    return <>none</>;
+  }
+
+  return (
+    <div className="space-y-1">
+      {ms.map((m) => (
+        <div key={`${m.module} ${m.number}`}>
+          {String(m.number).padStart(4, "0")} {m.name}:{" "}
+          <Text variant={statusColor.text(m.state)}>{m.state}</Text>
+          {m.why && <Text variant="muted"> · {m.why}</Text>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Batch is one batch of the rollout: its state, its times, its gates and its
+ * hosts, each with its upgrade: its versions, its step, the jobs that its
+ * drain waits for, its start and its migrations.
+ */
 function Batch({ batch }: { batch: ClusterBatchStatus }) {
   const statusColor = useStatus();
 
@@ -34,6 +62,12 @@ function Batch({ batch }: { batch: ClusterBatchStatus }) {
           <>
             {" "}
             · started <Time value={batch.started} />
+          </>
+        )}
+        {batch.ended && (
+          <>
+            {" "}
+            · ended <Time value={batch.ended} />
           </>
         )}
       </SectionLabel>
@@ -71,10 +105,29 @@ function Batch({ batch }: { batch: ClusterBatchStatus }) {
               />
             ),
           },
+          {
+            header: "Upgrade",
+            cell: (h) => (h.to ? `${h.from || "unknown"} to ${h.to}` : "-"),
+          },
+          {
+            header: "Step",
+            cell: (h) =>
+              h.step
+                ? `${h.step}${h.jobs !== undefined ? ` · ${h.jobs} jobs` : ""}`
+                : "-",
+          },
+          {
+            header: "Started",
+            cell: (h) => (h.started ? <Time value={h.started} /> : "-"),
+          },
           { header: "Error", cell: (h) => h.error || "none" },
           {
             header: "Ended",
             cell: (h) => (h.at ? <Time value={h.at} /> : "-"),
+          },
+          {
+            header: "Migrations",
+            cell: (h) => <Migrations ms={h.migrations} />,
           },
         ]}
       />

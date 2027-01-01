@@ -158,7 +158,7 @@ func Apply(
 	defer func() {
 		record(ctx, d, types.LocalActionClusterApply, filepath.Dir(path), f, err)
 		if st != nil {
-			recordMigrations(ctx, d, filepath.Dir(path), st.migrated)
+			recordMigrations(ctx, d, filepath.Dir(path), f.URL, st.migrated)
 		}
 		send(ctx, d, cmp.Or(c, stored), filepath.Dir(path), f.URL)
 	}()
@@ -200,7 +200,12 @@ func Apply(
 	var auth []byte
 	var natsChanged bool
 	if f.split() {
-		auth, natsChanged, err = startNATS(ctx, f, st, order[0], shells[order[0].Address])
+		// The install of NATS restarts it at once: each agent loses its
+		// connection.
+		nats := order[0].Address
+		live.HostAt(nats, cli.HostView{State: cli.PhaseRunning, Restarts: string(RoleNATS)})
+		auth, natsChanged, err = startNATS(ctx, f, st, order[0], shells[nats])
+		st.show(live, nats)
 		if err != nil {
 			return out, err
 		}
@@ -225,7 +230,8 @@ func Apply(
 		// each agent loses its connection, and each request the API.
 		var restarts []string
 		for _, r := range []Role{RoleNATS, RoleController} {
-			if h.has(r) {
+			// The NATS of a split cluster started before the loop.
+			if h.has(r) && (r != RoleNATS || !f.split()) {
 				restarts = append(restarts, string(r))
 			}
 		}
@@ -233,6 +239,7 @@ func Apply(
 			State: cli.PhaseRunning, Restarts: strings.Join(restarts, ","),
 		})
 		state, err := apply(ctx, f, st, h, sh, controller, auth)
+		st.show(live, h.Address)
 		if err != nil {
 			return out, err
 		}
@@ -606,12 +613,7 @@ func apply(
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
 	args = append(args, st.unsignedArgs()...)
-	installed, ran, err := runInstall(ctx, sh, h.Address, args, stdin, again)
-	if controller != nil {
-		// The install of the host of the controller writes the entry of each
-		// of its migrations to the audit log of that controller.
-		st.ran(h.Address, ran)
-	}
+	installed, err := st.install(ctx, sh, h.Address, args, stdin, again, controller != nil)
 	switch {
 	case err != nil:
 		return "", err
@@ -819,8 +821,12 @@ type store struct {
 	// the run, by platform.
 	unsigned bool
 	pre      *client.Client
-	// migrated are the migrations that the install of each host ran.
+	// migrated are the migrations that the install of each host with no
+	// controller ran, for their audit entries, and shown those of the view:
+	// each one that ran, and each one that failed or waits on a host whose
+	// install failed.
 	migrated   []hostMigrations
+	shown      []hostMigrations
 	signatures map[string]types.BuildSignature
 }
 

@@ -1,0 +1,130 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+[3A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+[7A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (1):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+[10A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (2):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+[11A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (3):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0003 move-3  [38;5;222mpending[0m
+[12A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (4):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0003 move-3  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0004 move-4  [38;5;222mpending[0m
+[13A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (5):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0003 move-3  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0004 move-4  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0005 move-5  [38;5;222mpending[0m
+[14A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (6):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0003 move-3  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0004 move-4  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0005 move-5  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0006 move-6  [38;5;222mpending[0m
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  1 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (6):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [38;2;138;138;138mand 4 more[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.41[0m  [38;2;239;68;68mfailed[0m  install update exited 1
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  1 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (7):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [38;2;138;138;138mand 5 more[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.41[0m  [38;2;239;68;68mfailed[0m  install update exited 1
+[15A[J
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;239;68;68mfailed[0m  1 of 2 hosts
+  2 hosts: [38;2;103;234;147m1 running[0m, [38;2;239;68;68m1 failed[0m
+
+[1;38;2;0;213;255mUpgrading (1):[0m
+  [1m192.0.2.40[0m  unknown to 0.3.0, install update sent
+
+[1;38;2;0;213;255mMigrations (7):[0m
+  [1m192.0.2.40[0m  0001 move-1  [38;5;222mpending[0m
+  [1m192.0.2.40[0m  0002 move-2  [38;5;222mpending[0m
+  [38;2;138;138;138mand 5 more[0m
+
+[1;38;2;255;0;255mAttention (1):[0m
+  [1m192.0.2.41[0m  [38;2;239;68;68mfailed[0m  install update exited 1

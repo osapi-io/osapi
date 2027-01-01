@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -151,8 +152,11 @@ type hostWait struct {
 	planned bool
 	rollout *client.ClusterRolloutStatus
 	// states is the state of each host that stays at the last read, by its
-	// address, and live shows them.
+	// address, and live shows them. built is the state of each migration of
+	// the build of the controller on each host of a spec with no plan, by
+	// machine ID, from the list of the agents.
 	states map[string]hostState
+	built  map[string][]cli.MigrationView
 	live   *cli.Live
 	// watching is whether a gate that waits for an admin keeps the wait, and
 	// the wait has no stall: osapi cluster status --watch.
@@ -164,11 +168,12 @@ type hostWait struct {
 const noAgent = "the registry has no admitted agent for it"
 
 // hostState is the state of a host in the wait, and its reason. A host of
-// the plan of a rollout also has its upgrade.
+// the plan of a rollout also has its upgrade, and the migrations of it.
 type hostState struct {
-	state  HostState
-	reason string
-	up     cli.HostView
+	state      HostState
+	reason     string
+	up         cli.HostView
+	migrations []cli.MigrationView
 }
 
 // read reads the hosts of the spec, one time, and the result of each host.
@@ -197,11 +202,13 @@ func (w *hostWait) read(
 	if err != nil {
 		return err
 	}
+	w.readBuilt(ctx)
 	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
 	for _, h := range w.hosts {
 		if st, ok := staged[h.MachineID]; ok {
 			w.states[h.Address] = hostState{
 				state: HostState(st.State), reason: st.Error, up: upgradeOf(st),
+				migrations: migrationsOf(st),
 			}
 			// A host of the plan waits only while the rollout runs: a rollout
 			// that waits at a gate, stopped or is done ends the wait for it,
@@ -255,13 +262,17 @@ func (w *hostWait) read(
 }
 
 // show gives live the state of each host of the last read, in the order of
-// the spec, with its upgrade, and the rollout, with the times of its batch.
+// the spec, with its upgrade and its migrations, and the rollout, with the
+// times of its batch.
 func (w *hostWait) show() {
 	for _, h := range w.hosts {
 		if st, ok := w.states[h.Address]; ok {
 			v := st.up
 			v.State, v.Reason = string(st.state), st.reason
 			w.live.HostAt(h.Address, v)
+			for _, m := range append(slices.Clone(st.migrations), w.built[h.MachineID]...) {
+				w.live.Migration(h.Address, m)
+			}
 		}
 	}
 	if r := w.rollout; r != nil {
@@ -294,6 +305,49 @@ func upgradeOf(
 	}
 
 	return v
+}
+
+// readBuilt reads the list of the agents for a live view of a spec with no
+// plan, whose hosts have no rollout, and keeps the state of each migration
+// of the build of the controller on each host. A spec with a plan, and a
+// read with no live view, read none. A list that does not read keeps the
+// last state: the view only shows it, so it does not fail the read.
+func (w *hostWait) readBuilt(
+	ctx context.Context,
+) {
+	if w.planned || w.live == nil {
+		return
+	}
+	got, err := w.c.Agent.List(ctx, client.AgentListParams{})
+	if err != nil {
+		return
+	}
+	w.built = map[string][]cli.MigrationView{}
+	for _, a := range got.Data.Items {
+		w.built[a.MachineID] = viewsOf(a.BuildMigrations)
+	}
+}
+
+// migrationsOf is each migration of the upgrade of h, a host of the plan,
+// with its state and why it did not run.
+func migrationsOf(
+	h client.ClusterHostStatus,
+) []cli.MigrationView {
+	return viewsOf(h.Migrations)
+}
+
+// viewsOf is each migration of ms, as the live view shows it.
+func viewsOf(
+	ms []client.ClusterHostMigration,
+) []cli.MigrationView {
+	out := make([]cli.MigrationView, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, cli.MigrationView{
+			Number: m.Number, Name: m.Name, State: m.State, Reason: m.Why,
+		})
+	}
+
+	return out
 }
 
 // batchOf is the number of the batch of r that runs or waits: the first that

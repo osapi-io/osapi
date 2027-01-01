@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -72,8 +73,9 @@ func List(
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		info := withOwners(
-			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read)
+		info := withOwners(withMigrations(d,
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions),
+			agents[i].Migrations), spec, read)
 		info.LimitConditions = limits.HostConditions(
 			agents[i].Conditions, components, agents[i].MachineID)
 		infos = append(infos, info)
@@ -122,10 +124,27 @@ func Get(
 	spec, read := storedSpec(ctx, d)
 
 	return withLimits(ctx, d, withOwners(
-		withController(ctx, d, buildAgentInfo(info), info.Extensions),
+		withMigrations(d, withController(ctx, d, buildAgentInfo(info), info.Extensions),
+			info.Migrations),
 		spec,
 		read,
 	), info)
+}
+
+// withMigrations is info with the state of each migration of the build of
+// the controller on the host, from rows, the ledger that the agent sends:
+// each one that did not run, and each one that this build ran. The API
+// gives them, so the CLI and the UI show the same.
+func withMigrations(
+	d Deps,
+	info Info,
+	rows []migration.Row,
+) Info {
+	if d.Migrations != nil {
+		info.BuildMigrations = clusterspec.BuildMigrations(d.Migrations(), rows, d.Build)
+	}
+
+	return info
 }
 
 // withLimits is info with the limits of the host of a: each directive of

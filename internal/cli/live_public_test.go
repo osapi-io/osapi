@@ -58,8 +58,9 @@ func clock() func() time.Time {
 // rollout is the events of osapi cluster apply with a rollout of three
 // hosts: the host of NATS and the controller updates over SSH, which
 // restarts them at once, and the reconciler upgrades the two hosts of the
-// plan in their batch. One goes through each step of its upgrade and fails,
-// one is held, and the rollout waits at the gate of its second batch.
+// plan in their batch. One goes through each step of its upgrade, runs one
+// migration, fails in the next, and fails; one is held, and the rollout waits
+// at the gate of its second batch.
 func rollout(
 	l *cli.Live,
 ) {
@@ -75,6 +76,14 @@ func rollout(
 	failed.State, failed.Reason = "failed", "install update exited 1: the unit did not start"
 	failed.Ended = batch.Add(90 * time.Second)
 	hosts := []string{"192.0.2.10", "192.0.2.11", "192.0.2.12"}
+	moved := cli.MigrationView{Number: 5, Name: "move-audit-log", State: "ran"}
+	pending := func(m cli.MigrationView) cli.MigrationView {
+		m.State, m.Reason = "pending", "the install did not run it yet"
+
+		return m
+	}
+	store := cli.MigrationView{Number: 6, Name: "move-store", State: "failed"}
+	store.Reason = "the files of /var/lib/osapi/store differ"
 	l.Start("check", 0)
 	l.Start("connect", 3)
 	for _, h := range hosts {
@@ -82,6 +91,7 @@ func rollout(
 	}
 	l.Start("install", 3)
 	l.HostAt(hosts[0], cli.HostView{State: "running", Restarts: "nats,controller"})
+	l.Migration(hosts[0], moved)
 	l.Host(hosts[0], "updated", "")
 	l.Host(hosts[1], "planned", "")
 	l.Host(hosts[2], "planned", "")
@@ -95,9 +105,15 @@ func rollout(
 	l.Host(hosts[0], "waiting", "")
 	l.Host(hosts[0], "done", "")
 	l.HostAt(hosts[1], step("quiet", new(2)))
+	l.Migration(hosts[1], pending(moved))
+	l.Migration(hosts[1], pending(store))
+	// The same migration again sends no event.
+	l.Migration(hosts[1], pending(store))
 	l.HostAt(hosts[1], step("sent", nil))
+	l.Migration(hosts[1], moved)
 	l.HostAt(hosts[1], step("restart", nil))
 	l.HostAt(hosts[1], failed)
+	l.Migration(hosts[1], store)
 	l.Host(
 		hosts[2],
 		"held",
@@ -126,6 +142,32 @@ func upgrading(
 		}
 	}
 	l.End(command.Fail())
+}
+
+// migrating is a wait of a host that upgrades with 6 migrations, and of one
+// whose migration failed.
+func migrating(
+	l *cli.Live,
+) {
+	l.Start("wait", 2)
+	l.HostAt("192.0.2.40", cli.HostView{State: "running", To: "0.3.0", Step: "sent"})
+	for i := range 6 {
+		l.Migration("192.0.2.40", cli.MigrationView{
+			Number: i + 1, Name: fmt.Sprintf("move-%d", i+1), State: "pending",
+		})
+	}
+	failed(l)
+	l.End(command.Fail())
+}
+
+// failed is a host whose migration failed.
+func failed(
+	l *cli.Live,
+) {
+	l.Host("192.0.2.41", "failed", "install update exited 1")
+	l.Migration("192.0.2.41", cli.MigrationView{
+		Number: 1, Name: "move-1", State: "failed", Reason: "the files differ",
+	})
 }
 
 // many is a wait of 12 hosts, of which 8 are late.
@@ -186,6 +228,32 @@ func (suite *LivePublicTestSuite) TestLive() {
 		{
 			name: "a board on a terminal too short for the upgrading hosts", form: "board",
 			width: 100, height: 9, events: upgrading,
+		},
+		{
+			name: "a board with more migrations than its room", form: "board", width: 100,
+			height: 17, events: migrating,
+		},
+		{
+			name: "a board on a terminal too short for the migrations", form: "board",
+			width: 100, height: 10, events: func(l *cli.Live) {
+				l.Start("wait", 1)
+				failed(l)
+				l.End(command.Fail())
+			},
+		},
+		{
+			name:   "a migration whose name is too wide for the board",
+			form:   "board",
+			width:  40,
+			height: 40,
+			events: func(l *cli.Live) {
+				l.Start("wait", 1)
+				l.HostAt("192.0.2.11", cli.HostView{State: "running", Step: "sent"})
+				l.Migration("192.0.2.11", cli.MigrationView{
+					Number: 1, Name: "a-migration-with-a-long-name-of-its-own", State: "pending",
+				})
+				l.End(nil)
+			},
 		},
 		{
 			name:   "an upgrading host whose name is too wide for the board",
@@ -268,10 +336,14 @@ func (suite *LivePublicTestSuite) TestLive() {
 }
 
 func (suite *LivePublicTestSuite) TestNewLive() {
-	// send sends a phase, a host and a rollout to l.
+	// send sends a phase, a host, a migration and a rollout to l.
 	send := func(l *cli.Live) {
+		l.Migration("192.0.2.10", cli.MigrationView{Number: 5, Name: "move-audit-log"})
 		l.Start("check", 0)
 		l.Host("192.0.2.10", "connected", "")
+		l.Migration("192.0.2.10", cli.MigrationView{
+			Number: 5, Name: "move-audit-log", State: "ran",
+		})
 		l.Rollout("running", 1, 1, "")
 		l.End(nil)
 	}

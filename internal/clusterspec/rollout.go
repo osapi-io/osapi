@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // NewProgress is the record of the rollout of r, the plan of the spec at
@@ -168,22 +170,30 @@ func (p Progress) Queue() []string {
 }
 
 // Agent is what the status of a rollout reads of the agent of a host from
-// the registry: its hostname, and the count of the jobs that it runs.
+// the registry: its hostname, the count of the jobs that it runs, and the
+// ledger of the migrations of its host.
 type Agent struct {
 	Hostname    string
 	RunningJobs *int
+	Migrations  []migration.Row
 }
 
 // StatusOf is the status of the rollout of s at revision, from p, its record,
 // with each agent of agents, by machine ID. A record of another revision is a
 // rollout that did not start yet. A spec with no plan has the state none. A
 // host that runs has the step, the versions and the start of its upgrade,
-// and, while the drain waits, the count of the jobs of its agent.
+// and, while the drain waits, the count of the jobs of its agent. A host
+// that upgrades, or did, and whose agent is in agents has the migrations of
+// its upgrade: each one of ms, the migrations of the build of the
+// controller, that did not run on it before its upgrade started. An agent
+// that is not in the registry, as between the stop of the old process and
+// the first heartbeat of the new one, has no ledger to read.
 func StatusOf(
 	s Spec,
 	revision uint64,
 	p Progress,
 	agents map[string]Agent,
+	ms []*migration.Migration,
 ) Status {
 	if s.Rollout == nil {
 		return Status{State: RolloutNone, Batches: []BatchStatus{}}
@@ -217,13 +227,16 @@ func StatusOf(
 			bs.Gates = append(bs.Gates, gs)
 		}
 		for _, id := range b.Hosts {
-			a := agents[id]
+			a, registered := agents[id]
 			hs := HostStatus{
 				MachineID: id, Address: addresses[id], Hostname: a.Hostname, State: HostWaiting,
 			}
 			if end, ok := p.Hosts[id]; ok {
 				hs.State, hs.Error, hs.At = end.State, end.Error, end.At
 				hs.From, hs.To, hs.Started = end.From, end.To, end.Started
+				if registered && !end.Started.IsZero() {
+					hs.Migrations = migrationsOf(ms, a.Migrations, end.Ledger)
+				}
 				if bs.State == BatchDone && end.At.After(bs.Ended) {
 					bs.Ended = end.At
 				}
@@ -232,6 +245,9 @@ func StatusOf(
 					run.To, run.Started
 				if run.Step == StepQuiet {
 					hs.Jobs = a.RunningJobs
+				}
+				if registered {
+					hs.Migrations = migrationsOf(ms, a.Migrations, run.Ledger)
 				}
 			} else if !b.Started.IsZero() {
 				hs.State = HostRunning
@@ -249,6 +265,58 @@ func StatusOf(
 		out.State = RolloutDone
 	case out.Gate != "":
 		out.State = RolloutWaiting
+	}
+
+	return out
+}
+
+// migrationsOf is the migrations of the upgrade of a host: each migration of
+// ms that had not run in the first n rows of rows, the ledger of the host when
+// its upgrade started, with its state in rows. A migration of another build,
+// which ms does not have, is not in it.
+func migrationsOf(
+	ms []*migration.Migration,
+	rows []migration.Row,
+	n int,
+) []HostMigration {
+	before := migration.Ledger{Rows: rows[:min(n, len(rows))]}
+
+	return hostMigrations(ms, rows, func(s migration.Status) bool { return !before.Done(s.Name) })
+}
+
+// BuildMigrations is the state of each migration of ms, the migrations of
+// the build build, on a host whose ledger is rows: each one that did not
+// run, and each one that build ran. A migration that an earlier build ran
+// is not in it.
+func BuildMigrations(
+	ms []*migration.Migration,
+	rows []migration.Row,
+	build string,
+) []HostMigration {
+	return hostMigrations(ms, rows, func(s migration.Status) bool {
+		return !s.Done() || s.Build == build
+	})
+}
+
+// hostMigrations is each migration of ms that keep takes, with its state in
+// the ledger rows.
+func hostMigrations(
+	ms []*migration.Migration,
+	rows []migration.Row,
+	keep func(s migration.Status) bool,
+) []HostMigration {
+	var out []HostMigration
+	for _, s := range migration.StatusOf(ms, migration.Ledger{Rows: rows}) {
+		if !keep(s) {
+			continue
+		}
+		m := HostMigration{
+			Number: s.Number, Name: s.Name, Module: s.Module, State: string(s.State), Why: s.Why,
+		}
+		if s.Time != nil {
+			m.Time = *s.Time
+		}
+		out = append(out, m)
 	}
 
 	return out

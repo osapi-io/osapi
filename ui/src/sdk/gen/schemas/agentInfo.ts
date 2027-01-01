@@ -10,6 +10,7 @@ import type { AgentInfoLabels } from './agentInfoLabels';
 import type { AgentInfoReportedLabels } from './agentInfoReportedLabels';
 import type { AgentMigration } from './agentMigration';
 import type { AgentState } from './agentState';
+import type { ClusterHostMigration } from './clusterHostMigration';
 import type { CryptoReport } from './cryptoReport';
 import type { Extension } from './extension';
 import type { FIPSMode } from './fIPSMode';
@@ -31,6 +32,8 @@ export interface AgentInfo {
   binary_sha256?: string;
   /** Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures. */
   build?: string;
+  /** The state of each migration of the build of the controller on the host, from its ledger: each one that did not run, and each one that the build of the controller ran. Absent when there is none. */
+  build_migrations?: ClusterHostMigration[];
   /** The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list. */
   conditions?: NodeCondition[];
   /** The agent has not applied the newest config that the controller holds for it yet: it applies it in 10 seconds, or it cannot reach the controller's config. */

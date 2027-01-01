@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ClusterHostMigration } from './clusterHostMigration';
 import type { HostState } from './hostState';
 import type { HostStep } from './hostStep';
 
@@ -22,6 +23,8 @@ export interface ClusterHostStatus {
   jobs?: number;
   /** The machine ID of the agent of the host. */
   machine_id: string;
+  /** The migrations of the upgrade of the host: each migration of the build of the controller that did not run on the host before its upgrade started, with its state in the ledger that the agent sends with its registration. */
+  migrations?: ClusterHostMigration[];
   /** When the upgrade of the host started. Absent before. */
   started?: string;
   state: HostState;

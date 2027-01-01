@@ -299,21 +299,33 @@ A `string`, one of `waiting`, `pending`, `running`, `done`.
 | `Remove`    | `bool`              | Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave. |
 | `Roles`     | `[]HostRole`        | The components that the host runs.                                                                                                                                                                                         |
 
+### ClusterHostMigration
+
+| Field    | Type        | Description                                                                                       |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `Module` | `string`    | The Go module of the migration: osapi, or the module of an extension.                             |
+| `Name`   | `string`    | The name of the migration, such as move-audit-log, or acme.move-store of an extension.            |
+| `Number` | `int`       | The order of the migration in its module.                                                         |
+| `State`  | `string`    | The state of the migration on the host: ran, pending or failed.                                   |
+| `Time`   | `time.Time` | When the install ran the migration, or when it failed. Absent for a pending migration.            |
+| `Why`    | `string`    | Why the migration did not run: the error of its last run, or the migration that failed before it. |
+
 ### ClusterHostStatus
 
-| Field       | Type        | Description                                                                                                   |
-| ----------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| `Address`   | `string`    | The address of the host in the spec.                                                                          |
-| `At`        | `time.Time` | When the host got its end.                                                                                    |
-| `Error`     | `string`    | Why the update of the host failed, or why it is held.                                                         |
-| `From`      | `string`    | The version of osapi of the agent of the host when its upgrade started.                                       |
-| `Hostname`  | `string`    | The hostname of the agent of the host, from the registry. Absent when it is not there.                        |
-| `Jobs`      | `int`       | The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them. |
-| `MachineID` | `string`    | The machine ID of the agent of the host.                                                                      |
-| `Started`   | `time.Time` | When the upgrade of the host started. Absent before.                                                          |
-| `State`     | `HostState` |                                                                                                               |
-| `Step`      | `HostStep`  |                                                                                                               |
-| `To`        | `string`    | The version of osapi of the spec that the upgrade installs.                                                   |
+| Field        | Type                     | Description                                                                                                                                                                                                                |
+| ------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Address`    | `string`                 | The address of the host in the spec.                                                                                                                                                                                       |
+| `At`         | `time.Time`              | When the host got its end.                                                                                                                                                                                                 |
+| `Error`      | `string`                 | Why the update of the host failed, or why it is held.                                                                                                                                                                      |
+| `From`       | `string`                 | The version of osapi of the agent of the host when its upgrade started.                                                                                                                                                    |
+| `Hostname`   | `string`                 | The hostname of the agent of the host, from the registry. Absent when it is not there.                                                                                                                                     |
+| `Jobs`       | `int`                    | The count of the jobs that run on the agent of the host, from the registry, while its upgrade waits for them.                                                                                                              |
+| `MachineID`  | `string`                 | The machine ID of the agent of the host.                                                                                                                                                                                   |
+| `Migrations` | `[]ClusterHostMigration` | The migrations of the upgrade of the host: each migration of the build of the controller that did not run on the host before its upgrade started, with its state in the ledger that the agent sends with its registration. |
+| `Started`    | `time.Time`              | When the upgrade of the host started. Absent before.                                                                                                                                                                       |
+| `State`      | `HostState`              |                                                                                                                                                                                                                            |
+| `Step`       | `HostStep`               |                                                                                                                                                                                                                            |
+| `To`         | `string`                 | The version of osapi of the spec that the upgrade installs.                                                                                                                                                                |
 
 ### ClusterRollout
 

@@ -328,6 +328,11 @@ func (s *StatusPublicTestSuite) TestStatus() {
 							body = *answer
 						}
 						rolloutReads++
+					case "/api/agent":
+						// Only the live view of --watch shows the migrations of the
+						// agents: status without it needs no agent:read.
+						s.True(tc.watch)
+						body = client.ListAgentsResponse{Items: []client.AgentInfo{}}
 					default:
 						answer := tc.answers[min(reads, len(tc.answers)-1)]
 						if reads++; reads == tc.stopAt {

@@ -847,11 +847,38 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		info *job.AgentInfo
 		err  error
 		// spec is the answer of the store, and nil is a controller with no store.
-		spec         *clusterspec.Spec
-		specErr      error
+		spec    *clusterspec.Spec
+		specErr error
+		// migrations are the migrations of the build of the controller.
+		migrations   func() []*migration.Migration
 		setup        func()
 		validateFunc func(agent.Info, error)
 	}{
+		{
+			name: "when the build of the controller has migrations, the agent has the state " +
+				"of each one on its host",
+			info: &job.AgentInfo{Hostname: "server9", Migrations: []migration.Row{
+				{Name: "move-audit-log", Number: 5, Build: "v0.3.0", Result: migration.ResultOK},
+			}},
+			migrations: func() []*migration.Migration {
+				return []*migration.Migration{
+					migration.Define(5, "move-audit-log", "v0.3.0", "Move the log", nil, nil),
+					migration.Define(6, "move-keys", "v0.3.0", "Move the keys", nil, nil),
+				}
+			},
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal([]clusterspec.HostMigration{
+					{Number: 5, Name: "move-audit-log", State: "ran"},
+					{
+						Number: 6,
+						Name:   "move-keys",
+						State:  "pending",
+						Why:    "the install did not run it yet",
+					},
+				}, got.BuildMigrations)
+			},
+		},
 		{
 			name: "when a controller runs on the host of the agent, the limits of the two are in limits",
 			info: &job.AgentInfo{
@@ -1055,6 +1082,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			d := s.deps()
 			d.Extensions = s.binary([]types.Extension{ext("acme.backup", "v0.5.0")})
 			d.Spec = s.storedSpec(tc.spec, tc.specErr)
+			d.Migrations, d.Build = tc.migrations, "v0.3.0"
 
 			tc.validateFunc(agent.Get(s.ctx, d, agent.GetInput{Hostname: "server9"}))
 		})

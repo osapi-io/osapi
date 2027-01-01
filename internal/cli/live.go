@@ -46,6 +46,8 @@ const (
 	EventHost = "host"
 	// EventRollout is a rollout whose state, batch or gate changed.
 	EventRollout = "rollout"
+	// EventMigration is a migration of a host whose state changed.
+	EventMigration = "migration"
 )
 
 // The states of a phase.
@@ -61,7 +63,7 @@ const (
 // Event is one change in a long command, as the live view gets it, and as
 // --json prints it: one object on its own line.
 type Event struct {
-	// Event is the kind of the event: phase, host or rollout.
+	// Event is the kind of the event: phase, host, rollout or migration.
 	Event string `json:"event"`
 	// Time is when the live view got the event.
 	Time time.Time `json:"time"`
@@ -72,8 +74,8 @@ type Event struct {
 	// State is the state after the event: of the phase, the host or the
 	// rollout.
 	State string `json:"state"`
-	// Error is why the phase or the host failed, or why the host is late or
-	// held.
+	// Error is why the phase or the host failed, why the host is late or
+	// held, or why the migration did not run.
 	Error string `json:"error,omitempty"`
 	// Hosts is the count of the hosts of a phase, at its start.
 	Hosts int `json:"hosts,omitempty"`
@@ -99,6 +101,10 @@ type Event struct {
 	// rollout, started and ended.
 	Started time.Time `json:"started,omitzero"`
 	Ended   time.Time `json:"ended,omitzero"`
+	// Migration and Number are the name and the order of the migration of a
+	// migration event.
+	Migration string `json:"migration,omitempty"`
+	Number    int    `json:"number,omitempty"`
 }
 
 // HostView is what the live view shows of a host: its state, the reason of
@@ -114,6 +120,21 @@ type HostView struct {
 	Jobs     *int
 	Started  time.Time
 	Ended    time.Time
+}
+
+// MigrationView is what the live view shows of a migration of a host: its
+// order and its name, its state, ran, pending or failed, and why it did not
+// run.
+type MigrationView struct {
+	Number int
+	Name   string
+	State  string
+	Reason string
+}
+
+// label is the order and the name of m, such as "0005 move-audit-log".
+func (m MigrationView) label() string {
+	return fmt.Sprintf("%04d %s", m.Number, m.Name)
 }
 
 // RolloutView is what the live view shows of a rollout: its state, the batch
@@ -174,6 +195,9 @@ type Live struct {
 	states []string
 	// order is each host in the order of its first event.
 	order []string
+	// migrations are the migrations of each host, by its name, in the order
+	// of their first event.
+	migrations map[string][]MigrationView
 	// drawn is the count of the lines that the board drew last.
 	drawn int
 }
@@ -207,7 +231,10 @@ func NewLive(
 	title string,
 	json bool,
 ) *Live {
-	l := &Live{w: w, title: title, now: time.Now, hosts: map[string]liveHost{}}
+	l := &Live{
+		w: w, title: title, now: time.Now, hosts: map[string]liveHost{},
+		migrations: map[string][]MigrationView{},
+	}
 	f, ok := w.(*os.File)
 	switch {
 	case json:
@@ -288,6 +315,38 @@ func (l *Live) HostAt(
 		Event: EventHost, Phase: p.name, Host: host, State: v.State, Error: v.Reason,
 		Restarts: v.Restarts, From: v.From, To: v.To, Step: v.Step, Jobs: v.Jobs,
 		Started: v.Started, Ended: v.Ended,
+	})
+}
+
+// Migration gives the state of the migration m of host, with why it did not
+// run, in the phase that runs. A migration whose state and reason did not
+// change sends no event.
+func (l *Live) Migration(
+	host string,
+	m MigrationView,
+) {
+	p := l.current()
+	if p == nil {
+		return
+	}
+	host = termtext.Clean(host)
+	m.Name, m.State, m.Reason = termtext.Clean(m.Name), termtext.Clean(m.State),
+		termtext.Clean(m.Reason)
+	ms := l.migrations[host]
+	i := slices.IndexFunc(ms, func(was MigrationView) bool {
+		return was.Number == m.Number && was.Name == m.Name
+	})
+	switch {
+	case i < 0:
+		l.migrations[host] = append(ms, m)
+	case ms[i] == m:
+		return
+	default:
+		ms[i] = m
+	}
+	l.send(Event{
+		Event: EventMigration, Phase: p.name, Host: host, State: m.State, Error: m.Reason,
+		Migration: m.Name, Number: m.Number,
 	})
 }
 
@@ -436,6 +495,9 @@ func line(
 				s += ", " + part
 			}
 		}
+	case EventMigration:
+		s = e.Phase + ": " + e.Host + " migration " +
+			MigrationView{Number: e.Number, Name: e.Migration}.label() + " " + e.State
 	case EventRollout:
 		s = fmt.Sprintf("%s: rollout %s, batch %d of %d", e.Phase, e.State, e.Batch, e.Batches)
 		if t := took(e.Started, e.Ended, e.Time); t != "" {
@@ -516,9 +578,26 @@ func (l *Live) frame(
 		}
 	}
 	names := l.attending()
-	if up := l.upgrading(); len(up) > 0 {
-		var ok bool
-		if lines, ok = l.upgrades(lines, up, len(names) > 0, width, height, at); !ok {
+	up := l.upgrading()
+	migs := l.migrating()
+	// A section after another keeps the blank line, the heading, one line and
+	// the count of its own.
+	var rest int
+	if len(names) > 0 {
+		rest = 4
+	}
+	var ok bool
+	if len(up) > 0 {
+		reserve := rest
+		if len(migs) > 0 {
+			reserve += 4
+		}
+		if lines, ok = l.upgrades(lines, up, reserve, width, height, at); !ok {
+			return nil, false
+		}
+	}
+	if len(migs) > 0 {
+		if lines, ok = l.migrationRows(lines, migs, rest, width, height); !ok {
 			return nil, false
 		}
 	}
@@ -568,21 +647,17 @@ func (l *Live) frame(
 
 // upgrades is lines with the section of the hosts of up, which upgrade,
 // each with its upgrade and its time at at, cut to the room that the height
-// leaves, and with the four lines of the attention section when attention.
-// It is false when the section does not fit.
+// leaves after reserve lines of the sections after it. It is false when the
+// section does not fit.
 func (l *Live) upgrades(
 	lines []string,
 	up []string,
-	attention bool,
+	reserve int,
 	width int,
 	height int,
 	at time.Time,
 ) ([]string, bool) {
-	room := height - 1 - len(lines) - 2
-	// The attention section keeps its heading, a host, and its count.
-	if attention {
-		room -= 4
-	}
+	room := height - 1 - len(lines) - 2 - reserve
 	if room < 1 {
 		return nil, false
 	}
@@ -609,6 +684,71 @@ func (l *Live) upgrades(
 	}
 	if len(shown) < len(up) {
 		lines = append(lines, "  "+Mute(l.w, fmt.Sprintf("and %d more", len(up)-len(shown))))
+	}
+
+	return lines, true
+}
+
+// hostMigration is a migration of a host, as a line of the board shows it.
+type hostMigration struct {
+	host string
+	m    MigrationView
+}
+
+// migrating is each migration of each host that runs or needs attention, in
+// the order of the first event of the host and of the migration.
+func (l *Live) migrating() []hostMigration {
+	var out []hostMigration
+	for _, n := range l.order {
+		if s := l.hosts[n].state; s == PhaseRunning || slices.Contains(attentionStates, s) {
+			for _, m := range l.migrations[n] {
+				out = append(out, hostMigration{host: n, m: m})
+			}
+		}
+	}
+
+	return out
+}
+
+// migrationRows is lines with the section of the migrations of migs: each
+// with its host, its state and why it did not run, cut to the width and to
+// the room that the height leaves after reserve lines of the section after
+// it. It is false when the section does not fit.
+func (l *Live) migrationRows(
+	lines []string,
+	migs []hostMigration,
+	reserve int,
+	width int,
+	height int,
+) ([]string, bool) {
+	room := height - 1 - len(lines) - 2 - reserve
+	if room < 1 {
+		return nil, false
+	}
+	lines = append(lines, "", render(l.w, l.heading, fmt.Sprintf("Migrations (%d):", len(migs))))
+	shown := migs
+	if len(migs) > room {
+		shown = migs[:room-1]
+	}
+	host, name, state := 0, 0, 0
+	for _, r := range shown {
+		host, name = max(host, len(r.host)), max(name, len(r.m.label()))
+		state = max(state, len(r.m.State))
+	}
+	for _, r := range shown {
+		s := "  " + render(l.w, NameStyle, pad(r.host, host)) + "  " + pad(r.m.label(), name) +
+			"  " + render(l.w, statusStyle(r.m.State), r.m.State)
+		if r.m.Reason != "" {
+			s += strings.Repeat(" ", state-len(r.m.State)) + "  "
+			s += cut(r.m.Reason, width-lipgloss.Width(s))
+		}
+		if lipgloss.Width(s) > width {
+			return nil, false
+		}
+		lines = append(lines, s)
+	}
+	if len(shown) < len(migs) {
+		lines = append(lines, "  "+Mute(l.w, fmt.Sprintf("and %d more", len(migs)-len(shown))))
 	}
 
 	return lines, true

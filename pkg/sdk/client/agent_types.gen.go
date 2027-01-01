@@ -46,6 +46,11 @@ type AgentInfo struct {
 	// cannot read the signatures.
 	Build string `json:"build,omitempty"`
 
+	// The state of each migration of the build of the controller on the host, from
+	// its ledger: each one that did not run, and each one that the build of the
+	// controller ran. Absent when there is none.
+	BuildMigrations []ClusterHostMigration `json:"build_migrations,omitempty"`
+
 	// The conditions that hold now, such as HighLoad. A condition that does not
 	// hold is not in the list.
 	Conditions []NodeCondition `json:"conditions,omitempty"`

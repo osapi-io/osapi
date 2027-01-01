@@ -25,6 +25,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 // Deps is what the group's handlers use.
@@ -41,6 +42,10 @@ type Deps struct {
 	// Agents reads the agents of the registry, whose hostnames the rollout
 	// names: the job client.
 	Agents Agents
+	// Migrations are the migrations of the build of this controller, whose
+	// state on each host that upgrades the rollout gives: migration.All. Nil
+	// gives none.
+	Migrations func() []*migration.Migration
 }
 
 // Agents lists the agents of the registry.

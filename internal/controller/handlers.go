@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -63,6 +64,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	uiassets "github.com/osapi-io/osapi/ui"
 )
 
@@ -224,7 +226,10 @@ func extensionDeps(
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
-	deps := agent.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}}
+	deps := agent.Deps{
+		Jobs: d.jobs, Extensions: extensions.Binary{},
+		Migrations: migration.All, Build: install.BuildVersion(),
+	}
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission
@@ -423,7 +428,9 @@ func clusterDeps(
 		return cluster.Deps{}
 	}
 
-	deps := cluster.Deps{Store: d.cluster, Components: d.jobs, Agents: d.jobs}
+	deps := cluster.Deps{
+		Store: d.cluster, Components: d.jobs, Agents: d.jobs, Migrations: migration.All,
+	}
 	if id, err := identityFn(hostFS, ""); err == nil {
 		deps.MachineID = id.MachineID
 	} else {
