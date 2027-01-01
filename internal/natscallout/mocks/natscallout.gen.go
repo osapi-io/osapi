@@ -42,6 +42,21 @@ func (m *MockConn) EXPECT() *MockConnMockRecorder {
 	return m.recorder
 }
 
+// QueueSubscribe mocks base method.
+func (m *MockConn) QueueSubscribe(ctx context.Context, subject, queue string, handler client.MsgHandler) (*nats.Subscription, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "QueueSubscribe", ctx, subject, queue, handler)
+	ret0, _ := ret[0].(*nats.Subscription)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// QueueSubscribe indicates an expected call of QueueSubscribe.
+func (mr *MockConnMockRecorder) QueueSubscribe(ctx, subject, queue, handler any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueueSubscribe", reflect.TypeOf((*MockConn)(nil).QueueSubscribe), ctx, subject, queue, handler)
+}
+
 // Respond mocks base method.
 func (m *MockConn) Respond(ctx context.Context, msg *nats.Msg, data []byte) error {
 	m.ctrl.T.Helper()
@@ -54,19 +69,4 @@ func (m *MockConn) Respond(ctx context.Context, msg *nats.Msg, data []byte) erro
 func (mr *MockConnMockRecorder) Respond(ctx, msg, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Respond", reflect.TypeOf((*MockConn)(nil).Respond), ctx, msg, data)
-}
-
-// Subscribe mocks base method.
-func (m *MockConn) Subscribe(ctx context.Context, subject string, handler client.MsgHandler) (*nats.Subscription, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Subscribe", ctx, subject, handler)
-	ret0, _ := ret[0].(*nats.Subscription)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Subscribe indicates an expected call of Subscribe.
-func (mr *MockConnMockRecorder) Subscribe(ctx, subject, handler any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Subscribe", reflect.TypeOf((*MockConn)(nil).Subscribe), ctx, subject, handler)
 }

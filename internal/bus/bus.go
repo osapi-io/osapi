@@ -120,6 +120,12 @@ func AuthOptions(
 	}
 }
 
+// ControllerQueue is the queue group of each subscription that one controller
+// answers: a join, a renewal, a rotation, an enrollment request and an
+// authorization request of the auth callout. Thus with more than one
+// controller, one of them answers each request.
+const ControllerQueue = "osapi-controllers"
+
 // MaxControlLine is the longest protocol line, in bytes, that the embedded
 // server takes. A NATS server that osapi does not run needs at least this in
 // its max_control_line, in operator mode.

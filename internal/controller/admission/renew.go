@@ -57,7 +57,7 @@ func (w *Watcher) ServeRenew(
 	_, err := listen(
 		ctx,
 		subject,
-		joinQueue,
+		bus.ControllerQueue,
 		bus.Answer(w.logger, bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
 			ctx, span := otel.Tracer(tracerName).Start(ctx, "join.renew")
 			defer span.End()

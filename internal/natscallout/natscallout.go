@@ -140,9 +140,10 @@ func (s Service) Reply(
 // Conn is the connection that the callout answers on: it subscribes to the
 // authorization requests and sends each answer. A *natsclient.Client is one.
 type Conn interface {
-	Subscribe(
+	QueueSubscribe(
 		ctx context.Context,
 		subject string,
+		queue string,
 		handler natsclient.MsgHandler,
 	) (*nats.Subscription, error)
 	Respond(ctx context.Context, msg *nats.Msg, data []byte) error
@@ -161,23 +162,30 @@ func (s Service) logger() *slog.Logger {
 // Serve subscribes to the authorization requests, and answers each one until
 // ctx ends or the subscription stops, at most maxInFlight at once. It does not
 // block. conn must be a connection of one of the server's auth_users, which
-// the callout does not decide.
+// the callout does not decide. The subscription is in bus.ControllerQueue:
+// the server sends each request as a message, so one controller of the group
+// answers it and writes its audit entry.
 func (s Service) Serve(
 	ctx context.Context,
 	conn Conn,
 ) (*nats.Subscription, error) {
 	slots := make(chan struct{}, maxInFlight)
-	sub, err := conn.Subscribe(ctx, Subject, func(msgCtx context.Context, msg *nats.Msg) {
-		select {
-		case slots <- struct{}{}:
-		case <-ctx.Done():
-			return
-		}
-		go func() {
-			defer func() { <-slots }()
-			s.answer(msgCtx, conn, msg)
-		}()
-	})
+	sub, err := conn.QueueSubscribe(
+		ctx,
+		Subject,
+		bus.ControllerQueue,
+		func(msgCtx context.Context, msg *nats.Msg) {
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			go func() {
+				defer func() { <-slots }()
+				s.answer(msgCtx, conn, msg)
+			}()
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("subscribe to %s: %w", Subject, err)
 	}

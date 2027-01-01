@@ -25,9 +25,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	natsserver "github.com/nats-io/nats-server/v2/server"
+	natstest "github.com/nats-io/nats-server/v2/test"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
@@ -41,6 +44,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	auditMocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -1050,46 +1056,167 @@ func (s *WatcherPublicTestSuite) TestRejectAgent() {
 }
 
 func (s *WatcherPublicTestSuite) TestServeEnroll() {
+	want := &nats.Subscription{Subject: "osapi.enroll.request"}
+	// mocked is the watcher of the suite, whose subscribe gives err.
+	mocked := func(err error) []*admission.Watcher {
+		s.mockNC.EXPECT().
+			QueueSubscribe(gomock.Any(), "osapi.enroll.request", "osapi-controllers", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
+				if err != nil {
+					return nil, err
+				}
+				// A request that does not read has no effect: the KV mock has
+				// no call.
+				cb(context.Background(), &nats.Msg{Data: []byte("invalid")})
+
+				return want, nil
+			})
+
+		return []*admission.Watcher{s.watcher}
+	}
+	// The NATS server, the bucket and the count of audit entries of the case
+	// of two controllers.
+	var url string
+	var kv *fakeKV
+	var audited atomic.Int32
+
 	tests := []struct {
-		name         string
-		subscribeErr error
-		wantErr      string
+		name string
+		// setup gives the watchers that serve, one for each controller.
+		setup func() []*admission.Watcher
+		// send, when it is not nil, runs after each watcher serves.
+		send         func()
+		validateFunc func(subs []*nats.Subscription, err error)
 	}{
-		{name: "when NATS takes the subscription, it returns it and does not block"},
 		{
-			name:         "when the subscribe fails, it is the error",
-			subscribeErr: errors.New("subscribe error"),
-			wantErr:      "subscribe to enrollment requests: subscribe error",
+			name:  "when NATS takes the subscription, it returns it and does not block",
+			setup: func() []*admission.Watcher { return mocked(nil) },
+			validateFunc: func(subs []*nats.Subscription, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(subs, 1)
+				s.Same(want, subs[0])
+			},
+		},
+		{
+			name:  "when the subscribe fails, it is the error",
+			setup: func() []*admission.Watcher { return mocked(errors.New("subscribe error")) },
+			validateFunc: func(_ []*nats.Subscription, err error) {
+				s.EqualError(err, "subscribe to enrollment requests: subscribe error")
+			},
+		},
+		{
+			name: "when two controllers serve enrollment, one handles each request",
+			setup: func() []*admission.Watcher {
+				url = s.enrollServer()
+				// Each read waits, so two handlers of one request read before
+				// either writes.
+				kv = &fakeKV{
+					ctrl: s.mockCtrl,
+					data: map[string][]byte{},
+					wait: 5 * time.Millisecond,
+				}
+				audited.Store(0)
+				watchers := make([]*admission.Watcher, 0, 2)
+				for range 2 {
+					nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+						URLs: []string{url},
+						Auth: natsclient.AuthOptions{
+							AuthType: natsclient.UserPassAuth,
+							Username: "controller",
+							Password: "c",
+						},
+					})
+					s.Require().NoError(nc.Connect(s.ctx))
+					s.T().Cleanup(nc.Close)
+					w := admission.NewWatcher(
+						slog.New(
+							slog.DiscardHandler,
+						),
+						nc,
+						kv,
+						"enrollment",
+						s.mockPKI,
+						false,
+						"osapi",
+					)
+					a := auditMocks.NewMockWriter(s.mockCtrl)
+					a.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
+						func(context.Context, audit.Entry) error {
+							audited.Add(1)
+
+							return nil
+						},
+					).AnyTimes()
+					w.SetAudit(a)
+					watchers = append(watchers, w)
+				}
+
+				return watchers
+			},
+			send: func() {
+				agent, err := nats.Connect(url, nats.UserInfo("agent", "a"))
+				s.Require().NoError(err)
+				defer agent.Close()
+				msg := s.makeEnrollmentMsg("machine-001", "web-01", testFingerprint)
+				s.Require().NoError(agent.Publish("osapi.enroll.request", msg.Data))
+				s.Require().NoError(agent.Flush())
+			},
+			validateFunc: func(subs []*nats.Subscription, err error) {
+				s.Require().NoError(err)
+				s.Len(subs, 2)
+				s.Require().Eventually(
+					func() bool { return audited.Load() > 0 }, 5*time.Second, 5*time.Millisecond,
+				)
+				s.Never(
+					func() bool { return audited.Load() > 1 },
+					200*time.Millisecond,
+					5*time.Millisecond,
+				)
+				s.Contains(kv.data, admission.KVPrefix()+"machine-001")
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			want := &nats.Subscription{Subject: "osapi.enroll.request"}
-			s.mockNC.EXPECT().
-				Subscribe(gomock.Any(), "osapi.enroll.request", gomock.Any()).
-				DoAndReturn(func(_ context.Context, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
-					if tc.subscribeErr != nil {
-						return nil, tc.subscribeErr
-					}
-					// A request that does not read has no effect: the KV mock
-					// has no call.
-					cb(context.Background(), &nats.Msg{Data: []byte("invalid")})
-
-					return want, nil
-				})
-
-			sub, err := s.watcher.ServeEnroll(s.ctx)
-
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-
-				return
+			var subs []*nats.Subscription
+			var err error
+			for _, w := range tc.setup() {
+				var sub *nats.Subscription
+				if sub, err = w.ServeEnroll(s.ctx); err != nil {
+					break
+				}
+				subs = append(subs, sub)
 			}
-			s.Require().NoError(err)
-			s.Same(want, sub)
+			if tc.send != nil {
+				tc.send()
+			}
+
+			tc.validateFunc(subs, err)
 		})
 	}
+}
+
+// enrollServer runs a NATS server with the roles of osapi, a controller user
+// and an agent user, until the case ends, and gives its URL.
+func (s *WatcherPublicTestSuite) enrollServer() string {
+	auth := config.NATSServerAuth{Type: "user_pass", Users: []config.NATSServerUser{
+		{Username: "controller", Password: "c", Role: string(bus.RoleController)},
+		{Username: "agent", Password: "a", Role: string(bus.RoleAgent)},
+	}}
+	opts := natstest.DefaultTestOptions
+	opts.Port = -1
+	for _, u := range auth.Users {
+		opts.Users = append(
+			opts.Users,
+			&natsserver.User{Username: u.Username, Password: u.Password},
+		)
+	}
+	s.Require().NoError(bus.ApplyRoles(&opts, auth, "osapi", config.NATS{}))
+	srv := natstest.RunServer(&opts)
+	s.T().Cleanup(srv.Shutdown)
+
+	return srv.ClientURL()
 }
 
 func (s *WatcherPublicTestSuite) TestEnrollSubject() {

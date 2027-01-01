@@ -28,6 +28,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,6 +76,8 @@ type CalloutPublicTestSuite struct {
 	issuer nkeys.KeyPair
 	agent  nkeys.KeyPair
 	cancel context.CancelFunc
+	// decided counts the decisions of the two controllers.
+	decided atomic.Int32
 }
 
 func TestCalloutPublicTestSuite(t *testing.T) {
@@ -82,7 +85,8 @@ func TestCalloutPublicTestSuite(t *testing.T) {
 }
 
 // SetupSuite runs a NATS server whose auth_callout sends each connection
-// but the callout user's to the service, as a NATS administrator sets one.
+// but the callout user's to the service, as a NATS administrator sets one. Two
+// controllers serve the callout, each on a connection of its own.
 func (s *CalloutPublicTestSuite) SetupSuite() {
 	var err error
 	s.issuer, err = nkeys.CreateAccount()
@@ -113,14 +117,6 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	s.srv = srv
 
 	addr := srv.Addr().(*net.TCPAddr)
-	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		URLs: []string{fmt.Sprintf("nats://%s:%d", addr.IP.String(), addr.Port)},
-		Auth: natsclient.AuthOptions{
-			AuthType: natsclient.UserPassAuth, Username: "callout", Password: "pw",
-		},
-	})
-	s.Require().NoError(nc.Connect(context.Background()))
-	s.T().Cleanup(nc.Close)
 	agentPub, err := s.agent.PublicKey()
 	s.Require().NoError(err)
 	svc := natscallout.Service{
@@ -128,6 +124,7 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 		Account: "OSAPI",
 		Logger:  slog.New(slog.DiscardHandler),
 		Decide: func(_ context.Context, req *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+			s.decided.Add(1)
 			switch {
 			case req.ConnectOptions.Token == "osapi_jt_good":
 				return natscallout.Decision{
@@ -157,12 +154,22 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	// The server has the interest before the first connection.
+	// The server has the interest of the two before the first connection.
 	before := srv.NumSubscriptions()
-	_, err = svc.Serve(ctx, nc)
-	s.Require().NoError(err)
+	for range 2 {
+		nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+			URLs: []string{fmt.Sprintf("nats://%s:%d", addr.IP.String(), addr.Port)},
+			Auth: natsclient.AuthOptions{
+				AuthType: natsclient.UserPassAuth, Username: "callout", Password: "pw",
+			},
+		})
+		s.Require().NoError(nc.Connect(context.Background()))
+		s.T().Cleanup(nc.Close)
+		_, err = svc.Serve(ctx, nc)
+		s.Require().NoError(err)
+	}
 	s.Require().Eventually(
-		func() bool { return srv.NumSubscriptions() > before },
+		func() bool { return srv.NumSubscriptions() >= before+2 },
 		5*time.Second,
 		10*time.Millisecond,
 	)
@@ -224,7 +231,15 @@ func (s *CalloutPublicTestSuite) TestConnections() {
 			opts := append(tt.opts, nats.MaxReconnects(0), nats.ErrorHandler(
 				func(_ *nats.Conn, _ *nats.Subscription, err error) { violations <- err },
 			))
+			s.decided.Store(0)
 			nc, err := nats.Connect(s.srv.ClientURL(), opts...)
+			// One of the two controllers decides each connection.
+			s.Never(
+				func() bool { return s.decided.Load() > 1 },
+				200*time.Millisecond,
+				5*time.Millisecond,
+			)
+			s.Equal(int32(1), s.decided.Load())
 			if tt.wantErr {
 				s.Error(err)
 
@@ -586,9 +601,11 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			handlers := make(chan natsclient.MsgHandler, 1)
 			done := make(chan error, 1)
 			conn := mocks.NewMockConn(gomock.NewController(s.T()))
-			conn.EXPECT().Subscribe(gomock.Any(), natscallout.Subject, gomock.Any()).
+			conn.EXPECT().
+				QueueSubscribe(gomock.Any(), natscallout.Subject, "osapi-controllers", gomock.Any()).
 				DoAndReturn(func(
 					_ context.Context,
+					_ string,
 					_ string,
 					h natsclient.MsgHandler,
 				) (*nats.Subscription, error) {

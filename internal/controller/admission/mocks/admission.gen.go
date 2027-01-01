@@ -62,6 +62,21 @@ func (mr *MockNATSSubscriberMockRecorder) PublishCore(ctx, subject, data any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishCore", reflect.TypeOf((*MockNATSSubscriber)(nil).PublishCore), ctx, subject, data)
 }
 
+// QueueSubscribe mocks base method.
+func (m *MockNATSSubscriber) QueueSubscribe(ctx context.Context, subject, queue string, handler client.MsgHandler) (*nats.Subscription, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "QueueSubscribe", ctx, subject, queue, handler)
+	ret0, _ := ret[0].(*nats.Subscription)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// QueueSubscribe indicates an expected call of QueueSubscribe.
+func (mr *MockNATSSubscriberMockRecorder) QueueSubscribe(ctx, subject, queue, handler any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueueSubscribe", reflect.TypeOf((*MockNATSSubscriber)(nil).QueueSubscribe), ctx, subject, queue, handler)
+}
+
 // Respond mocks base method.
 func (m *MockNATSSubscriber) Respond(ctx context.Context, msg *nats.Msg, data []byte) error {
 	m.ctrl.T.Helper()
@@ -74,21 +89,6 @@ func (m *MockNATSSubscriber) Respond(ctx context.Context, msg *nats.Msg, data []
 func (mr *MockNATSSubscriberMockRecorder) Respond(ctx, msg, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Respond", reflect.TypeOf((*MockNATSSubscriber)(nil).Respond), ctx, msg, data)
-}
-
-// Subscribe mocks base method.
-func (m *MockNATSSubscriber) Subscribe(ctx context.Context, subject string, handler client.MsgHandler) (*nats.Subscription, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Subscribe", ctx, subject, handler)
-	ret0, _ := ret[0].(*nats.Subscription)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Subscribe indicates an expected call of Subscribe.
-func (mr *MockNATSSubscriberMockRecorder) Subscribe(ctx, subject, handler any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Subscribe", reflect.TypeOf((*MockNATSSubscriber)(nil).Subscribe), ctx, subject, handler)
 }
 
 // MockPKIProvider is a mock of PKIProvider interface.
