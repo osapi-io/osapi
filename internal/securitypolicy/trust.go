@@ -126,7 +126,7 @@ var broadRules = []string{
 // selinuxTrust is the part of the module of the files of the trust of
 // agent: their types, the attributes that hold them, their file contexts,
 // the access of the agent to its own keys and to the config of the broker,
-// and the rules of osapi_broad_domain.
+// and the rules of osapi_broad_domain and of osapi_trust_domain.
 func selinuxTrust(
 	agent Agent,
 ) []string {
@@ -189,7 +189,21 @@ func selinuxTrust(
 				c, readPerms[c]))
 	}
 
-	return append(lines, broadRules...)
+	lines = append(lines, broadRules...)
+	// A Trust domain is in osapi_broad_domain and in osapi_trust_domain, which
+	// writes each file of the trust and loads the policy, as semodule in the
+	// domain does.
+	lines = append(lines, "(typeattribute osapi_trust_domain)")
+	for _, c := range fileClasses {
+		lines = append(
+			lines,
+			fmt.Sprintf("(allow osapi_trust_domain osapi_trust_file (%s (all)))", c),
+		)
+	}
+
+	return append(lines,
+		"(allow osapi_trust_domain "+securityType+" (security (load_policy)))",
+		"(optional osapi_trust_load (typeattributeset can_load_policy (osapi_trust_domain)))")
 }
 
 // trustFile is a file of the trust, and its type.

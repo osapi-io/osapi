@@ -511,6 +511,7 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 	trust := securitypolicy.Unit{
 		Confinement: behavior.StepConfinementOf("install", "install"), Owner: "install",
 		Step: "install", Kind: securitypolicy.Trust, Writes: []string{"*"},
+		Runs: []string{"docker"},
 	}
 	own := securitypolicy.Unit{
 		Confinement: behavior.ConfinementOf("pkg", "dnf"), Owner: "pkg", Program: "dnf",
@@ -685,11 +686,27 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			},
 		},
 		{
-			name:   "SELinux: the trust domain is unconfined",
+			name: "SELinux: the trust domain is broad and writes the trust, with no " +
+				"unconfined attribute, and a program with its own domain changes to it",
 			render: securitypolicy.SELinuxUnit, unit: trust,
 			rules: securitypolicy.UnitModel(trust, streams),
 			want: []string{
 				";; step install install: trust",
+				"(typeattributeset osapi_broad_domain (osapi_step_install_install_t))",
+				"(typeattributeset osapi_trust_domain (osapi_step_install_install_t))",
+				"(optional osapi_step_install_install_own_container_runtime_t_" +
+					"container_runtime_exec_t (typetransition osapi_step_install_install_t " +
+					"container_runtime_exec_t process container_runtime_t) (allow " +
+					"osapi_step_install_install_t container_runtime_exec_t (file (getattr open " +
+					"read execute map))) (allow osapi_step_install_install_t container_runtime_t " +
+					"(process (transition))) (allow osapi_step_install_install_t " +
+					"container_runtime_t (process2 (nnp_transition nosuid_transition))) (allow " +
+					"container_runtime_t osapi_step_install_install_t (fd (use))) (allow " +
+					"container_runtime_t osapi_step_install_install_t (fifo_file (getattr read " +
+					"write append ioctl lock))) (allow container_runtime_t " +
+					"osapi_step_install_install_t (process (sigchld))))",
+			},
+			wantNot: []string{
 				"(optional osapi_step_install_install_unconfined (typeattributeset " +
 					"unconfined_domain_type (osapi_step_install_install_t)))",
 			},
@@ -899,15 +916,23 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			},
 		},
 		{
-			name:   "AppArmor: the trust profile is unconfined",
+			name: "AppArmor: the trust profile has the rules of a broad profile, and denies " +
+				"no file of the trust",
 			render: securitypolicy.AppArmorUnit, unit: trust,
 			rules: securitypolicy.UnitModel(trust, streams),
 			want: []string{
 				"# step install install: trust",
-				"profile osapi-step-install-install flags=(unconfined) {",
+				"profile osapi-step-install-install flags=(attach_disconnected) {",
+				"  capability,",
+				"  /{,**} mrlkix,",
+				"  /{,**} w,",
 				"}",
 			},
-			wantNot: []string{"  deny /sys/kernel/security/{,**} w,"},
+			wantNot: []string{
+				"profile osapi-step-install-install flags=(unconfined) {",
+				"  deny /sys/kernel/security/{,**} w,",
+				"  deny /var/lib/osapi/signer{,/**} rwlk,",
+			},
 		},
 		{
 			name:   "AppArmor: a program that asks a service as root may call each method",
@@ -1014,13 +1039,12 @@ func apparmorAllows(
 // of a built-in call, so the two policies cannot let a unit do different
 // things, and each profile of a step lets it do what its filesystem does.
 func (s *ConfinePublicTestSuite) TestBuiltInUnits() {
-	// walks checks that the profile of each step that is not of the trust
-	// lets the walk of its filesystem open each directory from / to the
-	// directory of each path that the step writes, as the walk of MkdirAll
-	// does before it makes one, and write the path and the temporary file
-	// of atomicfile beside it.
+	// walks checks that the profile of each step lets the walk of its
+	// filesystem open each directory from / to the directory of each path
+	// that the step writes, as the walk of MkdirAll does before it makes
+	// one, and write the path and the temporary file of atomicfile beside it.
 	walks := func(u securitypolicy.Unit, lines []string) {
-		if u.Step == "" || u.Kind == securitypolicy.Trust {
+		if u.Step == "" {
 			return
 		}
 		var refused []string

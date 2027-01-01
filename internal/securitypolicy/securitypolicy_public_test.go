@@ -156,6 +156,22 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			wantNot: []string{"osapi_broad_domain security_t (security (load_policy"},
 		},
 		{
+			name: "the trust domain writes each file of the trust and loads the policy, and " +
+				"changes no mode",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"(typeattribute osapi_trust_domain)\n",
+				"(allow osapi_trust_domain osapi_trust_file (dir (all)))\n",
+				"(allow osapi_trust_domain osapi_trust_file (file (all)))\n",
+				"(allow osapi_trust_domain security_t (security (load_policy)))\n",
+				"(optional osapi_trust_load (typeattributeset can_load_policy " +
+					"(osapi_trust_domain)))\n",
+			},
+			wantNot: []string{"osapi_trust_domain security_t (security (setenforce"},
+		},
+		{
 			name: "a broad domain asks the kernel through selinuxfs, and makes the home of a " +
 				"user with the SELinux user of the user, as useradd does",
 			behaviors: []*behavior.Behavior{

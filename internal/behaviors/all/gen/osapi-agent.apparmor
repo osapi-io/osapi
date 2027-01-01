@@ -1220,7 +1220,18 @@ profile osapi-step-install-compare flags=(attach_disconnected) {
 }
 
 # step install install: trust
-profile osapi-step-install-install flags=(unconfined) {
+profile osapi-step-install-install flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-install//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
 }
 
 # step install plan: broad
@@ -1250,7 +1261,18 @@ profile osapi-step-install-plan flags=(attach_disconnected) {
 }
 
 # step install uninstall: trust
-profile osapi-step-install-uninstall flags=(unconfined) {
+profile osapi-step-install-uninstall flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-step-install-uninstall//&unconfined,
+
+  capability,
+  dbus,
+  network,
+  ptrace (read),
+  signal,
+  unix,
+  /{,**} mrlkix,
+  /{,**} w,
 }
 
 # step managedfile copy: broad
