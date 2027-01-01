@@ -181,7 +181,13 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   `install.migrate`, with its name as the target. When the audit log does not
   take the entry, the install keeps it in `/var/lib/osapi/install.audit`, and
   the next install sends it. `osapi cluster apply` gives the entry of each
-  migration of a host to the controller.
+  migration of a host to the controller. Through the controller, the controller
+  writes the entry from the answer of the host, as the actor of the job: the
+  user of the request, or `reconciler:cluster` for a rollout. A failed migration
+  has the code 500, and its summary has the host, the number and the error. A
+  failed install answers no result, so the migrations that ran before it in the
+  same run have no entry. A request with `--no-wait`, and an answer after the
+  timeout, have no entry.
 
 [Migration DSL](../development/dsl/migration.md) tells how to write a migration.
 

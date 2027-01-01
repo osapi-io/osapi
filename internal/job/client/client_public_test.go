@@ -21,6 +21,7 @@
 package client_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1538,9 +1539,14 @@ func (s *ClientPublicTestSuite) TestModify() {
 	failedResp := `{"status":"failed","error":"permission denied","hostname":"server1"}`
 	skippedResp := `{"status":"skipped","error":"unsupported","hostname":"server1"}`
 	pendingResp := `{"status":"pending","hostname":"server1"}`
+	migratedResp := `{"status":"completed","hostname":"server1","changed":true,` +
+		`"data":{"migrations":[{"number":5,"name":"move-audit-log","module":"osapi",` +
+		`"state":"ran","build":"v0.7.0"}]}}`
+	var entries []audit.Entry
 
 	tests := []struct {
 		name         string
+		operation    job.OperationType
 		data         any
 		withMeter    bool
 		setupMocks   func()
@@ -1659,6 +1665,28 @@ func (s *ClientPublicTestSuite) TestModify() {
 			},
 			expectedErr: "failed to publish and wait",
 		},
+		{
+			name:      "when an install update ran a migration, the job client audits it",
+			operation: job.OperationType(job.CategoryBehavior + ".install.update"),
+			setupMocks: func() {
+				s.jobsClient.SetAudit(auditLog(s.mockCtrl, &entries, nil))
+				setupPublishAndWaitMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					migratedResp,
+					nil,
+				)
+			},
+			validateFunc: func(_ string, _ *job.Response) {
+				s.Require().Len(entries, 1)
+				s.Equal("install.migrate", entries[0].Action)
+				s.Equal("move-audit-log", entries[0].Target)
+				s.Equal("host=server1 number=5 module=osapi build=v0.7.0 changes=0",
+					entries[0].RequestSummary)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1673,7 +1701,7 @@ func (s *ClientPublicTestSuite) TestModify() {
 				s.ctx,
 				target,
 				category,
-				operation,
+				cmp.Or(tt.operation, operation),
 				tt.data,
 			)
 
@@ -1815,9 +1843,14 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 
 	host1Resp := `{"status":"completed","hostname":"server1","changed":true}`
 	host2FailResp := `{"status":"failed","error":"permission denied","hostname":"server2"}`
+	host1Migrated := `{"status":"completed","hostname":"server1","changed":true,` +
+		`"data":{"migrations":[{"number":5,"name":"move-audit-log","module":"osapi",` +
+		`"state":"ran","build":"v0.7.0"}]}}`
+	var entries []audit.Entry
 
 	tests := []struct {
 		name         string
+		operation    job.OperationType
 		data         any
 		withMeter    bool
 		setupMocks   func() *client.Client
@@ -1981,6 +2014,31 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 				s.Equal("permission denied", results["server2"].Error)
 			},
 		},
+		{
+			name:      "when an install update ran a migration on a host, the job client audits it",
+			operation: job.OperationType(job.CategoryBehavior + ".install.update"),
+			setupMocks: func() *client.Client {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1"})
+				c := s.newClientWithRegistry()
+				c.SetAudit(auditLog(s.mockCtrl, &entries, nil))
+
+				setupPublishAndCollectMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					&publishAndCollectMockOpts{
+						responseEntries: []string{host1Migrated},
+					},
+				)
+				return c
+			},
+			validateFunc: func(_ string, _ map[string]*job.Response) {
+				s.Require().Len(entries, 1)
+				s.Equal("install.migrate", entries[0].Action)
+				s.Equal("move-audit-log", entries[0].Target)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1994,7 +2052,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 				s.ctx,
 				target,
 				category,
-				operation,
+				cmp.Or(tt.operation, operation),
 				tt.data,
 			)
 

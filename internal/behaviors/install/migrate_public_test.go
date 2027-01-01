@@ -107,3 +107,46 @@ func (s *MigratePublicTestSuite) TestBuildVersion() {
 func (s *MigratePublicTestSuite) TearDownSubTest() {
 	install.ResetReadBuildInfo()
 }
+
+func (s *MigratePublicTestSuite) TestFailedMigration() {
+	tests := []struct {
+		name         string
+		msg          string
+		validateFunc func(got install.Migration, ok bool)
+	}{
+		{
+			name: "when the error of an install names a migration, it is that migration, failed",
+			msg:  "install install: the migration 0005 acme.move-store: the two files differ",
+			validateFunc: func(got install.Migration, ok bool) {
+				s.True(ok)
+				s.Equal(install.Migration{
+					Number: 5, Name: "acme.move-store", State: "failed",
+					Why: "the two files differ",
+				}, got)
+			},
+		},
+		{
+			name: "when the error has more lines, the why keeps them",
+			msg:  "the migration 0001 move-key: boom\nwrite the ledger: disk full",
+			validateFunc: func(got install.Migration, ok bool) {
+				s.True(ok)
+				s.Equal("boom\nwrite the ledger: disk full", got.Why)
+			},
+		},
+		{
+			name: "when the error names no migration, there is none",
+			msg:  "install install: boom",
+			validateFunc: func(got install.Migration, ok bool) {
+				s.False(ok)
+				s.Zero(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, ok := install.FailedMigration(tc.msg)
+			tc.validateFunc(got, ok)
+		})
+	}
+}

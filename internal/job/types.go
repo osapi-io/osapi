@@ -275,6 +275,33 @@ func UserActor(
 	return Actor{Kind: ActorUser, Name: authtoken.SubjectFrom(ctx)}
 }
 
+// actorKey is the context key of the actor that WithActor sets.
+type actorKey struct{}
+
+// WithActor is ctx whose jobs have the actor a, such as a reconciler, which
+// sends a job with no token.
+func WithActor(
+	ctx context.Context,
+	a Actor,
+) context.Context {
+	return context.WithValue(ctx, actorKey{}, a)
+}
+
+// ActorOf is the actor of a job that ctx sends: the one that WithActor set,
+// else the user of the token of the request, else the controller.
+func ActorOf(
+	ctx context.Context,
+) Actor {
+	if a, ok := ctx.Value(actorKey{}).(Actor); ok {
+		return a
+	}
+	if subject := authtoken.SubjectFrom(ctx); subject != "" {
+		return Actor{Kind: ActorUser, Name: subject}
+	}
+
+	return Actor{Kind: ActorSystem, Name: "controller"}
+}
+
 // QueueStats represents statistics about the job queue.
 type QueueStats struct {
 	TotalJobs    int                     `json:"total_jobs"`

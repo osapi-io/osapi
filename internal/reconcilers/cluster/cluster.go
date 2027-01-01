@@ -54,7 +54,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	Reconcile,
 	reconciler.Kind("Cluster"),
 	reconciler.Audits(
-		"install.update", "install.delete", "agent.delete",
+		"install.update", "install.delete", "install.migrate", "agent.delete",
 		"cluster.rollout.start", "cluster.rollout.gate", "cluster.rollout.batch",
 		"cluster.rollout.hold", "cluster.rollout.stop", "cluster.rollout.done",
 	),

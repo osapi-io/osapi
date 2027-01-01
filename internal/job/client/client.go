@@ -429,6 +429,7 @@ func (c *Client) publishAndWait(
 			slog.String(keyStatus, string(response.Status)),
 		)
 		c.followRename(ctx, req, response)
+		c.recordMigrations(ctx, req, response)
 
 		endCollectSpan(colSpan, 1, map[string]*job.Response{response.Hostname: response})
 
@@ -718,6 +719,7 @@ func (c *Client) publishAndCollect(
 				slog.String(keyStatus, string(response.Status)),
 			)
 			c.followRename(ctx, req, response)
+			c.recordMigrations(ctx, req, response)
 
 			responses[hostname] = response
 			audit.RecordSteps(ctx, jobID, hostname, response.Steps)
