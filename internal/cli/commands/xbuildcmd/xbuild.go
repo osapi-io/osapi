@@ -70,9 +70,10 @@ var Group = command.Register(command.Define(
 			"approved each module at its version with its go.sum hash. A module with\n"+
 			"no decision gets a request with those powers, and --sign fails with the\n"+
 			"ID of the request. An admin approves it with osapi client extension\n"+
-			"approval approve --id <id>. Then run xbuild --sign again: the same source\n"+
-			"builds the same binary. A module of a directory has no hash, and no\n"+
-			"approval covers it: install such a build with --allow-unsigned.\n\n"+
+			"approval approve --id <id>. Then run xbuild --sign again: the approval\n"+
+			"covers each module at its version and hash, so the controller signs the\n"+
+			"new build. A module of a directory has no hash, and no approval covers\n"+
+			"it: install such a build with --allow-unsigned.\n\n"+
 			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
 			"whether it has the UI, the build key that signed it, and the steps after\n"+
 			"it. It writes no audit entry: it changes no host and no store of osapi,\n"+
