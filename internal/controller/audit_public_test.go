@@ -62,6 +62,7 @@ func (s *AuditPublicTestSuite) TestAuditConditions() {
 				cfg.Controller.Audit.StoreTimeout = "5s"
 
 				return api.New(
+					context.Background(),
 					cfg,
 					slog.Default(),
 					api.WithAuditStore(auditmocks.NewMockStore(ctrl)),
@@ -76,7 +77,7 @@ func (s *AuditPublicTestSuite) TestAuditConditions() {
 		{
 			name: "a server with no audit store gives none",
 			server: func(*gomock.Controller) *api.Server {
-				return api.New(config.Config{}, slog.Default())
+				return api.New(context.Background(), config.Config{}, slog.Default())
 			},
 			validateFunc: func(got []job.Condition) {
 				s.Empty(got)
@@ -104,6 +105,7 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 	tests := []struct {
 		name      string
 		stream    string
+		maxAge    string
 		setup     func(*mocks.MockAuditStreams, *gomock.Controller)
 		wantStore bool
 		wantErr   string
@@ -127,6 +129,12 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 			},
 			wantErr: "create audit stream: boom",
 		},
+		{
+			name:    "when the max age does not parse returns the error",
+			stream:  "AUDIT",
+			maxAge:  "soon",
+			wantErr: `nats.audit.max_age: time: invalid duration "soon"`,
+		},
 	}
 
 	for _, tc := range tests {
@@ -142,7 +150,7 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 				slog.Default(),
 				nc,
 				"ns",
-				config.NATSAudit{Stream: tc.stream, Subject: "audit"},
+				config.NATSAudit{Stream: tc.stream, Subject: "audit", MaxAge: tc.maxAge},
 			)
 
 			if tc.wantErr != "" {

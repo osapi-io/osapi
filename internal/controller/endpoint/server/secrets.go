@@ -106,11 +106,14 @@ func resolve[In any](
 	vaults := s.vaults()
 	refs := secret.References(*in)
 	specs := make(map[string]vault.Spec, len(refs))
+	// parsed is the vault and the key of each reference.
+	parsed := make(map[string][2]string, len(refs))
 	for _, ref := range refs {
 		name, key, err := secret.Parse(ref)
 		if err != nil {
 			return invalid(err)
 		}
+		parsed[ref] = [2]string{name, key}
 		if err := vault.CheckKey(key); err != nil {
 			return invalid(fmt.Errorf("%s: %w", ref, err))
 		}
@@ -129,7 +132,7 @@ func resolve[In any](
 	}
 
 	err := secret.Resolve(in, func(ref string) (string, error) {
-		return read(ctx, s, vaults, ref, requestID(c))
+		return read(ctx, s, vaults, ref, parsed[ref][0], parsed[ref][1], requestID(c))
 	})
 	var r *refusal
 	if errors.As(err, &r) {
@@ -189,18 +192,18 @@ func limits(
 	return nil
 }
 
-// read is the value of the reference ref, which names a vault that
-// exists. A key that is not there is a 400; a vault that does not answer
-// is a 500, which is logged.
+// read is the value of key in the vault name, of the reference ref. The
+// vault exists. A key that is not there is a 400; a vault that does not
+// answer is a 500, which is logged.
 func read(
 	ctx context.Context,
 	s *Server,
 	vaults Vaults,
 	ref string,
+	name string,
+	key string,
 	requestID string,
 ) (string, error) {
-	//nolint:errcheck // the check of the reference parsed it before
-	name, key, _ := secret.Parse(ref)
 	v, _ := vaults.Get(name)
 	value, _, err := v.Get(ctx, key)
 	switch {

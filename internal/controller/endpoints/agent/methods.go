@@ -543,11 +543,14 @@ func Join(
 	if d.Joiner == nil {
 		return JoinResponse{}, admission.ErrNoJoinTokens
 	}
-	// The input's base64 rule refuses a key or a signature that is not.
-	//nolint:errcheck // the base64 rule of the input refuses one that is not
-	pub, _ := base64.StdEncoding.DecodeString(in.Body.PublicKey)
-	//nolint:errcheck // the base64 rule of the input refuses one that is not
-	sig, _ := base64.StdEncoding.DecodeString(in.Body.Signature)
+	pub, err := base64.StdEncoding.DecodeString(in.Body.PublicKey)
+	if err != nil {
+		return JoinResponse{}, fmt.Errorf("decode the public key: %w", err)
+	}
+	sig, err := base64.StdEncoding.DecodeString(in.Body.Signature)
+	if err != nil {
+		return JoinResponse{}, fmt.Errorf("decode the signature: %w", err)
+	}
 	key, err := d.Joiner.Join(ctx, pki.JoinRequest{
 		Token:         string(in.Body.Token),
 		MachineID:     in.Body.MachineID,

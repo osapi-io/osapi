@@ -1154,7 +1154,6 @@ var testEncryptionKey = encryptionKey()
 
 // testPublicKey is a public signing key, such as the controller's.
 var testPublicKey = func() pki.PublicKey {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, _, _ := pki.GenerateKey()
 
 	return pub

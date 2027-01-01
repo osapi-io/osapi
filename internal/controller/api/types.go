@@ -43,6 +43,8 @@ type Server struct {
 	meterProvider *sdkmetric.MeterProvider
 	// tls, when set, makes Start serve HTTPS.
 	tls *tls.Config
+	// err is the error of New, which Start returns.
+	err error
 
 	// stop cancels the context StartConfig.Start is listening on. v5 has no
 	// Shutdown method: cancelling the context is how the server is asked to

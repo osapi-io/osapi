@@ -115,9 +115,7 @@ func encoded(
 func gcmOf(
 	key []byte,
 ) cipher.AEAD {
-	//nolint:errcheck // the tests give a valid key
 	block, _ := aes.NewCipher(key)
-	//nolint:errcheck // AES has a 16-byte block
 	aead, _ := cipher.NewGCMWithRandomNonce(block)
 
 	return aead

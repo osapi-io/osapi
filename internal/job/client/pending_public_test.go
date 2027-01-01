@@ -202,6 +202,13 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 			},
 		},
 		{
+			name:   "when the marker is not JSON, it is the error",
+			marker: "not json",
+			validateFunc: func(r settled) {
+				s.ErrorContains(r.err, "read the marker pending.job-2.web-1: invalid character")
+			},
+		},
+		{
 			name:   "when a machine that is not the target completed the change, the target still gets its confirm",
 			marker: "{}",
 			results: map[string]string{

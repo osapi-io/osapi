@@ -113,8 +113,15 @@ func (k EncryptionKey) Public() (string, error) {
 		return "", err
 	}
 
-	return EncryptionKeyEncoding.EncodeToString(
-		append([]byte{s.ID}, priv.PublicKey().Bytes()...)), nil
+	return publicOf(s, priv), nil
+}
+
+// publicOf is the public key of priv, of suite s, in EncryptionKeyEncoding.
+func publicOf(
+	s *Suite,
+	priv hpke.PrivateKey,
+) string {
+	return EncryptionKeyEncoding.EncodeToString(append([]byte{s.ID}, priv.PublicKey().Bytes()...))
 }
 
 // EncryptionPublicKey returns the public encryption key in
@@ -189,11 +196,10 @@ func FingerprintOfKeys(
 	signingKey PublicKey,
 	encryptionKey string,
 ) string {
-	if len(signingKey) == 0 || !ValidEncryptionKey(encryptionKey) {
+	raw, err := EncryptionKeyEncoding.DecodeString(encryptionKey)
+	if len(signingKey) == 0 || err != nil || !ValidEncryptionKey(encryptionKey) {
 		return ""
 	}
-	//nolint:errcheck // ValidEncryptionKey decoded it
-	raw, _ := EncryptionKeyEncoding.DecodeString(encryptionKey)
 
 	h := sha256.New()
 	_, _ = h.Write(signingKey)
@@ -231,7 +237,7 @@ func (m *Manager) loadOrGenerateEncryptionKey(
 	if err != nil {
 		return fmt.Errorf("generate encryption key: %w", err)
 	}
-	s, _, err := key.Open()
+	s, priv, err := key.Open()
 	if err != nil {
 		return fmt.Errorf("generate encryption key: %w", err)
 	}
@@ -249,8 +255,7 @@ func (m *Manager) loadOrGenerateEncryptionKey(
 			return fmt.Errorf("remove the old encryption key %s: %w", old, err)
 		}
 	}
-	//nolint:errcheck // key.Open opened it, as setEncryptionKey does
-	_ = m.setEncryptionKey(path, key)
+	m.encryptionKey, m.encryptionPublicKey = key, publicOf(s, priv)
 
 	return m.writeEncryptionPublicKey(ctx)
 }
@@ -292,13 +297,14 @@ func ParseEncryptionPublicKeyFile(
 // {prefix}.kkey file.
 func ParseEncryptionKeyFile(
 	data []byte,
-) (EncryptionKey, error) {
+) (EncryptionKey, string, error) {
 	key := EncryptionKey(data)
-	if _, _, err := key.Open(); err != nil {
-		return nil, err
+	pub, err := key.Public()
+	if err != nil {
+		return nil, "", err
 	}
 
-	return key, nil
+	return key, pub, nil
 }
 
 // setEncryptionKey parses the content of a {prefix}.kkey file into the
@@ -307,12 +313,10 @@ func (m *Manager) setEncryptionKey(
 	path string,
 	data []byte,
 ) error {
-	key, err := ParseEncryptionKeyFile(data)
+	key, pub, err := ParseEncryptionKeyFile(data)
 	if err != nil {
 		return fmt.Errorf("decode encryption key %s: %w", path, err)
 	}
-	//nolint:errcheck // ParseEncryptionKeyFile opened it
-	pub, _ := key.Public()
 	m.encryptionKey = key
 	m.encryptionPublicKey = pub
 

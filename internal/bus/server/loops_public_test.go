@@ -69,6 +69,7 @@ func (s *LoopsPublicTestSuite) TestStartLoops() {
 		identity func(avfs.VFS, string) (*identity.Identity, error)
 		// managerErr is the error of the manager of the loops.
 		managerErr error
+		resync     string
 		wantErr    string
 		// wantKey is the key of the registration, or "" for none.
 		wantKey     string
@@ -120,6 +121,11 @@ func (s *LoopsPublicTestSuite) TestStartLoops() {
 			managerErr: errors.New("no handler"),
 			wantErr:    "make the loops of NATS: no handler",
 		},
+		{
+			name:    "when the resync does not parse, it is the error",
+			resync:  "soon",
+			wantErr: `nats.server.reconcilers.resync: time: invalid duration "soon"`,
+		},
 	}
 
 	for _, tc := range tests {
@@ -140,6 +146,9 @@ func (s *LoopsPublicTestSuite) TestStartLoops() {
 			cfg := serverNATS(s.T())
 			cfg.Server.KeyDir = s.T().TempDir()
 			cfg.Registry.Bucket = tc.registry
+			if tc.resync != "" {
+				cfg.Server.Reconcilers.Resync = tc.resync
+			}
 			if tc.noState {
 				cfg.State.Bucket = ""
 			}

@@ -43,10 +43,13 @@ func ExportAuditMiddleware(
 	logger *slog.Logger,
 	timeout time.Duration,
 	meter metric.Meter,
-) (echo.MiddlewareFunc, *AuditWriter) {
-	w := newAuditWriter(store, logger, timeout, meter)
+) (echo.MiddlewareFunc, *AuditWriter, error) {
+	w, err := newAuditWriter(context.Background(), store, logger, timeout, meter)
+	if err != nil {
+		return nil, nil, err
+	}
 
-	return auditMiddleware(w), &AuditWriter{w: w}
+	return auditMiddleware(w), &AuditWriter{w: w}, nil
 }
 
 // ExportAuditUnavailable is the message of the 503 of a refused write.
@@ -118,12 +121,18 @@ type AuditWriter struct{ w *auditWriter }
 // ExportNewAuditWriter starts an audit writer of store, whose writes wait
 // at most timeout.
 func ExportNewAuditWriter(
+	ctx context.Context,
 	store audit.Store,
 	logger *slog.Logger,
 	timeout time.Duration,
 	meter metric.Meter,
-) *AuditWriter {
-	return &AuditWriter{w: newAuditWriter(store, logger, timeout, meter)}
+) (*AuditWriter, error) {
+	w, err := newAuditWriter(ctx, store, logger, timeout, meter)
+	if err != nil {
+		return nil, err
+	}
+
+	return &AuditWriter{w: w}, nil
 }
 
 // Save writes the entry of a write, and keeps it when the store does not

@@ -648,9 +648,7 @@ func (s *ClientPublicTestSuite) garbage() string {
 		if err != nil {
 			return
 		}
-		//nolint:errcheck // a test server whose write fails fails the row
 		_, _ = conn.Write([]byte("not json\n"))
-		//nolint:errcheck // the row reads the answer before the close
 		_ = conn.Close()
 	}()
 

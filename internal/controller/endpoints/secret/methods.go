@@ -246,7 +246,7 @@ func info(
 	return Info{
 		Vault:   vaultName,
 		Key:     m.Key,
-		Version: int64(m.Version), //nolint:gosec // a version is a count of updates
+		Version: int64(m.Version),
 		Changed: m.Changed,
 		By:      m.By,
 	}

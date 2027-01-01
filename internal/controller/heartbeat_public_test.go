@@ -128,7 +128,7 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 			nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
 			s.Require().NoError(err)
 			defer nc.Close()
-			bucket := bus.RegistryKV("test", cfg.NATS.Registry).Bucket
+			bucket := job.ApplyNamespaceToInfraName("test", cfg.NATS.Registry.Bucket)
 			// held is a loop that runs until the stop ends its ctx, and then
 			// tells whether the registration is still there.
 			running := make(chan struct{})

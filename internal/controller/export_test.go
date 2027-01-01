@@ -34,6 +34,7 @@ import (
 	"github.com/labstack/echo/v5"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/metric"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
@@ -313,6 +314,23 @@ func SetNewManagerFn(
 	newManagerFn = fn
 }
 
+// SetMeterProviderFn replaces the meter provider of the instruments of the
+// controller.
+func SetMeterProviderFn(
+	fn func(*sdkmetric.MeterProvider) metric.MeterProvider,
+) {
+	meterProviderFn = fn
+}
+
+// origMeterProviderFn is the meter provider that ResetMeterProviderFn
+// puts back.
+var origMeterProviderFn = meterProviderFn
+
+// ResetMeterProviderFn puts back the meter provider of the config.
+func ResetMeterProviderFn() {
+	meterProviderFn = origMeterProviderFn
+}
+
 // ResetReconcilerFns puts back the real Provide and New.
 func ResetReconcilerFns() {
 	provideFn = provide
@@ -428,19 +446,38 @@ func ResetSeedTemplates() {
 	seedTemplates = origSeedTemplates
 }
 
+// ExportParseDurations calls parseDurations, and gives the agent TTL and the
+// resync that it parsed.
+func ExportParseDurations(
+	cfg config.Config,
+) (time.Duration, time.Duration, error) {
+	d, err := parseDurations(cfg)
+
+	return d.agentTTL, d.resync, err
+}
+
 // ExportJoinAgentUser calls joinAgentUser.
 func ExportJoinAgentUser(
 	cfg config.Config,
 	namespace string,
 ) (admission.AgentUser, admission.Mint, error) {
-	return joinAgentUser(cfg, namespace)
+	d, err := parseDurations(cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return joinAgentUser(cfg, d, namespace)
 }
 
 // ExportCalloutService calls calloutService, with no watcher decisions.
 func ExportCalloutService(
 	cfg config.Config,
 ) error {
-	_, err := calloutService(cfg, "osapi", nil, nil, slog.Default())
+	d, err := parseDurations(cfg)
+	if err != nil {
+		return err
+	}
+	_, err = calloutService(cfg, d, "osapi", nil, nil, slog.Default())
 
 	return err
 }
@@ -516,16 +553,16 @@ func ExportRegisterJobStoreMetrics(
 	meter metric.Meter,
 	nc natsStatus,
 	jobsBucket string,
-) {
-	registerJobStoreMetrics(meter, nc, jobsBucket)
+) error {
+	return registerJobStoreMetrics(meter, nc, jobsBucket)
 }
 
 // ExportRegisterRolloutMetrics calls registerRolloutMetrics.
 func ExportRegisterRolloutMetrics(
 	meter metric.Meter,
 	r health.Rollout,
-) {
-	registerRolloutMetrics(meter, r)
+) error {
+	return registerRolloutMetrics(meter, r)
 }
 
 // ExportServedNATSCert is servedNATSCert.
@@ -574,7 +611,12 @@ func ExportStartBuildKey(
 ) (*buildkey.Key, error) {
 	log := slog.New(slog.DiscardHandler)
 
-	return startBuildKey(ctx, log, cfg, jobs, hostname, newSigner(log, cfg, auditLog))
+	d, err := parseDurations(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return startBuildKey(ctx, log, cfg, jobs, hostname, newSigner(log, cfg, d, auditLog))
 }
 
 // ExportBuildDeps calls buildDeps with the job client jobs, the build key
@@ -587,12 +629,17 @@ func ExportBuildDeps(
 	return buildDeps(handlerDeps{jobs: jobs, buildKey: key, controllerKey: controllerKey})
 }
 
-// ExportVaultConditions calls vaultConditions.
+// ExportVaultConditions calls vaultConditions, with the durations of cfg.
 func ExportVaultConditions(
 	set *vault.Set,
 	cfg config.Config,
-) func(ctx context.Context) []job.Condition {
-	return vaultConditions(set, cfg)
+) (func(ctx context.Context) []job.Condition, error) {
+	d, err := parseDurations(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return vaultConditions(set, d), nil
 }
 
 // ExportAllConditions calls allConditions.

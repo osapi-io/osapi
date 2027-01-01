@@ -560,7 +560,7 @@ func (s *HandlersPublicTestSuite) TestEachWriteIsAudited() {
 			return nil
 		}).AnyTimes()
 	log := slog.New(slog.DiscardHandler)
-	srv := api.New(cfg, log, api.WithAuditStore(store))
+	srv := api.New(context.Background(), cfg, log, api.WithAuditStore(store))
 	srv.RegisterHandlers(controller.ExportHandlers(log, cfg, nil, nil, ""))
 
 	golden, err := os.ReadFile(filepath.Join("..", "apicontract", "testdata", "joined.golden"))

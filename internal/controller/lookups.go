@@ -293,7 +293,6 @@ func (l *lookups) retryJob(
 	if _, valid := validation.Var(ctx, target, "valid_target"); !valid || sealed || err != nil {
 		return "", nil
 	}
-	//nolint:errcheck // the data is JSON that the job stored
 	data, _ := json.Marshal(qj.Operation["data"])
 	if err := m.Check(validation.WithTarget(ctx, target), data); err != nil {
 		return fmt.Sprintf("job %s: %s", in.ID, err), nil

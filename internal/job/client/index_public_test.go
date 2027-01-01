@@ -353,6 +353,10 @@ func (s *IndexPublicTestSuite) TestFailedJobs() {
 		{key: "status.job-3.completed.web-01." + at(-time.Minute), value: `{"hostname":"web-01"}`},
 		{key: "status.job-4.failed.web-02." + at(0), value: `{"hostname":"web-02"}`},
 		{key: "status.job-5.failed.web-02." + at(0), value: `{}`},
+		// An event whose time or value does not parse is not in the index:
+		// job-3 stays completed.
+		{key: "status.job-3.failed.web-01.soon", value: `{"hostname":"web-01"}`},
+		{key: "status.job-3.failed.web-02." + at(-time.Minute), value: `not json`},
 	}
 	tests := []struct {
 		name         string

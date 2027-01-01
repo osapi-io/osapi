@@ -79,7 +79,6 @@ type fakeKV struct {
 // test sets in data directly has a new revision too.
 func revisionOf(value []byte) uint64 {
 	h := fnv.New64a()
-	//nolint:errcheck // a hash never fails a write
 	_, _ = h.Write(value)
 
 	return h.Sum64()

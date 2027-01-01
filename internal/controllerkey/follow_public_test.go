@@ -135,7 +135,6 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fsys)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")
@@ -271,7 +270,20 @@ func (s *FollowPublicTestSuite) TestTrust() {
 		want []pki.PublicKey
 		// current is the key that the process has at the end.
 		current pki.PublicKey
+		// wantErr is the error of the last step, after a "break" of the
+		// file of the trust.
+		wantErr string
 	}{
+		{
+			name:    "when the file of the trust does not read, the start is an error",
+			steps:   []string{"break", "copy", "pass"},
+			wantErr: "keep the trust of the controller key: read the trust of the controller key",
+		},
+		{
+			name:    "when the file of the trust does not read, the switch is an error",
+			steps:   []string{"break", "switch"},
+			wantErr: "keep the controller's new key: read the trust of the controller key",
+		},
 		{
 			name:  "when the file stays the same, each pass and each start write no entry",
 			steps: []string{"pass", "start", "pass"},
@@ -321,8 +333,14 @@ func (s *FollowPublicTestSuite) TestTrust() {
 			s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(first), 0o644))
 			s.Require().NoError(f.Load(context.Background()))
 
+			var err error
 			for _, step := range tc.steps {
 				switch step {
+				case "break":
+					trusted := f.CurrentFile + ".trusted"
+					s.Require().NoError(os.Remove(trusted))
+					s.Require().NoError(os.Mkdir(trusted, 0o755))
+					continue
 				case "copy":
 					s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(second), 0o644))
 					continue
@@ -333,13 +351,21 @@ func (s *FollowPublicTestSuite) TestTrust() {
 					rec := pki.ControllerKeyRecord{Serial: 2, Current: second}
 					rec.Sign(secondPriv)
 					s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
-					s.Require().NoError(f.Follow(context.Background()))
-					continue
+					err = f.Follow(context.Background())
 				case "start":
 					f.Keys = pki.New(osfs.NewWithNoIdm(), dir, "nats")
+					err = f.Load(context.Background())
+				default:
+					err = f.Load(context.Background())
 				}
-				s.Require().NoError(f.Load(context.Background()))
+				if tc.wantErr != "" && err != nil {
+					s.ErrorContains(err, tc.wantErr)
+
+					return
+				}
+				s.Require().NoError(err)
 			}
+			s.Empty(tc.wantErr)
 
 			var want []string
 			for _, key := range tc.want {

@@ -39,7 +39,6 @@ func PeerUID(
 	if !ok || uc == nil {
 		return 0, fmt.Errorf("a %T is not a connection of a Unix socket", conn)
 	}
-	//nolint:errcheck // a connection that is not nil always has its raw connection
 	raw, _ := uc.SyscallConn()
 	var cred *unix.Ucred
 	var credErr error

@@ -304,6 +304,19 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the result of a job is not JSON, it is an error",
+			setup: func() {
+				j := queued()
+				j.Result = json.RawMessage(`{`)
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Nil()).
+					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
+			},
+			validateFunc: func(_ jobgroup.ListJobsResponse, err error) {
+				s.EqualError(err, "failed to read the result of job "+jobID)
+			},
+		},
+		{
 			name: "when a job has hosts that are done, the item has the two counts",
 			setup: func() {
 				j := queued()
@@ -397,6 +410,30 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Require().Len(got.Timeline, 2)
 				s.Equal("2026-11-17T08:00:00Z", got.Timeline[0].Timestamp)
 				s.Equal("boom", got.Timeline[1].Error)
+			},
+		},
+		{
+			name: "when the result of the job is not JSON, it is an error",
+			setup: func() {
+				qj := queued()
+				qj.Result = json.RawMessage(`{`)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.DetailResponse, err error) {
+				s.EqualError(err, "failed to read the result of job "+jobID)
+			},
+		},
+		{
+			name: "when the answer of an agent is not JSON, it is an error",
+			setup: func() {
+				qj := queued()
+				qj.Responses = map[string]job.Response{
+					"web-01": {Hostname: "web-01", Data: json.RawMessage(`{`)},
+				}
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.DetailResponse, err error) {
+				s.EqualError(err, "failed to read the response of web-01 to job "+jobID)
 			},
 		},
 		{
@@ -952,7 +989,6 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 
@@ -964,7 +1000,6 @@ func scopedToken(
 	targets []string,
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, targets)
 

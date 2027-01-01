@@ -84,8 +84,10 @@ func (s *Server) StartLoops(
 			s.nc.Refusal,
 		).Check
 	}
-	//nolint:errcheck // the rule min_duration of the key makes it a duration
-	resync, _ := time.ParseDuration(s.cfg.Reconcilers.Resync)
+	resync, err := time.ParseDuration(s.cfg.Reconcilers.Resync)
+	if err != nil {
+		return fmt.Errorf("nats.server.reconcilers.resync: %w", err)
+	}
 	loops, err := newManagerFn(reconciler.Config{
 		Resync:  resync,
 		Workers: s.cfg.Reconcilers.Workers,
@@ -103,7 +105,6 @@ func (s *Server) StartLoops(
 		// The server subscribes to the keys of a controller before StartLoops
 		// returns, and NATS has the subscription when the client flushes it, a
 		// moment later. A ctx that ended subscribes to none.
-		//nolint:errcheck // see above
 		_ = s.loops.Wake(ctx, controllerkeyrequests.Reconciler.Name())
 	}
 
@@ -186,7 +187,6 @@ func (s *Server) serveControllerKey(
 			if !answer {
 				return
 			}
-			//nolint:errcheck // a reply of two strings always marshals
 			data, _ := json.Marshal(reply)
 			if err := respondFn(ctx, s.nc, msg, data); err != nil {
 				s.log.Warn("failed to reply with the keys of a controller",

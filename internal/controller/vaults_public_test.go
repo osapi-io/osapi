@@ -220,7 +220,9 @@ func (s *VaultsPublicTestSuite) TestVaultConditions() {
 				set, cfg = s.probed(tc.errs, tc.names...)
 			}
 
-			tc.validateFunc(controller.ExportVaultConditions(set, cfg))
+			conds, err := controller.ExportVaultConditions(set, cfg)
+			s.Require().NoError(err)
+			tc.validateFunc(conds)
 		})
 	}
 }

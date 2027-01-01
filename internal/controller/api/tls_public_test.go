@@ -276,7 +276,9 @@ func (s *TLSPublicTestSuite) TestWithTLS() {
 					s.T().TempDir(),
 				)
 				s.Require().NoError(err)
-				s.NotNil(api.New(config.Config{}, slog.Default(), api.WithTLS(c)))
+				s.NotNil(
+					api.New(context.Background(), config.Config{}, slog.Default(), api.WithTLS(c)),
+				)
 			},
 		},
 	}

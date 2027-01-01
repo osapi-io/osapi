@@ -86,6 +86,10 @@ const auditUnavailable = "the audit log is not available: the controller makes n
 // neither adds latency to a read nor makes the count of goroutines grow.
 // close drains the queue and the kept entries at shutdown.
 type auditWriter struct {
+	// ctx is the base of each write. It is not the ctx of a request: a
+	// client that goes away must not cancel the entry of its request, and
+	// the writer drains its queue at shutdown.
+	ctx     context.Context
 	store   audit.Store
 	logger  *slog.Logger
 	timeout time.Duration
@@ -124,15 +128,19 @@ type auditMetrics struct {
 	refused metric.Int64Counter
 }
 
-// newAuditWriter starts the writer of store, whose writes wait at most
-// timeout, with the instruments of meter.
+// newAuditWriter starts the writer of store, with the values of ctx and not
+// its end, so it drains its queue at shutdown. Its writes wait at most
+// timeout, with the instruments of meter. An instrument that meter does not
+// make is the error.
 func newAuditWriter(
+	ctx context.Context,
 	store audit.Store,
 	logger *slog.Logger,
 	timeout time.Duration,
 	meter metric.Meter,
-) *auditWriter {
+) (*auditWriter, error) {
 	w := &auditWriter{
+		ctx:     context.WithoutCancel(ctx),
 		store:   store,
 		logger:  logger,
 		timeout: timeout,
@@ -143,38 +151,46 @@ func newAuditWriter(
 		retried: make(chan struct{}),
 		since:   time.Now(),
 	}
-	w.instruments(meter)
+	if err := w.instruments(meter); err != nil {
+		return nil, err
+	}
 	go w.run()
 	go w.retry()
 
-	return w
+	return w, nil
 }
 
 // instruments makes the instruments of w from meter, and the gauge of the
 // entries that wait.
 func (w *auditWriter) instruments(
 	meter metric.Meter,
-) {
+) error {
 	if meter == nil {
 		meter = noop.NewMeterProvider().Meter("osapi")
 	}
-	counter := func(i instruments.Instrument) metric.Int64Counter {
-		//nolint:errcheck // an instrument with a valid name does not fail
-		c, _ := meter.Int64Counter(i.Name, metric.WithDescription(i.Doc))
-
-		return c
+	for _, c := range []struct {
+		to *metric.Int64Counter
+		i  instruments.Instrument
+	}{
+		{&w.metrics.writes, instruments.AuditWrites},
+		{&w.metrics.dropped, instruments.AuditDropped},
+		{&w.metrics.refused, instruments.AuditRefused},
+	} {
+		var err error
+		if *c.to, err = meter.Int64Counter(c.i.Name, metric.WithDescription(c.i.Doc)); err != nil {
+			return fmt.Errorf("the instrument %s: %w", c.i.Name, err)
+		}
 	}
-	w.metrics.writes = counter(instruments.AuditWrites)
-	w.metrics.dropped = counter(instruments.AuditDropped)
-	w.metrics.refused = counter(instruments.AuditRefused)
-	//nolint:errcheck // an instrument with a valid name does not fail
-	w.metrics.seconds, _ = meter.Float64Histogram(
+	var err error
+	w.metrics.seconds, err = meter.Float64Histogram(
 		instruments.AuditWrite.Name,
 		metric.WithDescription(instruments.AuditWrite.Doc),
 		metric.WithUnit(instruments.AuditWrite.Unit),
 	)
-	//nolint:errcheck // a gauge with a valid name does not fail
-	_, _ = meter.Int64ObservableGauge(
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.AuditWrite.Name, err)
+	}
+	_, err = meter.Int64ObservableGauge(
 		instruments.AuditWaiting.Name,
 		metric.WithDescription(instruments.AuditWaiting.Doc),
 		metric.WithInt64Callback(func(_ context.Context, o metric.Int64Observer) error {
@@ -185,6 +201,11 @@ func (w *auditWriter) instruments(
 			return nil
 		}),
 	)
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.AuditWaiting.Name, err)
+	}
+
+	return nil
 }
 
 // run writes each queued entry until close closes the queue.
@@ -192,19 +213,17 @@ func (w *auditWriter) run() {
 	defer close(w.done)
 
 	for entry := range w.queue {
-		//nolint:errcheck // write logs the failure of an entry that changed nothing
-		_ = w.write(entry)
+		_ = w.write(w.ctx, entry)
 	}
 }
 
 // write puts entry in the store, waits for it at most the timeout, counts
 // it, and logs a failure.
 func (w *auditWriter) write(
+	ctx context.Context,
 	entry audit.Entry,
 ) error {
-	// Not the request's context: a client that goes away must not cancel
-	// the entry of its request.
-	ctx, cancel := context.WithTimeout(context.Background(), w.timeout)
+	ctx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
 
 	start := time.Now()
@@ -238,7 +257,7 @@ func (w *auditWriter) write(
 func (w *auditWriter) save(
 	entry audit.Entry,
 ) {
-	if w.write(entry) == nil {
+	if w.write(w.ctx, entry) == nil {
 		return
 	}
 	w.mu.RLock()
@@ -317,7 +336,7 @@ func (w *auditWriter) flush() bool {
 		}
 		entry := w.kept[0]
 		w.keptMu.Unlock()
-		if w.write(entry) != nil {
+		if w.write(w.ctx, entry) != nil {
 			return false
 		}
 		w.keptMu.Lock()
@@ -367,8 +386,7 @@ func (w *auditWriter) enqueue(
 	defer w.mu.RUnlock()
 
 	if w.closed {
-		//nolint:errcheck // write logs the failure of an entry that changed nothing
-		_ = w.write(entry)
+		_ = w.write(w.ctx, entry)
 
 		return
 	}
@@ -379,7 +397,7 @@ func (w *auditWriter) enqueue(
 	select {
 	case w.queue <- entry:
 	case <-timer.C:
-		w.metrics.dropped.Add(context.Background(), 1)
+		w.metrics.dropped.Add(w.ctx, 1)
 		w.logger.Error(
 			"audit queue full, entry dropped",
 			slog.String("entry_id", entry.ID),
@@ -416,7 +434,7 @@ func (w *auditWriter) close(
 		)
 	}
 	if ctx.Err() == nil {
-		w.flush() //nolint:contextcheck // each write has its own limit, as each write of a request has
+		w.flush()
 	}
 	w.keptMu.Lock()
 	defer w.keptMu.Unlock()
@@ -450,7 +468,7 @@ func auditMiddleware(
 			// would be a change with no entry: its handler does not run.
 			write := isWrite(c.Request().Method)
 			if write && !w.available() {
-				w.metrics.refused.Add(c.Request().Context(), 1)
+				w.refused(c.Request())
 
 				return echo.NewHTTPError(http.StatusServiceUnavailable, auditUnavailable)
 			}
@@ -466,9 +484,7 @@ func auditMiddleware(
 			// The sink collects the job ID the handler's dispatch creates, which
 			// the job client fills in as it publishes, and the steps of each
 			// host that answers the job.
-			c.SetRequest(c.Request().WithContext(
-				audit.WithJobIDSink(c.Request().Context()),
-			))
+			c.SetRequest(withJobIDSink(c.Request()))
 
 			defer func() {
 				r := recover()
@@ -554,13 +570,13 @@ func record(
 		SourceIP:     c.RealIP(),
 		ResponseCode: responseCode,
 		DurationMs:   time.Since(start).Milliseconds(),
-		JobID:        audit.JobIDFrom(c.Request().Context()),
-		Steps:        audit.StepsFrom(c.Request().Context()),
+		JobID:        jobIDOf(c.Request()),
+		Steps:        stepsOf(c.Request()),
 
 		RequestSummary: summary,
 	}
 
-	spanCtx := trace.SpanContextFromContext(c.Request().Context())
+	spanCtx := spanContextOf(c.Request())
 	if spanCtx.HasTraceID() {
 		entry.TraceID = spanCtx.TraceID().String()
 	}
@@ -643,4 +659,41 @@ func summarizeRequest(
 	digests := behavior.DigestFields()[req.Method+" "+route]
 
 	return audit.Summarize(body, req.Header.Get("Content-Type"), digests)
+}
+
+// The helpers below read the context of r itself, as net/http code does.
+
+// refused counts a write that the writer refused, for the request r.
+func (w *auditWriter) refused(
+	r *http.Request,
+) {
+	w.metrics.refused.Add(r.Context(), 1)
+}
+
+// withJobIDSink is r with a sink of the job ID and the steps in its context.
+func withJobIDSink(
+	r *http.Request,
+) *http.Request {
+	return r.WithContext(audit.WithJobIDSink(r.Context()))
+}
+
+// jobIDOf is the job ID that the handler of r dispatched, or "".
+func jobIDOf(
+	r *http.Request,
+) string {
+	return audit.JobIDFrom(r.Context())
+}
+
+// stepsOf are the steps of each host that answered the job of r.
+func stepsOf(
+	r *http.Request,
+) []audit.HostSteps {
+	return audit.StepsFrom(r.Context())
+}
+
+// spanContextOf is the span context of the trace of r.
+func spanContextOf(
+	r *http.Request,
+) trace.SpanContext {
+	return trace.SpanContextFromContext(r.Context())
 }

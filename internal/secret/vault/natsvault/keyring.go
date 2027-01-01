@@ -154,9 +154,7 @@ func (k Keyring) open(
 func newGCM(
 	key []byte,
 ) cipher.AEAD {
-	//nolint:errcheck // a key of keySize bytes is valid
 	block, _ := aes.NewCipher(key)
-	//nolint:errcheck // AES has a 16-byte block
 	gcm, _ := cipher.NewGCMWithRandomNonce(block)
 
 	return gcm

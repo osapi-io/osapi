@@ -50,7 +50,6 @@ func failing(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		if f == fn && strings.HasSuffix(fp.Path, suffix) {
 			return errors.New("permission denied")
@@ -68,7 +67,6 @@ func failingTo(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
-	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		if f == avfs.FnRename && strings.HasSuffix(fp.NewPath, suffix) {
 			return errors.New("permission denied")

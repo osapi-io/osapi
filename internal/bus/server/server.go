@@ -290,7 +290,7 @@ func registryBucket(
 		return ""
 	}
 
-	return bus.RegistryKV(namespace, cfg.Registry).Bucket
+	return job.ApplyNamespaceToInfraName(namespace, cfg.Registry.Bucket)
 }
 
 // stateBucket is the state bucket of the config, or "" when it names none.

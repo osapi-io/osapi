@@ -130,7 +130,6 @@ func (s *Sealer) KeyFor(
 	if err != nil {
 		return "", fmt.Errorf("seal the job key: %w", err)
 	}
-	//nolint:errcheck // an export of SealKeySize bytes does not fail, and sealAEAD refuses a nil key
 	kek, _ := sender.Export(s.jobID, suite.SealKeySize())
 	aead, err := sealAEAD(suite, kek)
 	if err != nil {
@@ -188,7 +187,6 @@ func Open(
 	if err != nil {
 		return nil, fmt.Errorf("open the job key: %w", err)
 	}
-	//nolint:errcheck // an export of SealKeySize bytes does not fail, and sealAEAD refuses a nil key
 	kek, _ := r.Export(jobID, suite.SealKeySize())
 	aead, err := sealAEAD(suite, kek)
 	if err != nil {

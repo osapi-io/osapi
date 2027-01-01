@@ -49,8 +49,11 @@ import (
 // shutdownGracePeriod bounds how long Stop waits for in-flight requests.
 const shutdownGracePeriod = 10 * time.Second
 
-// New initialize a new Server and configure an Echo server.
+// New initializes a new Server and configure an Echo server. ctx is the
+// lifetime of the server: its audit writer keeps the values of ctx and drains
+// its queue after ctx ends.
 func New(
+	ctx context.Context,
 	appConfig config.Config,
 	logger *slog.Logger,
 	opts ...Option,
@@ -121,14 +124,20 @@ func New(
 
 	// Register audit middleware if an audit store is configured.
 	if s.auditStore != nil {
-		// The rule positive_duration of the config refused another value.
-		//nolint:errcheck // the config validated the duration
-		timeout, _ := time.ParseDuration(appConfig.Controller.Audit.StoreTimeout)
 		var meter metric.Meter
 		if s.meterProvider != nil {
 			meter = s.meterProvider.Meter("osapi")
 		}
-		s.audit = newAuditWriter(s.auditStore, s.logger, timeout, meter)
+		timeout, err := time.ParseDuration(appConfig.Controller.Audit.StoreTimeout)
+		if err == nil {
+			s.audit, err = newAuditWriter(ctx, s.auditStore, s.logger, timeout, meter)
+		}
+		if err != nil {
+			// Start returns it: a server with no audit writer does not serve.
+			s.err = fmt.Errorf("the audit writer: %w", err)
+
+			return s
+		}
 		e.Use(auditMiddleware(s.audit))
 	}
 
@@ -151,8 +160,12 @@ func (s *Server) AuditConditions(
 // Start listens on the configured host and port, then serves the API
 // without blocking. An empty host binds every interface. A listen that
 // fails, such as on a port in use, is the error, so the process exits and
-// its service manager can start it again.
+// its service manager can start it again. An error of New, such as an audit
+// store timeout that does not parse, is the error too.
 func (s *Server) Start() error {
+	if s.err != nil {
+		return s.err
+	}
 	addr := net.JoinHostPort(
 		s.appConfig.Controller.API.Host,
 		strconv.Itoa(s.appConfig.Controller.API.Port),
@@ -273,7 +286,6 @@ func errorHandler(
 	c *echo.Context,
 	err error,
 ) {
-	//nolint:errcheck // a response that is not of echo is not committed
 	if r, _ := echo.UnwrapResponse(c.Response()); r != nil && r.Committed {
 		return
 	}
@@ -290,11 +302,9 @@ func errorHandler(
 	}
 
 	if c.Request().Method == http.MethodHead {
-		//nolint:errcheck // the client went away: nothing can tell it
 		_ = c.NoContent(code)
 
 		return
 	}
-	//nolint:errcheck // the client went away: nothing can tell it
 	_ = c.JSON(code, map[string]string{"error": msg, "reason": string(endpoint.ReasonFor(code))})
 }

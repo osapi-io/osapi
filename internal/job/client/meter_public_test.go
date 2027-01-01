@@ -22,16 +22,20 @@ package client_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
@@ -70,19 +74,44 @@ func (s *MeterPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
+// failingProvider is a meter provider whose counter is not made.
+type failingProvider struct{ noop.MeterProvider }
+
+func (failingProvider) Meter(
+	string,
+	...metric.MeterOption,
+) metric.Meter {
+	return failingMeter{}
+}
+
+// failingMeter is a meter whose counter is not made.
+type failingMeter struct{ noop.Meter }
+
+func (failingMeter) Int64Counter(
+	string,
+	...metric.Int64CounterOption,
+) (metric.Int64Counter, error) {
+	return nil, errors.New("no counter")
+}
+
 func (s *MeterPublicTestSuite) TestSetMeterProvider() {
 	tests := []struct {
 		name         string
 		validateFunc func(*metrics.Server)
 	}{
 		{
-			name: "creates OTEL instruments without panic",
+			name: "creates OTEL instruments",
 			validateFunc: func(srv *metrics.Server) {
 				s.Require().NotNil(srv)
 
-				s.NotPanics(func() {
-					s.jobsClient.SetMeterProvider(srv.MeterProvider())
-				})
+				s.NoError(s.jobsClient.SetMeterProvider(srv.MeterProvider()))
+			},
+		},
+		{
+			name: "when the counter is not made returns the error",
+			validateFunc: func(*metrics.Server) {
+				s.EqualError(s.jobsClient.SetMeterProvider(failingProvider{}),
+					"the instrument "+instruments.JobsCreated.Name+": no counter")
 			},
 		},
 	}

@@ -109,7 +109,6 @@ func (r *Rotation) write(
 		return fmt.Errorf("sign the certificate record: %w", err)
 	}
 	// A record of byte slices, a number and strings always marshals.
-	//nolint:errcheck // a record of byte slices, a number and strings always marshals
 	data, _ := json.Marshal(rec)
 	var err error
 	if revision == 0 {
@@ -279,15 +278,17 @@ func (r *Rotation) status(
 	rec pki.CertRecord,
 ) (Status, error) {
 	s := Status{Current: pki.CertFingerprint(rec.Current), Refused: rec.Refused}
-	// The record holds the times that Start and Step formatted.
-	//nolint:errcheck // the record holds the times that Start and Step formatted
-	s.RequestedAt, _ = time.Parse(time.RFC3339Nano, rec.RequestedAt)
+	var err error
+	if s.RequestedAt, err = recordTime("request", rec.RequestedAt); err != nil {
+		return Status{}, err
+	}
 	if !rec.Rotating() {
 		return s, nil
 	}
 	s.Next = pki.CertFingerprint(rec.Next)
-	//nolint:errcheck // the record holds the times that Start and Step formatted
-	s.StartedAt, _ = time.Parse(time.RFC3339Nano, rec.StartedAt)
+	if s.StartedAt, err = recordTime("start", rec.StartedAt); err != nil {
+		return Status{}, err
+	}
 	s.SwitchBy = s.StartedAt.Add(r.cfg.Grace)
 	agents, err := r.waitingFor(ctx, s.Next)
 	if err != nil {
@@ -296,6 +297,27 @@ func (r *Rotation) status(
 	s.Agents = agents
 
 	return s, nil
+}
+
+// recordTime is the time of what of a record, as Start and Step format it.
+// An empty time is the zero time.
+func recordTime(
+	what string,
+	value string,
+) (time.Time, error) {
+	if value == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf(
+			"the time of the %s of the certificate record: %w",
+			what,
+			err,
+		)
+	}
+
+	return t, nil
 }
 
 // waitingFor are the admitted agents that reported within the grace
@@ -438,8 +460,10 @@ func (r *Rotation) decide(
 	revision uint64,
 ) error {
 	reason := pki.SwitchGrace
-	//nolint:errcheck // the record holds the times that Start and Step formatted
-	start, _ := time.Parse(time.RFC3339Nano, rec.StartedAt)
+	start, err := recordTime("start", rec.StartedAt)
+	if err != nil {
+		return err
+	}
 	if r.cfg.Now().Before(start.Add(r.cfg.Grace)) {
 		agents, err := r.waitingFor(ctx, pki.CertFingerprint(rec.Next))
 		if err != nil {

@@ -76,11 +76,11 @@ func (m *Manager) moves(
 // Load loads the manager's keys, which must be on the host: it makes none.
 // A key that is missing is ErrNoKeys.
 func (m *Manager) Load() error {
-	pub, priv, ekey, err := m.read()
+	pub, priv, ekey, epub, err := m.read()
 	if err != nil {
 		return err
 	}
-	m.set(pub, priv, ekey)
+	m.set(pub, priv, ekey, epub)
 
 	return nil
 }
@@ -88,7 +88,7 @@ func (m *Manager) Load() error {
 // read is the manager's keys on the host. The private key must be the pair
 // of the public one: a rotation that is halfway through its renames is not
 // a pair, and is an error.
-func (m *Manager) read() (PublicKey, PrivateKey, EncryptionKey, error) {
+func (m *Manager) read() (PublicKey, PrivateKey, EncryptionKey, string, error) {
 	privPath, pubPath, ekeyPath := m.paths()
 	want := []string{privPath, pubPath}
 	if m.withEncryption {
@@ -98,37 +98,40 @@ func (m *Manager) read() (PublicKey, PrivateKey, EncryptionKey, error) {
 	for _, p := range want {
 		b, err := m.fs.ReadFile(p)
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, nil, fmt.Errorf("%w: %s", ErrNoKeys, p)
+			return nil, nil, nil, "", fmt.Errorf("%w: %s", ErrNoKeys, p)
 		}
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("read key %s: %w", p, err)
+			return nil, nil, nil, "", fmt.Errorf("read key %s: %w", p, err)
 		}
 		data = append(data, b)
 	}
 	keys := &Manager{}
 	if err := keys.loadKeys(privPath, data[0], pubPath, data[1]); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, "", err
 	}
 	if pub, err := keys.privateKey.Public(); err != nil || !bytes.Equal(pub, keys.publicKey) {
-		return nil, nil, nil, fmt.Errorf("%s is not the pair of %s", privPath, pubPath)
+		return nil, nil, nil, "", fmt.Errorf("%s is not the pair of %s", privPath, pubPath)
 	}
 	var ekey EncryptionKey
+	var epub string
 	if m.withEncryption {
-		k, err := ParseEncryptionKeyFile(data[2])
+		k, pub, err := ParseEncryptionKeyFile(data[2])
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("decode encryption key %s: %w", ekeyPath, err)
+			return nil, nil, nil, "", fmt.Errorf("decode encryption key %s: %w", ekeyPath, err)
 		}
-		ekey = k
+		ekey, epub = k, pub
 	}
 
-	return keys.publicKey, keys.privateKey, ekey, nil
+	return keys.publicKey, keys.privateKey, ekey, epub, nil
 }
 
-// set makes pub, priv and ekey the manager's keys.
+// set makes pub, priv and ekey, whose public key is epub, the manager's
+// keys.
 func (m *Manager) set(
 	pub PublicKey,
 	priv PrivateKey,
 	ekey EncryptionKey,
+	epub string,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -137,10 +140,8 @@ func (m *Manager) set(
 	}
 	m.publicKey, m.privateKey = pub, priv
 	if ekey != nil {
-		//nolint:errcheck // read parsed the key
-		pub, _ := ekey.Public()
 		m.encryptionKey = ekey
-		m.encryptionPublicKey = pub
+		m.encryptionPublicKey = epub
 	}
 }
 
@@ -149,7 +150,7 @@ func (m *Manager) set(
 // were when the files are not a whole set, such as during the renames of a
 // rotation; a later Reload takes them.
 func (m *Manager) Reload() (bool, error) {
-	pub, priv, ekey, err := m.read()
+	pub, priv, ekey, epub, err := m.read()
 	if err != nil {
 		return false, err
 	}
@@ -160,7 +161,7 @@ func (m *Manager) Reload() (bool, error) {
 	if same {
 		return false, nil
 	}
-	m.set(pub, priv, ekey)
+	m.set(pub, priv, ekey, epub)
 
 	return true, nil
 }
@@ -198,7 +199,7 @@ func (m *Manager) Promote(
 		if err := m.holder.Promote(ctx, m.keyPrefix, next.keyPrefix); err != nil {
 			return err
 		}
-		m.set(next.PublicKey(), nil, nil)
+		m.set(next.PublicKey(), nil, nil, "")
 
 		return nil
 	}
@@ -207,7 +208,7 @@ func (m *Manager) Promote(
 			return fmt.Errorf("move %s to %s: %w", mv[0], mv[1], err)
 		}
 	}
-	m.set(next.PublicKey(), next.PrivateKey(), next.EncryptionKey())
+	m.set(next.PublicKey(), next.PrivateKey(), next.EncryptionKey(), next.EncryptionPublicKey())
 
 	return m.promotePublicEncryptionKey(ctx)
 }

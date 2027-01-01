@@ -129,6 +129,7 @@ func newReconcilers(
 	conn *jobclient.Connection,
 	namespace string,
 	cfg config.Config,
+	d durations,
 	auditLog audit.Writer,
 	enrolled enrollment,
 	clusterStore *clusterspec.Store,
@@ -226,11 +227,8 @@ func newReconcilers(
 		defs,
 		func(a, b *reconciler.Definition) int { return strings.Compare(a.Name, b.Name) },
 	)
-	//nolint:errcheck // the rule min_duration of the key makes it a duration
-	resync, _ := time.ParseDuration(cfg.Controller.Reconcilers.Resync)
-
 	return newManagerFn(reconciler.Config{
-		Resync:      resync,
+		Resync:      d.resync,
 		Workers:     cfg.Controller.Reconcilers.Workers,
 		Definitions: defs,
 		KV:          conn.NATS,

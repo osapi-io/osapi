@@ -63,10 +63,11 @@ const restoreSubject = "$JS.SNAPSHOT.RESTORE."
 // "connect 2" for the second connection, "subscribe", "request <subject>" for
 // each request whose subject starts with it, "end" for the request that ends a
 // restore, "next", "status" for a snapshot that ends with the status 500, or
-// "respond". An empty call changes nothing.
+// "respond". An empty call changes nothing. A connect with no number is the
+// error.
 func SetFail(
 	call string,
-) {
+) error {
 	connects := 0
 	switch {
 	case call == "new server":
@@ -74,8 +75,10 @@ func SetFail(
 			return nil, ErrInjected
 		}
 	case strings.HasPrefix(call, "connect "):
-		//nolint:errcheck // a test names the connection with a number
-		n, _ := strconv.Atoi(strings.TrimPrefix(call, "connect "))
+		n, err := strconv.Atoi(strings.TrimPrefix(call, "connect "))
+		if err != nil {
+			return err
+		}
 		connectFn = func(
 			ctx context.Context,
 			srv *natsserver.Server,
@@ -127,6 +130,8 @@ func SetFail(
 			return ErrInjected
 		}
 	}
+
+	return nil
 }
 
 // ResetFail puts back each call of a copy that SetFail replaced.

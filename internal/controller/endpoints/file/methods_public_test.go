@@ -796,7 +796,6 @@ func (s *MethodsPublicTestSuite) TestStale() {
 func token(
 	perms ...string,
 ) string {
-	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 
@@ -811,13 +810,10 @@ func form(
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
 	for k, v := range fields {
-		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		_ = w.WriteField(k, v)
 	}
 	if data != nil {
-		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		part, _ := w.CreateFormFile("file", "upload")
-		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		_, _ = part.Write(data)
 	}
 	_ = w.Close()

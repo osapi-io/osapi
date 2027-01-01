@@ -21,6 +21,7 @@
 package specgen_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -208,6 +209,16 @@ func (s *SpecgenPublicTestSuite) TestEncode() {
 			validateFunc: func() {
 				_, err := specgen.Encode(unencodable(), "header")
 				s.ErrorContains(err, "unsupported type")
+			},
+		},
+		{
+			name: "when a number of the spec is past the range of a float, it is an error",
+			validateFunc: func() {
+				doc := spec[node]("zeta", "Zeta API")
+				doc.Extensions = map[string]any{"x-big": []any{json.Number("1e400")}}
+
+				_, err := specgen.Encode(doc, "header")
+				s.ErrorContains(err, "the number 1e400: ")
 			},
 		},
 	}

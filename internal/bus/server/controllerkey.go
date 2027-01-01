@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controllerkey"
+	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 )
@@ -72,9 +73,8 @@ func keyFollower(
 		return controllerkey.Follower{}, nil, false
 	}
 	// The record needs only the state bucket of the client.
-	//nolint:errcheck // the options give both buckets, so New gives no error
 	record, _ := jobclient.New(log, nc, &jobclient.Options{
-		JobsBucket:  bus.JobKV(sc.Namespace, cfg.KV).Bucket,
+		JobsBucket:  job.ApplyNamespaceToInfraName(sc.Namespace, cfg.KV.Bucket),
 		StateBucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
 	})
 

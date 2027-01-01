@@ -32,6 +32,8 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.uber.org/mock/gomock"
@@ -47,6 +49,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -655,12 +658,69 @@ func (s *MetricsPublicTestSuite) TestStoreWarning() {
 	}
 }
 
+// failingProvider gives a failingMeter that does not make the instrument
+// named fail.
+type failingProvider struct {
+	noop.MeterProvider
+	fail string
+}
+
+func (p failingProvider) Meter(
+	string,
+	...metric.MeterOption,
+) metric.Meter {
+	return failingMeter{fail: p.fail}
+}
+
+// failingMeter is a meter that does not make the instrument named fail.
+type failingMeter struct {
+	noop.Meter
+	fail string
+}
+
+func (m failingMeter) Int64Counter(
+	name string,
+	opts ...metric.Int64CounterOption,
+) (metric.Int64Counter, error) {
+	if name == m.fail {
+		return nil, errBoom
+	}
+
+	return m.Meter.Int64Counter(name, opts...)
+}
+
+func (m failingMeter) Int64ObservableGauge(
+	name string,
+	opts ...metric.Int64ObservableGaugeOption,
+) (metric.Int64ObservableGauge, error) {
+	if name == m.fail {
+		return nil, errBoom
+	}
+
+	return m.Meter.Int64ObservableGauge(name, opts...)
+}
+
 func (s *MetricsPublicTestSuite) TestJobStoreMetrics() {
 	tests := []struct {
 		name  string
 		setup func()
-		want  map[string]int64
+		// fail is the instrument that the meter does not make.
+		fail    string
+		want    map[string]int64
+		wantErr string
 	}{
+		{
+			name:    "when the size gauge is not made returns the error",
+			setup:   func() {},
+			fail:    instruments.JobStoreBytes.Name,
+			wantErr: "the instrument " + instruments.JobStoreBytes.Name + ": boom",
+		},
+		{
+			name:    "when the limit gauge is not made returns the error",
+			setup:   func() {},
+			fail:    instruments.JobStoreMaxBytes.Name,
+			wantErr: "the instrument " + instruments.JobStoreMaxBytes.Name + ": boom",
+		},
 		{
 			name: "when the bucket answers reports its size and its limit",
 			setup: func() {
@@ -684,7 +744,14 @@ func (s *MetricsPublicTestSuite) TestJobStoreMetrics() {
 			tc.setup()
 			reader := sdkmetric.NewManualReader()
 			mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
-			controller.ExportRegisterJobStoreMetrics(mp.Meter("osapi"), s.nc, "jobs")
+			if tc.fail != "" {
+				s.EqualError(controller.ExportRegisterJobStoreMetrics(
+					failingMeter{fail: tc.fail}, s.nc, "jobs"), tc.wantErr)
+
+				return
+			}
+			s.Require().
+				NoError(controller.ExportRegisterJobStoreMetrics(mp.Meter("osapi"), s.nc, "jobs"))
 
 			var rm metricdata.ResourceMetrics
 			s.Require().NoError(reader.Collect(context.Background(), &rm))
@@ -711,8 +778,15 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 	tests := []struct {
 		name  string
 		setup func(r *healthmocks.MockRollout)
-		want  map[string]int64
+		// fail is a meter that does not make the gauge.
+		fail bool
+		want map[string]int64
 	}{
+		{
+			name:  "when the gauge is not made returns the error",
+			setup: func(*healthmocks.MockRollout) {},
+			fail:  true,
+		},
 		{
 			name: "when the spec has a plan, it reports the hosts in each state",
 			setup: func(r *healthmocks.MockRollout) {
@@ -751,7 +825,14 @@ func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
 			tc.setup(r)
 			reader := sdkmetric.NewManualReader()
 			mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
-			controller.ExportRegisterRolloutMetrics(mp.Meter("osapi"), r)
+			if tc.fail {
+				s.EqualError(controller.ExportRegisterRolloutMetrics(
+					failingMeter{fail: instruments.ClusterRolloutHosts.Name}, r),
+					"the instrument "+instruments.ClusterRolloutHosts.Name+": boom")
+
+				return
+			}
+			s.Require().NoError(controller.ExportRegisterRolloutMetrics(mp.Meter("osapi"), r))
 
 			var rm metricdata.ResourceMetrics
 			s.Require().NoError(reader.Collect(context.Background(), &rm))

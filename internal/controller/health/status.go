@@ -464,8 +464,8 @@ func (h *Health) populateMetrics(
 		for _, s := range streams {
 			resp.Streams = append(resp.Streams, api.StreamInfo{
 				Name:      s.Name,
-				Messages:  int(s.Messages), //nolint:gosec // a stream's count fits an int
-				Bytes:     int(s.Bytes),    //nolint:gosec // a stream's size fits an int
+				Messages:  int(s.Messages),
+				Bytes:     int(s.Bytes),
 				Consumers: s.Consumers,
 			})
 			totalConsumers += s.Consumers
@@ -479,7 +479,7 @@ func (h *Health) populateMetrics(
 			resp.KVBuckets = append(resp.KVBuckets, api.KVBucketInfo{
 				Name:     b.Name,
 				Keys:     b.Keys,
-				Bytes:    int(b.Bytes), //nolint:gosec // a bucket's size fits an int
+				Bytes:    int(b.Bytes),
 				MaxBytes: int(b.MaxBytes),
 			})
 		}
@@ -490,7 +490,7 @@ func (h *Health) populateMetrics(
 		for _, o := range objectStores {
 			resp.ObjectStores = append(resp.ObjectStores, api.ObjectStoreInfo{
 				Name: o.Name,
-				Size: int(o.Size), //nolint:gosec // a store's size fits an int
+				Size: int(o.Size),
 			})
 		}
 	}

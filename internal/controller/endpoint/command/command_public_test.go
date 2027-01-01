@@ -49,7 +49,7 @@ type getInput struct {
 	Limit int      `json:"limit" in:"query"`
 	Tags  []string `json:"tag"   in:"query"`
 	Skip  string   `json:"-"`
-	note  string   //nolint:unused
+	note  string
 }
 
 type setInput struct {
@@ -182,6 +182,12 @@ func (s *CommandPublicTestSuite) TestBuild() {
 			wantPath: "/api/thing/web?tag=a&tag=b",
 		},
 		{
+			name:     "when a field is not exported, it is left out",
+			method:   "get",
+			in:       getInput{Name: "web", note: "a note"},
+			wantPath: "/api/thing/web",
+		},
+		{
 			name:     "when a query field is zero, it is left out",
 			method:   "get",
 			in:       getInput{Name: "web"},
@@ -266,18 +272,19 @@ func (s *CommandPublicTestSuite) TestBuild() {
 // capture is what f prints to stdout.
 func capture(
 	f func(),
-) string {
-	//nolint:errcheck // no pipe gives no output, which fails the test
-	r, w, _ := os.Pipe()
+) (string, error) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return "", err
+	}
 	stdout := os.Stdout
 	os.Stdout = w
 	f()
 	_ = w.Close()
 	os.Stdout = stdout
-	//nolint:errcheck // a short read fails the test on its output
-	out, _ := io.ReadAll(r)
+	out, err := io.ReadAll(r)
 
-	return string(out)
+	return string(out), err
 }
 
 func (s *CommandPublicTestSuite) TestRun() {
@@ -453,7 +460,7 @@ func (s *CommandPublicTestSuite) TestRun() {
 			cmd := &cobra.Command{}
 			cmd.SetContext(context.Background())
 
-			out := capture(func() {
+			out, err := capture(func() {
 				switch in := tc.in.(type) {
 				case getInput:
 					endpointcommand.Run(cmd, group, tc.method, in)
@@ -469,6 +476,7 @@ func (s *CommandPublicTestSuite) TestRun() {
 					endpointcommand.Run(cmd, group, tc.method, in)
 				}
 			})
+			s.Require().NoError(err)
 
 			tc.validateFunc(got, out, gotErr)
 			// The caller answers with no traceresponse header, so the call

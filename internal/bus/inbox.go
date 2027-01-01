@@ -87,8 +87,10 @@ func userID(
 		}
 		// Creds with no decoration are the JWT itself, and DecodeUserClaims
 		// refuses what is not a user JWT.
-		//nolint:errcheck // see above
-		token, _ := jwt.ParseDecoratedJWT(creds)
+		token, err := jwt.ParseDecoratedJWT(creds)
+		if err != nil {
+			return "", fmt.Errorf("read the JWT of the creds: %w", err)
+		}
 		claims, err := jwt.DecodeUserClaims(token)
 		if err != nil {
 			return "", err

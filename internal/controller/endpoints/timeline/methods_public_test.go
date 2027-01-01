@@ -135,8 +135,8 @@ func (s *MethodsPublicTestSuite) failedJobs(
 	jobs ...*job.QueuedJob,
 ) {
 	at := func(qj *job.QueuedJob) time.Time {
-		//nolint:errcheck // a time that does not parse is the zero time
-		t, _ := time.Parse(time.RFC3339Nano, cmp.Or(qj.UpdatedAt, qj.Created))
+		t, err := time.Parse(time.RFC3339Nano, cmp.Or(qj.UpdatedAt, qj.Created))
+		s.Require().NoError(err)
 
 		return t
 	}
@@ -239,9 +239,12 @@ func (s *MethodsPublicTestSuite) TestList() {
 		// jobsOnly is a controller with no audit log and no reconcilers.
 		jobsOnly bool
 		// names is the hostname of each machine ID that the controller knows.
-		names        map[string]string
-		setup        func()
-		wantErr      error
+		names   map[string]string
+		setup   func()
+		wantErr error
+		// wantMsg is a part of the text of the error, for an error with no
+		// sentinel.
+		wantMsg      string
 		validateFunc func(got timeline.ListResponse)
 	}{
 		{
@@ -867,6 +870,34 @@ func (s *MethodsPublicTestSuite) TestList() {
 			wantErr: errBoom,
 		},
 		{
+			name:    "when the time of after is past the largest time, the request fails",
+			ctx:     as(nil, types.PermAuditRead),
+			in:      timeline.ListInput{After: "9999999999999999999"},
+			setup:   func() {},
+			wantErr: strconv.ErrRange,
+		},
+		{
+			name:    "when the sequence of after is past the largest sequence, the request fails",
+			ctx:     as(nil, types.PermAuditRead),
+			in:      timeline.ListInput{After: "1.99999999999999999999"},
+			setup:   func() {},
+			wantErr: strconv.ErrRange,
+		},
+		{
+			name: "when the time of a failed job does not parse, the request fails",
+			ctx:  as(nil, types.PermJobRead),
+			setup: func() {
+				s.jobs.EXPECT().
+					FailedJobs(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _ int64, fn func(*job.QueuedJob) bool) error {
+						s.False(fn(&job.QueuedJob{ID: "j1", Created: "yesterday"}))
+
+						return nil
+					})
+			},
+			wantMsg: `the time of the job j1: parsing time "yesterday"`,
+		},
+		{
 			name: "when the failed jobs do not read, the request fails",
 			ctx:  as(nil, types.PermJobRead),
 			setup: func() {
@@ -912,8 +943,14 @@ func (s *MethodsPublicTestSuite) TestList() {
 			names: map[string]string{"4c1f9e2a7b3d": "web-01"},
 			setup: func() {
 				s.failedJobs(
-					&job.QueuedJob{ID: "j2", Status: types.JobStatusFailed, Target: "4c1f9e2a7b3d"},
-					&job.QueuedJob{ID: "j3", Status: types.JobStatusFailed, Target: "db-01"},
+					&job.QueuedJob{
+						ID: "j2", Status: types.JobStatusFailed, Target: "4c1f9e2a7b3d",
+						Created: at(2).Format(time.RFC3339Nano),
+					},
+					&job.QueuedJob{
+						ID: "j3", Status: types.JobStatusFailed, Target: "db-01",
+						Created: at(1).Format(time.RFC3339Nano),
+					},
 				)
 			},
 			validateFunc: func(got timeline.ListResponse) {
@@ -955,6 +992,11 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			if tc.wantMsg != "" {
+				s.ErrorContains(errors.Unwrap(err), tc.wantMsg)
 
 				return
 			}

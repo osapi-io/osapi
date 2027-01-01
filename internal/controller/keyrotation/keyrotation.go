@@ -99,7 +99,6 @@ func (r *Rotation) write(
 	if err := rec.SignWith(ctx, r.cfg.Keys); err != nil {
 		return fmt.Errorf("sign the controller key record: %w", err)
 	}
-	//nolint:errcheck // a record of byte slices, a number and times always marshals
 	data, _ := json.Marshal(rec)
 	var err error
 	if revision == 0 {

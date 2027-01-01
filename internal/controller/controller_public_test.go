@@ -38,6 +38,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.uber.org/mock/gomock"
 
@@ -71,6 +72,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/signer/signertest"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -83,6 +85,7 @@ type ControllerPublicTestSuite struct {
 
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
+	controller.ResetMeterProviderFn()
 	validation.RegisterHostnameValidator(nil)
 	validation.RegisterOneHostValidator(nil)
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
@@ -207,6 +210,7 @@ func startServer(
 	cfg.Signer.Socket = signertest.Start(t, cfg.Signer.KeyDir)
 	cfg.Controller.Audit = config.ControllerAudit{
 		Batch: 100, Wait: "100ms", Timeout: "2s", RetryMin: "50ms", RetryMax: "1s", Behind: 1000,
+		StoreTimeout: "5s",
 	}
 
 	return cfg
@@ -222,8 +226,12 @@ func (s *ControllerPublicTestSuite) auditEntry(
 	s.Require().NoError(err)
 	defer bus.Close(nc)
 	ns := cfg.Controller.NATS.Namespace
-	store := audit.NewStreamStore(slog.Default(), nc, bus.AuditStream(ns, cfg.NATS.Audit).Name,
-		ns+"."+cfg.NATS.Audit.Subject)
+	store := audit.NewStreamStore(
+		slog.Default(),
+		nc,
+		job.ApplyNamespaceToInfraName(ns, cfg.NATS.Audit.Stream),
+		ns+"."+cfg.NATS.Audit.Subject,
+	)
 	var found *audit.Entry
 	err = store.Scan(context.Background(), 0, func(e audit.Entry) bool {
 		if e.Action == action {
@@ -308,7 +316,36 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		// wantSinks are the reconcilers of the audit sinks, which are steps
 		// of each controller too.
 		wantSinks []string
+		// noMeter is the instrument that the meter provider does not make.
+		noMeter string
 	}{
+		{
+			name: "when the instrument JobsCreated is not made does not start",
+			cfg:  func() config.Config { return startServer(s.T()) },
+			opts: []controller.Option{
+				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
+			},
+			noMeter: instruments.JobsCreated.Name,
+			wantErr: "the instrument " + instruments.JobsCreated.Name + ": boom",
+		},
+		{
+			name: "when the instrument JobStoreBytes is not made does not start",
+			cfg:  func() config.Config { return startServer(s.T()) },
+			opts: []controller.Option{
+				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
+			},
+			noMeter: instruments.JobStoreBytes.Name,
+			wantErr: "the instrument " + instruments.JobStoreBytes.Name + ": boom",
+		},
+		{
+			name: "when the instrument ClusterRolloutHosts is not made does not start",
+			cfg:  func() config.Config { return startServer(s.T()) },
+			opts: []controller.Option{
+				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
+			},
+			noMeter: instruments.ClusterRolloutHosts.Name,
+			wantErr: "the instrument " + instruments.ClusterRolloutHosts.Name + ": boom",
+		},
 		{
 			name: "when NATS runs serves the API and answers health checks",
 			cfg:  func() config.Config { return startServer(s.T()) },
@@ -465,6 +502,15 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantHandlers: []*reconciler.Definition{
 				reconciler.Lookup(authcallout.Reconciler.Name()),
 			},
+		},
+		{
+			name: "when a duration of the config does not parse does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.API.JobTimeout = "soon"
+				return cfg
+			},
+			wantErr: `controller.api.job_timeout: time: invalid duration "soon"`,
 		},
 		{
 			name: "when the issuer key of the auth callout does not load does not start",
@@ -728,6 +774,11 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return controller.ExportProvide(d)
 			})
 
+			if tc.noMeter != "" {
+				controller.SetMeterProviderFn(func(*sdkmetric.MeterProvider) metric.MeterProvider {
+					return failingProvider{fail: tc.noMeter}
+				})
+			}
 			cfg := tc.cfg()
 			c, err := controller.New(ctx, slog.Default(), cfg, tc.opts...)
 

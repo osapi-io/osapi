@@ -297,9 +297,11 @@ func Serve[D, In, Out any](
 			respspan.Handled(c, out)
 			// A 202 is a job that is not done yet: Location names it.
 			if answer.Code == http.StatusAccepted {
-				c.Response().
-					Header().
-					Set("Location", "/api/job/"+url.PathEscape(field(out, "job_id")))
+				id, err := field(out, "job_id")
+				if err != nil {
+					return err
+				}
+				c.Response().Header().Set("Location", "/api/job/"+url.PathEscape(id))
 			}
 
 			return c.JSON(answer.Code, out)
@@ -323,7 +325,11 @@ func Serve[D, In, Out any](
 			parts := make([]string, 0, len(fs)+1)
 			parts = append(parts, "/api/"+g.Name)
 			for _, f := range fs {
-				parts = append(parts, url.PathEscape(field(out, f)))
+				v, err := field(out, f)
+				if err != nil {
+					return err
+				}
+				parts = append(parts, url.PathEscape(v))
 			}
 			c.Response().Header().Set("Location", strings.Join(parts, "/"))
 		}
@@ -379,17 +385,18 @@ func Path(
 }
 
 // field is the value of the field of out whose json name is name, as text.
+// An output that is not an object is the error.
 func field(
 	out any,
 	name string,
-) string {
-	//nolint:errcheck // an output always marshals, to an object
+) (string, error) {
 	raw, _ := json.Marshal(out)
 	var fields map[string]any
-	//nolint:errcheck // an output always marshals, to an object
-	_ = json.Unmarshal(raw, &fields)
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return "", fmt.Errorf("the field %s of the output: %w", name, err)
+	}
 
-	return fmt.Sprint(fields[name])
+	return fmt.Sprint(fields[name]), nil
 }
 
 // requestID is the ID that the RequestID middleware gave the request, which

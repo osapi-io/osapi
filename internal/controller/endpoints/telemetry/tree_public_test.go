@@ -405,7 +405,8 @@ func (s *TracePublicTestSuite) TestTraceRowsWithoutNATS() {
 		{"└─ job.collect", "", "1ms", "ok", ""},
 	}, telemetry.ExportRows(natsTrace(), false), "a span under a NATS span moves up to the span above it")
 
-	n, took := telemetry.ExportNATSCalls(natsTrace())
+	n, took, err := telemetry.ExportNATSCalls(natsTrace())
+	s.Require().NoError(err)
 	s.Equal(13, n)
 	s.Equal(13*time.Millisecond, took)
 }

@@ -56,7 +56,11 @@ func newAuditStore(
 		return nil, nil
 	}
 
-	if err := nc.StreamCreateOrUpdate(ctx, bus.AuditStream(namespace, cfg)); err != nil {
+	stream, err := bus.AuditStream(namespace, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := nc.StreamCreateOrUpdate(ctx, stream); err != nil {
 		return nil, fmt.Errorf("create audit stream: %w", err)
 	}
 

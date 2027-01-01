@@ -506,7 +506,6 @@ func (c *Client) publish(
 		c.expect(pubCtx, jobData, target)
 	}
 
-	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.
@@ -599,7 +598,6 @@ func (c *Client) publishAndCollect(
 		slog.Int("expected_count", len(expectedHostnames)),
 	)
 
-	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.

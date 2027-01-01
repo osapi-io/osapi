@@ -365,7 +365,7 @@ func (h *Harness) serve(
 	jobs *jobmocks.MockJobClient,
 	req *http.Request,
 ) *httptest.ResponseRecorder {
-	a := api.New(config.Config{}, slog.Default())
+	a := api.New(context.Background(), config.Config{}, slog.Default())
 	s := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, dispatch.Deps{JobClient: jobs})
 	s.Mount(a.Echo, h.routes(s))
 

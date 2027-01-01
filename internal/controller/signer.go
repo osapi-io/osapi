@@ -22,7 +22,6 @@ package controller
 
 import (
 	"log/slog"
-	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
@@ -35,15 +34,12 @@ import (
 func newSigner(
 	log *slog.Logger,
 	cfg config.Config,
+	d durations,
 	auditLog audit.Writer,
 ) *signer.Client {
-	// The config check refuses a timeout that does not parse.
-	//nolint:errcheck // a checked duration parses
-	timeout, _ := time.ParseDuration(cfg.Signer.Timeout)
-
 	return &signer.Client{
 		Socket:  cfg.Signer.Socket,
-		Timeout: timeout,
+		Timeout: d.signerTimeout,
 		Audit:   auditLog,
 		Logger:  log.With(slog.String("subsystem", "controller.signer")),
 	}

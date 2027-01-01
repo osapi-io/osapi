@@ -90,30 +90,22 @@ type JetStream interface {
 	ObjectStoreCreateOrUpdate(ctx context.Context, config jetstream.ObjectStoreConfig) error
 }
 
-// checkDurations returns an error for the first duration of cfg that does
-// not parse. The builders of the streams and buckets read a duration that
-// does not parse as 0, which is no limit. Setup is exported, and a caller
-// such as osapi nats setup can give it a config that was not validated. An
-// empty duration is no limit, and passes.
-func checkDurations(
-	cfg config.NATS,
-) error {
-	for _, d := range []struct{ name, value string }{
-		{"nats.kv.ttl", cfg.KV.TTL},
-		{"nats.registry.ttl", cfg.Registry.TTL},
-		{"nats.facts.ttl", cfg.Facts.TTL},
-		{"nats.audit.max_age", cfg.Audit.MaxAge},
-		{"nats.dlq.max_age", cfg.DLQ.MaxAge},
-	} {
-		if d.value == "" {
-			continue
-		}
-		if _, err := time.ParseDuration(d.value); err != nil {
-			return fmt.Errorf("%s: %w", d.name, err)
-		}
+// duration parses the duration of the config key name. An empty value is
+// zero, which is no limit. Setup is exported, and a caller such as osapi nats
+// setup can give it a config that was not validated.
+func duration(
+	name string,
+	value string,
+) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", name, err)
 	}
 
-	return nil
+	return d, nil
 }
 
 // Setup creates or updates each stream and bucket that osapi uses, with the
@@ -125,14 +117,28 @@ func Setup(
 	namespace string,
 	cfg config.NATS,
 ) error {
-	if err := checkDurations(cfg); err != nil {
+	// Each duration parses before anything is made.
+	jobKV, err := JobKV(namespace, cfg.KV)
+	if err != nil {
+		return err
+	}
+	registryKV, err := RegistryKV(namespace, cfg.Registry)
+	if err != nil {
+		return err
+	}
+	factsKV, err := FactsKV(namespace, cfg.Facts)
+	if err != nil {
+		return err
+	}
+	audit, err := AuditStream(namespace, cfg.Audit)
+	if err != nil {
+		return err
+	}
+	dlqMaxAge, err := duration("nats.dlq.max_age", cfg.DLQ.MaxAge)
+	if err != nil {
 		return err
 	}
 	streamName := job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name)
-	// A message of the jobs stream lives as long as its job, so that no agent
-	// gets a message whose job the bucket removed.
-	//nolint:errcheck // checkDurations above parsed it
-	streamMaxAge, _ := time.ParseDuration(cfg.KV.TTL)
 
 	discard := jetstream.DiscardOld
 	if cfg.Stream.Discard == "new" {
@@ -142,8 +148,10 @@ func Setup(
 	if err := nc.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{
 		Name:     streamName,
 		Subjects: []string{job.ApplyNamespaceToSubjects(namespace, cfg.Stream.Subjects)},
-		MaxAge:   streamMaxAge,
-		MaxMsgs:  cfg.Stream.MaxMsgs,
+		// A message of the jobs stream lives as long as its job, so that no
+		// agent gets a message whose job the bucket removed.
+		MaxAge:  jobKV.TTL,
+		MaxMsgs: cfg.Stream.MaxMsgs,
 		// NATS gives a stream with no limit its own, 1000 consumers by
 		// default: 499 agents.
 		MaxConsumers: cfg.Stream.MaxConsumers,
@@ -155,13 +163,13 @@ func Setup(
 	}
 
 	kvs := []jetstream.KeyValueConfig{
-		JobKV(namespace, cfg.KV),
+		jobKV,
 	}
 	if cfg.Registry.Bucket != "" {
-		kvs = append(kvs, RegistryKV(namespace, cfg.Registry))
+		kvs = append(kvs, registryKV)
 	}
 	if cfg.Facts.Bucket != "" {
-		kvs = append(kvs, FactsKV(namespace, cfg.Facts))
+		kvs = append(kvs, factsKV)
 	}
 	if cfg.State.Bucket != "" {
 		kvs = append(kvs, StateKV(namespace, cfg.State))
@@ -179,7 +187,6 @@ func Setup(
 	}
 
 	if cfg.Audit.Stream != "" {
-		audit := AuditStream(namespace, cfg.Audit)
 		if err := nc.StreamCreateOrUpdate(ctx, audit); err != nil {
 			return fmt.Errorf("create audit stream %s: %w", audit.Name, err)
 		}
@@ -192,8 +199,6 @@ func Setup(
 		}
 	}
 
-	//nolint:errcheck // checkDurations above parsed it
-	dlqMaxAge, _ := time.ParseDuration(cfg.DLQ.MaxAge)
 	if err := nc.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{
 		Name: streamName + "-DLQ",
 		Subjects: []string{

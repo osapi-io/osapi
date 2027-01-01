@@ -80,7 +80,7 @@ func (m *Manager) hold(
 	if err != nil {
 		return err
 	}
-	m.set(pub, nil, nil)
+	m.set(pub, nil, nil, "")
 
 	return nil
 }

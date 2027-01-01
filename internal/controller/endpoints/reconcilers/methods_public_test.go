@@ -460,6 +460,11 @@ func (s *MethodsPublicTestSuite) TestTimeline() {
 		},
 		{name: "when the manager fails, it is an error", err: errors.New("boom"), wantAny: true},
 		{name: "when the controller has no manager, it is an error", none: true, wantAny: true},
+		{
+			name:    "when the after is past the largest time, it is an error",
+			in:      reconcilers.TimelineInput{After: "9999999999999999999"},
+			wantAny: true,
+		},
 	}
 
 	for _, tc := range tests {

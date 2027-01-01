@@ -23,7 +23,6 @@ package storekey
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -101,10 +100,7 @@ func Copy(
 		accounts = append(accounts, e.Name())
 		want[e.Name()] = len(dirs)
 	}
-	raw := make([]byte, 16)
-	//nolint:errcheck // since Go 1.24, rand.Read stops the process instead of an error
-	_, _ = rand.Read(raw)
-	password := hex.EncodeToString(raw)
+	password := rand.Text()
 
 	src, err := start(from, "osapi-rotate-old", accounts, password)
 	if err != nil {
@@ -265,7 +261,6 @@ func copyStream(
 			attribute.Int64("osapi.messages", int64(c.Messages)),
 			attribute.Int("osapi.consumers", c.Consumers),
 		)
-		//nolint:errcheck // End returns err, which copyStream returns
 		_ = opspan.End(span, err)
 	}()
 
@@ -389,7 +384,6 @@ func request(
 ) error {
 	data, ok := req.([]byte)
 	if !ok && req != nil {
-		//nolint:errcheck // a request of the API always marshals
 		data, _ = json.Marshal(req)
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)

@@ -158,7 +158,6 @@ func (c *Client) CreateJob(
 			"operation_type":  operationType,
 		},
 	}
-	//nolint:errcheck // an event of strings and a time always marshals
 	statusEventJSON, _ := json.Marshal(statusEvent)
 	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, statusKey, statusEventJSON); err != nil {
 		c.logger.ErrorContext(
@@ -723,7 +722,6 @@ func (c *Client) retryJob(
 			"target_hostname": targetHostname,
 		},
 	}
-	//nolint:errcheck // an event of strings and a time always marshals
 	retriedEventJSON, _ := json.Marshal(retriedEvent)
 	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, retriedKey, retriedEventJSON); err != nil {
 		c.logger.Error(
@@ -880,10 +878,15 @@ func (c *Client) getJobResponses(
 		}
 
 		// The key is responses.{job-id}.{hostname}.{unix nanoseconds}.
+		// A response whose key has no time is not reported.
 		var at int64
 		if keyParts := strings.Split(key, "."); len(keyParts) >= 4 {
-			//nolint:errcheck // a key that osapi writes has the time there
-			at, _ = strconv.ParseInt(keyParts[3], 10, 64)
+			if at, err = strconv.ParseInt(keyParts[3], 10, 64); err != nil {
+				c.logger.WarnContext(ctx, "a response of the job has no time in its key",
+					slog.String("key", key), slog.String("error", err.Error()))
+
+				continue
+			}
 		}
 		byHost[response.Hostname] = append(byHost[response.Hostname], keyed{at, *response})
 	}

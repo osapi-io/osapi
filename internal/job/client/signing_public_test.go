@@ -44,7 +44,6 @@ import (
 func newSigner(
 	ctrl *gomock.Controller,
 ) (*jobmocks.MockPKISigner, pki.PublicKey) {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := pki.GenerateKey()
 
 	m := jobmocks.NewMockPKISigner(ctrl)
@@ -67,7 +66,6 @@ func newSigner(
 func newSignerWithControllerKey(
 	ctrl *gomock.Controller,
 ) (*jobmocks.MockPKISigner, pki.PublicKey) {
-	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := pki.GenerateKey()
 
 	m := jobmocks.NewMockPKISigner(ctrl)

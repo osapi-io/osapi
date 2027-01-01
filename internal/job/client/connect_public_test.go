@@ -273,6 +273,36 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			wantErr: "connect to NATS: ",
 		},
 		{
+			name: "when the job TTL does not parse returns the error",
+			setup: func() (config.NATS, config.NATSConnection) {
+				cfg := natsConfig(config.NATSServer{})
+				cfg.KV.TTL = "soon"
+
+				return cfg, config.NATSConnection{}
+			},
+			wantErr: `nats.kv.ttl: time: invalid duration "soon"`,
+		},
+		{
+			name: "when the registry TTL does not parse returns the error",
+			setup: func() (config.NATS, config.NATSConnection) {
+				cfg := natsConfig(config.NATSServer{})
+				cfg.Registry.TTL = "soon"
+
+				return cfg, config.NATSConnection{}
+			},
+			wantErr: `nats.registry.ttl: time: invalid duration "soon"`,
+		},
+		{
+			name: "when the facts TTL does not parse returns the error",
+			setup: func() (config.NATS, config.NATSConnection) {
+				cfg := natsConfig(config.NATSServer{})
+				cfg.Facts.TTL = "soon"
+
+				return cfg, config.NATSConnection{}
+			},
+			wantErr: `nats.facts.ttl: time: invalid duration "soon"`,
+		},
+		{
 			name: "when the connection's TLS does not load returns the error",
 			setup: func() (config.NATS, config.NATSConnection) {
 				return natsConfig(config.NATSServer{}), config.NATSConnection{

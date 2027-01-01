@@ -125,7 +125,6 @@ func pair(
 	if err != nil {
 		return nil, nil, err
 	}
-	//nolint:errcheck // the pair has its connection: the listener goes
 	defer func() { _ = ln.Close() }()
 	client, err := net.Dial("unix", ln.Addr().String())
 	if err != nil {

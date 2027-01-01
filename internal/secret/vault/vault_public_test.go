@@ -99,7 +99,6 @@ func (s *VaultPublicTestSuite) TestRegister() {
 			name: "when a type is registered twice, it is a wiring error that names the two packages",
 			validateFunc: func() {
 				const pkg = "github.com/osapi-io/osapi/internal/secret/vault_test"
-				//nolint:errcheck // it clears the errors of SetupTest
 				_ = wiring.Take()
 				first, ok := vault.Lookup("test")
 				s.Require().True(ok)
@@ -128,7 +127,6 @@ func (s *VaultPublicTestSuite) TestRegister() {
 		{
 			name: "when a package outside osapi registers a name with no dot, it is a wiring error",
 			validateFunc: func() {
-				//nolint:errcheck // it clears the errors of SetupTest
 				_ = wiring.Take()
 				vault.RegisterBy(vault.Define[struct{}]("onepassword", "A store", nil, nil),
 					"example.com/acme/store")

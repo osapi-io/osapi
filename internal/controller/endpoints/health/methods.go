@@ -186,8 +186,10 @@ func Timeline(
 		return TimelineResponse{}, endpoint.Internal("failed to read the timeline", err)
 	}
 	limit := cmp.Or(in.Limit, timelineLimit)
-	//nolint:errcheck // the input rule makes After a number of at most 19 digits
-	after, _ := strconv.ParseInt(in.After, 10, 64)
+	after, err := strconv.ParseInt(cmp.Or(in.After, "0"), 10, 64)
+	if err != nil {
+		return TimelineResponse{}, endpoint.Internal("failed to read the after of the page", err)
+	}
 	out := TimelineResponse{Items: []ComponentEvent{}}
 	for _, ev := range all {
 		at := ev.Timestamp.UnixNano()

@@ -280,14 +280,20 @@ func names(
 	return infra{
 		stream: stream,
 		dlq:    named(stream, stream+"-DLQ"),
-		audit:  named(cfg.Audit.Stream, AuditStream(namespace, cfg.Audit).Name),
+		audit:  named(cfg.Audit.Stream, job.ApplyNamespaceToInfraName(namespace, cfg.Audit.Stream)),
 		auditSubject: named(
 			cfg.Audit.Subject,
 			job.ApplyNamespaceToSubjects(namespace, cfg.Audit.Subject),
 		),
-		jobs:       named(cfg.KV.Bucket, JobKV(namespace, cfg.KV).Bucket),
-		registry:   named(cfg.Registry.Bucket, RegistryKV(namespace, cfg.Registry).Bucket),
-		facts:      named(cfg.Facts.Bucket, FactsKV(namespace, cfg.Facts).Bucket),
+		jobs: named(cfg.KV.Bucket, job.ApplyNamespaceToInfraName(namespace, cfg.KV.Bucket)),
+		registry: named(
+			cfg.Registry.Bucket,
+			job.ApplyNamespaceToInfraName(namespace, cfg.Registry.Bucket),
+		),
+		facts: named(
+			cfg.Facts.Bucket,
+			job.ApplyNamespaceToInfraName(namespace, cfg.Facts.Bucket),
+		),
 		state:      named(cfg.State.Bucket, StateKV(namespace, cfg.State).Bucket),
 		fileState:  named(cfg.FileState.Bucket, FileStateKV(namespace, cfg.FileState).Bucket),
 		enrollment: named(cfg.Enrollment.Bucket, EnrollmentKV(namespace, cfg.Enrollment).Bucket),

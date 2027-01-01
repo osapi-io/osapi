@@ -96,9 +96,9 @@ func toolsOf(
 		return nil, []error{fmt.Errorf("%s: %w", b.Name, err)}
 	}
 	var doc map[string]any
-	// data is the JSON of a spec that Marshal wrote, an object.
-	//nolint:errcheck // data is the JSON of a spec that Marshal wrote, an object
-	_ = json.Unmarshal(data, &doc)
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, []error{fmt.Errorf("%s: %w", b.Name, err)}
+	}
 
 	var tools []*Tool
 	var errs []error
