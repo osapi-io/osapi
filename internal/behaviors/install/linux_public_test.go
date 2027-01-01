@@ -287,7 +287,7 @@ func (s *LinuxPublicTestSuite) provider(
 	ctrl := gomock.NewController(s.T())
 	got := &calls{}
 	seen := map[string]bool{}
-	writes := internalbehavior.Lookup("install").PrivilegedStep("install").WritePaths
+	writes := internalbehavior.Lookup("install").PrivilegedStep("install").AllWrites()
 	call := func(name string, item string) error {
 		*got = append(*got, name+":"+item)
 		// The chain writes each path through the guard of the step, so the
@@ -3027,6 +3027,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	acmeAll := migration.Define(1, "acme.move-all", "v1.2.0", "Move each file", nil, nil,
 		migration.Writes("*"))
 	acmeAll.By = acmeStore.By
+	// guardedFS is the filesystem of a host that the guard of the step
+	// install holds.
+	guardedFS := memfs.New()
 	tests = append(tests,
 		updateRow{
 			name: "when a migration is pending, it stops its unit, moves the file, writes the " +
@@ -3244,6 +3247,30 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					run)
 				s.Equal([]string{"/var/lib/acme/old.db: move to /var/lib/acme/store/db"},
 					r.Migrations[0].Changes)
+			},
+		},
+		updateRow{
+			name: "when the step install runs through its guard, it makes the directory that " +
+				"a migration of an extension writes, and the unit runs the migration",
+			migrations: []*migration.Migration{acmeStore},
+			host: host{
+				files:   natsReady,
+				ping:    "0 2147483647",
+				guard:   true,
+				fs:      guardedFS,
+				unitOut: `[{"path":"/var/lib/acme/old.db","does":"move to /var/lib/acme/store/db"}]`,
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				info, err := guardedFS.Stat("/var/lib/acme/store")
+				s.Require().NoError(err)
+				s.True(info.IsDir())
+				s.Contains(
+					strings.Join(*got, "\n"),
+					bin+" agent privileged migrate acme.move-store",
+				)
+				s.Equal("ran", r.Migrations[0].State)
 			},
 		},
 		updateRow{

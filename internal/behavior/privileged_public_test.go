@@ -146,6 +146,23 @@ func (s *PrivilegedPublicTestSuite) TestDeclare() {
 				s.True(behavior.Privileged("x", signal).Read().ReadOnly)
 			},
 		},
+		{
+			name: "when the step has no WritesOf, AllWrites is its Writes",
+			validateFunc: func() {
+				s.Equal([]string{"/run/x"}, step.AllWrites())
+			},
+		},
+		{
+			name: "when the step has WritesOf, AllWrites reads its paths at each call, after Writes",
+			validateFunc: func() {
+				late := []string{"/var/lib/a"}
+				w := behavior.Privileged("x", signal).Writes("/run/x").
+					WritesOf(func() []string { return late })
+				s.Equal([]string{"/run/x", "/var/lib/a"}, w.AllWrites())
+				late = []string{"/var/lib/b"}
+				s.Equal([]string{"/run/x", "/var/lib/b"}, w.AllWrites())
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)

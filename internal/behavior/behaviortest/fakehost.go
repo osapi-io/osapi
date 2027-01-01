@@ -213,7 +213,7 @@ func newHost(
 	}
 	// A step of the behavior writes as root, through the same host.
 	for _, s := range b.Steps {
-		h.writes = append(h.writes, s.WritePaths...)
+		h.writes = append(h.writes, s.AllWrites()...)
 	}
 	h.platform = platform
 	h.declare(b, platform)
@@ -281,7 +281,7 @@ func (h *fakeHost) Escalate(
 	}
 	root := h.Host
 	root.Escalator = nil
-	root.FS = privileged.Guard(h.FS, step.WritePaths)
+	root.FS = privileged.Guard(h.FS, step.AllWrites())
 	h.inStep = true
 	out, err := step.Run(ctx, root, decoded)
 	h.inStep = false

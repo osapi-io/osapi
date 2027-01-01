@@ -354,6 +354,32 @@ func writeDirs(
 	return out
 }
 
+// migrationDirs are the directories that confined makes for the migrations
+// of the extensions of the build: the step install declares them, so its
+// guard lets it make them, and no file below them. "/" is always there.
+func migrationDirs() []string {
+	var out []string
+	for _, m := range migrations() {
+		if m.Module() == migration.Module {
+			continue
+		}
+		for _, d := range writeDirs(m.Writes) {
+			if d != "/" && !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+
+	return out
+}
+
+// The step install reads migrationDirs at each run: an extension registers
+// its migrations in the init of its own package, which can come after this
+// one.
+func init() {
+	internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(stepInstall).WritesOf(migrationDirs)
+}
+
 // startAgain starts each unit of stopped that no pending migration of ms
 // names in l. An error of a start is in the log of the unit: the install
 // already fails with the error of the migration.

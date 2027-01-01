@@ -26,7 +26,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 )
 
 type MigratePublicTestSuite struct {
@@ -104,8 +106,56 @@ func (s *MigratePublicTestSuite) TestBuildVersion() {
 	}
 }
 
+func (s *MigratePublicTestSuite) TestAllWrites() {
+	// acme is a migration of an extension that writes writes.
+	acme := func(name string, writes ...string) *migration.Migration {
+		m := migration.Define(1, name, "v1.2.0", "Move", nil, nil, migration.Writes(writes...))
+		m.By = "github.com/acme/osapi-store/migrations"
+
+		return m
+	}
+	step := internalbehavior.Lookup(install.Behavior.Name()).PrivilegedStep("install")
+	tests := []struct {
+		name         string
+		migrations   []*migration.Migration
+		validateFunc func(added []string)
+	}{
+		{
+			name: "when the migrations of an extension write new directories, the step " +
+				"install declares each directory one time",
+			migrations: []*migration.Migration{
+				acme("acme.move-store", "/var/lib/acme/store/*"),
+				acme("acme.move-db", "/var/lib/acme/store/db", "/var/lib/acme/new/*"),
+			},
+			validateFunc: func(added []string) {
+				s.Equal([]string{"/var/lib/acme/store", "/var/lib/acme/new"}, added)
+			},
+		},
+		{
+			name: "when a migration of an extension writes each path, or a migration is of " +
+				"osapi, the step install declares no more",
+			migrations: []*migration.Migration{
+				acme("acme.move-all", "*"),
+				migration.Define(1, "move-audit", "v0.4.0", "Move", nil, nil,
+					migration.Writes("/var/lib/osapi/audit/*")),
+			},
+			validateFunc: func(added []string) {
+				s.Empty(added)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			install.SetMigrations(tt.migrations)
+			tt.validateFunc(step.AllWrites()[len(step.WritePaths):])
+		})
+	}
+}
+
 func (s *MigratePublicTestSuite) TearDownSubTest() {
 	install.ResetReadBuildInfo()
+	install.ResetMigrations()
 }
 
 func (s *MigratePublicTestSuite) TestFailedMigration() {

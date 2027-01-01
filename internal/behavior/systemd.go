@@ -330,7 +330,7 @@ func (b *Behavior) CallUnit(
 func (b *Behavior) StepUnit(
 	s *PrivilegedStep,
 ) []string {
-	return append(b.Unit(s.WritePaths, s.Caps, s.Relaxed...),
+	return append(b.Unit(s.AllWrites(), s.Caps, s.Relaxed...),
 		StepConfinementOf(b.Name, s.Name).Unit()...)
 }
 

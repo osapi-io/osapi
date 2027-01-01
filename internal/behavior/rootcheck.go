@@ -127,7 +127,7 @@ func rootProblems(
 			continue
 		}
 		all := slices.Contains(slices.Concat(b.Relaxed, s.Relaxed), ProtectSystem)
-		for _, msg := range writeProblems(s.WritePaths, s.NoWrites, all) {
+		for _, msg := range writeProblems(s.AllWrites(), s.NoWrites, all) {
 			add("", "the step %s: %s", s.Name, msg)
 		}
 	}

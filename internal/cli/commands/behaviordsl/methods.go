@@ -595,7 +595,7 @@ func PrivilegesGet(
 		step := PrivilegedStep{
 			Name:           g.Owner + " " + s.Name,
 			Doc:            s.Description,
-			Writes:         append([]string{}, s.WritePaths...),
+			Writes:         append([]string{}, s.AllWrites()...),
 			Runs:           append([]string{}, s.RunsPrograms...),
 			Needs:          append([]string{}, s.Caps...),
 			Refuses:        append([]string{}, s.Refused...),
