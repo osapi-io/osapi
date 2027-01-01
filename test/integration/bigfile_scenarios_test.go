@@ -94,7 +94,12 @@ func bigfileScenarios() []scenario {
 						"--file", "{dir:bigfile}/empty", "--json",
 					},
 					fails:  true,
-					checks: []check{{path: "!stderr", op: "contains", want: "the file is empty"}},
+					direct: true,
+					// The message depends on how the empty body came: a stream
+					// with no bytes, as the CLI's, is "the file is empty", and a
+					// body of length 0, as the SDK's, has no file, which is
+					// required.
+					checks: []check{{path: "!stderr", op: "contains", want: "invalid_request"}},
 				},
 				{
 					name:   "the stored file is the one of before",

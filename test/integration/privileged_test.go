@@ -185,7 +185,7 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		s.privileged("enable", "sysctl")
 		unit, err := exec.Command("systemctl", "cat", initsys.BrokerServiceName).Output()
 		s.Require().NoError(err)
-		s.Contains(string(unit), "agent privileged serve --runtime "+out.Setting.Value+"\n")
+		s.Contains(string(unit), "agent privileged serve --runtime "+out.Setting.Value+" ")
 	})
 }
 

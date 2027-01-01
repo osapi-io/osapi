@@ -533,6 +533,9 @@ func (r *run) command(
 	case onFixtureHost:
 		return runFixtureHost(r.bin, in, args...)
 	case onSuite:
+		if st.direct {
+			return runDirect("", in, args...)
+		}
 	}
 
 	return runCLIStdin(in, args...)
