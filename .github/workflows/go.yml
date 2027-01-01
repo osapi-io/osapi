@@ -9,14 +9,18 @@ on:
   # whether the Go jobs run.
   pull_request:
     branches: [ "main" ]
+  # By hand, to fill the caches of a branch: a second run of the same commit
+  # takes each result from them.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 # Each job waits only for the changes job, a few seconds: no job waits for a
-# plan. The check jobs call the recipes of go_slow_checks, and the quick job
-# checks that this workflow names each of them. The unit shards each run go-unit-plan and take their own
-# packages. .github/actions/setup has the setup of this repository.
+# plan. The check jobs call the recipes of go_slow_checks, and the generated
+# job checks that this workflow names each of them. The unit shards each run
+# go-unit-plan and take their own packages. .github/actions/setup has the
+# setup of this repository.
 
 # A new push to a pull request cancels its run in progress, so a stale run
 # holds no runner. A push to main is never cancelled.
@@ -26,9 +30,9 @@ concurrency:
 
 jobs:
   # changes says whether the pull request changes a file that can change the
-  # result of the Go jobs. When it does not, as in a pull request of docs
-  # only, the Go jobs are skipped. A push to main runs them all. runs.txt
-  # and go-int.yml are files that TestCoverageTestSuite reads.
+  # result of the Go jobs (.github/scripts/changes.sh). When it does not, as
+  # in a pull request of docs only, the Go jobs are skipped. A push to main
+  # runs them all.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -44,58 +48,12 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          go=true
+          .github/scripts/changes.sh selftest
           if [ "$EVENT" = pull_request ]; then
-            files=$(git diff --name-only HEAD^1 HEAD)
-            go=false
-            while read -r f; do
-              case "$f" in
-                *.go | go.mod | */go.mod | go.sum | */go.sum | .golangci.yml | \
-                  .coverignore | justfile | .mise.toml | ui/* | gen/api.yaml | \
-                  */gen/api.yaml | internal/controller/api/*.yaml | cfg.yaml | \
-                  docs/package.json | docs/bun.lock | \
-                  test/integration/runs.txt | .github/workflows/go-int.yml | \
-                  .github/workflows/go.yml | .github/actions/setup/*)
-                  go=true ;;
-              esac
-            done <<< "$files"
+            git diff --name-only HEAD^1 HEAD | .github/scripts/changes.sh kinds | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "go=true" | tee -a "$GITHUB_OUTPUT"
           fi
-          echo "go=$go" | tee -a "$GITHUB_OUTPUT"
-
-  # On main, fill the shared Go cache once a week, or when go.sum changes:
-  # compile each package, and each test with the race detector, as the
-  # shards do, then save it. Pull requests only restore it.
-  cache:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: setup
-        uses: ./.github/actions/setup
-        with:
-          js: "false"
-      - name: Is the cache of this key saved
-        id: saved
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ steps.setup.outputs.go-cache-key }}
-          lookup-only: true
-      - name: Compile each package and each test
-        if: steps.saved.outputs.cache-hit != 'true'
-        run: |
-          go build ./...
-          go test -race -run '^$' ./... > /dev/null
-      - name: Save the Go cache
-        if: steps.saved.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ steps.setup.outputs.go-cache-key }}
 
   # golangci-lint runs the prebuilt release of the version that go.mod
   # pins: through go tool, a cold runner compiled golangci-lint itself first,
@@ -110,6 +68,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           js: "false"
+          go-cache: vet
       - name: The version of golangci-lint in go.mod
         id: lint
         run: echo "version=$(go list -m -f '{{.Version}}' github.com/golangci/golangci-lint/v2)" >> "$GITHUB_OUTPUT"
@@ -118,19 +77,27 @@ jobs:
         with:
           version: ${{ steps.lint.outputs.version }}
           args: --config .golangci.yml
+      - uses: ./.github/actions/save
+        if: github.ref == 'refs/heads/main'
+        with:
+          go-cache: vet
+          mod: "true"
 
   # One generation, then a check that nothing changed. This replaces the
   # generation checks, which each regenerated the tree on a runner of its own.
+  # Then the checks of go_quick_checks, which need the same setup, and a test
+  # that this workflow runs each check of go_slow_checks.
   generated:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
-    name: generated
+    name: generated and quick checks
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           ui: "true"
+          go-cache: generated
       - name: Generate
         run: just generate
       - name: Fail on a change
@@ -141,19 +108,6 @@ jobs:
             echo "generated files are stale: run just generate and commit them" >&2
             exit 1
           fi
-
-  # The checks of go_quick_checks, together, and a test that this workflow
-  # runs each check of go_slow_checks.
-  quick:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    name: quick checks
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-        with:
-          ui: "true"
       - name: This workflow runs each slow check
         run: |
           ran="go-vet behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check sdk-gen-check behavior-scaffold-check migration-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check go-fmt-check examples-check spec-client-check go-dead-check"
@@ -164,11 +118,27 @@ jobs:
             diff <(echo "$want") <(echo "$have") >&2 || true
             exit 1
           fi
+      - name: This workflow runs each shard
+        run: |
+          # The matrix of the job unit is the shards 0 to go_shard_max - 1.
+          have=$(sed -n 's/^ *shard: \[\(.*\)\]$/\1/p' .github/workflows/go.yml | tr -d ' ')
+          want=$(seq 0 $(($(just --evaluate go_shard_max) - 1)) | paste -sd, -)
+          if [ "$have" != "$want" ]; then
+            echo "go.yml runs the unit shards [$have], and go_shard_max gives [$want]" >&2
+            exit 1
+          fi
       - name: Quick checks
         run: for check in $(just --evaluate go_quick_checks); do just "$check"; done
+      - uses: ./.github/actions/save
+        if: github.ref == 'refs/heads/main'
+        with:
+          go-cache: generated
 
   # Each slow check but go-vet (the lint job) and the generation checks (the
-  # generated job).
+  # generated job), in two jobs of about the same time. Each check took less
+  # than two minutes, and as a job of its own it waited for a runner and set
+  # up for about four. A job runs each check of its group, also after one
+  # fails.
   check:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -176,28 +146,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check:
-          - behavior-scaffold-check
-          - migration-scaffold-check
-          - endpoint-scaffold-check
-          - command-scaffold-check
-          - reconciler-scaffold-check
-          - extension-generate-check
-          - behavior-cover-check
-          - go-fmt-check
-          - examples-check
-          - spec-client-check
-          - go-dead-check
-    name: ${{ matrix.check }}
+        include:
+          - group: 0
+            checks: >-
+              extension-generate-check behavior-scaffold-check
+              endpoint-scaffold-check command-scaffold-check
+          - group: 1
+            checks: >-
+              migration-scaffold-check reconciler-scaffold-check
+              behavior-cover-check go-fmt-check examples-check
+              spec-client-check go-dead-check
+    name: checks ${{ matrix.group }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - name: ${{ matrix.check }}
-        run: just ${{ matrix.check }}
+        with:
+          go-cache: check-${{ matrix.group }}
+      - name: The checks of group ${{ matrix.group }}
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          rc=0
+          for check in $CHECKS; do
+            echo "::group::$check"
+            just "$check" || { echo "::error::$check failed"; rc=1; }
+            echo "::endgroup::"
+          done
+          exit "$rc"
+      - uses: ./.github/actions/save
+        if: github.ref == 'refs/heads/main'
+        with:
+          go-cache: check-${{ matrix.group }}
 
-  # go-unit-plan makes at most go_shard_max (10) shards. Each shard plans
+  # go-unit-plan makes at most go_shard_max (4) shards. Each shard plans
   # them again, the same each time, and runs its own; a shard with no
-  # packages has nothing to do.
+  # packages has nothing to do. go test takes the result of each package
+  # whose test binary and inputs did not change from the build cache of the
+  # shard, which main saved, so a shard of a pull request runs only the
+  # packages that the change can reach.
   unit:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -205,16 +191,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3]
     name: unit ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           js: "false"
+          go-cache: unit-${{ matrix.shard }}
       - name: Unit tests, shard ${{ matrix.shard }}
         run: |
-          # internal/dslcheck runs in its own job: it type-checks each
+          # internal/dslcheck runs in the fips job: it type-checks each
           # package, about 53s, which held up whichever shard had it.
           packages=$(just go-unit-plan | jq -r --argjson i ${{ matrix.shard }} '.include[] | select(.shard == $i) | .packages' \
             | tr ' ' '\n' | grep -vx 'github.com/osapi-io/osapi/internal/dslcheck' | tr '\n' ' ' | xargs)
@@ -234,48 +221,76 @@ jobs:
           disable_search: true
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      - uses: ./.github/actions/save
+        if: github.ref == 'refs/heads/main'
+        with:
+          go-cache: unit-${{ matrix.shard }}
 
   # The tests of the seal and of the agent keys in FIPS 140-3 only mode,
   # which refuses each algorithm that FIPS 140-3 does not approve, and the
-  # check that the binary is the FIPS build.
+  # check that the binary is the FIPS build. Then the tests of the DSL
+  # checks, which type-check each package (about 53s). They have no
+  # statements to cover, so they run apart from the shards.
   fips:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
-    name: fips140=only
+    name: fips140=only and dslcheck
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           js: "false"
+          go-cache: fips
       - name: Tests in FIPS 140-3 only mode
         run: just go-fips-test
       - name: The binary is the FIPS build
         run: just go-fips-build-check
-
-  # The tests of the DSL checks, which type-check each package. They have no
-  # statements to cover, so they run apart from the shards, from the start.
-  dslcheck:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    name: dslcheck
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-        with:
-          js: "false"
       - name: The tests of internal/dslcheck
         run: go test ./internal/dslcheck/
+      - uses: ./.github/actions/save
+        if: github.ref == 'refs/heads/main'
+        with:
+          go-cache: fips
+
+  # Each run on main saves the build cache of each job, and the modules
+  # when go.sum changed. No other ref saves, because its caches would evict
+  # those of main. prune keeps the newest cache of each name on main and
+  # deletes the others, so that the caches stay below the limit of the
+  # repository, 10 GB. It runs only when each job saved its cache.
+  prune:
+    if: github.ref == 'refs/heads/main'
+    needs: [lint, generated, check, unit, fips]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the older Go caches of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&per_page=100" \
+            -q '.actions_caches[] | select(.key | test("^go-(build|mod)-")) | "\(.created_at) \(.id) \(.key)"' |
+            sort -r | {
+              declare -A seen
+              while read -r _ id key; do
+                name=${key%-*}
+                if [ -n "${seen[$name]:-}" ]; then
+                  echo "delete $key"
+                  gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" > /dev/null
+                fi
+                seen[$name]=1
+              done
+            }
 
   # go-ok is the check of this workflow that branch protection requires. It
   # passes when each Go job passed, or when changes found no change to Go and
   # each one was skipped. Branch protection counts a skipped job as passed,
-  # so it does not require the Go jobs one by one. The cache job runs only on
+  # so it does not require the Go jobs one by one. The prune job runs only on
   # a push to main, so go-ok does not wait for it.
   go-ok:
     if: always()
-    needs: [changes, lint, generated, quick, check, unit, fips, dslcheck]
+    needs: [changes, lint, generated, check, unit, fips]
     runs-on: ubuntu-latest
     steps:
       - name: Each Go job passed, or none had to run
@@ -284,9 +299,8 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           JOBS: >-
             ${{ needs.lint.result }} ${{ needs.generated.result }}
-            ${{ needs.quick.result }} ${{ needs.check.result }}
-            ${{ needs.unit.result }} ${{ needs.fips.result }}
-            ${{ needs.dslcheck.result }}
+            ${{ needs.check.result }} ${{ needs.unit.result }}
+            ${{ needs.fips.result }}
         run: |
           echo "changes=$CHANGES go=$GO jobs: $JOBS"
           [ "$CHANGES" = success ] || exit 1

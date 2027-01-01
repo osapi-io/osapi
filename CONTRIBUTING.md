@@ -635,7 +635,8 @@ module of osapi-justfiles, and each Go repository of osapi-io has the same
 workflow:
 
 - `just go-ci-checks` prints the lists as a job matrix. The quick checks share
-  one job, and each slow check is a job.
+  one job, and each slow check is a job. The `go.yml` of this repository names
+  each check, so that no job waits for a plan job, and it groups them (below).
 - `just go-unit-plan` divides the packages into shards. It weighs each package
   by its lines of test code, and gives each package to the lightest shard,
   heaviest first. Thus a new package goes into a shard, and you do not change
@@ -650,9 +651,42 @@ A package is the smallest part of a shard. Thus the package with the most tests
 sets the minimum time of the slowest shard. Today that package is
 `pkg/sdk/client`.
 
+A pull request starts few jobs, because each job waits for a runner and sets up
+before it does work. The organization has 20 runners for all of its
+repositories. In `go.yml`, one job runs `just generate` and the quick checks,
+two jobs run the slow checks in groups of about the same time, and one job runs
+the FIPS tests and the tests of `internal/dslcheck`. The job `changes` gives the
+paths of the pull request to `.github/scripts/changes.sh`. When no path can
+change the result of a Go job, the Go jobs skip, and `go-ok` passes.
+
+Each Go job has a build cache of its own, such as `unit-0`.
+`.github/actions/setup` restores the newest cache of that name, and
+`.github/actions/save` saves it again on `main`, with only the entries that the
+job used. The modules have one cache, keyed on `go.sum`. A run on a different
+ref, such as a pull request, only restores. Thus `go test` takes the result of
+each package whose test binary and inputs did not change since `main`, and a
+unit shard runs only the packages that the change can reach. `go test` compares
+the size and the mtime of each file of the module that a test opened, so the
+setup gives each file of the checkout an mtime from its content. A push to
+`main` and a run by hand run each test again (`go clean -testcache`), so that
+each result in a cache is a result of `main`. The job `prune` keeps the newest
+cache of each name on `main`. There are four unit shards (`go_shard_max`), and
+the generated job fails when `go.yml` has a different number.
+
+The checks that need no Go build are steps of one job, `lint` of
+`.github/workflows/lint.yml`: the commit messages, the dependency review, the
+justfiles, the markdown, the format and the prose of the site, and the build of
+the site. The site builds only when a path that it reads changes. Each check
+runs also after a check before it fails, and the last step fails the job when a
+check failed. The labeler has a job of its own, `triage`, because only it needs
+a token that can write to the pull request, and `lint` runs code of third
+parties. Branch protection requires two jobs, `go-ok` and `lint`
+(`.github/repos.json`). `.github/scripts/changes.sh selftest` checks the paths
+of the two filters.
+
 Integration tests run in their own workflow, `.github/workflows/go-int.yml`. It
-runs on each push to `main`, and on a pull request only with the `integration`
-label. It tests the systems that the lab has:
+runs each night on `main`, and by hand with `gh workflow run go-int.yml`. No
+pull request runs it. It tests the systems that the lab has:
 
 - The `integration` jobs run the suite on the runner, which is Ubuntu: the runs
   `server`, `cluster`, `privileged`, `services` and `extensions` of

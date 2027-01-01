@@ -242,6 +242,22 @@ func (s *ScaffoldPublicTestSuite) tutorial(
 	overlayFile := filepath.Join(root, "overlay.json")
 	s.Require().NoError(s.fs.WriteFile(overlayFile, data, 0o644))
 
+	// go test caches the result on the files that this process opens, and
+	// not on the files that the go commands below read. Thus open each
+	// directory of the module that the build compiles, and go.mod and
+	// go.sum, so that a change there runs this test again.
+	list := exec.CommandContext(s.T().Context(), "go", "list", "-deps", "-test",
+		"-overlay", overlayFile, "-f", "{{if and .Module .Module.Main}}{{.Dir}}{{end}}",
+		"./internal/behaviors/motd/")
+	list.Dir = repo
+	dirs, err := list.Output()
+	s.Require().NoError(err)
+	for dir := range strings.Lines(string(dirs)) {
+		_, _ = s.fs.ReadDir(strings.TrimSuffix(dir, "\n"))
+	}
+	_, _ = s.fs.Stat(filepath.Join(repo, "go.mod"))
+	_, _ = s.fs.Stat(filepath.Join(repo, "go.sum"))
+
 	// The package is only in the overlay, so its test binary runs in the
 	// directory of the files: behaviortest.Check reads them there.
 	bin := filepath.Join(root, "motd.test")

@@ -1,0 +1,39 @@
+---
+name: Save the Go caches
+description: >-
+  Save the build cache that the setup action restored, with only the entries
+  that the job used, and the modules when the key is new. A job runs it as
+  its last step, on main only: another ref only restores.
+
+inputs:
+  go-cache:
+    description: The name of the build cache, as the setup action got it.
+    required: true
+  mod:
+    description: Save the modules too. One job of go.yml saves them.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # The setup action made each entry older than its mark. go marked each
+    # entry that the job read, and wrote each new entry, after the mark.
+    - name: Keep only the entries that the job used
+      if: env.GO_BUILD_HIT != 'true'
+      shell: bash
+      run: |
+        before=$(du -sm ~/.cache/go-build | cut -f1)
+        find ~/.cache/go-build -type f ! -newer ~/.cache/go-build.mark -delete
+        echo "build cache: ${before} MB before, $(du -sm ~/.cache/go-build | cut -f1) MB after"
+    - name: Save the build cache
+      if: env.GO_BUILD_HIT != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: go-build-${{ inputs.go-cache }}-${{ runner.os }}-${{ github.sha }}
+    - name: Save the modules
+      if: inputs.mod == 'true' && env.GO_MOD_HIT != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum') }}

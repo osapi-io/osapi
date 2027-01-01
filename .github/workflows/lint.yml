@@ -1,0 +1,152 @@
+---
+name: Lint
+
+# The checks of a pull request that need no Go build, in one job: each check
+# took a few seconds, and as a workflow of its own it waited up to 30 minutes
+# for a runner. Each check is a step that goes on when a step before it
+# fails, and the last step fails the job when a check failed. Branch
+# protection requires the job lint (.github/repos.json). The site builds only
+# when a path that it reads changes (.github/scripts/changes.sh).
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its run in progress, so a stale run
+# holds no runner. A push to main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The labeler labels the pull request, so only its job has a token that
+  # can write to the pull request. The job lint runs code of third parties.
+  triage:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Conventional Commits reads the commits of the pull request.
+      pull-requests: read
+    steps:
+      # On a pull request the checkout is the merge of the pull request into
+      # main. Its first parent is main, so the diff of the two is the change.
+      # No step uses git credentials, so the token stays out of .git/config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Find whether the change is to the site
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          .github/scripts/changes.sh selftest
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | .github/scripts/changes.sh kinds | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "docs=false" | tee -a "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      # This job is not the build of the minimum, which go.yml runs: it takes
+      # the Go of .mise.toml, as a developer does. setup-go cannot read that
+      # file. prose-check runs a Go program.
+      - name: Read the Go version
+        id: go
+        run: |
+          version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$version" ]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - name: Fetch justfiles
+        run: just fetch
+
+      - name: Conventional Commits
+        id: commits
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: webiny/action-conventional-commits@7f91b1595ca1951cdb671ddc9f07a49081ec5b69 # v1.4.2
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: dependency-review
+        id: deps
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - name: just-lint
+        id: just
+        continue-on-error: true
+        run: |
+          just --version
+          just just-fmt-check
+      - name: markdown-lint
+        id: md
+        continue-on-error: true
+        run: just md-fmt-check
+      # The Go jobs do not run for a change of docs only, so a page gets the
+      # checks of its prose here.
+      - name: docusaurus-lint
+        id: site
+        continue-on-error: true
+        run: |
+          rc=0
+          for check in docs-fmt-check example-address-check md-link-check prose-check; do
+            echo "::group::$check"
+            just "$check" || { echo "::error::$check failed"; rc=1; }
+            echo "::endgroup::"
+          done
+          exit "$rc"
+      - name: Test build website
+        id: build
+        if: steps.changes.outputs.docs == 'true'
+        continue-on-error: true
+        run: just docs-build
+
+      # A check that did not have to run, such as the site of a change that
+      # it does not read, is skipped. A step of the setup that fails fails
+      # the job by itself.
+      - name: Each check passed
+        if: ${{ !cancelled() }}
+        env:
+          RESULTS: |
+            Conventional Commits|${{ steps.commits.outcome }}
+            dependency-review|${{ steps.deps.outcome }}
+            just-lint|${{ steps.just.outcome }}
+            markdown-lint|${{ steps.md.outcome }}
+            docusaurus-lint|${{ steps.site.outcome }}
+            Test build website|${{ steps.build.outcome }}
+        run: |
+          rc=0
+          while IFS='|' read -r name outcome; do
+            [ -n "$name" ] || continue
+            echo "$name: $outcome"
+            if [ "$outcome" = failure ]; then
+              echo "::error::$name failed"
+              rc=1
+            fi
+          done <<< "$RESULTS"
+          exit "$rc"

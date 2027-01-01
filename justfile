@@ -149,14 +149,17 @@ int-run run:
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
 # both, so a check that the go module adds later runs here too. In CI the
-# quick checks share one job; .github/workflows/go.yml names each slow check,
-# and its quick job fails when a slow check is not in the workflow.
+# quick checks share the generated job; .github/workflows/go.yml names each
+# slow check, and its generated job fails when a slow check is not in the
+# workflow.
 go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check hidden-default-check example-address-check md-link-check prose-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check migration-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
-# One unit shard for each 13000 lines of test code, up to go_shard_max (10).
-# Test code fell to about 133000 lines as behaviors moved to generated tests,
-# and the shared 20000 gave 7 shards of over 3 minutes each.
-go_shard_weight := "13000"
+# Four unit shards, the unit matrix of .github/workflows/go.yml. A shard of a
+# pull request takes the result of each package that the change cannot reach
+# from its build cache, so it runs few packages. About 133000 lines of test
+# code give more than four shards of the shared 20000 lines, so the maximum
+# sets the number.
+go_shard_max := "4"
 
 # Write the file of the next migration of osapi, and its test
 #
