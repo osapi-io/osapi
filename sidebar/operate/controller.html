@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">3. Controller | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/controller"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="3. Controller | OSAPI"><meta data-rh="true" name="description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><meta data-rh="true" property="og:description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/controller"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"3. Controller","item":"https://osapi-io.github.io/osapi/sidebar/operate/controller"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.81262d1a.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.de0ec986.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.4b4c58e2.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -103,12 +103,11 @@ refuses each other process.</p>
 <code>signer.sign</code>, with the key and the result, and the span <code>signer.&lt;op&gt;</code>. No entry
 and no span has a key, a signature or a value. When the signer does not answer,
 the controller does not start, and a job fails with <code>reach the signer</code>.</p>
-<p>Before each start of the signer, root moves the keys that an older install kept
-in the state of the controller to <code>signer.key_dir</code>, and gives them to
-<code>osapi-signer</code>. Thus an upgrade keeps the keys, and no agent needs a new
-admission. The audit entry <code>signer.adopt</code> names the files that moved, and the
-span <code>signer.adopt</code> has their count. A move that fails writes the entry with the
-code 500, the error and the files that moved before it.
+<p>A host of a build before the signer kept the keys in the state of the
+controller. No release has that state, so the install does not move it: such a
+host gets a fresh install, and each of its agents needs a new admission. A
+release that moves a state has a migration, which <code>osapi install</code> runs
+(<a class="" href="/osapi/sidebar/operate/fleet#the-migrations-of-a-release">The migrations of a release</a>).
 <code>osapi client pki key rotate</code> and <code>osapi client build key rotate</code> rotate the
 controller key and the build key through the signer.</p>
 
