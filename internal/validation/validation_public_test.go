@@ -886,6 +886,58 @@ func (s *ValidationPublicTestSuite) TestCalendar() {
 	}
 }
 
+func (s *ValidationPublicTestSuite) TestAPIHTTPS() {
+	type install struct {
+		URL            string
+		TLSCredentials []string `validate:"omitempty,api_https"`
+	}
+	type noURL struct {
+		TLSCredentials []string `validate:"omitempty,api_https"`
+	}
+	tests := []struct {
+		name         string
+		in           any
+		validateFunc func(string, bool)
+	}{
+		{
+			name: "when api has an https URL, it passes",
+			in:   install{URL: "https://ops.example.com", TLSCredentials: []string{"api", "nats"}},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when the servers have no api, an http URL passes",
+			in:   install{URL: "http://ops.example.com", TLSCredentials: []string{"nats"}},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when api has an http URL, it is an api_https error",
+			in:   install{URL: "http://ops.example.com", TLSCredentials: []string{"api"}},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "api needs an https URL")
+			},
+		},
+		{
+			name: "when api has no URL field, it is an api_https error",
+			in:   noURL{TLSCredentials: []string{"api"}},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "api needs an https URL")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(validation.Struct(context.Background(), tt.in))
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestLimits() {
 	type limits struct {
 		Memory            string `validate:"omitempty,limit_size"`
