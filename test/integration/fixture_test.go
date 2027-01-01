@@ -526,7 +526,8 @@ func (f *fixtureServer) cliWith(
 // in dir.
 //
 // A fixture's NATS server serves no metrics: the suite's own takes the
-// port.
+// port. In the run services the suite's own serves none either: the NATS
+// unit that a scenario installs takes the port.
 func writeConfig(
 	dir string,
 	fixture bool,
@@ -545,7 +546,7 @@ func writeConfig(
 		controller = map[string]any{}
 		cfg["controller"] = controller
 	}
-	if fixture {
+	if fixture || servicesRun {
 		nats, _ := cfg["nats"].(map[string]any)
 		server, _ := nats["server"].(map[string]any)
 		if server == nil {
