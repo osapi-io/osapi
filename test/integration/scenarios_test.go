@@ -1385,6 +1385,9 @@ func releaseStep(
 // upgrades the agent of the target of a deployment: a VM of just int of
 // osapi-lab, or of the job vm of go-int.yml.
 func upgradeScenarios() []scenario {
+	// The controller serves TLS with its self-signed certificate, api.crt,
+	// whose name is the host of the URL.
+	const url = "https://localhost:8080"
 	release := releaseStep("{dir:release}")
 	active := step{
 		name:   "each unit is active",
@@ -1394,8 +1397,11 @@ func upgradeScenarios() []scenario {
 		checks: []check{{path: "", op: "==", want: "active"}},
 	}
 	ready := step{
-		name:   "the controller is ready",
-		exec:   []string{"sh", "-c", "curl -sS http://localhost:8080/api/health/ready"},
+		name: "the controller is ready",
+		exec: []string{
+			"sh", "-c", `curl -sS --cacert "$1" "$2"`, "sh",
+			install.ControllerKeyDir + "/api.crt", url + "/api/health/ready",
+		},
 		wait:   60 * time.Second,
 		pause:  time.Second,
 		checks: []check{{path: "status", op: "==", want: "ready"}},
@@ -1412,7 +1418,7 @@ func upgradeScenarios() []scenario {
 			},
 			{
 				name: "install the release", on: onFixtureHost,
-				cli:    []string{"install", "--url", "http://localhost:8080", "--json"},
+				cli:    []string{"install", "--url", url, "--json"},
 				checks: []check{{path: "changed", op: "==", want: "true"}},
 			},
 			active,
@@ -1427,7 +1433,7 @@ func upgradeScenarios() []scenario {
 				// development build only with --allow-unsigned.
 				name: "upgrade to this build", on: onFixtureHost,
 				cli: []string{
-					"install", "--url", "http://localhost:8080", "--allow-unsigned", "--json",
+					"install", "--url", url, "--allow-unsigned", "--json",
 				},
 				checks: []check{{path: "changed", op: "==", want: "true"}},
 			},
