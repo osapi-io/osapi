@@ -660,6 +660,11 @@ func (s *ScenarioTestSuite) TestEachStepIsACommand() {
 			for _, st := range append(append([]step{}, sc.steps...), sc.cleanup...) {
 				s.checkStep(root, sc, st, captured)
 			}
+			for _, st := range sc.cleanup {
+				// The exit of a cleanup step is not judged.
+				s.T().Logf("%s: %s: a direct cleanup step", sc.name, st.name)
+				s.False(st.direct)
+			}
 		})
 	}
 }
@@ -711,7 +716,7 @@ func (s *ScenarioTestSuite) checkStep(
 	if st.direct {
 		s.T().Logf("%s: %s: a direct step is a refusal of a cli step on the suite",
 			sc.name, st.name)
-		s.True(len(st.cli) > 0 && st.on == onSuite && st.fails)
+		s.True(len(st.cli) > 0 && st.on == onSuite && st.fails && !st.anyExit)
 	}
 	if st.on == onFixture || st.start != "" || st.stop != "" ||
 		st.kill != "" || st.logs != "" || st.machine != "" {
