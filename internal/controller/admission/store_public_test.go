@@ -88,7 +88,11 @@ func revisionOf(value []byte) uint64 {
 }
 
 // KVGet, put and remove fail when ctx ended, as a call of NATS does.
-func (f *fakeKV) KVGet(ctx context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
+func (f *fakeKV) KVGet(
+	ctx context.Context,
+	_ string,
+	key string,
+) (jetstream.KeyValueEntry, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -183,7 +187,12 @@ func atRevision(
 	}
 }
 
-func (f *fakeKV) KVPut(ctx context.Context, _ string, key string, value []byte) (uint64, error) {
+func (f *fakeKV) KVPut(
+	ctx context.Context,
+	_ string,
+	key string,
+	value []byte,
+) (uint64, error) {
 	return f.put(ctx, key, value, always)
 }
 
@@ -212,7 +221,11 @@ func (f *fakeKV) KVUpdate(
 	return f.put(ctx, key, value, atRevision(revision))
 }
 
-func (f *fakeKV) KVDelete(ctx context.Context, _ string, key string) error {
+func (f *fakeKV) KVDelete(
+	ctx context.Context,
+	_ string,
+	key string,
+) error {
 	return f.remove(ctx, key, always)
 }
 
@@ -1495,6 +1508,21 @@ func (s *StorePublicTestSuite) TestNames() {
 				s.ErrorIs(err, context.Canceled)
 				s.Empty(holder("web-09"))
 				s.Empty(holder("m-2"))
+			},
+		},
+		{
+			name: "when the context of a rename ends at the write, the new name is free",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				ended, cancel := context.WithCancel(ctx)
+				s.kv.beforePut = func(key string) {
+					if key == admission.AcceptedKVPrefix+"m-1" {
+						cancel()
+					}
+				}
+
+				s.ErrorIs(s.watcher.RenameAgentKey(ended, "m-1", "web-09"), context.Canceled)
+				s.Empty(holder("web-09"))
 			},
 		},
 		{
