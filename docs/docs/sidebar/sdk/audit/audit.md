@@ -134,9 +134,11 @@ osapi cluster apply and osapi cluster reset run on the computer of a person, not
 on a host of the cluster, and keep the entry of each run until the controller
 takes it. They call this method with it: the user of the operating system, the
 action cluster.apply or cluster.reset, the URL of the cluster, the result and
-the summary. The entry has the actor local and the ID of the run. An ID that the
-log has is not written again. The audit log also has the entry of the request,
-with the subject of the token.
+the summary. The entry has the actor local and the ID of the run. osapi cluster
+apply also gives install.migrate, the entry of each migration that the install
+of a host ran, with the name of the migration as the target. An ID that the log
+has is not written again. The audit log also has the entry of the request, with
+the subject of the token.
 
 It sends `POST /api/audit/local`, and needs the permission `audit:write`.
 
