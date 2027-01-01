@@ -403,9 +403,9 @@ extension-generate-check:
     sums() { find . -type f ! -name go.mod ! -name go.sum -exec shasum {} + | LC_ALL=C sort -k2; }
     before=$(sums)
     go tool osapi extension generate >"$tmp/generate.out"
-    # The parts of each kind, the reconciler, the sink type and the vault type
-    # too, which have no generated code.
-    for part in 'behavior +acme.hello' 'endpoint +acme.greet' 'reconciler +acme.tick' 'sink +acme.relay' 'vault +acme.store'; do
+    # The parts of each kind, the reconciler, the sink type, the vault type
+    # and the migration too, which have no generated code.
+    for part in 'behavior +acme.hello' 'endpoint +acme.greet' 'reconciler +acme.tick' 'sink +acme.relay' 'vault +acme.store' 'migration +acme.move-store'; do
         grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
     done
     # The generated code of a part is in its gen directory, as a built-in's
