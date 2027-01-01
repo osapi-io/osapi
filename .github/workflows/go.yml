@@ -198,11 +198,6 @@ jobs:
         with:
           js: "false"
           go-cache: unit-${{ matrix.shard }}
-      # main runs each test again, so that each result that a pull request
-      # takes from the cache is a result of main.
-      - name: Run each test again on main
-        if: github.event_name == 'push'
-        run: go clean -testcache
       - name: Unit tests, shard ${{ matrix.shard }}
         run: |
           # internal/dslcheck runs in the fips job: it type-checks each

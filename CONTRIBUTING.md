@@ -667,7 +667,7 @@ restores. Thus `go test` takes the result of each package whose test binary and
 inputs did not change since `main`, and a unit shard runs only the packages that
 the change can reach. `go test` compares the size and the mtime of each file of
 the module that a test opened, so the setup gives each file of the checkout an
-mtime from its content. A push to `main` runs each test again
+mtime from its content. A push to `main` and a run by hand run each test again
 (`go clean -testcache`), so that each result in a cache is a result of `main`.
 The job `prune` keeps the newest cache of each name on `main`. There are four
 unit shards (`go_shard_max`), and the generated job fails when `go.yml` has a
