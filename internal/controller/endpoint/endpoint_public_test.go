@@ -688,6 +688,16 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 					"500=application/json:ErrorResponse]",
 			},
 		},
+		{
+			// The nullable rule refuses such a pointer in an endpoint. Each
+			// row field of a behavior is one.
+			name:    "when an output has a pointer with omitempty, it is optional and not nullable",
+			methods: []endpoint.Option{endpoint.Get[noInput, omittedOut]("list")},
+			want: []string{
+				"schema omittedItem.days = integer",
+				"schema omittedItem.done! = boolean|null",
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -776,13 +786,6 @@ func (s *EndpointPublicTestSuite) TestOpenAPI() {
 		"schema Node.parent = Node",
 		"schema Node.ready = boolean",
 		"schema Node.seen = string/date-time",
-	})
-	// A pointer with omitempty, which the nullable rule refuses in an
-	// endpoint, is optional and not nullable: each row field of a behavior.
-	s.Subset(s.contract(endpoint.Define("node", "The nodes",
-		endpoint.Get[noInput, omittedOut]("list"))), []string{
-		"schema omittedItem.days = integer",
-		"schema omittedItem.done! = boolean|null",
 	})
 
 	s.Run("when a body has validate tags its schema has their limits", func() {

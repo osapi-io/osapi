@@ -179,11 +179,18 @@ export function JobView({
                   </Badge>
                 ),
               },
-              {
-                header: "Changed",
-                className: thirdWidth,
-                cell: (r) => yesNo(r.changed),
-              },
+              // As the CLI's CHANGED column: left out when no host has a
+              // value, and empty for a host with none.
+              ...(responses.some((r) => r.changed != null)
+                ? [
+                    {
+                      header: "Changed",
+                      className: thirdWidth,
+                      cell: (r: (typeof responses)[number]) =>
+                        r.changed == null ? "" : yesNo(r.changed),
+                    },
+                  ]
+                : []),
               {
                 header: "Data",
                 className: thirdWidth,

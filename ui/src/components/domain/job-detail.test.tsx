@@ -19,8 +19,14 @@ const pair = (label: string) =>
   screen.getByText(`${label}:`).nextElementSibling?.textContent;
 
 describe("JobView", () => {
-  // osapi client job get prints Changed: no, and a CHANGED column with no
-  // for a host that changed nothing. A host with no value has -.
+  const row = (host: string) =>
+    within(screen.getByRole("link", { name: host }).closest("tr")!)
+      .getAllByRole("cell")
+      .map((c) => c.textContent);
+
+  // osapi client job get prints Changed: yes, no or -, and a CHANGED column
+  // with no for a host that changed nothing and an empty cell for a host
+  // with no value.
   test.each<[boolean | null, string]>([
     [true, "yes"],
     [false, "no"],
@@ -38,15 +44,24 @@ describe("JobView", () => {
         ],
       });
       expect(pair("Changed")).toBe(text);
-      const row = (host: string) =>
-        within(screen.getByText(host).closest("tr")!)
-          .getAllByRole("cell")
-          .map((c) => c.textContent);
       expect(
         screen.getByRole("columnheader", { name: "Changed" }),
       ).toBeTruthy();
       expect(row("web-01")[2]).toBe("no");
-      expect(row("web-02")[2]).toBe("-");
+      expect(row("web-02")[2]).toBe("");
     },
   );
+
+  // The CLI leaves out the CHANGED column of a read, where no host has one.
+  test("a job that no host reports changed for has no Changed column", () => {
+    show({
+      id: "j-2",
+      status: "completed",
+      changed: null,
+      responses: [{ hostname: "web-01", status: "completed", changed: null }],
+    });
+    expect(pair("Changed")).toBe("-");
+    expect(screen.queryByRole("columnheader", { name: "Changed" })).toBeNull();
+    expect(row("web-01")).toHaveLength(4);
+  });
 });
