@@ -56,6 +56,11 @@ const kvPrefix = "enrollment."
 // must filter on kvPrefix rather than reading whatever keys it finds.
 const AcceptedKVPrefix = "accepted."
 
+// nameKVPrefix is the key prefix of the record of each name that an admitted
+// machine holds: its hostname and its machine ID (nameKey). The value is the
+// machine ID.
+const nameKVPrefix = "name."
+
 // Watcher monitors NATS for agent enrollment requests and manages
 // pending agents in a JetStream KV bucket.
 type Watcher struct {
@@ -79,12 +84,6 @@ type Watcher struct {
 	// it read only when no removal ran since it began, so a record that a
 	// revocation removed while the lookup read it is never cached again.
 	keyCacheGen uint64
-
-	// recordMu is held by each write of a name in an admitted record, from the
-	// check of the name to the write. Thus two machines do not take one free
-	// name at the same time. A write at the revision that it read
-	// (changeAgentKey) is what keeps the change of a different one.
-	recordMu sync.Mutex
 
 	// rotationGrace is how long the key an acceptance replaces stays
 	// acceptable. Zero means a replacement takes effect at once, which is

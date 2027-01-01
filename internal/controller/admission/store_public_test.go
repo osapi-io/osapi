@@ -21,6 +21,7 @@
 package admission_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -283,6 +284,13 @@ func (s *StorePublicTestSuite) TearDownSubTest() {
 // other is the watcher of a second controller on the same bucket, with a
 // cache of its own.
 func (s *StorePublicTestSuite) other() *admission.Watcher {
+	return s.otherLogger(slog.Default())
+}
+
+// otherLogger is other, with logger as its log.
+func (s *StorePublicTestSuite) otherLogger(
+	logger *slog.Logger,
+) *admission.Watcher {
 	pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
 	pkiProvider.EXPECT().
 		PublicKey().
@@ -290,7 +298,7 @@ func (s *StorePublicTestSuite) other() *admission.Watcher {
 		AnyTimes()
 
 	return admission.NewWatcher(
-		slog.Default(), s.nc, s.kv, "enrollment", pkiProvider, false, "osapi",
+		logger, s.nc, s.kv, "enrollment", pkiProvider, false, "osapi",
 	)
 }
 
@@ -1187,9 +1195,10 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 	}
 }
 
-// TestChangesAtOnce runs changes of the admitted records at the same time.
-// m-1 is admitted as web-01 and m-6 as web-06, and each join and rename asks
-// for web-09.
+// TestChangesAtOnce runs changes of the admitted records at the same time, on
+// one controller or on two controllers of one bucket. m-1 is admitted as
+// web-01 and m-6 as web-06, with no records of their names, as a fleet that
+// starts with the records of names. Each join and rename asks for web-09.
 func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	ctx := context.Background()
 	oldPub, oldPriv, err := pki.GenerateKey()
@@ -1197,15 +1206,28 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	newPub, newPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
-	join := func(id string) func() error {
+	// other is the second controller of each case.
+	var other *admission.Watcher
+	on := func(second bool) *admission.Watcher {
+		if second {
+			return other
+		}
+
+		return s.watcher
+	}
+	joinOn := func(second bool, id string) func() error {
 		return func() error {
-			_, err := s.watcher.Join(ctx,
+			_, err := on(second).Join(ctx,
 				joinRequestOf(id, "web-09", "osapi_jt_t1.secret", testEncryptionKey))
 
 			return err
 		}
 	}
-	rename := func() error { return s.watcher.RenameAgentKey(ctx, "m-1", "web-09") }
+	renameOn := func(second bool, id string) func() error {
+		return func() error { return on(second).RenameAgentKey(ctx, id, "web-09") }
+	}
+	join := func(id string) func() error { return joinOn(false, id) }
+	rename := renameOn(false, "m-1")
 	remove := func() error { return s.watcher.RemoveAgentKey(ctx, "m-1") }
 	rotate := func() error {
 		r := pki.RotateRequest{
@@ -1242,10 +1264,28 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 			refused: 1, holders: 1, wantKey: oldPub,
 		},
 		{
-			name: "when two machines rename to one free name, one gets it",
-			changes: []func() error{rename, func() error {
-				return s.watcher.RenameAgentKey(ctx, "m-6", "web-09")
-			}},
+			name:    "when two machines rename to one free name, one gets it",
+			changes: []func() error{rename, renameOn(false, "m-6")},
+			refused: 1, holders: 1, wantKey: oldPub,
+		},
+		{
+			name: "when machines join with one free name on two controllers, one is admitted",
+			changes: []func() error{
+				joinOn(false, "m-2"),
+				joinOn(true, "m-3"),
+				joinOn(false, "m-4"),
+				joinOn(true, "m-5"),
+			},
+			refused: 3, holders: 1, wantKey: oldPub,
+		},
+		{
+			name:    "when a join and a rename on two controllers take one free name, one gets it",
+			changes: []func() error{joinOn(true, "m-2"), rename},
+			refused: 1, holders: 1, wantKey: oldPub,
+		},
+		{
+			name:    "when two controllers rename two machines to one free name, one gets it",
+			changes: []func() error{rename, renameOn(true, "m-6")},
 			refused: 1, holders: 1, wantKey: oldPub,
 		},
 		{
@@ -1261,6 +1301,8 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.watcher.SetJoinTokens(tokensOf{}.mock(s.ctrl))
+			other = s.other()
+			other.SetJoinTokens(tokensOf{}.mock(s.ctrl))
 			s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 				MachineID: "m-1", Hostname: "web-01", PublicKey: oldPub,
 			})
@@ -1286,6 +1328,7 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 
 			holders := 0
 			var key pki.PublicKey
+			var holder string
 			for k, data := range s.kv.data {
 				if !strings.HasPrefix(k, admission.AcceptedKVPrefix) {
 					continue
@@ -1294,6 +1337,7 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 				s.Require().NoError(json.Unmarshal(data, &r))
 				if r.Hostname == "web-09" {
 					holders++
+					holder = r.MachineID
 				}
 				if r.MachineID == "m-1" {
 					key = r.PublicKey
@@ -1301,6 +1345,268 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 			}
 			s.Equal(tt.holders, holders)
 			s.Equal(tt.wantKey, key)
+			// The record of the name is of the machine that has it, or of none.
+			s.Equal(holder, string(s.kv.data[admission.NameKey("web-09")]))
 		})
+	}
+}
+
+// TestNames checks the record of each name, which makes a name the name of one
+// machine on each controller. s.admitted gives a machine no record of its name,
+// as a fleet that starts with the records of names.
+func (s *StorePublicTestSuite) TestNames() {
+	ctx := context.Background()
+	join := func(w *admission.Watcher, id string, hostname string) error {
+		w.SetJoinTokens(tokensOf{}.mock(s.ctrl))
+		_, err := w.Join(ctx, joinRequestOf(id, hostname, "osapi_jt_t1.secret", testEncryptionKey))
+
+		return err
+	}
+	// holder is the machine that the record of name gives, or "" with none.
+	holder := func(name string) string {
+		return string(s.kv.data[admission.NameKey(name)])
+	}
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a machine has a name with no record, a join of the name on another controller is refused",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+
+				err := join(s.other(), "m-2", "web-m-1")
+
+				s.ErrorIs(err, job.ErrHostnameHeld)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+				s.Empty(holder("web-m-1"))
+			},
+		},
+		{
+			name: "when a machine with a name with no record is renamed, the name is free on another controller",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+
+				s.Require().NoError(s.watcher.RenameAgentKey(ctx, "m-1", "web-09"))
+				s.Require().NoError(join(s.other(), "m-2", "web-m-1"))
+
+				s.Equal("m-1", holder("web-09"))
+				s.Equal("m-2", holder("web-m-1"))
+				s.Equal("m-2", holder("m-2"))
+			},
+		},
+		{
+			name: "when a machine is renamed to its own name two times, the name stays its own",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+
+				s.Require().NoError(s.watcher.RenameAgentKey(ctx, "m-1", "web-m-1"))
+				s.Require().NoError(s.other().RenameAgentKey(ctx, "m-1", "web-m-1"))
+
+				s.Equal("m-1", holder("web-m-1"))
+			},
+		},
+		{
+			name: "when a machine has no hostname, it holds only its machine ID",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", ""))
+				s.Equal("m-2", holder("m-2"))
+				s.NotContains(s.kv.data, admission.NameKey(""))
+
+				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-2"))
+				s.Empty(holder("m-2"))
+			},
+		},
+		{
+			name: "when a machine is removed, its names are free for a join on another controller",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", "web-09"))
+				s.Equal("m-2", holder("web-09"))
+
+				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-2"))
+				s.Empty(holder("web-09"))
+				s.Empty(holder("m-2"))
+
+				s.Require().NoError(join(s.other(), "m-3", "web-09"))
+				s.Equal("m-3", holder("web-09"))
+			},
+		},
+		{
+			name: "when a name has the record of a different machine, a join and a rename of it are refused",
+			validateFunc: func() {
+				// m-7 has the name and does not have its admitted record yet, as
+				// during its join on another controller.
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-7")
+				s.admitted("m-1", s.at)
+
+				var held *job.HostnameHeldError
+				s.Require().ErrorAs(join(s.watcher, "m-2", "web-09"), &held)
+				s.Equal("m-7", held.MachineID)
+				s.ErrorIs(s.watcher.RenameAgentKey(ctx, "m-1", "web-09"), job.ErrHostnameHeld)
+
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+				s.Empty(holder("m-2"))
+				s.Equal("m-7", holder("web-09"))
+			},
+		},
+		{
+			name: "when a join fails at the write, its names are free",
+			validateFunc: func() {
+				s.kv.failPut = admission.AcceptedKVPrefix
+
+				s.ErrorContains(join(s.watcher, "m-2", "web-09"), "store accepted agent m-2")
+
+				s.Empty(holder("web-09"))
+				s.Empty(holder("m-2"))
+			},
+		},
+		{
+			name: "when a rename fails at the write, the new name is free and the old name is its own",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", "web-02"))
+				s.kv.failPut = admission.AcceptedKVPrefix
+
+				s.ErrorContains(
+					s.watcher.RenameAgentKey(ctx, "m-2", "web-09"),
+					"store accepted agent m-2",
+				)
+
+				s.Empty(holder("web-09"))
+				// The rename freed the old name before the write, and the check of
+				// the admitted records keeps it for m-2.
+				s.ErrorIs(join(s.other(), "m-3", "web-02"), job.ErrHostnameHeld)
+			},
+		},
+		{
+			name: "when a name cannot be claimed, nothing is admitted",
+			validateFunc: func() {
+				s.kv.failPut = "name."
+
+				s.ErrorContains(join(s.watcher, "m-2", "web-09"), "claim the name web-09: kv: full")
+
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+			},
+		},
+		{
+			name: "when a claimed name cannot be read, nothing is admitted",
+			validateFunc: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-2")
+				s.kv.failGet = "name."
+
+				s.ErrorContains(join(s.watcher, "m-2", "web-09"), "read the name web-09: kv: down")
+
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+			},
+		},
+		{
+			name: "when the old name cannot be read, a rename is an error, and logs the name that it keeps",
+			validateFunc: func() {
+				var log bytes.Buffer
+				w := s.otherLogger(slog.New(slog.NewTextHandler(&log, nil)))
+				s.admitted("m-1", s.at)
+				s.kv.failGet = "name."
+
+				s.ErrorContains(
+					w.RenameAgentKey(ctx, "m-1", "web-09"),
+					"read the name web-m-1: kv: down",
+				)
+
+				s.Contains(log.String(), "name left claimed after a change that failed")
+				s.Contains(log.String(), "name=web-09")
+			},
+		},
+		{
+			name: "when the record cannot be read after a change failed, the claimed names stay, and the log says so",
+			validateFunc: func() {
+				var log bytes.Buffer
+				w := s.otherLogger(slog.New(slog.NewTextHandler(&log, nil)))
+				s.admitted("m-1", s.at)
+				s.kv.failPut = admission.AcceptedKVPrefix
+				// The second read of the record is of the release.
+				s.duringRead(admission.AcceptedKVPrefix+"m-1", 2, func() {
+					s.kv.failGet = admission.AcceptedKVPrefix
+				})
+
+				s.Error(w.RenameAgentKey(ctx, "m-1", "web-09"))
+
+				s.Contains(log.String(), "names left claimed after a change that failed")
+				s.Equal("m-1", holder("web-09"))
+			},
+		},
+		{
+			name: "when an admit gives a machine a new hostname, its old name is free",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", "web-02"))
+				s.pending("m-2", "web-09")
+
+				s.Require().NoError(s.other().Admit(ctx, "m-2", s.fp))
+
+				s.Equal("m-2", holder("web-09"))
+				s.Empty(holder("web-02"))
+				s.Equal("m-2", holder("m-2"))
+			},
+		},
+		{
+			name: "when the old name of an admit cannot be read, nothing is admitted",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				s.pending("m-1", "web-09")
+				s.kv.failGet = "name."
+
+				s.ErrorContains(
+					s.watcher.Admit(ctx, "m-1", s.fp),
+					"read the name web-m-1: kv: down",
+				)
+
+				s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
+			},
+		},
+		{
+			name: "when a name cannot be freed, a removal is an error, and the machine stays",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", "web-09"))
+				s.kv.failDelete = "name."
+
+				s.ErrorContains(
+					s.watcher.RemoveAgentKey(ctx, "m-2"),
+					"free the name web-09: kv: down",
+				)
+
+				s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+				s.Equal("m-2", holder("web-09"))
+			},
+		},
+		{
+			name: "when the old name of a rename has the record of a different machine, it stays",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-m-1")] = []byte("m-7")
+
+				s.Require().NoError(s.watcher.RenameAgentKey(ctx, "m-1", "web-09"))
+
+				s.Equal("m-7", holder("web-m-1"))
+				s.Equal("m-1", holder("web-09"))
+			},
+		},
+		{
+			name: "when a name changes before it is freed, it stays with its new holder",
+			validateFunc: func() {
+				s.Require().NoError(join(s.watcher, "m-2", "web-09"))
+				s.kv.beforeDelete = func() {
+					s.kv.beforeDelete = nil
+					s.kv.data[admission.NameKey("web-09")] = []byte("m-3")
+				}
+
+				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-2"))
+
+				s.Equal("m-3", holder("web-09"))
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
 }

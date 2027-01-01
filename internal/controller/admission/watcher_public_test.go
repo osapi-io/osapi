@@ -65,6 +65,7 @@ func (s *WatcherPublicTestSuite) SetupTest() {
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockNC = admissionMocks.NewMockNATSSubscriber(s.mockCtrl)
 	s.mockKV = admissionMocks.NewMockKVStore(s.mockCtrl)
+	freeNames(s.mockKV)
 	s.mockPKI = admissionMocks.NewMockPKIProvider(s.mockCtrl)
 	s.fixedTime = time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
 	s.pubKey = testPublicKey
@@ -426,6 +427,10 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 				s.mockKV.EXPECT().
 					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+						s.mockKV.EXPECT().
+							KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+							Return(otherKey(), nil)
+						// The release of the claimed names reads it too.
 						s.mockKV.EXPECT().
 							KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 							Return(otherKey(), nil)
@@ -803,9 +808,11 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 				s.mockKV.EXPECT().
 					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
 					Return(nil)
+				// The release of the claimed names reads the record again.
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(nil, jetstream.ErrKeyNotFound)
+					Return(nil, jetstream.ErrKeyNotFound).
+					Times(2)
 				s.mockKV.EXPECT().
 					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(0), errors.New("kv error"))
@@ -829,9 +836,11 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 				s.mockKV.EXPECT().
 					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
 					Return(nil)
+				// The release of the claimed names reads the record again.
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(nil, jetstream.ErrKeyNotFound)
+					Return(nil, jetstream.ErrKeyNotFound).
+					Times(2)
 
 				admission.SetMarshalFn(func(_ any) ([]byte, error) {
 					return nil, errors.New("marshal error")
