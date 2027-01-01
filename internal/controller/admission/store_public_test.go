@@ -192,7 +192,13 @@ func (f *fakeKV) remove(
 }
 
 // always is the check of a write that does not look at the stored value.
-func always(string, []byte, bool) error { return nil }
+func always(
+	string,
+	[]byte,
+	bool,
+) error {
+	return nil
+}
 
 // atRevision is the check of a write at revision. It runs with mu held.
 func (f *fakeKV) atRevision(
