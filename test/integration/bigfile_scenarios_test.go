@@ -90,9 +90,7 @@ func bigfileScenarios() []scenario {
 					exec: []string{"sh", "-c", ": > {dir:bigfile}/empty"},
 				},
 				{
-					// The spec requires the body, which this request does not
-					// have.
-					name: "the update of an empty file fails", on: onDirect,
+					name: "the update of an empty file fails",
 					cli: []string{
 						"client", "file", "update", "--name", object,
 						"--file", "{dir:bigfile}/empty", "--json",
