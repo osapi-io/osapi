@@ -38,10 +38,11 @@ import (
 func (c *Client) ControllerKey(
 	ctx context.Context,
 ) (pki.ControllerKeyRecord, bool, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "pki.controller_key.get")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "pki.controller_key.get")
+	defer span.End()
 	rec, ok, err := c.controllerKey(ctx)
 
-	return rec, ok, opspan.End(span, err)
+	return rec, ok, opspan.Status(span, err)
 }
 
 // controllerKey reads the record.
@@ -75,10 +76,11 @@ func (c *Client) controllerKey(
 func (c *Client) NATSCert(
 	ctx context.Context,
 ) (pki.CertRecord, bool, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "pki.nats_cert.get")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "pki.nats_cert.get")
+	defer span.End()
 	rec, ok, err := c.natsCert(ctx)
 
-	return rec, ok, opspan.End(span, err)
+	return rec, ok, opspan.Status(span, err)
 }
 
 // natsCert reads the record.

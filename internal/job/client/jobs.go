@@ -35,6 +35,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
@@ -997,10 +998,11 @@ func (c *Client) jobRecord(
 func (c *Client) GetQueueSummary(
 	ctx context.Context,
 ) (*job.QueueStats, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.summary")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.summary")
+	defer span.End()
 	stats, err := c.queueSummary(ctx)
 
-	return stats, opspan.End(span, err)
+	return stats, opspan.Status(span, err)
 }
 
 // GetJobStatus returns one job and its computed status, in a job.get span.
@@ -1008,10 +1010,12 @@ func (c *Client) GetJobStatus(
 	ctx context.Context,
 	jobID string,
 ) (*job.QueuedJob, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.get", attribute.String("job.id", jobID))
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "job.get", trace.WithAttributes(attribute.String("job.id", jobID)))
+	defer span.End()
 	qj, err := c.jobStatus(ctx, jobID)
 
-	return qj, opspan.End(span, err)
+	return qj, opspan.Status(span, err)
 }
 
 // ListJobs returns a page of jobs, in a job.list span that records how many
@@ -1026,16 +1030,19 @@ func (c *Client) ListJobs(
 	offset int,
 	keep func(target string) bool,
 ) (*ListJobsResult, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.list",
-		attribute.String("job.status_filter", string(statusFilter)),
-		attribute.Bool("job.writes", writes),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "job.list",
+		trace.WithAttributes(
+			attribute.String("job.status_filter", string(statusFilter)),
+			attribute.Bool("job.writes", writes),
+		),
 	)
+	defer span.End()
 	result, err := c.listJobs(ctx, statusFilter, writes, limit, offset, keep)
 	if err == nil {
 		span.SetAttributes(attribute.Int("job.count", len(result.Jobs)))
 	}
 
-	return result, opspan.End(span, err)
+	return result, opspan.Status(span, err)
 }
 
 // RetryJob creates a job with the operation of another, in a job.retry span.
@@ -1044,10 +1051,12 @@ func (c *Client) RetryJob(
 	jobID string,
 	targetHostname string,
 ) (*CreateJobResult, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "job.retry", attribute.String("job.id", jobID))
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "job.retry", trace.WithAttributes(attribute.String("job.id", jobID)))
+	defer span.End()
 	result, err := c.retryJob(ctx, jobID, targetHostname)
 
-	return result, opspan.End(span, err)
+	return result, opspan.Status(span, err)
 }
 
 // DeleteJob deletes a job and its events, in a job.delete span.
@@ -1055,9 +1064,11 @@ func (c *Client) DeleteJob(
 	ctx context.Context,
 	jobID string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "job.delete", attribute.String("job.id", jobID))
+	ctx, span := opspan.Tracer(ctx, tracerName).
+		Start(ctx, "job.delete", trace.WithAttributes(attribute.String("job.id", jobID)))
+	defer span.End()
 
-	return opspan.End(span, c.deleteJob(ctx, jobID))
+	return opspan.Status(span, c.deleteJob(ctx, jobID))
 }
 
 // queueOf is the job type of the queue that subject is on.

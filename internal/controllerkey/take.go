@@ -33,6 +33,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/jwt/v2"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -81,9 +82,10 @@ func (t Taker) Reply(
 	data []byte,
 	inbox string,
 ) (pki.ControllerKeyReply, bool) {
-	ctx, span := opspan.Root(ctx, tracerName, "controller_key.request")
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "controller_key.request")
+	defer span.End()
 	var err error
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { _ = opspan.Status(span, err) }()
 	var req pki.ControllerKeyRequest
 	if json.Unmarshal(data, &req) != nil {
 		err = errNoAnswer

@@ -27,7 +27,9 @@ import (
 	"os"
 	"time"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/verify"
@@ -63,12 +65,16 @@ func Verify(
 		// This runs after the span ends, so the tracer sends it.
 		defer func() { _ = stop(ctx) }()
 	}
-	ctx, span := opspan.Root(ctx, "osapi-cli", "behavior.verify",
-		attribute.String("osapi.behavior", b.Name))
+	ctx, span := otel.Tracer("osapi-cli").Start(ctx, "behavior.verify",
+		trace.WithAttributes(
+			attribute.String("osapi.behavior", b.Name),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.verify.examples", out.Examples),
 			attribute.Int("osapi.verify.problems", len(out.Problems)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 
 	machineID, err := d.MachineID()

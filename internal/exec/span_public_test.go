@@ -84,6 +84,18 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 			},
 		},
 		{
+			name:    "when the command has arguments names the program and keeps them out",
+			program: "sh",
+			args:    []string{"-c", "true", "a-secret"},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal("exec sh", span.Name())
+				s.Contains(attrMap(span), "process.executable.name=sh")
+				for _, kv := range span.Attributes() {
+					s.NotContains(kv.Value.String(), "a-secret")
+				}
+			},
+		},
+		{
 			name:    "when the program does not exist has no exit code",
 			program: "osapi-no-such-program",
 			validate: func(span sdktrace.ReadOnlySpan) {
@@ -104,38 +116,6 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 
 			s.Require().Len(s.recorder.Ended(), 1)
 			tc.validate(s.recorder.Ended()[0])
-		})
-	}
-}
-
-func (s *SpanPublicTestSuite) TestStartSpan() {
-	tests := []struct {
-		name     string
-		program  string
-		args     []string
-		wantName string
-	}{
-		{
-			name:     "names the span for the program",
-			program:  "chronyc",
-			args:     []string{"reload", "sources"},
-			wantName: "exec chronyc",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.SetupTest()
-
-			_, span := exec.ExportStartSpan(context.Background(), tc.program, tc.args)
-			span.End()
-
-			got := s.recorder.Ended()[0]
-			s.Equal(tc.wantName, got.Name())
-			s.Contains(attrMap(got), "process.executable.name="+tc.program)
-			for _, kv := range got.Attributes() {
-				s.NotContains(kv.Value.String(), "-p", "the arguments stay out of the span")
-			}
 		})
 	}
 }

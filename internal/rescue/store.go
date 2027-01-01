@@ -38,6 +38,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -442,12 +443,15 @@ func (s *Store) Begin(
 	ctx context.Context,
 	c Change,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracer, "pending.begin",
-		attribute.String("osapi.job.id", c.JobID),
-		attribute.String("osapi.pending.behavior", c.Behavior),
-		attribute.String("osapi.pending.rescue_at", c.RescueAt.UTC().Format(time.RFC3339)),
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.begin",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", c.JobID),
+			attribute.String("osapi.pending.behavior", c.Behavior),
+			attribute.String("osapi.pending.rescue_at", c.RescueAt.UTC().Format(time.RFC3339)),
+		),
 	)
-	defer func() { err = opspan.End(span, err) }()
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	if err := validJob(c.JobID); err != nil {
 		return err
@@ -481,8 +485,10 @@ func (s *Store) Extend(
 	job string,
 	files []File,
 ) (err error) {
-	_, span := opspan.Start(ctx, tracer, "pending.extend", attribute.String("osapi.job.id", job))
-	defer func() { err = opspan.End(span, err) }()
+	_, span := opspan.Tracer(ctx, tracer).
+		Start(ctx, "pending.extend", trace.WithAttributes(attribute.String("osapi.job.id", job)))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	p := s.path(job, "")
 	c, err := s.readChange(p)
@@ -505,8 +511,10 @@ func (s *Store) Confirm(
 	ctx context.Context,
 	job string,
 ) (c Change, result []byte, err error) {
-	ctx, span := opspan.Start(ctx, tracer, "pending.confirm", attribute.String("osapi.job.id", job))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracer).
+		Start(ctx, "pending.confirm", trace.WithAttributes(attribute.String("osapi.job.id", job)))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	if err := validJob(job); err != nil {
 		return Change{}, nil, err
@@ -582,9 +590,13 @@ func (s *Store) DestroyCheckpoint(
 	if err := validJob(job); err != nil {
 		return false, err
 	}
-	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_destroy",
-		attribute.String("osapi.job.id", job))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.checkpoint_destroy",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", job),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	cp, err := s.checkpointOf(job)
 	if err != nil || cp == "" {
 		return false, err
@@ -645,9 +657,13 @@ func (s *Store) keepCheckpoint(
 	if _, err := s.fs.Lstat(p); err == nil {
 		return nil
 	}
-	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_create",
-		attribute.String("osapi.job.id", job))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.checkpoint_create",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", job),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	cps, closeFn, err := s.dial()
 	if err != nil {
 		return err
@@ -675,10 +691,14 @@ func (s *Store) rollbackCheckpoint(
 	if err != nil || cp == "" {
 		return false, err
 	}
-	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_rollback",
-		attribute.String("osapi.job.id", job),
-		attribute.String("osapi.pending.checkpoint", cp))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.checkpoint_rollback",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", job),
+			attribute.String("osapi.pending.checkpoint", cp),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	cps, closeFn, err := s.dial()
 	if err != nil {
 		return false, err
@@ -1212,11 +1232,14 @@ func (s *Store) finish(
 	p string,
 	reason string,
 ) (o Outcome, err error) {
-	ctx, span := opspan.Start(ctx, tracer, "pending.rescue",
-		attribute.String("osapi.job.id", job),
-		attribute.String("osapi.pending.reason", reason),
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.rescue",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", job),
+			attribute.String("osapi.pending.reason", reason),
+		),
 	)
-	defer func() { err = opspan.End(span, err) }()
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	root := s.rescueDir(job)
 	if err := s.makeRescueRoot(); err != nil {
@@ -1829,8 +1852,10 @@ func (s *Store) Check(
 	path string,
 	content []byte,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracer, "pending.check", attribute.String("osapi.job.id", job))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracer).
+		Start(ctx, "pending.check", trace.WithAttributes(attribute.String("osapi.job.id", job)))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	if err := validJob(job); err != nil {
 		return err
@@ -1873,13 +1898,13 @@ func (s *Store) RunCheck(
 	ctx context.Context,
 	job string,
 ) (err error) {
-	ctx, span := opspan.Start(
-		ctx,
-		tracer,
-		"pending.run_check",
-		attribute.String("osapi.job.id", job),
+	ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "pending.run_check",
+		trace.WithAttributes(
+			attribute.String("osapi.job.id", job),
+		),
 	)
-	defer func() { err = opspan.End(span, err) }()
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	if err := validJob(job); err != nil {
 		return err

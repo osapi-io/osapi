@@ -33,13 +33,17 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/secret/seal"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -355,14 +359,19 @@ func (c *Client) publishAndWait(
 	}
 
 	// Watch for agent response in KV
-	colCtx, colSpan := startCollectSpan(ctx, jobID)
+	colCtx, colSpan := otel.Tracer(tracerName).Start(ctx, "job.collect",
+		trace.WithAttributes(attribute.String("job.id", jobID)))
+	defer colSpan.End()
 	responsePattern := "responses." + jobID + ".>"
 	// The watch ends when this function returns.
 	watchCtx, stopWatch := context.WithCancel(colCtx)
 	defer stopWatch()
 	updates, err := c.natsClient.KVWatch(watchCtx, c.jobsBucket, responsePattern)
 	if err != nil {
-		return "", nil, endSpan(colSpan, fmt.Errorf("failed to create response watcher: %w", err))
+		return "", nil, opspan.Status(
+			colSpan,
+			fmt.Errorf("failed to create response watcher: %w", err),
+		)
 	}
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -376,7 +385,7 @@ func (c *Client) publishAndWait(
 			// The caller's ctx ended first: the caller stopped waiting,
 			// which is not an agent that did not answer.
 			if err := ctx.Err(); err != nil {
-				return "", nil, endSpan(colSpan, fmt.Errorf("wait for job response: %w", err))
+				return "", nil, opspan.Status(colSpan, fmt.Errorf("wait for job response: %w", err))
 			}
 			// The watch can miss or hold back an answer that the store has,
 			// as when NATS makes the consumer of the watch again under load.
@@ -384,11 +393,11 @@ func (c *Client) publishAndWait(
 			var storeErr error
 			response, verifyErr, storeErr = c.storedAnswer(colCtx, jobID, subject)
 			if storeErr != nil {
-				return "", nil, endSpan(colSpan, storeErr)
+				return "", nil, opspan.Status(colSpan, storeErr)
 			}
 			if response == nil && verifyErr == nil {
 				resp := timedOut(jobID, target)
-				endCollectSpan(colSpan, 1, map[string]*job.Response{target: resp})
+				recordCollect(colSpan, 1, map[string]*job.Response{target: resp})
 
 				return jobID, resp, nil
 			}
@@ -417,7 +426,7 @@ func (c *Client) publishAndWait(
 		if verifyErr != nil {
 			c.refused(ctx, jobID, verifyErr)
 
-			return "", nil, endSpan(colSpan, fmt.Errorf(
+			return "", nil, opspan.Status(colSpan, fmt.Errorf(
 				"response verification failed for job %s: %w",
 				jobID, verifyErr,
 			))
@@ -431,7 +440,7 @@ func (c *Client) publishAndWait(
 		c.followRename(ctx, req, response)
 		c.recordMigrations(ctx, req, response)
 
-		endCollectSpan(colSpan, 1, map[string]*job.Response{response.Hostname: response})
+		recordCollect(colSpan, 1, map[string]*job.Response{response.Hostname: response})
 
 		// The audit entry of the request records the chain of the job, also
 		// when the job failed on the host.
@@ -483,7 +492,9 @@ func (c *Client) publish(
 	req.Timestamp = time.Now()
 
 	jobID := req.JobID
-	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
+	pubCtx, pubSpan := otel.Tracer(tracerName).Start(ctx, "job.publish",
+		publishOptions(jobID, subject, target, req)...)
+	defer pubSpan.End()
 
 	// Tell the audit trail which job answered this request, so an entry can be
 	// joined to the job's own status timeline. Outside a request, such as in
@@ -512,7 +523,7 @@ func (c *Client) publish(
 	// Sign the job data with the key of the controller.
 	kvPayload, err := c.sign(ctx, jobJSON)
 	if err != nil {
-		return "", endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
+		return "", opspan.Status(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
 	}
 
 	kvKey := "jobs." + jobID
@@ -524,7 +535,7 @@ func (c *Client) publish(
 	)
 
 	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
-		return "", endSpan(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
+		return "", opspan.Status(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
 	}
 
 	c.logger.InfoContext(
@@ -537,9 +548,8 @@ func (c *Client) publish(
 	// Publish just the job ID to the stream as a notification.
 	// Trace context is propagated via NATS message headers automatically by nats-client.
 	if err := c.natsClient.Publish(pubCtx, subject, []byte(jobID)); err != nil {
-		return "", endSpan(pubSpan, fmt.Errorf("failed to publish notification: %w", err))
+		return "", opspan.Status(pubSpan, fmt.Errorf("failed to publish notification: %w", err))
 	}
-	pubSpan.End()
 
 	if c.jobsCreated != nil {
 		c.jobsCreated.Add(ctx, 1)
@@ -561,91 +571,25 @@ func (c *Client) publishAndCollect(
 	target string,
 	req *job.Request,
 ) (string, map[string]*job.Response, error) {
-	req.Timestamp = time.Now()
-
-	jobID := req.JobID
-	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
-
-	// Tell the audit trail which job answered this request, so an entry can be
-	// joined to the job's own status timeline. Outside a request, such as in
-	// an agent, a background task or a test, there is no sink and this does
-	// nothing.
-	audit.RecordJobID(ctx, jobID)
-	createdTime := req.Timestamp.Format(time.RFC3339)
-
-	operationData := operation(req)
-
-	// Store immutable job data in KV
-	jobData := map[string]interface{}{
-		"id":         jobID,
-		keyStatus:    types.JobStatusSubmitted,
-		keyCreated:   createdTime,
-		keySubject:   subject,
-		keyTarget:    target,
-		keyOperation: operationData,
-	}
-	// The expected agents, for early completion and timeout reporting, are
-	// a snapshot taken before the job is stored, so the definition has them.
-	// An agent that joins in the window between here and the first response
-	// is not expected, so it is not waited for and gets no timeout row: its
-	// own response still arrives and is collected if it answers in time.
-	// Re-listing mid-collect would trade that for a broadcast whose expected
-	// set changes while it is being satisfied. When the agents do not list,
-	// the collect waits for the full timeout.
-	expectedHostnames := c.expect(pubCtx, jobData, target)
-	c.logger.DebugContext(
-		ctx, "broadcast expected agent count",
-		slog.String(keyTarget, target),
-		slog.Int("expected_count", len(expectedHostnames)),
-	)
-
-	jobJSON, _ := json.Marshal(jobData)
-
-	// Sign the job data with the key of the controller.
-	kvPayload, err := c.sign(ctx, jobJSON)
+	jobID, expectedHostnames, err := c.publishBroadcast(ctx, subject, target, req)
 	if err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
-	}
-
-	kvKey := "jobs." + jobID
-
-	c.logger.DebugContext(
-		ctx, "kv.put",
-		slog.String("key", kvKey),
-		slog.String(keyJobID, jobID),
-	)
-
-	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
-	}
-
-	c.logger.InfoContext(
-		ctx, "publishing broadcast job request",
-		slog.String(keyJobID, jobID),
-		slog.String(keySubject, subject),
-		slog.String("type", string(req.Type)),
-	)
-
-	// Publish just the job ID to the stream as a notification.
-	// Trace context is propagated via NATS message headers automatically by nats-client.
-	if err := c.natsClient.Publish(pubCtx, subject, []byte(jobID)); err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to publish notification: %w", err))
-	}
-	pubSpan.End()
-
-	if c.jobsCreated != nil {
-		c.jobsCreated.Add(ctx, 1)
+		return "", nil, err
 	}
 
 	// Watch for agent responses in KV
-	colCtx, colSpan := startCollectSpan(ctx, jobID)
+	colCtx, colSpan := otel.Tracer(tracerName).Start(ctx, "job.collect",
+		trace.WithAttributes(attribute.String("job.id", jobID)))
+	defer colSpan.End()
 	responsePattern := "responses." + jobID + ".>"
 	// The watch ends when this function returns.
 	watchCtx, stopWatch := context.WithCancel(colCtx)
 	defer stopWatch()
 	updates, err := c.natsClient.KVWatch(watchCtx, c.jobsBucket, responsePattern)
 	if err != nil {
-		return "", nil, endSpan(colSpan, fmt.Errorf("failed to create response watcher: %w", err))
+		return "", nil, opspan.Status(
+			colSpan,
+			fmt.Errorf("failed to create response watcher: %w", err),
+		)
 	}
 
 	responses := make(map[string]*job.Response)
@@ -660,7 +604,7 @@ func (c *Client) publishAndCollect(
 			// The caller's ctx ended first: no host timed out, so the
 			// answer has no timeout rows.
 			if err := ctx.Err(); err != nil {
-				return "", nil, endSpan(
+				return "", nil, opspan.Status(
 					colSpan,
 					fmt.Errorf("wait for broadcast responses: %w", err),
 				)
@@ -675,7 +619,7 @@ func (c *Client) publishAndCollect(
 			if len(responses) == 0 {
 				responses[target] = timedOut(jobID, target)
 			}
-			endCollectSpan(colSpan, len(expectedHostnames), responses)
+			recordCollect(colSpan, len(expectedHostnames), responses)
 
 			return jobID, responses, nil
 		case entry, ok := <-updates:
@@ -730,12 +674,104 @@ func (c *Client) publishAndCollect(
 			// too, and counting it would return before an expected agent
 			// answered and drop that agent's timeout row.
 			if len(expectedHostnames) > 0 && allAnswered(expectedHostnames, responses) {
-				endCollectSpan(colSpan, len(expectedHostnames), responses)
+				recordCollect(colSpan, len(expectedHostnames), responses)
 
 				return jobID, responses, nil
 			}
 		}
 	}
+}
+
+// publishBroadcast stores a job in KV and publishes its notification, in the
+// job.publish span, and returns the job ID and the agents that the
+// controller expects to answer.
+func (c *Client) publishBroadcast(
+	ctx context.Context,
+	subject string,
+	target string,
+	req *job.Request,
+) (string, []string, error) {
+	req.Timestamp = time.Now()
+
+	jobID := req.JobID
+	pubCtx, pubSpan := otel.Tracer(tracerName).Start(ctx, "job.publish",
+		publishOptions(jobID, subject, target, req)...)
+	defer pubSpan.End()
+
+	// Tell the audit trail which job answered this request, so an entry can be
+	// joined to the job's own status timeline. Outside a request, such as in
+	// an agent, a background task or a test, there is no sink and this does
+	// nothing.
+	audit.RecordJobID(ctx, jobID)
+	createdTime := req.Timestamp.Format(time.RFC3339)
+
+	operationData := operation(req)
+
+	// Store immutable job data in KV
+	jobData := map[string]interface{}{
+		"id":         jobID,
+		keyStatus:    types.JobStatusSubmitted,
+		keyCreated:   createdTime,
+		keySubject:   subject,
+		keyTarget:    target,
+		keyOperation: operationData,
+	}
+	// The expected agents, for early completion and timeout reporting, are
+	// a snapshot taken before the job is stored, so the definition has them.
+	// An agent that joins in the window between here and the first response
+	// is not expected, so it is not waited for and gets no timeout row: its
+	// own response still arrives and is collected if it answers in time.
+	// Re-listing mid-collect would trade that for a broadcast whose expected
+	// set changes while it is being satisfied. When the agents do not list,
+	// the collect waits for the full timeout.
+	expectedHostnames := c.expect(pubCtx, jobData, target)
+	c.logger.DebugContext(
+		ctx, "broadcast expected agent count",
+		slog.String(keyTarget, target),
+		slog.Int("expected_count", len(expectedHostnames)),
+	)
+
+	jobJSON, _ := json.Marshal(jobData)
+
+	// Sign the job data with the key of the controller.
+	kvPayload, err := c.sign(ctx, jobJSON)
+	if err != nil {
+		return "", nil, opspan.Status(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
+	}
+
+	kvKey := "jobs." + jobID
+
+	c.logger.DebugContext(
+		ctx, "kv.put",
+		slog.String("key", kvKey),
+		slog.String(keyJobID, jobID),
+	)
+
+	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
+		return "", nil, opspan.Status(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
+	}
+
+	c.logger.InfoContext(
+		ctx, "publishing broadcast job request",
+		slog.String(keyJobID, jobID),
+		slog.String(keySubject, subject),
+		slog.String("type", string(req.Type)),
+	)
+
+	// Publish just the job ID to the stream as a notification.
+	// Trace context is propagated via NATS message headers automatically by nats-client.
+	if err := c.natsClient.Publish(pubCtx, subject, []byte(jobID)); err != nil {
+		return "", nil, opspan.Status(
+			pubSpan,
+			fmt.Errorf("failed to publish notification: %w", err),
+		)
+	}
+
+	if c.jobsCreated != nil {
+		c.jobsCreated.Add(ctx, 1)
+	}
+
+	return jobID, expectedHostnames, nil
 }
 
 // timedOut is the response of a host that did not answer the job in time. It

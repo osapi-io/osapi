@@ -29,7 +29,9 @@ import (
 	"strings"
 
 	"github.com/avfs/avfs"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -50,9 +52,13 @@ func Rotate(
 	ctx context.Context,
 	r Rotation,
 ) (res Result, err error) {
-	ctx, span := opspan.Root(ctx, tracerName, "nats.jetstream_key.rotate",
-		attribute.String("osapi.path", r.KeyFile))
-	defer func() { _ = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "nats.jetstream_key.rotate",
+		trace.WithAttributes(
+			attribute.String("osapi.path", r.KeyFile),
+		),
+	)
+	defer span.End()
+	defer func() { _ = opspan.Status(span, err) }()
 
 	oldKey, err := r.FS.ReadFile(r.KeyFile)
 	if err != nil {

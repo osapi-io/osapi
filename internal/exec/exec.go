@@ -28,6 +28,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"go.opentelemetry.io/otel"
 )
 
 const maxLogOutputLen = 200
@@ -69,7 +71,7 @@ func (d *defaultExecutor) run(
 	cwd string,
 	stdin io.Reader,
 ) (string, error) {
-	ctx, span := startSpan(ctx, name, args)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "exec "+name, spanAttrs(name))
 	defer span.End()
 
 	ctx, cancel := context.WithTimeout(ctx, d.timeout)

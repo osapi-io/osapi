@@ -40,9 +40,11 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/sink"
@@ -853,23 +855,23 @@ func (r *Runner) attempt(
 	last uint64,
 	n int,
 ) error {
-	ctx, span := opspan.Root(
-		ctx,
-		tracerName,
-		"audit.sink.deliver",
-		attribute.String(attrSink, s.name),
-		attribute.String(attrType, s.typ),
-		attribute.Int("osapi.audit.entries", len(items)),
-		attribute.Int64(
-			"osapi.audit.first_seq",
-			int64(first),
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "audit.sink.deliver",
+		trace.WithAttributes(
+			attribute.String(attrSink, s.name),
+			attribute.String(attrType, s.typ),
+			attribute.Int("osapi.audit.entries", len(items)),
+			attribute.Int64(
+				"osapi.audit.first_seq",
+				int64(first),
+			),
+			attribute.Int64(
+				"osapi.audit.last_seq",
+				int64(last),
+			),
+			attribute.Int("osapi.audit.attempt", n),
 		),
-		attribute.Int64(
-			"osapi.audit.last_seq",
-			int64(last),
-		),
-		attribute.Int("osapi.audit.attempt", n),
 	)
+	defer span.End()
 	start := time.Now()
 	sendCtx, cancel := context.WithTimeout(ctx, r.timeout)
 	err := s.send(sendCtx, items)
@@ -892,7 +894,7 @@ func (r *Runner) attempt(
 	}
 	span.SetAttributes(attribute.String(attrResult, result))
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // items are the entries of msgs that the filter of s lets through, as the

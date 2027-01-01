@@ -36,7 +36,9 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -125,8 +127,10 @@ func (p Pending) Rewrite(
 	summary string,
 	write func(ctx context.Context) error,
 ) (err error) {
-	ctx, span := opspan.Root(ctx, tracerName, name, attribute.String("osapi.path", path))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).
+		Start(ctx, name, trace.WithAttributes(attribute.String("osapi.path", path)))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	if p.Dir != "" {
 		pendingMu.Lock()
 		defer pendingMu.Unlock()
@@ -296,8 +300,12 @@ func (p Pending) Send(
 		return
 	}
 	if w != nil {
-		ctx, span := opspan.Root(ctx, tracerName, "audit.pending",
-			attribute.Int("osapi.audit.count", len(entries)))
+		ctx, span := otel.Tracer(tracerName).Start(ctx, "audit.pending",
+			trace.WithAttributes(
+				attribute.Int("osapi.audit.count", len(entries)),
+			),
+		)
+		defer span.End()
 		for i, e := range entries {
 			if !e.Written && !holds(e) {
 				continue
@@ -306,7 +314,7 @@ func (p Pending) Send(
 				// A file that is not written keeps each entry: the next start
 				// writes the entries before i again.
 				_ = p.write(ctx, entries[i:])
-				err = opspan.End(span, err)
+				err = opspan.Status(span, err)
 				p.Log.Warn("a pending audit entry is not in the audit log yet",
 					slog.String("action", e.Entry.Action),
 					slog.String("path", e.Path),
@@ -315,7 +323,6 @@ func (p Pending) Send(
 				return
 			}
 		}
-		_ = opspan.End(span, nil)
 	}
 	// A file that stays has the entries that were sent, so the next start
 	// sends them again.

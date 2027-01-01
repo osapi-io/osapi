@@ -254,14 +254,18 @@ func copyStream(
 	to *natsclient.Client,
 	c *Count,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "nats.stream.copy",
-		attribute.String("osapi.stream", c.Stream))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "nats.stream.copy",
+		trace.WithAttributes(
+			attribute.String("osapi.stream", c.Stream),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(
 			attribute.Int64("osapi.messages", int64(c.Messages)),
 			attribute.Int("osapi.consumers", c.Consumers),
 		)
-		_ = opspan.End(span, err)
+		_ = opspan.Status(span, err)
 	}()
 
 	inbox := nats.NewInbox()

@@ -39,6 +39,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -189,11 +190,15 @@ func get(
 	d Deps,
 	url string,
 ) (data []byte, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "xbuild.download",
-		attribute.String("osapi.url", url))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "xbuild.download",
+		trace.WithAttributes(
+			attribute.String("osapi.url", url),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.size", len(data)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 
 	return d.Get(ctx, url)

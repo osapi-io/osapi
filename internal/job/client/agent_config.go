@@ -34,6 +34,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
@@ -74,13 +75,16 @@ func (c *Client) GetAgentConfig(
 	machineID string,
 	hostname string,
 ) (job.AgentConfig, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.config.get",
-		attribute.String("osapi.agent.machine_id", machineID),
-		attribute.String("osapi.agent.hostname", hostname),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.config.get",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+			attribute.String("osapi.agent.hostname", hostname),
+		),
 	)
+	defer span.End()
 	cfg, err := c.agentConfig(ctx, machineID)
 
-	return cfg, opspan.End(span, err)
+	return cfg, opspan.Status(span, err)
 }
 
 // agentConfig reads the signed config of machineID, and checks it.
@@ -139,11 +143,12 @@ func (c *Client) openAgentConfig(
 func (c *Client) SignAgentConfigs(
 	ctx context.Context,
 ) ([]string, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.config.sign")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.config.sign")
+	defer span.End()
 	signed, err := c.signAgentConfigs(ctx)
 	span.SetAttributes(attribute.Int("osapi.agent.configs_signed", len(signed)))
 
-	return signed, opspan.End(span, err)
+	return signed, opspan.Status(span, err)
 }
 
 // signAgentConfigs writes each config only over the revision that it read: a
@@ -211,13 +216,16 @@ func (c *Client) SetAgentConfig(
 	machineID string,
 	set job.AgentConfig,
 ) (job.AgentConfig, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.config.set",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.config.set",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 	cfg, err := c.setAgentConfig(ctx, machineID, set)
 	span.SetAttributes(attribute.Int("osapi.agent.config_version", cfg.Version))
 
-	return cfg, opspan.End(span, err)
+	return cfg, opspan.Status(span, err)
 }
 
 // configWriteAttempts is how many times setAgentConfig reads and writes

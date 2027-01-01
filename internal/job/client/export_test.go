@@ -130,8 +130,8 @@ func ResetNewFn() {
 	newFn = New
 }
 
-// ExportEndCollectSpan exposes endCollectSpan for testing.
-var ExportEndCollectSpan = endCollectSpan
+// ExportRecordCollect exposes recordCollect for testing.
+var ExportRecordCollect = recordCollect
 
 // ExportOperation exposes operation for testing.
 var ExportOperation = operation

@@ -28,6 +28,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
@@ -41,10 +42,11 @@ import (
 func (c *Client) BuildKeys(
 	ctx context.Context,
 ) ([]types.BuildKey, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "build.key.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "build.key.list")
+	defer span.End()
 	list, _, err := c.buildKeys(ctx)
 
-	return list, opspan.End(span, err)
+	return list, opspan.Status(span, err)
 }
 
 // ChangeBuildKeys writes the list that change makes of the build keys, in a
@@ -55,9 +57,10 @@ func (c *Client) ChangeBuildKeys(
 	ctx context.Context,
 	change func([]types.BuildKey) ([]types.BuildKey, error),
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "build.key.update")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "build.key.update")
+	defer span.End()
 
-	return opspan.End(span, c.changeBuildKeys(ctx, change))
+	return opspan.Status(span, c.changeBuildKeys(ctx, change))
 }
 
 // changeBuildKeys is ChangeBuildKeys with no span.
@@ -124,11 +127,15 @@ func (c *Client) BuildSignature(
 	ctx context.Context,
 	sha256 string,
 ) (types.BuildSignature, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "build.signature.get",
-		attribute.String("osapi.sha256", sha256))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "build.signature.get",
+		trace.WithAttributes(
+			attribute.String("osapi.sha256", sha256),
+		),
+	)
+	defer span.End()
 	s, err := c.buildSignature(ctx, sha256)
 
-	return s, opspan.End(span, err)
+	return s, opspan.Status(span, err)
 }
 
 // buildSignature is BuildSignature with no span.
@@ -162,11 +169,15 @@ func (c *Client) PutBuildSignature(
 	ctx context.Context,
 	s types.BuildSignature,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "build.signature.put",
-		attribute.String("osapi.sha256", s.SHA256),
-		attribute.Int("osapi.build.key", s.Key))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "build.signature.put",
+		trace.WithAttributes(
+			attribute.String("osapi.sha256", s.SHA256),
+			attribute.Int("osapi.build.key", s.Key),
+		),
+	)
+	defer span.End()
 
-	return opspan.End(span, c.putBuildSignature(ctx, s))
+	return opspan.Status(span, c.putBuildSignature(ctx, s))
 }
 
 // putBuildSignature is PutBuildSignature with no span.

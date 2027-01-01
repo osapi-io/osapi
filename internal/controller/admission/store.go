@@ -31,6 +31,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -108,13 +109,14 @@ type Record struct {
 func (w *Watcher) List(
 	ctx context.Context,
 ) ([]Record, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.list")
+	defer span.End()
 	records, err := w.list(ctx)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.admission.count", len(records)))
 	}
 
-	return records, opspan.End(span, err)
+	return records, opspan.Status(span, err)
 }
 
 // Get returns the admission record of a machine, or ErrNotFound, in an
@@ -123,15 +125,18 @@ func (w *Watcher) Get(
 	ctx context.Context,
 	machineID string,
 ) (Record, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.get",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.get",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 	record, err := w.get(ctx, machineID)
 	if err == nil {
 		span.SetAttributes(attribute.String("osapi.agent.hostname", record.Hostname))
 	}
 
-	return record, opspan.End(span, err)
+	return record, opspan.Status(span, err)
 }
 
 // Admit admits a pending machine, in an admission.admit span. fingerprint
@@ -143,17 +148,20 @@ func (w *Watcher) Admit(
 	machineID string,
 	fingerprint string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.admit",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.admit",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 
 	hostname := w.hostnameOf(ctx, machineID)
 	if err := w.admit(ctx, machineID, fingerprint); err != nil {
-		return opspan.End(span, err)
+		return opspan.Status(span, err)
 	}
 	w.event(ctx, machineID, hostname, "admitted", "admitted", job.UserActor(ctx))
 
-	return opspan.End(span, nil)
+	return nil
 }
 
 // Reject rejects a pending machine with a reason, in an admission.reject
@@ -163,17 +171,20 @@ func (w *Watcher) Reject(
 	machineID string,
 	reason string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.reject",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.reject",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 
 	hostname := w.hostnameOf(ctx, machineID)
 	if err := w.reject(ctx, machineID, reason); err != nil {
-		return opspan.End(span, err)
+		return opspan.Status(span, err)
 	}
 	w.event(ctx, machineID, hostname, "rejected", "rejected: "+reason, job.UserActor(ctx))
 
-	return opspan.End(span, nil)
+	return nil
 }
 
 // Revoke removes an admitted machine's key, in an admission.revoke span,
@@ -183,17 +194,20 @@ func (w *Watcher) Revoke(
 	ctx context.Context,
 	machineID string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.revoke",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.revoke",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 
 	hostname := w.hostnameOf(ctx, machineID)
 	if err := w.revoke(ctx, machineID); err != nil {
-		return opspan.End(span, err)
+		return opspan.Status(span, err)
 	}
 	w.event(ctx, machineID, hostname, "revoked", "revoked", job.UserActor(ctx))
 
-	return opspan.End(span, nil)
+	return nil
 }
 
 // list reads every record of the bucket and keeps, for each machine, the

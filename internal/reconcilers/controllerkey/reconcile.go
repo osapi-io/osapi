@@ -43,15 +43,16 @@ func Reconcile(
 	d Deps,
 	_ reconciler.Request,
 ) (reconciler.Result, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "controller_key.step")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "controller_key.step")
+	defer span.End()
 	if !*d.loaded {
 		if err := d.Rotation.Load(ctx); err != nil {
-			return reconciler.Result{}, opspan.End(span, err)
+			return reconciler.Result{}, opspan.Status(span, err)
 		}
 		*d.loaded = true
 	}
 	switched, err := d.Rotation.Step(ctx)
 	span.SetAttributes(attribute.Bool("osapi.controller_key.switched", switched))
 
-	return reconciler.Result{}, opspan.End(span, err)
+	return reconciler.Result{}, opspan.Status(span, err)
 }

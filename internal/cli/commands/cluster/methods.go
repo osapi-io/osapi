@@ -35,7 +35,9 @@ import (
 	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/verify"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/cli"
@@ -112,8 +114,9 @@ func Apply(
 		return ApplyOutput{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.apply")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	every, err := time.ParseDuration(in.Interval)
 	if err != nil {
 		return ApplyOutput{}, fmt.Errorf("parse the interval: %w", err)
@@ -351,8 +354,9 @@ func Reset(
 		return ResetOutput{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "cluster.reset")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.reset")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	f, err := Load(ctx, d.FS, in.File)
 	if err != nil {
@@ -468,10 +472,14 @@ func dial(
 	for _, h := range via {
 		jumps = append(jumps, h.Address)
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.dial",
-		attribute.String("osapi.host", address),
-		attribute.StringSlice("osapi.jump_hosts", jumps))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.dial",
+		trace.WithAttributes(
+			attribute.String("osapi.host", address),
+			attribute.StringSlice("osapi.jump_hosts", jumps),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	ag, closeAgent := d.Agent()
 	defer func() { _ = closeAgent() }()
 	// An SSH agent that gives no keys, such as a locked one or one at a
@@ -941,15 +949,15 @@ func (s *store) get(
 	name string,
 ) (data []byte, err error) {
 	url := s.release() + name
-	ctx, span := opspan.Start(
-		ctx,
-		tracerName,
-		"cluster.download",
-		attribute.String("osapi.url", url),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.download",
+		trace.WithAttributes(
+			attribute.String("osapi.url", url),
+		),
 	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.size", len(data)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 
 	if data, err = s.d.Get(ctx, url); err != nil {
@@ -1109,12 +1117,16 @@ func try(
 	words []string,
 	stdin []byte,
 ) (res sshexec.Result, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.ssh",
-		attribute.String("osapi.host", host),
-		attribute.String("osapi.command", strings.Join(words, " ")))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.ssh",
+		trace.WithAttributes(
+			attribute.String("osapi.host", host),
+			attribute.String("osapi.command", strings.Join(words, " ")),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.exit_code", res.Code))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 
 	return sh.Run(ctx, quote(words), stdin)

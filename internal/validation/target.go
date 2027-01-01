@@ -34,6 +34,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -257,14 +258,17 @@ func readAgents(
 ) (*targets, error) {
 	// A refresh reads the registry, so it has a span that says why: the
 	// agent.list under it would otherwise look like any other.
-	ctx, span := opspan.Start(ctx, tracerName, purpose,
-		attribute.String("osapi.target", target),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, purpose,
+		trace.WithAttributes(
+			attribute.String("osapi.target", target),
+		),
 	)
+	defer span.End()
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
 	read, err := list(ctx)
-	err = opspan.End(span, err)
+	err = opspan.Status(span, err)
 	agents := targetsOf(read)
 
 	cacheMu.Lock()

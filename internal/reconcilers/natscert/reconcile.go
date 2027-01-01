@@ -41,9 +41,10 @@ func Reconcile(
 	d Deps,
 	_ reconciler.Request,
 ) (reconciler.Result, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "nats_cert.step")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "nats_cert.step")
+	defer span.End()
 	switched, err := d.Rotation.Step(ctx)
 	span.SetAttributes(attribute.Bool("osapi.nats_cert.switched", switched))
 
-	return reconciler.Result{}, opspan.End(span, err)
+	return reconciler.Result{}, opspan.Status(span, err)
 }

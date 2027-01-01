@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -60,9 +61,10 @@ func (w *Watcher) ServeRotate(
 		subject,
 		joinQueue,
 		bus.Answer(w.logger, bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
-			ctx, span := opspan.Root(ctx, tracerName, "join.rotate")
+			ctx, span := otel.Tracer(tracerName).Start(ctx, "join.rotate")
+			defer span.End()
 			var err error
-			defer func() { _ = opspan.End(span, err) }()
+			defer func() { _ = opspan.Status(span, err) }()
 			reply := w.rotateReply(ctx, msg.Data)
 			if reply.Error != "" {
 				span.SetAttributes(attribute.String("osapi.rotate.refused", reply.Error))

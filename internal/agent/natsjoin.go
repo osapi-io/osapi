@@ -44,7 +44,9 @@ import (
 
 	"github.com/avfs/avfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -272,12 +274,8 @@ func joinNATS(
 		log.Info("agent.join changed: joining again with the keys of the agent")
 	}
 	if err != nil || saved.JoinSHA256 != sum {
-		// The span names the server, never the token or the users.
-		spanCtx, span := opspan.Root(ctx, "osapi-agent", "agent.join",
-			attribute.String("osapi.join.transport", "nats"),
-		)
-		saved, err = joinNow(spanCtx, log, fs, cfg)
-		if err := opspan.End(span, err); err != nil {
+		saved, err = joinNow(ctx, log, fs, cfg)
+		if err != nil {
 			return cfg, fmt.Errorf("join over NATS: %w", err)
 		}
 	}
@@ -332,13 +330,18 @@ func readJoin(
 
 // joinNow sends the signed join request with the bootstrap user of the join
 // string, and keeps what the controller replies: its key, as the agent's
-// admission, and the agent's NATS user, in NATSJoinFile.
+// admission, and the agent's NATS user, in NATSJoinFile, in the root span
+// agent.join. The span names the server, never the token or the users.
 func joinNow(
 	ctx context.Context,
 	log *slog.Logger,
 	fs avfs.VFS,
 	cfg config.Config,
-) (savedJoin, error) {
+) (_ savedJoin, err error) {
+	ctx, span := otel.Tracer("osapi-agent").Start(ctx, "agent.join",
+		trace.WithAttributes(attribute.String("osapi.join.transport", "nats")))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	j, err := parseNATSJoin(cfg.Agent.Join)
 	if err != nil {
 		return savedJoin{}, err

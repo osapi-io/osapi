@@ -35,6 +35,7 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/spf13/viper"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -116,9 +117,13 @@ func writeClient(
 	pin string,
 	token string,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.client.write",
-		attribute.String("osapi.path", path))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.client.write",
+		trace.WithAttributes(
+			attribute.String("osapi.path", path),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	data, err := clientConfig(vfs, path, url, pin, token)
 	if err != nil {
 		return err

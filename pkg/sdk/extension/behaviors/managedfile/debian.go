@@ -34,6 +34,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -202,17 +203,21 @@ func (d *debian) change(
 			Path: f.Path, Content: f.Content, Mode: mode, Owner: f.Owner, Group: f.Group,
 		})
 	}
-	ctx, span := opspan.Start(ctx, "osapi-managedfile", "file.copy",
-		attribute.String("file.path", f.Path),
-		attribute.Int64("file.size", f.Staged.Size),
-		attribute.String("file.sha256", f.Staged.SHA256))
+	ctx, span := opspan.Tracer(ctx, "osapi-managedfile").Start(ctx, "file.copy",
+		trace.WithAttributes(
+			attribute.String("file.path", f.Path),
+			attribute.Int64("file.size", f.Staged.Size),
+			attribute.String("file.sha256", f.Staged.SHA256),
+		),
+	)
+	defer span.End()
 	changed, err := d.step(ctx, "copy", CopyInput{
 		Path: f.Path, Name: f.Staged.Name, Size: f.Staged.Size, SHA256: f.Staged.SHA256,
 		Mode: mode, Owner: f.Owner, Group: f.Group, FreeDisk: settings().FreeDisk,
 	})
 	span.SetAttributes(attribute.Bool("file.changed", changed))
 
-	return changed, opspan.End(span, err)
+	return changed, opspan.Status(span, err)
 }
 
 // put writes state as the record of its path.

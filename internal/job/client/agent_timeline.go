@@ -35,6 +35,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -142,13 +143,16 @@ func (c *Client) GetAgentTimeline(
 	machineID string,
 	hostname string,
 ) ([]job.TimelineEvent, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.timeline",
-		attribute.String("osapi.agent.machine_id", machineID),
-		attribute.String("osapi.agent.hostname", hostname),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.timeline",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+			attribute.String("osapi.agent.hostname", hostname),
+		),
 	)
+	defer span.End()
 	events, err := c.agentTimeline(ctx, machineID, hostname)
 
-	return events, opspan.End(span, err)
+	return events, opspan.Status(span, err)
 }
 
 // TimelineEvents gives fn each event of the timelines of the agents, newest
@@ -162,9 +166,10 @@ func (c *Client) TimelineEvents(
 	before int64,
 	fn func(job.TimelineEvent) bool,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.timeline")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.timeline")
+	defer span.End()
 
-	return opspan.End(span, c.timelineEvents(ctx, before, fn))
+	return opspan.Status(span, c.timelineEvents(ctx, before, fn))
 }
 
 // timelineEvents is TimelineEvents with no span.

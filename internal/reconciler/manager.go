@@ -37,7 +37,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
@@ -790,10 +792,14 @@ func (r *runner) reconcile(
 	q *queue,
 	key string,
 ) {
-	ctx, span := opspan.Root(ctx, tracerName, "reconciler.reconcile",
-		attribute.String("osapi.reconciler.name", r.def.Name),
-		attribute.String("osapi.reconciler.process", string(r.def.Process)),
-		attribute.String("osapi.reconciler.key", key))
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "reconciler.reconcile",
+		trace.WithAttributes(
+			attribute.String("osapi.reconciler.name", r.def.Name),
+			attribute.String("osapi.reconciler.process", string(r.def.Process)),
+			attribute.String("osapi.reconciler.key", key),
+		),
+	)
+	defer span.End()
 	defer r.begin(key)()
 	r.mu.Lock()
 	fresh := r.fresh[key]
@@ -801,7 +807,7 @@ func (r *runner) reconcile(
 	_, known := r.known[key]
 	r.mu.Unlock()
 	var err error
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { _ = opspan.Status(span, err) }()
 	var res Result
 	res, err = r.handle(ctx, key)
 	if ctx.Err() != nil {

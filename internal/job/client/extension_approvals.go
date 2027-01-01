@@ -32,6 +32,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
@@ -47,11 +48,12 @@ import (
 func (c *Client) ExtensionApprovals(
 	ctx context.Context,
 ) ([]types.ExtensionApproval, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.approval.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.approval.list")
+	defer span.End()
 	list, _, err := c.approvals(ctx)
 	span.SetAttributes(attribute.Int("osapi.extension.approval.count", len(list)))
 
-	return list, opspan.End(span, err)
+	return list, opspan.Status(span, err)
 }
 
 // ExtensionDenials is the deny list of the extensions, the denied side of
@@ -61,10 +63,11 @@ func (c *Client) ExtensionApprovals(
 func (c *Client) ExtensionDenials(
 	ctx context.Context,
 ) ([]types.ExtensionDenial, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.denied.get")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.denied.get")
+	defer span.End()
 	list, _, err := c.approvals(ctx)
 	if err != nil {
-		return nil, opspan.End(span, err)
+		return nil, opspan.Status(span, err)
 	}
 	out := []types.ExtensionDenial{}
 	for _, a := range list {
@@ -79,7 +82,7 @@ func (c *Client) ExtensionDenials(
 		}
 	}
 
-	return out, opspan.End(span, nil)
+	return out, nil
 }
 
 // DisableExtension puts the entry of the kill switch of d on the approval
@@ -89,10 +92,13 @@ func (c *Client) DisableExtension(
 	ctx context.Context,
 	d types.ExtensionDenial,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.disable",
-		attribute.String("osapi.extension.name", d.Name),
-		attribute.String("osapi.extension.version", d.Version),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.disable",
+		trace.WithAttributes(
+			attribute.String("osapi.extension.name", d.Name),
+			attribute.String("osapi.extension.version", d.Version),
+		),
 	)
+	defer span.End()
 	entry := types.ExtensionApproval{
 		ID: approvalID("extension", d.Name, d.Version), State: types.ExtensionDenied,
 		ModuleVersion: d.Version, Parts: []types.ExtensionPart{{Name: d.Name}},
@@ -105,7 +111,7 @@ func (c *Client) DisableExtension(
 		},
 	)
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // EnableExtension takes each denied entry that disables name at version off
@@ -118,10 +124,13 @@ func (c *Client) EnableExtension(
 	name string,
 	version string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.enable",
-		attribute.String("osapi.extension.name", name),
-		attribute.String("osapi.extension.version", version),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.enable",
+		trace.WithAttributes(
+			attribute.String("osapi.extension.name", name),
+			attribute.String("osapi.extension.version", version),
+		),
 	)
+	defer span.End()
 	denies := func(a types.ExtensionApproval) bool {
 		return a.State == types.ExtensionDenied && a.ModuleVersion == version &&
 			slices.ContainsFunc(a.Parts, func(p types.ExtensionPart) bool { return p.Name == name })
@@ -138,7 +147,7 @@ func (c *Client) EnableExtension(
 		},
 	)
 
-	return opspan.End(span, err)
+	return opspan.Status(span, err)
 }
 
 // RequestExtensionApprovals puts a pending entry of each module of requests
@@ -154,8 +163,12 @@ func (c *Client) RequestExtensionApprovals(
 	for _, r := range requests {
 		modules = append(modules, r.Module+"@"+r.ModuleVersion)
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "extension.approval.request",
-		attribute.StringSlice("osapi.extension.module", modules))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.approval.request",
+		trace.WithAttributes(
+			attribute.StringSlice("osapi.extension.module", modules),
+		),
+	)
+	defer span.End()
 	var out []types.ExtensionApproval
 	err := c.writeApprovals(
 		ctx,
@@ -176,7 +189,7 @@ func (c *Client) RequestExtensionApprovals(
 		},
 	)
 
-	return out, opspan.End(span, err)
+	return out, opspan.Status(span, err)
 }
 
 // DecideExtensionApproval puts the decision of d on the pending entry of the
@@ -187,10 +200,13 @@ func (c *Client) DecideExtensionApproval(
 	ctx context.Context,
 	d types.ExtensionApproval,
 ) (types.ExtensionApproval, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.approval.decide",
-		attribute.String("osapi.extension.approval.id", d.ID),
-		attribute.String("osapi.extension.approval.state", string(d.State)),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.approval.decide",
+		trace.WithAttributes(
+			attribute.String("osapi.extension.approval.id", d.ID),
+			attribute.String("osapi.extension.approval.state", string(d.State)),
+		),
 	)
+	defer span.End()
 	var got types.ExtensionApproval
 	err := c.writeApprovals(
 		ctx,
@@ -210,7 +226,7 @@ func (c *Client) DecideExtensionApproval(
 		},
 	)
 
-	return got, opspan.End(span, err)
+	return got, opspan.Status(span, err)
 }
 
 // approvalID is the ID of the entry of fields: the start of their SHA-256,

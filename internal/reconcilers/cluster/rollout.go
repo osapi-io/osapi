@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -97,15 +98,19 @@ func staged(
 	revision uint64,
 	i int,
 ) (res reconciler.Result, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.step",
-		attribute.Int64("osapi.cluster.revision", int64(revision)),
-		attribute.String("osapi.agent.machine_id", r.Key))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.step",
+		trace.WithAttributes(
+			attribute.Int64("osapi.cluster.revision", int64(revision)),
+			attribute.String("osapi.agent.machine_id", r.Key),
+		),
+	)
+	defer span.End()
 	state := clusterspec.HostWaiting
 	batch := -1
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.batch", batch+1),
 			attribute.String("osapi.cluster.rollout.state", string(state)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	p, err := progress(ctx, d, spec, revision)
 	if err != nil {
@@ -209,14 +214,18 @@ func start(
 	revision uint64,
 	batch int,
 ) (out clusterspec.Progress, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.batch",
-		attribute.Int("osapi.cluster.batch", batch+1))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.batch",
+		trace.WithAttributes(
+			attribute.Int("osapi.cluster.batch", batch+1),
+		),
+	)
+	defer span.End()
 	var pending []string
 	started, hosts := false, 0
 	defer func() {
 		span.SetAttributes(attribute.Bool("osapi.cluster.started", started),
 			attribute.Int("osapi.cluster.hosts", hosts))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	out, err = d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		pending, started = nil, false
@@ -276,12 +285,16 @@ func check(
 	g *clusterspec.GateProgress,
 ) (open bool, err error) {
 	id := clusterspec.GateID(p.Revision, batch)
-	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.gate",
-		attribute.String("osapi.cluster.gate", id),
-		attribute.String("osapi.cluster.gate.kind", string(g.Kind)))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.rollout.gate",
+		trace.WithAttributes(
+			attribute.String("osapi.cluster.gate", id),
+			attribute.String("osapi.cluster.gate.kind", string(g.Kind)),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.String("osapi.cluster.gate.state", string(g.State)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	gate, ok := gates[g.Kind]
 	if !ok {

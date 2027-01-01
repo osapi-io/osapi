@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -211,16 +212,19 @@ func (c *Client) call(
 	ctx context.Context,
 	req Request,
 ) (resp Response, err error) {
-	ctx, span := opspan.Root(ctx, tracerName, "signer."+req.Op,
-		attribute.String(AttrOp, req.Op),
-		attribute.String(AttrKey, req.Key),
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "signer."+req.Op,
+		trace.WithAttributes(
+			attribute.String(AttrOp, req.Op),
+			attribute.String(AttrKey, req.Key),
+		),
 	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(
 			attribute.String(AttrCode, resp.Code),
 			attribute.Int64(AttrPeerUID, int64(resp.PeerUID)),
 		)
-		_ = opspan.End(span, err)
+		_ = opspan.Status(span, err)
 		c.record(ctx, req, resp, err)
 	}()
 	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {

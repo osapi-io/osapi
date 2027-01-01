@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -292,14 +293,17 @@ func (j *Jaeger) Trace(
 	ctx context.Context,
 	id string,
 ) (*Trace, error) {
-	ctx, span := opspan.Start(ctx, "osapi-traces", "traces.read",
-		attribute.String("osapi.trace.id", id),
-		attribute.String("server.address", j.base),
+	ctx, span := opspan.Tracer(ctx, "osapi-traces").Start(ctx, "traces.read",
+		trace.WithAttributes(
+			attribute.String("osapi.trace.id", id),
+			attribute.String("server.address", j.base),
+		),
 	)
+	defer span.End()
 	t, err := j.read(ctx, id)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.trace.spans", len(t.Spans)))
 	}
 
-	return t, opspan.End(span, err)
+	return t, opspan.Status(span, err)
 }

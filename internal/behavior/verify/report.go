@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -337,13 +338,17 @@ func Records(
 	since time.Time,
 ) ([]Record, string) {
 	argv, from := RootCommand(shell, euid, RecordsScript(since))
-	ctx, span := opspan.Start(ctx, "osapi-cli", "behavior.verify.records",
-		attribute.String("osapi.records.from", from))
+	ctx, span := opspan.Tracer(ctx, "osapi-cli").Start(ctx, "behavior.verify.records",
+		trace.WithAttributes(
+			attribute.String("osapi.records.from", from),
+		),
+	)
+	defer span.End()
 	out, err := output(ctx, argv)
 	records, parseErr := ParseRecords(string(out), since)
 	err = errors.Join(err, parseErr)
 	span.SetAttributes(attribute.Int("osapi.records.count", len(records)))
-	_ = opspan.End(span, err)
+	_ = opspan.Status(span, err)
 	if err != nil {
 		return nil, fmt.Sprintf("%s failed: %v", from, err)
 	}

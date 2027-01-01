@@ -21,29 +21,22 @@
 package exec
 
 import (
-	"context"
 	"os/exec"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
-// startSpan opens a span for one command, named for the program that runs:
-// exec sysctl. The arguments stay out of the span, because they can hold a
-// secret.
-func startSpan(
-	ctx context.Context,
+// tracerName names the spans of the commands in a trace.
+const tracerName = "osapi-exec"
+
+// spanAttrs are the attributes of the span of one command, exec <program>.
+// The arguments stay out of the span, because they can hold a secret.
+func spanAttrs(
 	name string,
-	_ []string,
-) (context.Context, trace.Span) {
-	//nolint:spancheck // it returns the span, and its caller ends it
-	return otel.Tracer("osapi-exec").Start(ctx, "exec "+name,
-		trace.WithAttributes(
-			attribute.String("process.executable.name", name),
-		),
-	)
+) trace.SpanStartOption {
+	return trace.WithAttributes(attribute.String("process.executable.name", name))
 }
 
 // endSpan records the exit code of the command, and marks the span as failed

@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
@@ -119,14 +120,18 @@ func List(
 	d Deps,
 	in ListInput,
 ) (ListResponse, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "timeline.list",
-		attribute.String("osapi.timeline.kind", string(in.Kind)))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "timeline.list",
+		trace.WithAttributes(
+			attribute.String("osapi.timeline.kind", string(in.Kind)),
+		),
+	)
+	defer span.End()
 	out, err := list(ctx, d, in)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.timeline.count", len(out.Items)))
 	}
 
-	return out, opspan.End(span, err)
+	return out, opspan.Status(span, err)
 }
 
 // list is List with no span.

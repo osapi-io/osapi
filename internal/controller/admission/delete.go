@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
@@ -101,17 +102,20 @@ func (w *Watcher) delete(
 	machineID string,
 	actor job.Actor,
 ) (string, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.delete",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.delete",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 
 	hostname := w.hostnameOf(ctx, machineID)
 	if err := w.deleteMachine(ctx, machineID); err != nil {
-		return hostname, opspan.End(span, err)
+		return hostname, opspan.Status(span, err)
 	}
 	w.event(ctx, machineID, hostname, "deleted", "deleted", actor)
 
-	return hostname, opspan.End(span, nil)
+	return hostname, nil
 }
 
 // deleteMachine removes the admitted key and each other record of
@@ -149,13 +153,16 @@ func (w *Watcher) DeleteStale(
 	machineID string,
 	after time.Duration,
 ) (wait time.Duration, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "admission.stale_cleanup",
-		attribute.String("osapi.agent.machine_id", machineID),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "admission.stale_cleanup",
+		trace.WithAttributes(
+			attribute.String("osapi.agent.machine_id", machineID),
+		),
 	)
+	defer span.End()
 	deleted := 0
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.admission.deleted", deleted))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 
 	r, err := w.get(ctx, machineID)

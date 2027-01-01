@@ -18,61 +18,49 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package opspan opens the span of one operation of a store or a client,
-// such as job.list or audit.get. The calls that the operation makes, such
-// as the NATS calls, are its children. Thus a trace tells what the time of a
-// request was for, where it would show only NATS calls.
+// Package opspan gives the tracer of one operation of a store or a client,
+// such as job.list or audit.get, and marks its span failed. The calls that
+// the operation makes, such as the NATS calls, are its children. Thus a trace
+// tells what the time of a request was for, where it would show only NATS
+// calls.
 package opspan
 
 import (
 	"context"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
-// Start opens the span name, from the tracer of the package that tracer
-// names, with attrs. Outside a trace, such as a metrics refresh or a health
-// probe, it opens none and returns ctx with its no-op span, as nats-client
-// does for a call: each refresh would otherwise start a trace of its own.
-func Start(
+// Tracer is the tracer that name names, for an operation in ctx. The caller
+// starts its span from it and ends the span in the same function. Outside a
+// trace, such as a metrics refresh or a health probe, it is a no-op tracer,
+// so the operation opens no span, as nats-client does for a call: each
+// refresh would otherwise start a trace of its own. Work that no request or
+// job started, such as a join over NATS or a timer's pass, starts its root
+// span from otel.Tracer.
+func Tracer(
 	ctx context.Context,
-	tracer string,
 	name string,
-	attrs ...attribute.KeyValue,
-) (context.Context, trace.Span) {
+) trace.Tracer {
 	if !trace.SpanContextFromContext(ctx).IsValid() {
-		return ctx, trace.SpanFromContext(ctx)
+		return noop.Tracer{}
 	}
 
-	//nolint:spancheck // it returns the span, and its caller ends it
-	return otel.Tracer(tracer).Start(ctx, name, trace.WithAttributes(attrs...))
+	return otel.Tracer(name)
 }
 
-// Root starts a span whether or not ctx has one: the span of work that no
-// request or job started, such as a join over NATS or a timer's pass.
-func Root(
-	ctx context.Context,
-	tracer string,
-	name string,
-	attrs ...attribute.KeyValue,
-) (context.Context, trace.Span) {
-	//nolint:spancheck // it returns the span, and its caller ends it
-	return otel.Tracer(tracer).Start(ctx, name, trace.WithAttributes(attrs...))
-}
-
-// End ends span, with the error status when err is not nil, and returns
-// err, so a call can end with return opspan.End(span, err).
-func End(
+// Status marks span as failed when err is not nil, and returns err, so a
+// call can end with return opspan.Status(span, err). The caller ends span.
+func Status(
 	span trace.Span,
 	err error,
 ) error {
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 	}
-	span.End()
 
 	return err
 }

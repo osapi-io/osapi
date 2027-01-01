@@ -427,10 +427,11 @@ The platform gives each behavior its telemetry. Do not write it again:
 
 Add a span only for an operation that reads or writes NATS, a vault or a file
 directly, not through `h.Exec` or a behavior that it requires. Start it with
-`opspan.Start(ctx, tracer, "<area>.<verb>", attrs...)`, or with `opspan.Root`
-for work that no request or job started. End it on each path with
-`opspan.End(span, err)`, so an error marks it failed. Give each attribute a name
-of the form `osapi.<thing>`, such as `osapi.job.id`. A span never holds the
+`ctx, span := opspan.Tracer(ctx, tracer).Start(ctx, "<area>.<verb>", opts...)`,
+or from `otel.Tracer(tracer)` for work that no request or job started, and end
+it in the same function with `defer span.End()`. Mark it failed with
+`opspan.Status(span, err)`, so an error shows on the span. Give each attribute a
+name of the form `osapi.<thing>`, such as `osapi.job.id`. A span never holds the
 value of a secret, a token or a key: name it by its ID. CONTRIBUTING.md, section
 "Audit and spans", has the rule.
 

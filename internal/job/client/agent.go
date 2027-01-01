@@ -36,6 +36,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
@@ -769,13 +770,14 @@ func sanitizeKeyForNATS(
 func (c *Client) ListAgents(
 	ctx context.Context,
 ) ([]job.AgentInfo, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.list")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.list")
+	defer span.End()
 	agents, err := c.listAgents(ctx)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.agent.count", len(agents)))
 	}
 
-	return agents, opspan.End(span, err)
+	return agents, opspan.Status(span, err)
 }
 
 // GetAgent returns one agent by its hostname or machine ID, in an agent.get
@@ -784,10 +786,13 @@ func (c *Client) GetAgent(
 	ctx context.Context,
 	target string,
 ) (*job.AgentInfo, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "agent.get",
-		attribute.String("osapi.target", target),
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.get",
+		trace.WithAttributes(
+			attribute.String("osapi.target", target),
+		),
 	)
+	defer span.End()
 	info, err := c.getAgent(ctx, target)
 
-	return info, opspan.End(span, err)
+	return info, opspan.Status(span, err)
 }

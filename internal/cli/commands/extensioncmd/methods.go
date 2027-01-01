@@ -31,7 +31,9 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -393,9 +395,13 @@ func Generate(
 		return GenerateOutput{}, err
 	}
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
-	ctx, span := opspan.Root(ctx, tracerName, "extension.generate",
-		attribute.String("osapi.dir", in.Dir))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "extension.generate",
+		trace.WithAttributes(
+			attribute.String("osapi.dir", in.Dir),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 
 	r := runner{run: d.Run}
 	module, dir, err := moduleOf(ctx, r, in.Dir)
@@ -645,9 +651,13 @@ func (p pass) run(
 	name string,
 	pkgs []string,
 ) (out []byte, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "extension.pass",
-		attribute.String("osapi.pass", name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.pass",
+		trace.WithAttributes(
+			attribute.String("osapi.pass", name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	o := xbuild.Options{
 		Module: osapiModule,
 		Main:   []byte(mainFile),
@@ -689,9 +699,13 @@ func (r runner) Execute(
 		at = 2
 	}
 	words := args[at:]
-	ctx, span := opspan.Start(ctx, tracerName, "extension.go",
-		attribute.String("osapi.subcommand", strings.Join(words[:min(len(words), 1)], " ")))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "extension.go",
+		trace.WithAttributes(
+			attribute.String("osapi.subcommand", strings.Join(words[:min(len(words), 1)], " ")),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	// The tests of a linked package can import a gen package of the module,
 	// such as a test of the routes of a group, which the first pass has not
 	// written yet. go mod tidy loads them, so it runs with -e, and the build

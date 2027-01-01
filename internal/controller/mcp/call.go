@@ -35,6 +35,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -62,17 +63,21 @@ func (s *Server) call(
 			return nil, err
 		}
 		target, _ := args["hostname"].(string)
-		ctx, span := opspan.Start(ctx, tracerName, "tools/call "+t.Tool.Name,
-			attribute.String("mcp.method.name", "tools/call"),
-			attribute.String("gen_ai.tool.name", t.Tool.Name),
-			attribute.String("osapi.target", target))
+		ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "tools/call "+t.Tool.Name,
+			trace.WithAttributes(
+				attribute.String("mcp.method.name", "tools/call"),
+				attribute.String("gen_ai.tool.name", t.Tool.Name),
+				attribute.String("osapi.target", target),
+			),
+		)
+		defer span.End()
 		if field := literal(t.Tool.InputSchema, args, ""); field != "" {
-			return nil, opspan.End(span, refused(fmt.Sprintf(
+			return nil, opspan.Status(span, refused(fmt.Sprintf(
 				"%s takes a reference, %s<vault>/<key>, not a value: put the value in a vault "+
 					"with osapi client secret create --value -", field, secret.Scheme)))
 		}
 
-		return s.request(ctx, callerOf(ctx), t, args), opspan.End(span, nil)
+		return s.request(ctx, callerOf(ctx), t, args), nil
 	}
 }
 

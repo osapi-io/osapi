@@ -41,7 +41,8 @@ func Reconcile(
 	if d.Revoker == nil {
 		return reconciler.Result{}, nil
 	}
-	ctx, span := opspan.Start(ctx, tracerName, "revocation.send")
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "revocation.send")
+	defer span.End()
 
-	return reconciler.Result{}, opspan.End(span, d.Revoker.Send(ctx))
+	return reconciler.Result{}, opspan.Status(span, d.Revoker.Send(ctx))
 }

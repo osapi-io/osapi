@@ -34,7 +34,9 @@ import (
 	"time"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
@@ -305,9 +307,13 @@ func (h *Heartbeat) Event(
 	if h.stateBucket == "" {
 		return
 	}
-	ctx, span := opspan.Root(ctx, tracerName, "component.event",
-		attribute.String("osapi.component.type", h.componentType),
-		attribute.String("osapi.component.event", event))
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "component.event",
+		trace.WithAttributes(
+			attribute.String("osapi.component.type", h.componentType),
+			attribute.String("osapi.component.event", event),
+		),
+	)
+	defer span.End()
 	now := time.Now()
 	data, _ := json.Marshal(job.ComponentEvent{
 		Timestamp: now, Component: h.componentType, Hostname: h.hostname,
@@ -315,7 +321,7 @@ func (h *Heartbeat) Event(
 	})
 	_, err := h.kv.KVPut(ctx, h.stateBucket,
 		job.ComponentEventKey(h.componentType, h.hostname, event, now), data)
-	if err = opspan.End(span, err); err != nil {
+	if err = opspan.Status(span, err); err != nil {
 		h.logger.Warn("failed to write an event of the timeline",
 			slog.String("event", event), slog.String("error", err.Error()))
 	}

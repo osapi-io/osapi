@@ -34,6 +34,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -195,8 +196,9 @@ type Details struct {
 func (m *Manager) List(
 	ctx context.Context,
 ) (_ []Status, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.list")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.list")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	reported, err := m.reported(ctx)
 	if err != nil {
 		return nil, err
@@ -226,9 +228,13 @@ func (m *Manager) Get(
 	ctx context.Context,
 	name string,
 ) (_ Details, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.get",
-		attribute.String("osapi.reconciler.name", name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.get",
+		trace.WithAttributes(
+			attribute.String("osapi.reconciler.name", name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return Details{}, err
@@ -279,8 +285,9 @@ type NamedResult struct {
 func (m *Manager) Results(
 	ctx context.Context,
 ) (_ []NamedResult, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.results")
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.results")
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	var out []NamedResult
 	for _, d := range m.cfg.Definitions {
 		if d.Process != ProcessController {
@@ -307,9 +314,13 @@ func (m *Manager) Timeline(
 	ctx context.Context,
 	name string,
 ) (_ []KeyResult, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.timeline",
-		attribute.String("osapi.reconciler.name", name))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.timeline",
+		trace.WithAttributes(
+			attribute.String("osapi.reconciler.name", name),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return nil, err
@@ -417,10 +428,14 @@ func (m *Manager) Pause(
 	name string,
 	paused bool,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.pause",
-		attribute.String("osapi.reconciler.name", name),
-		attribute.Bool("osapi.reconciler.paused", paused))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.pause",
+		trace.WithAttributes(
+			attribute.String("osapi.reconciler.name", name),
+			attribute.Bool("osapi.reconciler.paused", paused),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	d, err := m.controlled(name)
 	if err != nil {
 		return err
@@ -449,10 +464,14 @@ func (m *Manager) Run(
 	name string,
 	key string,
 ) (err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "reconciler.run",
-		attribute.String("osapi.reconciler.name", name),
-		attribute.String("osapi.reconciler.key", key))
-	defer func() { err = opspan.End(span, err) }()
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "reconciler.run",
+		trace.WithAttributes(
+			attribute.String("osapi.reconciler.name", name),
+			attribute.String("osapi.reconciler.key", key),
+		),
+	)
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	d, err := m.controlled(name)
 	if err != nil {
 		return err

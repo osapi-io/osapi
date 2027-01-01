@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
@@ -245,11 +246,16 @@ func (r *run) migrateOne(
 	m *migration.Migration,
 	bin string,
 ) (changes []migration.Change, stopped []string, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "install.migrate",
-		attribute.String(AttrMigration, m.Name), attribute.Int(AttrNumber, m.Number))
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "install.migrate",
+		trace.WithAttributes(
+			attribute.String(AttrMigration, m.Name),
+			attribute.Int(AttrNumber, m.Number),
+		),
+	)
+	defer span.End()
 	defer func() {
 		span.SetAttributes(attribute.Int(AttrChanges, len(changes)))
-		err = opspan.End(span, err)
+		err = opspan.Status(span, err)
 	}()
 	for _, u := range m.Stops {
 		res, err := behavior.Call(ctx, service.Behavior, service.Stop, r.l.units,
