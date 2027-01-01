@@ -230,6 +230,37 @@ func (s *StepsTestSuite) TestTrustWrites() {
 	}
 }
 
+// TestTrustUnit: the unit of the steps install and uninstall opens the
+// directory of each policy file, and binds no policy file: a rename of
+// atomicfile over a bound file fails with EBUSY.
+func (s *StepsTestSuite) TestTrustUnit() {
+	tests := []struct {
+		name string
+		line string
+		want bool
+	}{
+		{
+			name: "when it opens the directory of the AppArmor profile",
+			line: "ReadWritePaths=-" + filepath.Dir(ProfileFile), want: true,
+		},
+		{
+			name: "when it opens the directory of the SELinux module",
+			line: "ReadWritePaths=-" + filepath.Dir(PolicyFile), want: true,
+		},
+		{name: "when it binds the AppArmor profile", line: "ReadWritePaths=-" + ProfileFile},
+		{name: "when it binds the SELinux module", line: "ReadWritePaths=-" + PolicyFile},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := internalbehavior.Lookup(Behavior.Name())
+			for _, step := range []string{stepInstall, stepUninstall} {
+				s.Equal(tc.want, slices.Contains(b.StepUnit(b.PrivilegedStep(step)), tc.line))
+			}
+		})
+	}
+}
+
 func (s *StepsTestSuite) TestChain() {
 	errBoom := errors.New("boom")
 	tests := []struct {
