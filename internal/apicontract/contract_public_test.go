@@ -147,6 +147,7 @@ paths:
               properties:
                 reason: {type: string, enum: [a, b]}
                 at: {type: string, format: date-time}
+                done: {type: boolean, nullable: true}
       responses:
         "200":
           content:
@@ -160,7 +161,7 @@ components:
 				"op POST /api/agent/{hostname} id=drainAgent tags=[agent] " +
 					"auth=BearerAuth:agent:write " +
 					"params=[path:hostname!:string query:force:boolean ref:Missing] " +
-					"body=application/json:{at:string/date-time,reason!:string(a|b)}! " +
+					"body=application/json:{at:string/date-time,done:boolean|null,reason!:string(a|b)}! " +
 					"responses=[200=application/json:Agent 204=-]",
 				"tag agent",
 			},

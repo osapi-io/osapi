@@ -88,7 +88,7 @@ type DetailResponse struct {
 	HostsExpected int             `json:"hosts_expected,omitempty"                 doc:"The hosts that the job expects: the agents that a broadcast or a label target expected when the job was stored, 1 for one host or _any, or the hosts that answered a broadcast with no expected." label:"Expected"                           none:"0"`
 	Hostname      string          `json:"hostname,omitempty"                       doc:"Agent hostname that processed the job."                                                                                                                                                                                            table:"-"`
 	UpdatedAt     string          `json:"updated_at,omitempty"                     doc:"Last update timestamp."                                                                                                                                                                           label:"Updated"  render:"time"   table:"-"`
-	Changed       *bool           `json:"changed,omitempty"                        doc:"Whether the operation modified system state. Null for pending/failed jobs; true/false for completed jobs."                                                                                                                         table:"-"`
+	Changed       *bool           `json:"changed"                                  doc:"Whether the operation modified system state. Null for a read and for a job that is pending or failed; true or false for a completed write."                                                                                        table:"-" none:"-"`
 	Error         string          `json:"error,omitempty"                          doc:"Error message if failed."                                                                                                                                                                                                          table:"-"`
 	DeadLetter    bool            `json:"dead_letter,omitempty"                    doc:"Whether a dead letter carries the job: its delivery to an agent used up its retries, and job retry runs it again. Only job get answers it."                                                                                        table:"-"`
 	Result        any             `json:"result,omitempty"                         doc:"The result data if completed."                                                                                                                                                                                                     table:"-"`
@@ -109,11 +109,11 @@ type Operation = struct {
 // Response is what one agent answered, in place in the spec.
 type Response = struct {
 	Hostname string               `json:"hostname"`
-	Status   types.AgentJobStatus `json:"status,omitempty"  render:"status"`
-	Changed  *bool                `json:"changed,omitempty"`
+	Status   types.AgentJobStatus `json:"status,omitempty" render:"status"`
+	Changed  *bool                `json:"changed"`
 	Error    string               `json:"error,omitempty"`
-	Data     any                  `json:"data,omitempty"                    doc:"Agent result data."`
-	Steps    []types.Step         `json:"steps,omitempty"                   doc:"The calls of other behaviors that the method made on the host, also when one failed."`
+	Data     any                  `json:"data,omitempty"                   doc:"Agent result data."`
+	Steps    []types.Step         `json:"steps,omitempty"                  doc:"The calls of other behaviors that the method made on the host, also when one failed."`
 }
 
 // AgentState is how far one agent got, in place in the spec.

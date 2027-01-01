@@ -1441,7 +1441,27 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 					Return(&job.QueuedJob{ID: jobID, Status: "completed"}, nil)
 			},
 			wantCode: http.StatusOK,
-			wantBody: `{"id":"` + jobID + `","status":"completed"}`,
+			wantBody: `{"id":"` + jobID + `","status":"completed","changed":null}`,
+		},
+		{
+			name:   "when a completed job changed nothing, get sends changed false for the job and the host",
+			method: http.MethodGet,
+			path:   "/api/job/" + jobID,
+			token:  token("job:read"),
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).
+					Return(&job.QueuedJob{
+						ID: jobID, Status: "completed", Changed: ptr(false),
+						Responses: map[string]job.Response{"web-01": {
+							Status:   types.AgentJobStatusCompleted,
+							Hostname: "web-01",
+							Changed:  ptr(false),
+						}},
+					}, nil)
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"id":"` + jobID + `","status":"completed","changed":false,` +
+				`"responses":[{"hostname":"web-01","status":"completed","changed":false}]}`,
 		},
 		{
 			name:     "when the ID is not a UUID, it is a 400",

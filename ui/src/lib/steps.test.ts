@@ -7,15 +7,17 @@ import { hostSteps, jobHosts, stepLabel, stepRows } from "@/lib/steps";
 const job: JobDetailResponse = {
   id: "j-1",
   status: "partial_failure",
+  changed: true,
   chain: [
     "web-01: netconfig update (changed) → managedfile update (changed)",
     "web-02: netconfig update → managedfile update (failed)",
   ],
   responses: [
-    { hostname: "db-01", status: "completed" },
+    { hostname: "db-01", status: "completed", changed: false },
     {
       hostname: "web-01",
       status: "completed",
+      changed: true,
       steps: [
         {
           behavior: "netconfig",
@@ -36,6 +38,7 @@ const job: JobDetailResponse = {
     {
       hostname: "web-02",
       status: "failed",
+      changed: null,
       steps: [
         {
           behavior: "netconfig",
@@ -61,7 +64,7 @@ describe("hostSteps", () => {
   });
 
   test("is empty for a job with no responses", () => {
-    expect(hostSteps({ id: "j-2" })).toEqual([]);
+    expect(hostSteps({ id: "j-2", changed: null })).toEqual([]);
   });
 });
 
@@ -159,10 +162,10 @@ describe("jobHosts", () => {
   });
 
   test("a job with no answer yet has the host that took it", () => {
-    expect(jobHosts({ hostname: "web-01" })).toEqual(["web-01"]);
+    expect(jobHosts({ hostname: "web-01", changed: null })).toEqual(["web-01"]);
   });
 
   test("a job that no host took has no hosts", () => {
-    expect(jobHosts({})).toEqual([]);
+    expect(jobHosts({ changed: null })).toEqual([]);
   });
 });

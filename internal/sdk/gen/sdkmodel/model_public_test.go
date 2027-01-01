@@ -260,6 +260,8 @@ func (s *ModelPublicTestSuite) TestNew() {
 				s.Equal("DnsEntryStatus", fields["DnsEntry.status"].Type.String())
 				s.Equal("[]string", fields["DnsEntry.servers"].Type.String())
 				s.Equal("int64", fields["FileUploadResponse.size"].Type.String())
+				s.Equal("*bool", fields["JobList.changed"].Type.String())
+				s.Equal(sdkmodel.Pointer, fields["JobList.changed"].Type.Kind)
 				s.Equal("time.Time", fields["JobList.created"].Type.String())
 				s.Equal("float64", fields["JobList.ratio"].Type.String())
 				s.Equal("map[string]string", fields["JobList.labels"].Type.String())

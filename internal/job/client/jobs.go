@@ -321,18 +321,13 @@ func (c *Client) jobStatus(
 			queuedJob.Changed = resp.Changed
 		}
 	default:
-		// Broadcast: aggregate Changed as OR of all per-host values.
-		anyChanged := false
+		// Broadcast: Changed is the OR of the hosts that report one, so a
+		// job that changed no host is false, and nil when no host reports.
 		for _, resp := range responses {
-			if resp.Changed != nil && *resp.Changed {
-				anyChanged = true
-
-				break
+			if resp.Changed != nil {
+				changed := *resp.Changed || (queuedJob.Changed != nil && *queuedJob.Changed)
+				queuedJob.Changed = &changed
 			}
-		}
-
-		if anyChanged {
-			queuedJob.Changed = &anyChanged
 		}
 	}
 

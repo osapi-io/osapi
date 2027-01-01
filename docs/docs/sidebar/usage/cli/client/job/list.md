@@ -63,7 +63,8 @@ With `--json`, the API's response:
       "hosts_done": 1,
       "hosts_expected": 1,
       "hostname": "web-01",
-      "updated_at": "2026-01-15T09:58:13Z"
+      "updated_at": "2026-01-15T09:58:13Z",
+      "changed": true
     },
     {
       "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -76,6 +77,7 @@ With `--json`, the API's response:
       },
       "hosts_done": 2,
       "hosts_expected": 3,
+      "changed": null,
       "error": "apt-get: unable to lock the administration directory"
     }
   ]
