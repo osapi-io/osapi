@@ -90,7 +90,6 @@ func WriteLedger(
 	path string,
 	l Ledger,
 ) error {
-	//nolint:errcheck // a ledger always marshals
 	b, _ := json.MarshalIndent(l, "", "  ")
 
 	return atomicfile.Write(ctx, vfs, path, append(b, '\n'), 0o644)

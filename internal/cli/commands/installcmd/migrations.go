@@ -122,7 +122,6 @@ func writeKept(
 	if len(entries) == 0 {
 		return atomicfile.Remove(ctx, vfs, keptFile)
 	}
-	//nolint:errcheck // a slice of entries always marshals
 	b, _ := json.Marshal(entries)
 
 	return atomicfile.Write(ctx, vfs, keptFile, b, 0o600)

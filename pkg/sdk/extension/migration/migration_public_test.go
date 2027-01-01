@@ -46,7 +46,6 @@ func (s *MigrationPublicTestSuite) TearDownSubTest() {
 	for _, name := range []string{"move-store", "move-keys", "acme.move-store", "zeta.move"} {
 		migration.Unregister(name)
 	}
-	//nolint:errcheck // a test that reports no mistake clears the others
 	_ = wiring.Take()
 }
 
