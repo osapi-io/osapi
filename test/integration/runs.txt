@@ -27,6 +27,10 @@
 # services: the scenarios that install the services of osapi on the host, the
 # agent's service and the upgrade. The suite runs its own server as processes,
 # so the units are the scenario's. Thus it runs alone.
+# extensions: the suite's own server with the build of osapi xbuild and the
+# sample of each kind of extension, which ExtensionSuite approves and calls,
+# with the writes of the sample. Its binary is not the binary of the other
+# runs, so it runs alone.
 # deployment: each VM of CI and each VM of the lab. It upgrades the agent of
 # a target that runs only the agent, over OSAPI_INTEGRATION_HOST_SHELL.
 # cluster-hosts: osapi cluster apply from the runner, with NATS on one host
@@ -41,6 +45,7 @@ server          root        ci      OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION
 cluster         root        ci      OSAPI_INTEGRATION_NATS=cluster
 privileged      root        ci      OSAPI_INTEGRATION_PRIVILEGED=1 -run=TestBehaviorSmokeSuite/TestPrivileged
 services        root        ci      OSAPI_INTEGRATION_SERVICES=1 -run=TestScenarioSuite/TestScenarios
+extensions      root        ci      OSAPI_INTEGRATION_EXTENSIONS=1 -run=TestExtensionSuite
 deployment      deployment  ci,lab  OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
 cluster-hosts   script      ci      .github/scripts/int-cluster.sh
 install-script  script      ci      .github/scripts/install-test.sh

@@ -109,6 +109,8 @@ func (r runner) Execute(
 		attribute.String("osapi.subcommand", sub))
 	defer func() { err = opspan.End(span, err) }()
 	if sub == "build" {
+		// No -trimpath: with it, go keeps no -ldflags in the build
+		// information, and a signature reads main.with and main.parts there.
 		args = slices.Insert(slices.Clone(args), at+1, "-ldflags="+r.ldflags)
 	}
 

@@ -134,6 +134,17 @@ jobs:
           grep -F -- "${pass}install_and_uninstall_the_agent's_service " services.log
           grep -F -- "${pass}upgrade_from_the_newest_release_to_this_build " services.log ||
             grep -F -- '(install == false)' services.log
+      # The run extensions installs the suite's server with a build of osapi
+      # xbuild and the sample of each kind of extension, so it runs alone, after
+      # the steps above. TestKinds approves the build, calls each part of the
+      # sample and fails a kind that no row calls. A skip of it fails the step
+      # (test/integration/extension_test.go).
+      - name: Extensions
+        if: matrix.client == 'cli' && matrix.run == 'server'
+        shell: bash
+        run: |
+          sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFIPS140=$GOFIPS140" "GOFLAGS=-timeout=30m" just int-run extensions | tee extensions.log
+          grep -F -- '--- PASS: TestExtensionSuite/TestKinds ' extensions.log
 
   # This job runs the suite against a VM of each system of the lab, as just int
   # of osapi-lab does: Fedora and openSUSE with SELinux enforcing, and Ubuntu
