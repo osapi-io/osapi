@@ -71,7 +71,6 @@ message internal/cryptoreport/report_public_test.go 3
 message internal/cryptoreport/uses_public_test.go 5
 message internal/dsl/dsl_public_test.go 2
 message internal/dslcheck/doc_public_test.go 5
-message internal/exec/span_public_test.go 1
 message internal/guide/fill_public_test.go 4
 message internal/guide/guide_public_test.go 2
 message internal/guide/sdktypes/sdktypes_public_test.go 1
@@ -105,7 +104,6 @@ message internal/telemetry/httplog/httplog_public_test.go 4
 message internal/telemetry/instruments/instruments_public_test.go 4
 message internal/telemetry/metrics/config_public_test.go 3
 message internal/telemetry/metrics/server_public_test.go 2
-message internal/telemetry/opspan/opspan_public_test.go 1
 message internal/telemetry/process/self_public_test.go 1
 message internal/telemetry/respspan/respspan_public_test.go 3
 message internal/telemetry/traces/traces_public_test.go 1

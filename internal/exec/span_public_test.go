@@ -91,11 +91,7 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 				s.Equal("exec sh", span.Name())
 				s.Contains(attrMap(span), "process.executable.name=sh")
 				for _, kv := range span.Attributes() {
-					s.NotContains(
-						kv.Value.String(),
-						"a-secret",
-						"the arguments stay out of the span",
-					)
+					s.NotContains(kv.Value.String(), "a-secret")
 				}
 			},
 		},

@@ -118,27 +118,37 @@ func (s *OpSpanPublicTestSuite) TestTracer() {
 // gives back the error, so a call can end with return opspan.Status(span, err).
 func (s *OpSpanPublicTestSuite) TestStatus() {
 	tests := []struct {
-		name string
-		err  error
-		code codes.Code
+		name         string
+		validateFunc func()
 	}{
-		{name: "when the operation succeeds leaves the status unset", code: codes.Unset},
+		{
+			name: "when the operation succeeds leaves the status unset",
+			validateFunc: func() {
+				_, span := otel.Tracer("test").Start(context.Background(), "x.list")
+				s.NoError(opspan.Status(span, nil))
+				span.End()
+
+				op := s.byName()["x.list"]
+				s.Require().NotNil(op)
+				s.Equal(codes.Unset, op.Status().Code)
+			},
+		},
 		{
 			name: "when the operation fails marks the span as an error",
-			err:  errors.New("kv down"),
-			code: codes.Error,
+			validateFunc: func() {
+				err := errors.New("kv down")
+				_, span := otel.Tracer("test").Start(context.Background(), "x.list")
+				s.Equal(err, opspan.Status(span, err))
+				span.End()
+
+				op := s.byName()["x.list"]
+				s.Require().NotNil(op)
+				s.Equal(codes.Error, op.Status().Code)
+			},
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			_, span := otel.Tracer("test").Start(context.Background(), "x.list")
-			s.Equal(tc.err, opspan.Status(span, tc.err), "Status returns the error it was given")
-			span.End()
-
-			op := s.byName()["x.list"]
-			s.Require().NotNil(op)
-			s.Equal(tc.code, op.Status().Code)
-		})
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
