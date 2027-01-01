@@ -120,10 +120,11 @@ jobs:
           fi
       - name: This workflow runs each shard
         run: |
-          shards=4 # the matrix of the job unit
-          max=$(just --evaluate go_shard_max)
-          if [ "$max" != "$shards" ]; then
-            echo "go.yml runs $shards unit shards, and go_shard_max is $max" >&2
+          # The matrix of the job unit is the shards 0 to go_shard_max - 1.
+          have=$(sed -n 's/^ *shard: \[\(.*\)\]$/\1/p' .github/workflows/go.yml | tr -d ' ')
+          want=$(seq 0 $(($(just --evaluate go_shard_max) - 1)) | paste -sd, -)
+          if [ "$have" != "$want" ]; then
+            echo "go.yml runs the unit shards [$have], and go_shard_max gives [$want]" >&2
             exit 1
           fi
       - name: Quick checks
