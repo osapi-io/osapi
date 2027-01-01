@@ -67,6 +67,8 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 		subject     string
 		roles       []types.Role
 		targets     []string
+		// operationID is the operationId that the route sets, as Mount does.
+		operationID string
 		storeErr    error
 		wantWrite   bool
 		setupReq    func(req *http.Request) *http.Request
@@ -110,6 +112,16 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			wantWrite: true,
 			validateFunc: func(entry audit.Entry) {
 				s.Equal([]string{"group:web"}, entry.Targets)
+			},
+		},
+		{
+			name:        "the operationId of the route is recorded",
+			path:        "/api/node/web-01/hostname",
+			subject:     "alice",
+			operationID: "GetNodeHostname",
+			wantWrite:   true,
+			validateFunc: func(entry audit.Entry) {
+				s.Equal("GetNodeHostname", entry.OperationID)
 			},
 		},
 		{
@@ -602,6 +614,9 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 					c.Set(api.ContextKeySubject, tt.subject)
 					c.Set(api.ContextKeyRoles, tt.roles)
 					c.Set(api.ContextKeyTargets, tt.targets)
+				}
+				if tt.operationID != "" {
+					c.Set(api.ContextKeyOperationID, tt.operationID)
 				}
 
 				if c.Request().Body != nil {

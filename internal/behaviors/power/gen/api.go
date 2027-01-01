@@ -14,16 +14,18 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/power/reboot",
-			Permission: "power:execute",
-			Handler:    server.Serve(s, Group, "reboot", HandleReboot, decodeReboot),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/power/reboot",
+			OperationID: "PostNodePowerReboot",
+			Permission:  "power:execute",
+			Handler:     server.Serve(s, Group, "reboot", HandleReboot, decodeReboot),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/power/shutdown",
-			Permission: "power:execute",
-			Handler:    server.Serve(s, Group, "shutdown", HandleShutdown, decodeShutdown),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/power/shutdown",
+			OperationID: "PostNodePowerShutdown",
+			Permission:  "power:execute",
+			Handler:     server.Serve(s, Group, "shutdown", HandleShutdown, decodeShutdown),
 		},
 	}
 }

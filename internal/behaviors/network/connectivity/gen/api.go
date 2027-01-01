@@ -14,10 +14,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/connectivity/ping",
-			Permission: "connectivity:execute",
-			Handler:    server.Serve(s, Group, "ping", HandlePing, decodePing),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/connectivity/ping",
+			OperationID: "PostNodeConnectivityPing",
+			Permission:  "connectivity:execute",
+			Handler:     server.Serve(s, Group, "ping", HandlePing, decodePing),
 		},
 	}
 }

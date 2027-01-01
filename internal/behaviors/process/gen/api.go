@@ -14,22 +14,25 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/process",
-			Permission: "process:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/process",
+			OperationID: "GetNodeProcess",
+			Permission:  "process:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/process/:pid",
-			Permission: "process:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/process/:pid",
+			OperationID: "GetNodeProcessByKey",
+			Permission:  "process:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/process/:pid/signal",
-			Permission: "process:execute",
-			Handler:    server.Serve(s, Group, "signal", HandleSignal, decodeSignal),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/process/:pid/signal",
+			OperationID: "PostNodeProcessSignal",
+			Permission:  "process:execute",
+			Handler:     server.Serve(s, Group, "signal", HandleSignal, decodeSignal),
 		},
 	}
 }

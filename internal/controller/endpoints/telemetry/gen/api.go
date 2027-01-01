@@ -16,10 +16,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/telemetry/trace/:id",
-			Permission: "trace:read",
-			Handler:    server.Serve(s, endpoint.Lookup("telemetry"), "get", telemetry.Get, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/telemetry/trace/:id",
+			OperationID: "GetTrace",
+			Permission:  "trace:read",
+			Handler:     server.Serve(s, endpoint.Lookup("telemetry"), "get", telemetry.Get, decodeGet),
 		},
 	}
 }

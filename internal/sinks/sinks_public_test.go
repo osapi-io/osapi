@@ -596,6 +596,33 @@ func (s *SinksPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when a sink filters by an operation it gets the entries of the API with that operationId",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), ok)
+				spec := h.spec("siem")
+				spec.Actions = []string{"PutNodeHostname"}
+				r := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				for i, id := range []string{"GetNodeHostname", "PutNodeHostname"} {
+					s.Require().NoError(s.store.Write(context.Background(), audit.Entry{
+						ID:           fmt.Sprintf("api-%d", i),
+						Timestamp:    time.Now(),
+						User:         "alice",
+						Path:         "/api/node/web-01/hostname",
+						OperationID:  id,
+						ResponseCode: http.StatusOK,
+					}))
+				}
+				s.Eventually(
+					func() bool { return len(h.seqs()) == 1 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				s.Equal([]uint64{2}, h.seqs())
+			},
+		},
+		{
 			name: "when the config no longer names a sink Start deletes its consumer and writes audit_sink.delete",
 			run: func(ctrl *gomock.Controller) {
 				w := mocks.NewMockWriter(ctrl)

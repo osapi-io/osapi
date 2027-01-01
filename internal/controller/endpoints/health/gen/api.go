@@ -16,28 +16,32 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/health",
-			Permission: "",
-			Handler:    server.Serve(s, endpoint.Lookup("health"), "liveness", health.Liveness, decodeLiveness),
+			Method:      http.MethodGet,
+			Path:        "/api/health",
+			OperationID: "GetHealth",
+			Permission:  "",
+			Handler:     server.Serve(s, endpoint.Lookup("health"), "liveness", health.Liveness, decodeLiveness),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/health/ready",
-			Permission: "",
-			Handler:    server.Serve(s, endpoint.Lookup("health"), "ready", health.Ready, decodeReady),
+			Method:      http.MethodGet,
+			Path:        "/api/health/ready",
+			OperationID: "GetHealthReady",
+			Permission:  "",
+			Handler:     server.Serve(s, endpoint.Lookup("health"), "ready", health.Ready, decodeReady),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/health/status",
-			Permission: "health:read",
-			Handler:    server.Serve(s, endpoint.Lookup("health"), "status", health.Status, decodeStatus),
+			Method:      http.MethodGet,
+			Path:        "/api/health/status",
+			OperationID: "GetHealthStatus",
+			Permission:  "health:read",
+			Handler:     server.Serve(s, endpoint.Lookup("health"), "status", health.Status, decodeStatus),
 		},
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/health/timeline",
-			Permission: "health:read",
-			Handler:    server.Serve(s, endpoint.Lookup("health"), "timeline", health.Timeline, decodeTimeline),
+			Method:      http.MethodGet,
+			Path:        "/api/health/timeline",
+			OperationID: "GetHealthTimeline",
+			Permission:  "health:read",
+			Handler:     server.Serve(s, endpoint.Lookup("health"), "timeline", health.Timeline, decodeTimeline),
 		},
 	}
 }

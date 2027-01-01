@@ -14,10 +14,11 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/disk",
-			Permission: "disk:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/disk",
+			OperationID: "GetNodeDisk",
+			Permission:  "disk:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 	}
 }

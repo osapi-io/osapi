@@ -52,13 +52,15 @@ import (
 // permissions from. It matches the key oapi-codegen's wrappers set.
 const scopesKey = "BearerAuth.Scopes"
 
-// Route is one generated endpoint: its HTTP method, its echo path, the
-// permission a token needs ("" for a public one), and the handler.
+// Route is one generated endpoint: its HTTP method, its echo path, its
+// operationId, the permission a token needs ("" for a public one), and the
+// handler.
 type Route struct {
-	Method     string
-	Path       string
-	Permission string
-	Handler    echo.HandlerFunc
+	Method      string
+	Path        string
+	OperationID string
+	Permission  string
+	Handler     echo.HandlerFunc
 }
 
 // Server is what every generated route shares: what it takes to check a
@@ -229,6 +231,8 @@ func (s *Server) authorize(
 
 	return func(c *echo.Context) error {
 		c.Set(scopesKey, []string{r.Permission})
+		// Before the token check, so the entry of a refusal names it too.
+		c.Set(api.ContextKeyOperationID, r.OperationID)
 		_, err := run(c, nil)
 
 		return err

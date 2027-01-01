@@ -14,22 +14,25 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/user/:name/sshkey",
-			Permission: "user:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/user/:name/sshkey",
+			OperationID: "GetNodeUserSshkey",
+			Permission:  "user:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/user/:name/sshkey",
-			Permission: "user:write",
-			Handler:    server.Serve(s, Group, "create", HandleCreate, decodeCreate),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/user/:name/sshkey",
+			OperationID: "PostNodeUserSshkey",
+			Permission:  "user:write",
+			Handler:     server.Serve(s, Group, "create", HandleCreate, decodeCreate),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/user/:name/sshkey",
-			Permission: "user:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/user/:name/sshkey",
+			OperationID: "DeleteNodeUserSshkey",
+			Permission:  "user:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

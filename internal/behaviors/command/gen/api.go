@@ -14,16 +14,18 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/command/exec",
-			Permission: "command:execute",
-			Handler:    server.Serve(s, Group, "exec", HandleExec, decodeExec),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/command/exec",
+			OperationID: "PostNodeCommandExec",
+			Permission:  "command:execute",
+			Handler:     server.Serve(s, Group, "exec", HandleExec, decodeExec),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/command/shell",
-			Permission: "command:shell",
-			Handler:    server.Serve(s, Group, "shell", HandleShell, decodeShell),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/command/shell",
+			OperationID: "PostNodeCommandShell",
+			Permission:  "command:shell",
+			Handler:     server.Serve(s, Group, "shell", HandleShell, decodeShell),
 		},
 	}
 }

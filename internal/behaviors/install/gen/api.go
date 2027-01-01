@@ -14,22 +14,25 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/install",
-			Permission: "install:read",
-			Handler:    server.Serve(s, Group, "get", HandleGet, decodeGet),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/install",
+			OperationID: "GetNodeInstall",
+			Permission:  "install:read",
+			Handler:     server.Serve(s, Group, "get", HandleGet, decodeGet),
 		},
 		{
-			Method:     http.MethodPut,
-			Path:       "/api/node/:hostname/install",
-			Permission: "install:write",
-			Handler:    server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
+			Method:      http.MethodPut,
+			Path:        "/api/node/:hostname/install",
+			OperationID: "PutNodeInstall",
+			Permission:  "install:write",
+			Handler:     server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/install",
-			Permission: "install:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/install",
+			OperationID: "DeleteNodeInstall",
+			Permission:  "install:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

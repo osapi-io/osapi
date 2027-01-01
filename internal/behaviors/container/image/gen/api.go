@@ -14,22 +14,25 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/image",
-			Permission: "image:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/image",
+			OperationID: "GetNodeImage",
+			Permission:  "image:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/image/pull",
-			Permission: "image:execute",
-			Handler:    server.Serve(s, Group, "pull", HandlePull, decodePull),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/image/pull",
+			OperationID: "PostNodeImagePull",
+			Permission:  "image:execute",
+			Handler:     server.Serve(s, Group, "pull", HandlePull, decodePull),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/image/:image",
-			Permission: "image:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/image/:image",
+			OperationID: "DeleteNodeImage",
+			Permission:  "image:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

@@ -540,6 +540,7 @@ func record(
 
 	roles, _ := c.Get(ContextKeyRoles).([]types.Role)
 	targets, _ := c.Get(ContextKeyTargets).([]string)
+	operationID, _ := c.Get(ContextKeyOperationID).(string)
 
 	entry := audit.Entry{
 		ID:           uuid.New().String(),
@@ -549,6 +550,7 @@ func record(
 		Targets:      targets,
 		Method:       c.Request().Method,
 		Path:         c.Request().URL.Path,
+		OperationID:  operationID,
 		SourceIP:     c.RealIP(),
 		ResponseCode: responseCode,
 		DurationMs:   time.Since(start).Milliseconds(),

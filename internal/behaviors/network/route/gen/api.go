@@ -14,28 +14,32 @@ func Routes(
 ) []server.Route {
 	return []server.Route{
 		{
-			Method:     http.MethodGet,
-			Path:       "/api/node/:hostname/interface/:name/route",
-			Permission: "interface:read",
-			Handler:    server.Serve(s, Group, "list", HandleList, decodeList),
+			Method:      http.MethodGet,
+			Path:        "/api/node/:hostname/interface/:name/route",
+			OperationID: "GetNodeInterfaceRoute",
+			Permission:  "interface:read",
+			Handler:     server.Serve(s, Group, "list", HandleList, decodeList),
 		},
 		{
-			Method:     http.MethodPost,
-			Path:       "/api/node/:hostname/interface/:name/route",
-			Permission: "interface:write",
-			Handler:    server.Serve(s, Group, "create", HandleCreate, decodeCreate),
+			Method:      http.MethodPost,
+			Path:        "/api/node/:hostname/interface/:name/route",
+			OperationID: "PostNodeInterfaceRoute",
+			Permission:  "interface:write",
+			Handler:     server.Serve(s, Group, "create", HandleCreate, decodeCreate),
 		},
 		{
-			Method:     http.MethodPut,
-			Path:       "/api/node/:hostname/interface/:name/route",
-			Permission: "interface:write",
-			Handler:    server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
+			Method:      http.MethodPut,
+			Path:        "/api/node/:hostname/interface/:name/route",
+			OperationID: "PutNodeInterfaceRoute",
+			Permission:  "interface:write",
+			Handler:     server.Serve(s, Group, "update", HandleUpdate, decodeUpdate),
 		},
 		{
-			Method:     http.MethodDelete,
-			Path:       "/api/node/:hostname/interface/:name/route",
-			Permission: "interface:write",
-			Handler:    server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
+			Method:      http.MethodDelete,
+			Path:        "/api/node/:hostname/interface/:name/route",
+			OperationID: "DeleteNodeInterfaceRoute",
+			Permission:  "interface:write",
+			Handler:     server.Serve(s, Group, "delete", HandleDelete, decodeDelete),
 		},
 	}
 }

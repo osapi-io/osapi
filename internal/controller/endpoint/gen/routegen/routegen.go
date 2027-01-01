@@ -43,8 +43,9 @@ const (
 )
 
 // Routes writes gen/api.go: the group's routes, each with its verb, its echo
-// path, its permission and the handler that Serve makes, and the init that
-// registers them. group is the code that names g, such as its variable.
+// path, its operationId, its permission and the handler that Serve makes,
+// and the init that registers them. group is the code that names g, such
+// as its variable.
 func Routes(
 	f *jen.File,
 	g *endpoint.Group,
@@ -57,6 +58,7 @@ func Routes(
 		items = append(items, layout.Multi("{", "}",
 			jen.Id("Method").Op(":").Qual("net/http", verbConst(m.HTTPMethod())),
 			jen.Id("Path").Op(":").Lit(server.Path(g, m)),
+			jen.Id("OperationID").Op(":").Lit(m.OperationID(g)),
 			jen.Id("Permission").Op(":").Lit(string(g.Permission(m))),
 			jen.Id("Handler").Op(":").Qual(serverPath, "Serve").Call(
 				jen.Id("s"),
