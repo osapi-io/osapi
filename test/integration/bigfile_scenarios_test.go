@@ -20,6 +20,8 @@
 
 package integration_test
 
+import "time"
+
 // bigfileScenarios send a file larger than the inline step through the
 // Object Store (ADR 0067): the upload streams the file as the body, with
 // its SHA-256 in the query, and the same file again sends none of it. The
@@ -107,11 +109,22 @@ func bigfileScenarios() []scenario {
 					checks: []check{{path: "sha256", op: "==", want: "{sum}"}},
 				},
 				{
-					name: "the deploy copies the file through a staged file",
-					cli:  deploy,
+					// The answer has the result only when the agent ends within
+					// the controller's job_timeout. A slow link, such as a relay
+					// of the lab, streams 64 MiB in more, so the job has it.
+					name:    "the deploy",
+					cli:     deploy,
+					capture: map[string]string{"deploy": "job_id"},
+				},
+				{
+					name:  "the job of the deploy changed the file to the upload",
+					cli:   []string{"client", "job", "get", "--id", "{deploy}", "--json"},
+					wait:  2 * time.Minute,
+					pause: 2 * time.Second,
 					checks: []check{
-						{path: "results[0].changed", op: "==", want: "true"},
-						{path: "results[0].sha256", op: "==", want: "{sum}"},
+						{path: "status", op: "==", want: "completed"},
+						{path: "changed", op: "==", want: "true"},
+						{path: "result.sha256", op: "==", want: "{sum}"},
 					},
 				},
 				{
@@ -126,9 +139,19 @@ func bigfileScenarios() []scenario {
 					},
 				},
 				{
-					name:   "the same deploy is unchanged",
-					cli:    deploy,
-					checks: []check{{path: "results[0].changed", op: "==", want: "false"}},
+					name:    "the same deploy",
+					cli:     deploy,
+					capture: map[string]string{"again": "job_id"},
+				},
+				{
+					name:  "the job of the same deploy is unchanged",
+					cli:   []string{"client", "job", "get", "--id", "{again}", "--json"},
+					wait:  2 * time.Minute,
+					pause: 2 * time.Second,
+					checks: []check{
+						{path: "status", op: "==", want: "completed"},
+						{path: "changed", op: "==", want: "false"},
+					},
 				},
 			},
 			cleanup: []step{
