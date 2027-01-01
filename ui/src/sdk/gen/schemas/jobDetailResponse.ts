@@ -16,7 +16,7 @@ export interface JobDetailResponse {
   /** The calls of other behaviors that the method made on each host, one line for each host, such as web-01: netconfig update (changed) → managedfile update (changed). */
   chain?: string[];
   /**
-     * Whether the operation modified system state. Null for a read and for a job that is pending or failed; true or false for a completed write.
+     * Whether the operation modified system state: true or false when a host reported it, and null for a read or a job with no result. Only job get answers it.
      * @nullable
      */
   changed: boolean | null;

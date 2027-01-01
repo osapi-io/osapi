@@ -665,7 +665,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `json:"name"`,
-			Does: "Names the field in JSON, the parameter and the schema property. In an output type, a field without ,omitempty or ,omitzero is required.",
+			Does: "Names the field in JSON, the parameter and the schema property. In an output type, a field without ,omitempty or ,omitzero is required, and a required pointer to a value in place is nullable: the server writes null for nil.",
 			When: "On each field.",
 		},
 		{

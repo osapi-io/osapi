@@ -64,7 +64,7 @@ With `--json`, the API's response:
       "hosts_expected": 1,
       "hostname": "web-01",
       "updated_at": "2026-01-15T09:58:13Z",
-      "changed": true
+      "changed": null
     },
     {
       "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",

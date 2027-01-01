@@ -18621,7 +18621,7 @@ components:
             type: string
           type: array
         changed:
-          description: Whether the operation modified system state. Null for a read and for a job that is pending or failed; true or false for a completed write.
+          description: 'Whether the operation modified system state: true or false when a host reported it, and null for a read or a job with no result. Only job get answers it.'
           nullable: true
           type: boolean
         created:

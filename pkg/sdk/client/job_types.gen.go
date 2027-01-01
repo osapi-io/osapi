@@ -98,8 +98,9 @@ type JobDetailResponse struct {
 	// (changed).
 	Chain []string `json:"chain,omitempty"`
 
-	// Whether the operation modified system state. Null for a read and for a job
-	// that is pending or failed; true or false for a completed write.
+	// Whether the operation modified system state: true or false when a host
+	// reported it, and null for a read or a job with no result. Only job get
+	// answers it.
 	Changed *bool `json:"changed"`
 
 	// Creation timestamp.

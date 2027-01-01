@@ -867,7 +867,8 @@ Use: When the CLI uses that shorthand elsewhere, such as -T for a target.
 ### `json:"name"`
 
 Names the field in JSON, the parameter and the schema property. In an output
-type, a field without ,omitempty or ,omitzero is required.
+type, a field without ,omitempty or ,omitzero is required, and a required
+pointer to a value in place is nullable: the server writes null for nil.
 
 Use: On each field.
 
