@@ -66,7 +66,8 @@ pressure of the host over its threshold ([components.md](components.md)). Each
 host of `agent list --json` has `.limit_conditions`: the two of each component
 on the host, with `.component`. The Agents page of the UI lists those hosts.
 `AuditBehind` is an entry of a write that waits for the audit log: each change
-gets 503 until NATS stores it.
+gets 503 until NATS stores it. `RevocationsNear`: the revocations of NATS users
+fill 80 percent of the account.
 
 Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
 `agent get --json`, `.registry[].nats` of `health status --json` for each

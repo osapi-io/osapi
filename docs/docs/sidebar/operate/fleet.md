@@ -287,11 +287,12 @@ with no rollout. A host that joins later waits for the next apply.
 
 ## Renew and revoke the NATS user of an agent
 
-In operator mode, the controller gives each agent its own NATS user, a JWT. With
-`controller.join.agent_ttl`, such as `24h`, the JWT expires. The agent renews it
-over NATS when a third of its life is left. The controller renews only a host
-that is admitted, for a request that its key signed, and only the NATS user of
-its last join. For a different NATS user, the host must join again.
+In operator mode, the controller gives each agent its own NATS user, a JWT. The
+JWT expires after `controller.join.agent_ttl`, 720h by default. The agent renews
+it over NATS when a third of its life is left, and renews a JWT that never
+expires at once. The controller renews only a host that is admitted, for a
+request that its key signed, and only the NATS user of its last join. For a
+different NATS user, the host must join again.
 
 `osapi client admission revoke`, `reject` and `delete` cut the host's NATS user
 from the server at once. The controller adds the user to the revocations of
@@ -307,8 +308,12 @@ the controller logs a warning, and a revoked host stays on NATS until its JWT
 expires.
 
 Select the TTL by how long a host can be off: a host that is off for longer than
-the TTL cannot renew, and must join again. An empty `agent_ttl` gives a JWT that
-does not expire.
+the TTL cannot renew, and must join again. A revocation stays until the last JWT
+that it refuses expires. When the controller has no record of that expiry, the
+revocation stays. NATS takes an account of 1 MiB at most, about 11,000
+revocations. The controller sets the condition `RevocationsNear` at 80 percent
+of it. A shorter TTL removes revocations sooner, but only after the JWTs of the
+longer TTL expire.
 
 ## Rotate an agent's keys
 

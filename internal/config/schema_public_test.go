@@ -819,6 +819,7 @@ func withKeys(
 	set(&c.Agent.Broker.Runtime, "5m")
 	set(&c.Agent.ShutdownTimeout, "35m")
 	set(&c.Controller.Cluster.QuietTimeout, "5m")
+	set(&c.Controller.Join.AgentTTL, "720h")
 	set(&c.Agent.PKI.JoinTimeout, "1m")
 	set(&c.Crypto.Suite, "hybrid")
 	if c.Controller.API.MaxUpload == 0 {

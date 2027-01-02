@@ -182,8 +182,11 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			},
 		},
 		{
-			name:   "a JWT that never expires is kept",
+			name:   "a JWT that never expires is renewed, as a revocation of it expires",
 			scheme: "nats",
+			reply: func(acct nkeys.KeyPair, userKey string) ([]byte, error) {
+				return signed(acct, userKey, nil)
+			},
 			validateFunc: func(
 				_ *agent.Agent,
 				calls []renewCall,
@@ -191,8 +194,8 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 				_ *pki.Manager,
 				err error,
 			) {
-				s.NoError(err)
-				s.Empty(calls)
+				s.Require().NoError(err)
+				s.Len(calls, 1)
 			},
 		},
 		{

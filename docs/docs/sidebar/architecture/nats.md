@@ -80,12 +80,18 @@ The server keeps the account that it gets in memory only. Thus the controller
 records each revocation in the enrollment bucket. Its `revocation`
 [reconciler](../development/reconcilers.md) sends the account again each minute
 while a revocation is left. It runs in each controller, not only in the leader,
-because only a controller with the account JWT file can send the account. A
-revocation older than `controller.join.agent_ttl` is removed, because each JWT
-that it refuses has expired. The audit log has a `nats.revocation.remove` entry
-for each removal. A machine that joins again gets a new NATS user, so the old
-revocation does not stop it. A machine has one NATS user: when an admitted
-machine joins again, the controller revokes the user that it had.
+because only a controller with the account JWT file can send the account. Before
+the controller signs a JWT of a user, it records the expiry of the JWT in the
+enrollment bucket, and keeps the latest one. A revocation has that expiry, and
+the controller removes the revocation after it, because each JWT that it refuses
+has expired. A revocation with no recorded expiry stays. A user that the
+controller renews with no record can have an older JWT with no expiry. The audit
+log has a `nats.revocation.remove` entry for each removal. The account JWT holds
+each revocation, and NATS takes 1 MiB at most. Thus the controller sets the
+condition `RevocationsNear` while the account is 80 percent or more of it. A
+machine that joins again gets a new NATS user, so the old revocation does not
+stop it. A machine has one NATS user: when an admitted machine joins again, the
+controller revokes the user that it had.
 
 A setup with no `controller.join.revocation.account_jwt_file` file cuts a
 revoked host only when its JWT expires. The controller renews a JWT only for a

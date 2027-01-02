@@ -57,6 +57,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/natscallout"
+	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -457,17 +458,19 @@ func ExportParseDurations(
 	return d.agentTTL, d.resync, err
 }
 
-// ExportJoinAgentUser calls joinAgentUser.
+// ExportJoinAgentUser calls joinAgentUser, which records each expiry in
+// the bucket enrollment of kv.
 func ExportJoinAgentUser(
 	cfg config.Config,
 	namespace string,
+	kv natsrevoke.KV,
 ) (admission.AgentUser, admission.Mint, error) {
 	d, err := parseDurations(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	return joinAgentUser(cfg, d, namespace)
+	return joinAgentUser(cfg, d, namespace, kv, "enrollment")
 }
 
 // ExportCalloutService calls calloutService, with no watcher decisions.
@@ -648,4 +651,11 @@ func ExportAllConditions(
 	from ...func(ctx context.Context) []job.Condition,
 ) func(ctx context.Context) []job.Condition {
 	return allConditions(from...)
+}
+
+// ExportRevocationConditions calls revocationConditions.
+func ExportRevocationConditions(
+	revoker *natsrevoke.Revoker,
+) func(ctx context.Context) []job.Condition {
+	return revocationConditions(revoker)
 }

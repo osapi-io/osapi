@@ -256,6 +256,7 @@ components:
         - AuditBehind
         - VaultUnreachable
         - LimitsNear
+        - RevocationsNear
       type: string
     CryptoAlgorithm:
       properties:

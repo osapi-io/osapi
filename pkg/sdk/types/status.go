@@ -213,6 +213,12 @@ const (
 	// agent.conditions.pressure_threshold or more. Its reason names each cap
 	// and each pressure, with the numbers.
 	ConditionLimitsNear ConditionType = "LimitsNear"
+	// ConditionRevocationsNear is set by the controller, not the agent,
+	// while the account of osapi in NATS operator mode, with the revocations
+	// of the NATS users of the agents, is 80 percent or more of the largest
+	// JWT that NATS takes. A revocation stays until the last JWT that it
+	// refuses expires. Its reason gives the count and the size.
+	ConditionRevocationsNear ConditionType = "RevocationsNear"
 )
 
 // Values are each scheduling state of an agent.
@@ -235,6 +241,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionAuditBehind,
 		ConditionVaultUnreachable,
 		ConditionLimitsNear,
+		ConditionRevocationsNear,
 	}
 }
 

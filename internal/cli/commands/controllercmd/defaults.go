@@ -60,9 +60,11 @@ var Defaults = config.Controller{
 	},
 	UI: config.UIConfig{Enabled: true},
 	// The callout's own connection, which only a server with auth callout
-	// uses.
+	// uses. An agent's JWT lasts 30 days, so a host can be off for a month,
+	// and the revocations of a month fit the account that NATS takes.
 	Join: config.ControllerJoin{
-		Callout: config.JoinCallout{Auth: config.NATSAuth{Type: "none"}},
+		AgentTTL: "720h",
+		Callout:  config.JoinCallout{Auth: config.NATSAuth{Type: "none"}},
 	},
 	PKI: config.ControllerPKI{
 		KeyDir:              "/var/lib/osapi/controller/pki",

@@ -26,4 +26,5 @@ export const ConditionType = {
   AuditBehind: 'AuditBehind',
   VaultUnreachable: 'VaultUnreachable',
   LimitsNear: 'LimitsNear',
+  RevocationsNear: 'RevocationsNear',
 } as const;

@@ -51,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/natsrevoke/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 const bucket = "enrollment"
@@ -97,15 +98,17 @@ func (s *NatsRevokePublicTestSuite) memKV() (*mocks.MockKV, *memKV) {
 			return 1, nil
 		}).AnyTimes()
 	kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).
-		DoAndReturn(func(_ context.Context, _ string, _ ...string) ([]string, error) {
+		DoAndReturn(func(_ context.Context, _ string, filters ...string) ([]string, error) {
 			store.mu.Lock()
 			defer store.mu.Unlock()
-			if len(store.m) == 0 {
-				return nil, jetstream.ErrNoKeysFound
-			}
 			keys := make([]string, 0, len(store.m))
 			for k := range store.m {
-				keys = append(keys, k)
+				if len(filters) == 0 || strings.HasPrefix(k, strings.TrimSuffix(filters[0], ">")) {
+					keys = append(keys, k)
+				}
+			}
+			if len(keys) == 0 {
+				return nil, jetstream.ErrNoKeysFound
 			}
 			sort.Strings(keys)
 
@@ -115,8 +118,12 @@ func (s *NatsRevokePublicTestSuite) memKV() (*mocks.MockKV, *memKV) {
 		DoAndReturn(func(_ context.Context, _, k string) (jetstream.KeyValueEntry, error) {
 			store.mu.Lock()
 			defer store.mu.Unlock()
+			v, ok := store.m[k]
+			if !ok {
+				return nil, jetstream.ErrKeyNotFound
+			}
 
-			return entry(s.ctrl, store.m[k]), nil
+			return entry(s.ctrl, v), nil
 		}).AnyTimes()
 	kv.EXPECT().KVDelete(gomock.Any(), bucket, gomock.Any()).
 		DoAndReturn(func(_ context.Context, _, k string) error {
@@ -233,7 +240,10 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 	userPub, err := user.PublicKey()
 	s.Require().NoError(err)
 	key := natsrevoke.KVPrefix() + userPub
+	expiresKey := natsrevoke.ExpiresPrefix() + userPub
 	at := []byte("1800000000")
+	// expired is a revocation whose last JWT expired before now.
+	expired := []byte("1799990000 1799999000")
 	errBoom := errors.New("boom")
 
 	tests := []struct {
@@ -245,7 +255,6 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		// audit sets the expectations of the audit log, or is nil for a
 		// controller that keeps none.
 		audit   func(w *auditmocks.MockWriter)
-		ttl     time.Duration
 		signer  func(op nkeys.KeyPair) nkeys.KeyPair
 		account func(path string)
 		// deadline is the deadline of the ctx of Send, from now; zero is a
@@ -314,24 +323,45 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			},
 		},
 		{
-			name: "a revocation older than the TTL is removed, audited and not sent",
-			ttl:  time.Hour,
+			name: "a revocation whose last JWT can still be valid is sent",
 			kv: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
-					Return(entry(s.ctrl, []byte("1799990000")), nil)
+					Return(entry(s.ctrl, []byte("1799990000 1800003600")), nil)
+			},
+			conn: func(c *mocks.MockConn) {
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).Return(reply(ok), nil)
+			},
+		},
+		{
+			name: "a revocation of a JWT that can have no expiry is sent",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(entry(s.ctrl, []byte("1700000000 0")), nil)
+			},
+			conn: func(c *mocks.MockConn) {
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).Return(reply(ok), nil)
+			},
+		},
+		{
+			name: "a revocation whose last JWT expired is removed with its expiry, audited and not sent",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, expired), nil)
 				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(nil)
+				kv.EXPECT().KVDelete(gomock.Any(), bucket, expiresKey).Return(nil)
 			},
 			audit: func(w *auditmocks.MockWriter) {
 				w.EXPECT().Write(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, e audit.Entry) error {
 						s.Equal(audit.ActorSystem, e.Actor)
-						s.Equal("agent_ttl", e.User)
+						s.Equal("jwt_expiry", e.User)
 						s.Equal("nats.revocation.remove", e.Action)
 						s.Equal(userPub, e.Target)
 						s.Equal(200, e.ResponseCode)
 						s.Equal(
-							"revoked_at=2027-01-15T05:13:20Z agent_ttl=1h0m0s",
+							"revoked_at=2027-01-15T05:13:20Z expires_at=2027-01-15T07:43:20Z",
 							e.RequestSummary,
 						)
 
@@ -341,12 +371,11 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		},
 		{
 			name: "a removed revocation whose audit entry is not written stays removed",
-			ttl:  time.Hour,
 			kv: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
-				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
-					Return(entry(s.ctrl, []byte("1799990000")), nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, expired), nil)
 				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(nil)
+				kv.EXPECT().KVDelete(gomock.Any(), bucket, expiresKey).Return(nil)
 			},
 			audit: func(w *auditmocks.MockWriter) {
 				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errBoom)
@@ -377,15 +406,32 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			wantErr: "invalid syntax",
 		},
 		{
-			name: "a remove that fails",
-			ttl:  time.Hour,
+			name: "a record whose expiry is not a time",
 			kv: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).
-					Return(entry(s.ctrl, []byte("1799990000")), nil)
+					Return(entry(s.ctrl, []byte("1799990000 soon")), nil)
+			},
+			wantErr: "invalid syntax",
+		},
+		{
+			name: "a remove that fails",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, expired), nil)
 				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(errBoom)
 			},
 			wantErr: "remove " + key + ": boom",
+		},
+		{
+			name: "a remove of the expiry that fails",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, expired), nil)
+				kv.EXPECT().KVDelete(gomock.Any(), bucket, key).Return(nil)
+				kv.EXPECT().KVDelete(gomock.Any(), bucket, expiresKey).Return(errBoom)
+			},
+			wantErr: "remove " + expiresKey + ": boom",
 		},
 		{
 			name: "an account file that is not there",
@@ -494,7 +540,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 			}
 			r := natsrevoke.New(natsrevoke.Config{
 				KV: kv, Bucket: bucket, Conn: conn, Signer: signer,
-				AccountJWTFile: path, TTL: tt.ttl, Audit: log,
+				AccountJWTFile: path, Audit: log,
 				Logger: slog.New(slog.DiscardHandler),
 			})
 
@@ -523,7 +569,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		userPub, err := user.PublicKey()
 		s.Require().NoError(err)
 		kv, store := s.memKV()
-		store.m[natsrevoke.KVPrefix()+userPub] = []byte("1800000000")
+		store.m[natsrevoke.KVPrefix()+userPub] = []byte("1800000000 1800003600")
 		conn := mocks.NewMockConn(s.ctrl)
 		var sent []string
 		conn.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -535,7 +581,6 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		r := natsrevoke.New(natsrevoke.Config{
 			KV: kv, Bucket: bucket, Conn: conn, Signer: signer,
 			AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
-			TTL:            time.Hour,
 			Logger:         slog.New(slog.DiscardHandler),
 		})
 
@@ -551,6 +596,89 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		s.Require().NoError(err)
 		s.Empty(ac.Revocations)
 		s.Require().NoError(r.Send(context.Background()), "none left, and none to send again")
+	})
+}
+
+func (s *NatsRevokePublicTestSuite) TestConditions() {
+	tests := []struct {
+		name string
+		// users is the count of revocations in the store.
+		users      int
+		wantStatus bool
+		wantReason string
+		wantErr    string
+	}{
+		{
+			name:  "a few revocations are far from the limit",
+			users: 1,
+		},
+		{
+			name:       "about 9,000 revocations are near the limit",
+			users:      9000,
+			wantStatus: true,
+			wantReason: "the account of osapi with 9000 revocations of NATS users is ",
+		},
+		{
+			name:       "an account too large to sign is past the limit",
+			users:      12000,
+			wantStatus: true,
+			wantReason: "is larger than the 1048576 bytes that NATS takes",
+			wantErr:    "sign the account",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.dir = s.T().TempDir()
+			signer, _ := s.setup()
+			kv, store := s.memKV()
+			for range tt.users {
+				user, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				pub, _ := user.PublicKey()
+				store.m[natsrevoke.KVPrefix()+pub] = []byte("1800000000")
+			}
+			conn := mocks.NewMockConn(s.ctrl)
+			conn.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(reply(ok), nil).AnyTimes()
+			r := natsrevoke.New(natsrevoke.Config{
+				KV: kv, Bucket: bucket, Conn: conn, Signer: signer,
+				AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
+				Logger:         slog.New(slog.DiscardHandler),
+			})
+
+			err := r.Send(context.Background())
+			if tt.wantErr != "" {
+				s.Require().Error(err)
+				s.Contains(err.Error(), tt.wantErr)
+			} else {
+				s.Require().NoError(err)
+			}
+			first := r.Conditions(context.Background())
+			s.Require().Len(first, 1)
+			s.Equal(types.ConditionRevocationsNear, first[0].Type)
+			s.Equal(tt.wantStatus, first[0].Status)
+			if tt.wantReason == "" {
+				s.Empty(first[0].Reason)
+			} else {
+				s.Contains(first[0].Reason, tt.wantReason)
+			}
+			// The same status keeps the time of its transition.
+			s.now = s.now.Add(time.Minute)
+			again := r.Conditions(context.Background())
+			s.Equal(first[0].LastTransitionTime, again[0].LastTransitionTime)
+		})
+	}
+
+	s.Run("no revocation left is not near the limit", func() {
+		s.dir = s.T().TempDir()
+		kv := mocks.NewMockKV(s.ctrl)
+		kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).
+			Return(nil, jetstream.ErrNoKeysFound)
+		r := natsrevoke.New(natsrevoke.Config{
+			KV: kv, Bucket: bucket, Logger: slog.New(slog.DiscardHandler),
+		})
+		s.Require().NoError(r.Send(context.Background()))
+		s.False(r.Conditions(context.Background())[0].Status)
 	})
 }
 
@@ -576,6 +704,8 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 			name:    "a record that does not write",
 			userKey: userPub,
 			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, natsrevoke.ExpiresPrefix()+userPub).
+					Return(nil, jetstream.ErrKeyNotFound)
 				kv.EXPECT().
 					KVPut(gomock.Any(), bucket, natsrevoke.KVPrefix()+userPub, []byte("1800000000")).
 					Return(uint64(0), errors.New("boom"))
@@ -583,9 +713,33 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 			wantErr: "record the revocation of " + userPub + ": boom",
 		},
 		{
+			name:    "the record has the expiry of the user's last JWT",
+			userKey: userPub,
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, natsrevoke.ExpiresPrefix()+userPub).
+					Return(entry(s.ctrl, []byte("1800003600")), nil)
+				kv.EXPECT().
+					KVPut(gomock.Any(), bucket, natsrevoke.KVPrefix()+userPub,
+						[]byte("1800000000 1800003600")).
+					Return(uint64(0), errors.New("boom"))
+			},
+			wantErr: "record the revocation of " + userPub + ": boom",
+		},
+		{
+			name:    "an expiry that does not read",
+			userKey: userPub,
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, natsrevoke.ExpiresPrefix()+userPub).
+					Return(nil, errors.New("boom"))
+			},
+			wantErr: "read the expiry of " + userPub + ": boom",
+		},
+		{
 			name:    "a send that fails is not an error: the next Send sends it again",
 			userKey: userPub,
 			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
 				kv.EXPECT().
 					KVPut(gomock.Any(), bucket, gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
@@ -669,4 +823,96 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 	s.Require().NoError(r2.Send(context.Background()))
 	_, err = s.connect(srv, "agent.creds")
 	s.Error(err, "the revocation is sent again from the store")
+}
+
+func (s *NatsRevokePublicTestSuite) TestMinted() {
+	const user = "UA1"
+	key := natsrevoke.ExpiresPrefix() + user
+	at := time.Unix(1_800_003_600, 0)
+
+	tests := []struct {
+		name string
+		// record is the expiry that the store has, or nil for none.
+		record []byte
+		first  bool
+		// kv sets the expectations of a store that fails, or is nil for a
+		// store that keeps what it is given.
+		kv func(kv *mocks.MockKV)
+		// want is the expiry that the store has after the mint.
+		want    string
+		wantErr string
+	}{
+		{
+			name:  "the first JWT of a user records its expiry",
+			first: true,
+			want:  "1800003600",
+		},
+		{
+			name: "a later JWT of a user with no record is of a JWT that can have no expiry",
+			want: "0",
+		},
+		{
+			name:   "a later expiry replaces an earlier one",
+			record: []byte("1800000000"),
+			want:   "1800003600",
+		},
+		{
+			name:   "an earlier expiry keeps the later one: a JWT from a longer TTL is still valid",
+			record: []byte("1800009999"),
+			want:   "1800009999",
+		},
+		{
+			name:   "a JWT that can have no expiry stays so",
+			record: []byte("0"),
+			first:  true,
+			want:   "0",
+		},
+		{
+			name:   "a record that is not a time is of a JWT that can have no expiry",
+			record: []byte("soon"),
+			first:  true,
+			want:   "0",
+		},
+		{
+			name: "a read that fails is the error",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, errors.New("boom"))
+			},
+			wantErr: "read the expiry of UA1: boom",
+		},
+		{
+			name:  "a write that fails is the error",
+			first: true,
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
+				kv.EXPECT().KVPut(gomock.Any(), bucket, key, []byte("1800003600")).
+					Return(uint64(0), errors.New("boom"))
+			},
+			wantErr: "record the expiry of UA1: boom",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			kv, store := s.memKV()
+			if tt.record != nil {
+				store.m[key] = tt.record
+			}
+			var into natsrevoke.KV = kv
+			if tt.kv != nil {
+				failing := mocks.NewMockKV(s.ctrl)
+				tt.kv(failing)
+				into = failing
+			}
+
+			err := natsrevoke.Minted(context.Background(), into, bucket, user, at, tt.first)
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tt.want, string(store.m[key]))
+		})
+	}
 }

@@ -42,7 +42,7 @@ import (
 const renewSkew = 5 * time.Minute
 
 // Mint is a JWT for the NATS user key of an admitted machine.
-type Mint func(userKey string, machineID string) (string, error)
+type Mint func(ctx context.Context, userKey string, machineID string) (string, error)
 
 // ServeRenew answers each renewal of an agent's NATS user until ctx ends:
 // an admitted machine whose key signed the request gets a new JWT from
@@ -126,7 +126,7 @@ func (w *Watcher) renewChecked(
 	if req.NATSUserKey == "" {
 		return pki.JoinReply{Error: ErrNoNATSUserKey.Error()}, http.StatusBadRequest
 	}
-	token, err := mint(req.NATSUserKey, req.MachineID)
+	token, err := mint(ctx, req.NATSUserKey, req.MachineID)
 	if err != nil {
 		return w.renewError(req.MachineID, err)
 	}

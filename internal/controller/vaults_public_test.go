@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/mocks"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
@@ -249,6 +250,33 @@ func (s *VaultsPublicTestSuite) TestAllConditions() {
 		s.Run(tc.name, func() {
 			var got []string
 			for _, c := range controller.ExportAllConditions(tc.from...)(context.Background()) {
+				got = append(got, string(c.Type))
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
+func (s *VaultsPublicTestSuite) TestRevocationConditions() {
+	tests := []struct {
+		name    string
+		revoker *natsrevoke.Revoker
+		want    []string
+	}{
+		{name: "when the controller has no revoker, there are none"},
+		{
+			name:    "when the controller has a revoker, it has RevocationsNear",
+			revoker: natsrevoke.New(natsrevoke.Config{Logger: slog.New(slog.DiscardHandler)}),
+			want:    []string{"RevocationsNear"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var got []string
+			for _, c := range controller.ExportAllConditions(
+				controller.ExportRevocationConditions(tc.revoker),
+			)(context.Background()) {
 				got = append(got, string(c.Type))
 			}
 			s.Equal(tc.want, got)

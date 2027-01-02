@@ -1158,7 +1158,7 @@ ConditionType is a node or process condition that the agent evaluates, one of
 its Values. Values: MemoryPressure, HighLoad, DiskPressure, DrainStuck,
 ConsumersUnavailable, ProcessMemoryPressure, ProcessHighCPU, KeyMismatch,
 FactsIncomplete, AuditSinkBehind, LimitsDiffer, AuditBehind, VaultUnreachable,
-LimitsNear.
+LimitsNear, RevocationsNear.
 
 Use: A field that takes one of these values: types.ConditionType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

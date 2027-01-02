@@ -102,7 +102,7 @@ func (s *AgentPublicTestSuite) TestStartLoops() {
 		{
 			name: "when the agent has creds, a store of pending changes and no registry, it runs the loops of each",
 			setup: func() *agent.Agent {
-				a, _, _, _ := s.renewSetup("nats", nil, 0)
+				a, _, _, _ := s.renewSetup("nats", nil, 3600)
 				loopReads(s.mockJobClient)
 				agent.SetAgentState(a, types.AgentReady)
 				a.SetPending(rescue.New(s.appFs, nil), 0, nil, "")

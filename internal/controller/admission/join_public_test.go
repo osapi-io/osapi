@@ -286,9 +286,12 @@ func (s *StorePublicTestSuite) TestJoin() {
 			revoker := admissionMocks.NewMockRevoker(s.ctrl)
 			revoker.EXPECT().Revoke(gomock.Any(), testUserKey1).
 				DoAndReturn(func(context.Context, string) error {
-					reply := s.renew(data, func(userKey, _ string) (string, error) {
-						return "jwt-for-" + userKey, nil
-					})
+					reply := s.renew(
+						data,
+						func(_ context.Context, userKey, _ string) (string, error) {
+							return "jwt-for-" + userKey, nil
+						},
+					)
 					s.Contains(reply.Error, "join again")
 					s.Empty(reply.NATS.JWT)
 

@@ -54,7 +54,7 @@ type JoinListener func(
 
 // AgentUser is the NATS user that a join gives the agent of req: one user
 // for each agent, or in operator mode a JWT for the agent's own user key.
-type AgentUser func(req pki.JoinRequest) (pki.JoinNATS, error)
+type AgentUser func(ctx context.Context, req pki.JoinRequest) (pki.JoinNATS, error)
 
 // ErrNoNATSUserKey is a join or a renewal over NATS with no NATS user key
 // of the agent.
@@ -64,7 +64,7 @@ var ErrNoNATSUserKey = errors.New("the request has no NATS user key")
 func StaticUser(
 	user pki.JoinNATS,
 ) AgentUser {
-	return func(pki.JoinRequest) (pki.JoinNATS, error) { return user, nil }
+	return func(context.Context, pki.JoinRequest) (pki.JoinNATS, error) { return user, nil }
 }
 
 // ServeJoin answers each join over NATS until ctx ends: it admits the
@@ -207,7 +207,7 @@ func (w *Watcher) joinReply(
 		return req, pki.JoinReply{Error: err.Error()}
 	}
 
-	user, err := agent(req)
+	user, err := agent(ctx, req)
 	if err == nil {
 		err = w.refuseNATSUser(ctx, req.MachineID, req.NATSUserKey)
 	}

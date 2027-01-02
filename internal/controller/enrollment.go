@@ -253,7 +253,7 @@ func startEnrollment(
 	if auditLog != nil {
 		watcher.SetAudit(auditLog)
 	}
-	agentUser, mint, err := joinAgentUser(cfg, d, namespace)
+	agentUser, mint, err := joinAgentUser(cfg, d, namespace, conn.NATS, enrollmentCfg.Bucket)
 	if err != nil {
 		return enrollment{}, fmt.Errorf("join over NATS: %w", err)
 	}
@@ -270,7 +270,7 @@ func startEnrollment(
 				slog.String("account_jwt_file", f),
 				slog.String("fix", "osapi nats auth operator update"),
 			)
-		} else if revoker, err = startRevocation(ctx, log, cfg, d, conn, enrollmentCfg.Bucket, watcher, auditLog); err != nil {
+		} else if revoker, err = startRevocation(ctx, log, cfg, conn, enrollmentCfg.Bucket, watcher, auditLog); err != nil {
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
@@ -349,17 +349,20 @@ func startEnrollment(
 
 // joinAgentUser is the NATS user that a join gives an agent: in operator
 // mode, a JWT for the agent's own user key, with the agent's permissions,
-// signed with controller.join.signing_key_file; else the static agent user.
+// signed with controller.join.signing_key_file, whose expiry is recorded in
+// bucket of kv first; else the static agent user.
 func joinAgentUser(
 	cfg config.Config,
 	d durations,
 	namespace string,
+	kv natsrevoke.KV,
+	bucket string,
 ) (admission.AgentUser, admission.Mint, error) {
 	j := cfg.Controller.Join
 	// With auth callout, the agent connects with its own user key, which
 	// the callout admits as the machine: the join gives it no user.
 	if j.Callout.IssuerKeyFile != "" {
-		return func(pki.JoinRequest) (pki.JoinNATS, error) {
+		return func(context.Context, pki.JoinRequest) (pki.JoinNATS, error) {
 			return pki.JoinNATS{Callout: true}, nil
 		}, nil, nil
 	}
@@ -380,24 +383,30 @@ func joinAgentUser(
 	if !j.Scoped {
 		perms, _ = bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
 	}
-	// An empty agent_ttl is no expiry.
-	mint := func(userKey string, machineID string) (string, error) {
-		var expires time.Time
-		if d.agentTTL > 0 {
-			expires = time.Now().Add(d.agentTTL)
+	// A revocation of the user stays until its last JWT expires, so the
+	// expiry is recorded before the JWT is signed.
+	mint := func(ctx context.Context, userKey string, machineID string, first bool) (string, error) {
+		if !nkeys.IsValidPublicUserKey(userKey) {
+			return "", fmt.Errorf("%q is not a user public key (U...)", userKey)
+		}
+		expires := time.Now().Add(d.agentTTL)
+		if err := natsrevoke.Minted(ctx, kv, bucket, userKey, expires, first); err != nil {
+			return "", err
 		}
 
 		return signer.Mint(userKey, machineID, perms, expires)
 	}
 
-	return func(req pki.JoinRequest) (pki.JoinNATS, error) {
-		token, err := mint(req.NATSUserKey, req.MachineID)
-		if err != nil {
-			return pki.JoinNATS{}, err
-		}
+	return func(ctx context.Context, req pki.JoinRequest) (pki.JoinNATS, error) {
+			token, err := mint(ctx, req.NATSUserKey, req.MachineID, true)
+			if err != nil {
+				return pki.JoinNATS{}, err
+			}
 
-		return pki.JoinNATS{JWT: token}, nil
-	}, mint, nil
+			return pki.JoinNATS{JWT: token}, nil
+		}, func(ctx context.Context, userKey string, machineID string) (string, error) {
+			return mint(ctx, userKey, machineID, false)
+		}, nil
 }
 
 // calloutService is osapi's auth callout: the issuer key of
@@ -444,7 +453,6 @@ func startRevocation(
 	ctx context.Context,
 	log *slog.Logger,
 	cfg config.Config,
-	d durations,
 	conn *jobclient.Connection,
 	bucket string,
 	watcher *admission.Watcher,
@@ -466,14 +474,12 @@ func startRevocation(
 	if err != nil {
 		return nil, err
 	}
-	// An empty agent_ttl keeps each revocation.
 	revoker := natsrevoke.New(natsrevoke.Config{
 		KV:             conn.NATS,
 		Bucket:         bucket,
 		Conn:           system,
 		Signer:         signer,
 		AccountJWTFile: r.AccountJWTFile,
-		TTL:            d.agentTTL,
 		Audit:          auditLog,
 		Logger:         log,
 	})

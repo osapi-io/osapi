@@ -43,7 +43,9 @@ var renewNow = time.Now
 var writeCreds = atomicfile.Write
 
 // renewIfDue is one run of agent-renew: it renews the JWT of s.CredsFile when a
-// third of its life is left. A JWT that never expires needs no renewal.
+// third of its life is left. A JWT that never expires, from a controller that
+// had no agent_ttl, is renewed too, so that a revoked host is cut from NATS
+// when its new JWT expires.
 func (a *Agent) renewIfDue(
 	ctx context.Context,
 	s savedJoin,
@@ -63,7 +65,7 @@ func (a *Agent) renewIfDue(
 		return fmt.Errorf("%s: %w", s.CredsFile, err)
 	}
 	now := renewNow().Unix()
-	if uc.Expires == 0 || uc.Expires-now > (uc.Expires-uc.IssuedAt)/3 {
+	if uc.Expires != 0 && uc.Expires-now > (uc.Expires-uc.IssuedAt)/3 {
 		return nil
 	}
 	kp, err := jwt.ParseDecoratedNKey(creds)

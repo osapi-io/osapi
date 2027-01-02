@@ -38,3 +38,8 @@ func ResetNowFn() {
 func KVPrefix() string {
 	return kvPrefix
 }
+
+// ExpiresPrefix returns the expiresPrefix constant for testing.
+func ExpiresPrefix() string {
+	return expiresPrefix
+}

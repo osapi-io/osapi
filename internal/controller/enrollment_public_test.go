@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/jwt/v2"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -162,10 +163,10 @@ func (s *EnrollmentPublicTestSuite) TestJoinGivesNoUser() {
 				s.Require().NoError(err)
 				var cfg config.Config
 				cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
-				user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi", nil)
 				s.Require().NoError(err)
 				s.Nil(mint, "the callout renews nothing: it decides each connection")
-				got, err := user(pki.JoinRequest{NATSUserKey: "UA1"})
+				got, err := user(context.Background(), pki.JoinRequest{NATSUserKey: "UA1"})
 				s.Require().NoError(err)
 				s.Equal(pki.JoinNATS{Callout: true}, got)
 			},
@@ -256,16 +257,36 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 			validateFunc: func() {
 				var cfg config.Config
 				cfg.Controller.Join.Agent = config.NATSUser{Username: "agent", Password: "ap"}
-				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi", nil)
 				s.Require().NoError(err)
-				got, err := user(pki.JoinRequest{})
+				got, err := user(context.Background(), pki.JoinRequest{})
 				s.Require().NoError(err)
 				s.Equal(pki.JoinNATS{Username: "agent", Password: "ap"}, got)
 			},
 		},
 		{
-			name: "operator mode mints a JWT for the agent's own key",
+			name: "operator mode mints a JWT for the agent's own key, and records its expiry first",
 			validateFunc: func() {
+				ctx := context.Background()
+				nc := natsclient.New(slog.Default(), natsOptions(startServer(s.T())))
+				s.Require().NoError(nc.Connect(ctx))
+				defer nc.Close()
+				s.Require().NoError(nc.KVCreateOrUpdate(
+					ctx,
+					jetstream.KeyValueConfig{
+						Bucket:  "enrollment",
+						Storage: jetstream.MemoryStorage,
+					},
+				))
+				expiry := func(userKey string) string {
+					e, err := nc.KVGet(ctx, "enrollment", "natsexpires."+userKey)
+					if errors.Is(err, jetstream.ErrKeyNotFound) {
+						return ""
+					}
+					s.Require().NoError(err)
+
+					return string(e.Value())
+				}
 				acct, err := nkeys.CreateAccount()
 				s.Require().NoError(err)
 				acctPub, err := acct.PublicKey()
@@ -277,15 +298,16 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 				var cfg config.Config
 				cfg.Controller.Join.SigningKeyFile = file
 				cfg.Controller.Join.Account = acctPub
+				cfg.Controller.Join.AgentTTL = "1h"
 				cfg.NATS.Stream = config.NATSStream{Name: "JOBS", Subjects: "jobs.>"}
-				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi", nc)
 				s.Require().NoError(err)
 
 				kp, err := nkeys.CreateUser()
 				s.Require().NoError(err)
 				pub, err := kp.PublicKey()
 				s.Require().NoError(err)
-				got, err := user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: pub})
+				got, err := user(ctx, pki.JoinRequest{MachineID: "m-1", NATSUserKey: pub})
 				s.Require().NoError(err)
 				uc, err := jwt.DecodeUserClaims(got.JWT)
 				s.Require().NoError(err)
@@ -293,24 +315,28 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 				s.Equal("m-1", uc.Name)
 				s.Contains(uc.Pub.Allow, "osapi.enroll.request", "the agent's permissions")
 				s.Empty(got.Password)
+				s.InDelta(time.Now().Add(time.Hour).Unix(), uc.Expires, 5)
+				s.Equal(strconv.FormatInt(uc.Expires, 10), expiry(pub))
 
-				_, err = user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: "bad"})
+				_, err = user(ctx, pki.JoinRequest{MachineID: "m-1", NATSUserKey: "bad"})
 				s.ErrorContains(err, "is not a user public key")
-				s.Zero(uc.Expires, "with no agent_ttl the JWT never expires")
+				s.Empty(expiry("bad"))
 
-				cfg.Controller.Join.AgentTTL = "1h"
-				_, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
-				s.Require().NoError(err)
-				token, err := mint(pub, "m-1")
+				token, err := mint(ctx, pub, "m-1")
 				s.Require().NoError(err)
 				uc, err = jwt.DecodeUserClaims(token)
 				s.Require().NoError(err)
-				s.InDelta(
-					time.Now().Add(time.Hour).Unix(),
-					uc.Expires,
-					5,
-					"the JWT lasts agent_ttl",
-				)
+				s.Equal(strconv.FormatInt(uc.Expires, 10), expiry(pub))
+
+				// A renewal of a user with no record is of a user whose JWT
+				// can have no expiry.
+				old, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				oldPub, err := old.PublicKey()
+				s.Require().NoError(err)
+				_, err = mint(ctx, oldPub, "m-2")
+				s.Require().NoError(err)
+				s.Equal("0", expiry(oldPub))
 			},
 		},
 	}
@@ -403,7 +429,7 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			revoke := s.revocationDeps()
-			// A revocation older than agent_ttl, which the revocation
+			// A revocation whose last JWT expired, which the revocation
 			// reconciler removes when the controller starts.
 			nc, err := bus.Dial(ctx, slog.Default(), natsOptions(cfg))
 			s.Require().NoError(err)
@@ -415,7 +441,8 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			userPub, err := user.PublicKey()
 			s.Require().NoError(err)
 			_, err = nc.KVPut(ctx, enrollment.Bucket, "natsrevoked."+userPub,
-				[]byte(strconv.FormatInt(time.Now().Add(-2*time.Hour).Unix(), 10)))
+				[]byte(strconv.FormatInt(time.Now().Add(-2*time.Hour).Unix(), 10)+" "+
+					strconv.FormatInt(time.Now().Add(-time.Hour).Unix(), 10)))
 			s.Require().NoError(err)
 
 			c, err := controller.New(ctx, slog.Default(), cfg)

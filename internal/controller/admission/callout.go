@@ -60,7 +60,7 @@ type CalloutRoles struct {
 	// Agent is the permissions of an admitted agent.
 	Agent bus.Permissions
 	// AgentTTL is how long an agent's connection lasts before the server
-	// asks the callout again, or zero for as long as it stays connected.
+	// asks the callout again.
 	AgentTTL time.Duration
 	// Tokens checks a join token.
 	Tokens TokenChecker
@@ -149,9 +149,7 @@ func (w *Watcher) callout(
 			return natscallout.Decision{}, audit.ActorAgent, o.Nkey, err
 		}
 		d := natscallout.Decision{Name: "agent:" + machineID, Permissions: r.Agent.ForUser(o.Nkey)}
-		if r.AgentTTL > 0 {
-			d.Expires = nowFn().Add(r.AgentTTL)
-		}
+		d.Expires = nowFn().Add(r.AgentTTL)
 
 		return d, audit.ActorAgent, machineID, nil
 	}

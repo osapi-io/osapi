@@ -526,8 +526,10 @@ type ControllerJoin struct {
 	// the controller mints the users of a join with.
 	SigningKeyFile string `mapstructure:"signing_key_file" doc:"For a NATS server in operator mode: a file with a signing key seed (SA...) of osapi's account. The controller mints the join's bootstrap user, and each agent's own user, with it. Empty gives the static users." choice:"set for operator mode"`
 	// AgentTTL is how long the JWT of an agent's NATS user lasts, in
-	// operator mode. The agent renews it before then.
-	AgentTTL string `mapstructure:"agent_ttl" doc:"For operator mode: how long the JWT of an agent's NATS user lasts, as a Go duration such as 24h. The agent renews it when a third is left, and the controller renews only an admitted machine: a revoked agent is cut from NATS when its JWT expires. Empty never expires." validate:"omitempty,go_duration" choice:"empty: the JWT never expires"`
+	// operator mode. The agent renews it before then. A revocation stays
+	// until the last JWT that it refuses expires, so the revocations in the
+	// account do not grow for ever.
+	AgentTTL string `mapstructure:"agent_ttl" doc:"For operator mode: how long the JWT of an agent's NATS user lasts, as a Go duration such as 720h. The agent renews it when a third is left, and the controller renews only an admitted machine: a revoked agent is cut from NATS when its JWT expires. A revocation of a NATS user stays until the last JWT that it refuses expires, in the account that NATS takes up to 1 MiB of. A host that is off for longer must join again." validate:"positive_duration" choice:"shorter: a revoked host goes sooner, a revocation goes sooner after the JWTs of the longer TTL expire, and a host that is off for the TTL must join again"`
 	// JoinSigningKeyFile is the signing key of the join's bootstrap users,
 	// when it is not SigningKeyFile.
 	JoinSigningKeyFile string `mapstructure:"join_signing_key_file" doc:"For operator mode: a signing key seed (SA...) of osapi's account for the join's bootstrap users. Empty uses signing_key_file. With scoped, its template is the permissions of the join role." choice:"empty uses signing_key_file"`

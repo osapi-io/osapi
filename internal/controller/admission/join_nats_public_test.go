@@ -137,9 +137,10 @@ func (s *StorePublicTestSuite) serveJoinAs(
 
 // revokedUser is an AgentUser whose machine is revoked before it has its user.
 func (s *StorePublicTestSuite) revokedUser(
+	ctx context.Context,
 	req pki.JoinRequest,
 ) (pki.JoinNATS, error) {
-	s.Require().NoError(s.watcher.Revoke(context.Background(), req.MachineID))
+	s.Require().NoError(s.watcher.Revoke(ctx, req.MachineID))
 
 	return pki.JoinNATS{JWT: "jwt-for-" + req.NATSUserKey}, nil
 }
@@ -241,7 +242,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 							return &nats.Subscription{}, nil
 						},
-						func(pki.JoinRequest) (pki.JoinNATS, error) {
+						func(context.Context, pki.JoinRequest) (pki.JoinNATS, error) {
 							return pki.JoinNATS{}, errors.New("no user key")
 						})
 				}()
@@ -293,14 +294,18 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 				s.Require().NoError(err)
 
-				reply := s.serveJoinAs(data, func(pki.JoinRequest) (pki.JoinNATS, error) {
-					r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
-					s.Require().NoError(err)
-					r.NATSUserKey = testUserKey2
-					s.put(admission.AcceptedKVPrefix+"m-1", r)
+				reply := s.serveJoinAs(
+					data,
+					func(context.Context, pki.JoinRequest) (pki.JoinNATS, error) {
+						r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+						s.Require().NoError(err)
+						r.NATSUserKey = testUserKey2
+						s.put(admission.AcceptedKVPrefix+"m-1", r)
 
-					return pki.JoinNATS{JWT: "jwt-for-" + testUserKey1}, nil
-				}, nil)
+						return pki.JoinNATS{JWT: "jwt-for-" + testUserKey1}, nil
+					},
+					nil,
+				)
 
 				s.Equal("the controller could not give a NATS user: the NATS user key is not "+
 					"the one that the machine joined with; join again", reply.Error)

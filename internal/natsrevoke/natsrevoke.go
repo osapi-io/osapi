@@ -54,14 +54,23 @@ import (
 	"github.com/nats-io/nkeys"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
 // writes.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
-// kvPrefix keys the time of each revocation by the user's public key.
+// kvPrefix keys each revocation by the user's public key: its time, and
+// the time after which no JWT of the user that it refuses is valid, when that
+// time is known.
 const kvPrefix = "natsrevoked."
+
+// expiresPrefix keys, by the user's public key, the latest expiry of a JWT
+// that the controller minted for the user. Zero is a JWT that can have no
+// expiry.
+const expiresPrefix = "natsexpires."
 
 // KV is the store of the revocations.
 type KV interface {
@@ -89,9 +98,6 @@ type Config struct {
 	// Each send reads it again, so an account that an operator update
 	// signed again keeps its new permissions.
 	AccountJWTFile string
-	// TTL is how long a JWT of an agent lasts. A revocation older than TTL
-	// is removed: each JWT that it refuses expired. Zero keeps each one.
-	TTL time.Duration
 	// Audit is the audit log, which has each revocation that the revoker
 	// removes, or nil.
 	Audit  audit.Writer
@@ -110,7 +116,21 @@ type Revoker struct {
 	sentKey  string
 	sentJWT  string
 	sentSubj string
+	// sizeMu holds size, count and prev, which the heartbeat reads while a
+	// send waits for the server.
+	sizeMu sync.Mutex
+	// size is the size of the account that the last send signed, above
+	// jwt.MaxTokenSize when it was too large to sign, and count is its
+	// revocations.
+	size, count int
+	// prev is the condition of the last call of Conditions.
+	prev *job.Condition
 }
+
+// nearSize is the size of the account JWT from which RevocationsNear is
+// true: 80 percent of the most that NATS takes, about 9,000 revocations, so
+// an operator has time before a send fails.
+const nearSize = jwt.MaxTokenSize * 8 / 10
 
 // nowFn is the time. Tests swap it.
 var nowFn = time.Now
@@ -124,9 +144,49 @@ func New(
 	return &Revoker{cfg: cfg}
 }
 
+// Minted records, before a JWT of userKey is signed, that the JWT expires at
+// expires. A revocation of the user stays until the latest such time. first
+// is the JWT of a join, the first JWT of its user. A later JWT of a user with
+// no record is of a user from before the records, whose JWT can have no
+// expiry: its revocation stays.
+func Minted(
+	ctx context.Context,
+	kv KV,
+	bucket string,
+	userKey string,
+	expires time.Time,
+	first bool,
+) error {
+	key := expiresPrefix + userKey
+	next := expires.Unix()
+	entry, err := kv.KVGet(ctx, bucket, key)
+	switch {
+	case errors.Is(err, jetstream.ErrKeyNotFound):
+		if !first {
+			next = 0
+		}
+	case err != nil:
+		return fmt.Errorf("read the expiry of %s: %w", userKey, err)
+	default:
+		prev, err := strconv.ParseInt(string(bytes.TrimSpace(entry.Value())), 10, 64)
+		switch {
+		case err != nil:
+			next = 0
+		case prev == 0 || prev >= next:
+			return nil
+		}
+	}
+	if _, err := kv.KVPut(ctx, bucket, key, []byte(strconv.FormatInt(next, 10))); err != nil {
+		return fmt.Errorf("record the expiry of %s: %w", userKey, err)
+	}
+
+	return nil
+}
+
 // Revoke records that each JWT of the user key that was issued until now is
-// revoked, and sends the account to the server. Only a record that is not
-// written is an error: a send that fails, the next Send sends again.
+// revoked, with the latest expiry of those JWTs, and sends the account to the
+// server. Only a record that is not written is an error: a send that fails,
+// the next Send sends again.
 func (r *Revoker) Revoke(
 	ctx context.Context,
 	userKey string,
@@ -134,8 +194,15 @@ func (r *Revoker) Revoke(
 	if !nkeys.IsValidPublicUserKey(userKey) {
 		return fmt.Errorf("%q is not a user public key (U...)", userKey)
 	}
-	at := strconv.FormatInt(nowFn().Unix(), 10)
-	if _, err := r.cfg.KV.KVPut(ctx, r.cfg.Bucket, kvPrefix+userKey, []byte(at)); err != nil {
+	record := strconv.FormatInt(nowFn().Unix(), 10)
+	entry, err := r.cfg.KV.KVGet(ctx, r.cfg.Bucket, expiresPrefix+userKey)
+	switch {
+	case err == nil:
+		record += " " + string(bytes.TrimSpace(entry.Value()))
+	case !errors.Is(err, jetstream.ErrKeyNotFound):
+		return fmt.Errorf("read the expiry of %s: %w", userKey, err)
+	}
+	if _, err := r.cfg.KV.KVPut(ctx, r.cfg.Bucket, kvPrefix+userKey, []byte(record)); err != nil {
 		return fmt.Errorf("record the revocation of %s: %w", userKey, err)
 	}
 	if err := r.Send(ctx); err != nil {
@@ -148,8 +215,8 @@ func (r *Revoker) Revoke(
 	return nil
 }
 
-// Send sends osapi's account, with each revocation that is not older than
-// TTL, to the server. With no revocation, it sends nothing, or the account
+// Send sends osapi's account, with each revocation whose JWTs can still be
+// valid, to the server. With no revocation, it sends nothing, or the account
 // with none one time after the last revocation expires: the server then
 // has the account of its resolver file.
 func (r *Revoker) Send(
@@ -161,6 +228,9 @@ func (r *Revoker) Send(
 	revoked, err := r.revocations(ctx)
 	if err != nil {
 		return err
+	}
+	if len(revoked) == 0 {
+		r.measured(0, 0)
 	}
 	if len(revoked) == 0 && r.sentKey == "" {
 		return nil
@@ -187,9 +257,13 @@ func (r *Revoker) Send(
 		ac.RevokeAt(user, time.Unix(at, 0))
 	}
 	signed, err := ac.Encode(r.cfg.Signer)
+	if errors.Is(err, jwt.ErrTokenTooLarge) {
+		r.measured(jwt.MaxTokenSize+1, len(revoked))
+	}
 	if err != nil {
 		return fmt.Errorf("sign the account: %w", err)
 	}
+	r.measured(len(signed), len(revoked))
 	if err := r.send(ctx, ac.Subject, signed); err != nil {
 		return err
 	}
@@ -198,8 +272,49 @@ func (r *Revoker) Send(
 	return nil
 }
 
-// revocations is the time of each revocation that is not older than TTL.
-// It removes the older ones.
+// measured records the size of the account that a send signed, and its
+// count of revocations.
+func (r *Revoker) measured(
+	size int,
+	count int,
+) {
+	r.sizeMu.Lock()
+	defer r.sizeMu.Unlock()
+	r.size, r.count = size, count
+}
+
+// Conditions is RevocationsNear: true while the account that the last send
+// signed is nearSize or more, or was too large to sign. Each revocation
+// stays until the last JWT that it refuses expires.
+func (r *Revoker) Conditions(
+	_ context.Context,
+) []job.Condition {
+	r.sizeMu.Lock()
+	defer r.sizeMu.Unlock()
+	c := job.Condition{
+		Type:               types.ConditionRevocationsNear,
+		Status:             r.size >= nearSize,
+		LastTransitionTime: nowFn(),
+	}
+	switch {
+	case r.size > jwt.MaxTokenSize:
+		c.Reason = fmt.Sprintf("the account of osapi with %d revocations of NATS users is "+
+			"larger than the %d bytes that NATS takes, so the server does not get them",
+			r.count, jwt.MaxTokenSize)
+	case c.Status:
+		c.Reason = fmt.Sprintf("the account of osapi with %d revocations of NATS users is "+
+			"%d of the %d bytes that NATS takes", r.count, r.size, jwt.MaxTokenSize)
+	}
+	if r.prev != nil && r.prev.Status == c.Status {
+		c.LastTransitionTime = r.prev.LastTransitionTime
+	}
+	r.prev = &c
+
+	return []job.Condition{c}
+}
+
+// revocations is the time of each revocation whose JWTs can still be valid.
+// It removes the others, and the expiry of their users.
 func (r *Revoker) revocations(
 	ctx context.Context,
 ) (map[string]int64, error) {
@@ -214,39 +329,59 @@ func (r *Revoker) revocations(
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", k, err)
 		}
-		at, err := strconv.ParseInt(string(bytes.TrimSpace(entry.Value())), 10, 64)
+		// A record with the time alone has no known expiry, and stays.
+		at, expires, err := parseRevocation(entry.Value())
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", k, err)
 		}
-		if r.cfg.TTL > 0 && now.Sub(time.Unix(at, 0)) > r.cfg.TTL {
-			if err := r.cfg.KV.KVDelete(ctx, r.cfg.Bucket, k); err != nil {
-				return nil, fmt.Errorf("remove %s: %w", k, err)
+		user := strings.TrimPrefix(k, kvPrefix)
+		if expires > 0 && now.Unix() > expires {
+			for _, key := range []string{k, expiresPrefix + user} {
+				if err := r.cfg.KV.KVDelete(ctx, r.cfg.Bucket, key); err != nil {
+					return nil, fmt.Errorf("remove %s: %w", key, err)
+				}
 			}
-			r.audit(ctx, strings.TrimPrefix(k, kvPrefix), at)
+			r.audit(ctx, user, at, expires)
 
 			continue
 		}
-		out[strings.TrimPrefix(k, kvPrefix)] = at
+		out[user] = at
 	}
 
 	return out, nil
 }
 
-// audit writes the entry of the revocation of user, from the time at,
-// that the revoker removed. Two controllers can remove the same revocation
+// parseRevocation is the time of a revocation record, and the expiry of the
+// last JWT that it refuses, or zero when the record has none.
+func parseRevocation(
+	value []byte,
+) (int64, int64, error) {
+	at, expires, _ := strings.Cut(string(bytes.TrimSpace(value)), " ")
+	t, err := strconv.ParseInt(at, 10, 64)
+	if err != nil || expires == "" {
+		return t, 0, err
+	}
+	e, err := strconv.ParseInt(expires, 10, 64)
+
+	return t, e, err
+}
+
+// audit writes the entry of the revocation of user, from the time at, whose
+// last JWT expired at expires, that the revoker removed. Two controllers can remove the same revocation
 // at the same time, and then each one writes an entry. A write that fails
 // is a warning: the revocation is already removed.
 func (r *Revoker) audit(
 	ctx context.Context,
 	user string,
 	at int64,
+	expires int64,
 ) {
 	if r.cfg.Audit == nil {
 		return
 	}
-	e := audit.Change(ctx, audit.ActorSystem, "agent_ttl", "nats.revocation.remove", user,
+	e := audit.Change(ctx, audit.ActorSystem, "jwt_expiry", "nats.revocation.remove", user,
 		http.StatusOK, "revoked_at="+time.Unix(at, 0).UTC().Format(time.RFC3339)+
-			" agent_ttl="+r.cfg.TTL.String())
+			" expires_at="+time.Unix(expires, 0).UTC().Format(time.RFC3339))
 	// The revocation is already removed, so its entry is written also
 	// when ctx ends.
 	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), e); err != nil {

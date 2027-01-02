@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	"github.com/osapi-io/osapi/internal/reconcilers/deadletters"
@@ -284,7 +285,8 @@ func newController(
 		conn,
 		o.version,
 		subs,
-		allConditions(auditConditions(&server, sinks), vaultConditions(vaults, d)),
+		allConditions(auditConditions(&server, sinks), vaultConditions(vaults, d),
+			revocationConditions(enrolled.revoker)),
 		cfg,
 	)
 	steps := map[*reconciler.Definition]reconciler.Step{
@@ -383,6 +385,18 @@ func sinkStatus(
 	}
 
 	return sinks
+}
+
+// revocationConditions is RevocationsNear of revoker, or none for a
+// controller with no revoker.
+func revocationConditions(
+	revoker *natsrevoke.Revoker,
+) func(ctx context.Context) []job.Condition {
+	if revoker == nil {
+		return nil
+	}
+
+	return revoker.Conditions
 }
 
 // allConditions are the conditions of each func of from that is not nil,

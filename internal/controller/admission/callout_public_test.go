@@ -213,14 +213,6 @@ func (s *StorePublicTestSuite) TestCallout() {
 			actor: audit.ActorAgent,
 		},
 		{
-			name:  "with no agent_ttl the connection does not expire",
-			setup: func() { s.joinWithUserKey(user) },
-			roles: func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
-			want:  natscallout.Decision{Name: "agent:m-1", Permissions: agentUser},
-			actor: audit.ActorAgent,
-		},
-		{
 			name:    "a nonce that another key signed is refused",
 			setup:   func() { s.joinWithUserKey(user) },
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },

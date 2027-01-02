@@ -359,7 +359,7 @@ func init() {
 	// go_duration validates a Go time.Duration string (e.g., "30s", "5m",
 	// "1h", "720h") of zero or more. A negative one is refused: the code
 	// reads a duration of zero or less as "no expiry" or "the default", so
-	// agent_ttl: -1h would be a JWT that never expires.
+	// a TTL of -1h would be one that never expires.
 	register(instance.RegisterValidation("go_duration", func(fl validator.FieldLevel) bool {
 		d, err := time.ParseDuration(fl.Field().String())
 		return err == nil && d >= 0

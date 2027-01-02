@@ -102,7 +102,7 @@ func (s *StorePublicTestSuite) renewDuring(
 	data, err := json.Marshal(r)
 	s.Require().NoError(err)
 	refused := func() {
-		reply := s.renew(data, func(userKey, _ string) (string, error) {
+		reply := s.renew(data, func(_ context.Context, userKey, _ string) (string, error) {
 			return "jwt-for-" + userKey, nil
 		})
 		s.Equal("the machine is not admitted", reply.Error)
@@ -167,7 +167,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 
 		return data
 	}
-	mint := func(userKey string, machineID string) (string, error) {
+	mint := func(_ context.Context, userKey string, machineID string) (string, error) {
 		return "jwt-for-" + userKey + "-" + machineID, nil
 	}
 	_, other, err := pki.GenerateKey()
@@ -259,26 +259,26 @@ func (s *StorePublicTestSuite) TestRenew() {
 		{
 			name:    "a JWT that cannot be minted",
 			data:    request("m-1", now, priv),
-			mint:    func(string, string) (string, error) { return "", errors.New("no key") },
+			mint:    func(context.Context, string, string) (string, error) { return "", errors.New("no key") },
 			wantErr: "the controller could not renew: no key",
 		},
 		{
 			name: "a machine that is revoked before the mint",
 			data: request("m-4", now, priv),
-			mint: func(userKey string, machineID string) (string, error) {
+			mint: func(_ context.Context, userKey string, machineID string) (string, error) {
 				s.Require().NoError(s.watcher.Revoke(context.Background(), machineID))
 
-				return mint(userKey, machineID)
+				return mint(context.Background(), userKey, machineID)
 			},
 			wantErr: "the machine is not admitted",
 		},
 		{
 			name: "an admitted record that cannot be read after the mint",
 			data: request("m-1", now, priv),
-			mint: func(userKey string, machineID string) (string, error) {
+			mint: func(_ context.Context, userKey string, machineID string) (string, error) {
 				s.kv.failGet = admission.AcceptedKVPrefix
 
-				return mint(userKey, machineID)
+				return mint(context.Background(), userKey, machineID)
 			},
 			wantErr: "the controller could not renew: ",
 		},
