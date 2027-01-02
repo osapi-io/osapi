@@ -64,7 +64,7 @@ func hostsOf(
 }
 
 // MigrationStatus is the deprecated form of osapi client cluster migration
-// list, which goes in v0.6.0: cobra prints the warning of its Deprecated
+// list, which v0.6.0 removes: cobra prints the warning of its Deprecated
 // message. It reads GET /api/cluster/migration through the controller of
 // the config of the CLI, and gives the answer in the shape that the command
 // had.
@@ -96,7 +96,7 @@ func MigrationStatus(
 }
 
 // MigrationGet is the deprecated form of osapi client cluster migration
-// get, which goes in v0.6.0: cobra prints the warning of its Deprecated
+// get, which v0.6.0 removes: cobra prints the warning of its Deprecated
 // message. It reads GET /api/cluster/migration/{name} through the
 // controller of the config of the CLI, and gives the answer in the shape
 // that the command had.

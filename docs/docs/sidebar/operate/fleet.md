@@ -169,8 +169,8 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
 - `osapi client cluster migration list` gives the state of each migration of the
   build of the controller on each host, from those rows. It needs no cluster
   file and no SSH. It has each host that stays in the Cluster spec, then each
-  other agent. A host with no agent has `agent: false`. An agent that sends no
-  row has a `note`.
+  other agent, which needs `agent:read` too. A host with no agent has
+  `agent: false`. An agent that sends no row has a `note`.
 - `osapi client cluster migration get --name move-audit-log` sends `install get`
   to the agent of each host where the migration is pending. It gives what the
   migration changes there, in `changes`, and needs `install:read` and
@@ -178,12 +178,14 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   different name is a 404. The agent plans with its own build. A host whose
   build does not have the migration has a `note`, such as in a rollout before
   the upgrade of the host. To preview a build that the fleet does not run yet,
-  use `osapi cluster apply --dry-run`, which plans it over SSH. The Migrations
-  tab of the rollout page of the UI shows the same two reads.
+  use `osapi cluster apply --dry-run`, which plans it over SSH. One request
+  reads at most 16 hosts at a time, for at most 5 minutes. A host that it did
+  not read in time has a `note`, and a token with a scope reads fewer hosts. The
+  Migrations tab of the rollout page of the UI shows the same two reads.
 - `osapi cluster migration status` and `osapi cluster migration get` are the
-  deprecated forms of the two commands, and go in v0.6.0. Each warns, then reads
-  the same route and prints the answer in the shape that it had. They need no
-  cluster file and no SSH, and ignore `--file` and `--allow-unsigned`.
+  deprecated forms of the two commands, and v0.6.0 removes them. Each warns,
+  then reads the same route and prints the answer in the shape that it had. They
+  need no cluster file and no SSH, and ignore `--file` and `--allow-unsigned`.
 - Before a migration moves a state, the install stops each active unit that the
   migration names. A unit does not start while a migration that names it is
   pending: the component exits with an error that names the migration.

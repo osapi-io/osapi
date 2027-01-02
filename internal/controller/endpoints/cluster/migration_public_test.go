@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -121,7 +122,7 @@ func (s *MigrationPublicTestSuite) SetupSubTest() {
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.ctx, _ = otel.Tracer("test").Start(authtoken.WithPermissions(context.Background(),
-		map[authtoken.Permission]bool{"cluster:read": true}), "request")
+		map[authtoken.Permission]bool{"cluster:read": true, "agent:read": true}), "request")
 	s.targets = nil
 	for _, a := range fleetAgents() {
 		s.targets = append(s.targets, validation.AgentTarget{
@@ -136,6 +137,7 @@ func (s *MigrationPublicTestSuite) SetupSubTest() {
 
 func (s *MigrationPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
+	cluster.ResetPlanBudget()
 }
 
 // deps are the Deps of the tests, with the migrations of build.
@@ -196,10 +198,26 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 			},
 		},
 		{
+			name: "when the token does not have agent:read, the list has no agent that the " +
+				"spec does not name",
+			setup: s.fleet,
+			ctx: authtoken.WithPermissions(context.Background(),
+				map[authtoken.Permission]bool{"cluster:read": true}),
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Items, 3)
+				for _, h := range out.Items {
+					s.NotEqual("lab-01", h.Host)
+				}
+			},
+		},
+		{
 			name:  "when the token has a scope, the list has only the agents of its scope",
 			setup: s.fleet,
-			ctx:   authtoken.WithTargets(context.Background(), []string{"web-01"}),
-			deps:  func() cluster.Deps { return s.deps(moveLog) },
+			ctx: authtoken.WithTargets(authtoken.WithPermissions(context.Background(),
+				map[authtoken.Permission]bool{"agent:read": true}), []string{"web-01"}),
+			deps: func() cluster.Deps { return s.deps(moveLog) },
 			validateFunc: func(out cluster.MigrationList, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(out.Items, 1)
@@ -226,7 +244,8 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 					},
 				}
 			},
-			ctx:  authtoken.WithTargets(context.Background(), []string{"group:web"}),
+			ctx: authtoken.WithTargets(authtoken.WithPermissions(context.Background(),
+				map[authtoken.Permission]bool{"agent:read": true}), []string{"group:web"}),
 			deps: func() cluster.Deps { return s.deps(moveLog) },
 			validateFunc: func(out cluster.MigrationList, err error) {
 				s.Require().NoError(err)
@@ -341,6 +360,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 		name         string
 		in           cluster.MigrationInput
 		ctx          context.Context
+		budget       time.Duration
 		setup        func()
 		deps         func() cluster.Deps
 		validateFunc func(cluster.MigrationPlan, error)
@@ -481,7 +501,8 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			name: "when the token has a scope, the plan reads only the agents of its scope",
 			in:   cluster.MigrationInput{Name: "move-audit-log"},
 			ctx: authtoken.WithTargets(authtoken.WithPermissions(context.Background(),
-				map[authtoken.Permission]bool{"cluster:read": true}), []string{"web-01"}),
+				map[authtoken.Permission]bool{"cluster:read": true, "agent:read": true}),
+				[]string{"web-01"}),
 			setup: func() {
 				s.fleet()
 				s.jobs.EXPECT().
@@ -509,6 +530,46 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				s.Require().Len(out.Hosts, 1)
 				s.Contains(out.Hosts[0].Note, "pending")
 				s.Empty(out.Hosts[0].Migrations)
+			},
+		},
+		{
+			name: "when the request reaches its limit before a read, the host gets no job " +
+				"and has NoteNotRead",
+			in:     cluster.MigrationInput{Name: "move-audit-log"},
+			budget: time.Nanosecond,
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(fleetAgents()[1:2], nil)
+			},
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationPlan, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 1)
+				s.Equal(cluster.NoteNotRead, out.Hosts[0].Note)
+			},
+		},
+		{
+			name:   "when the request reaches its limit during a read, the host has NoteNotRead",
+			in:     cluster.MigrationInput{Name: "move-audit-log"},
+			budget: 50 * time.Millisecond,
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(fleetAgents()[1:2], nil)
+				s.jobs.EXPECT().
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
+					DoAndReturn(func(
+						ctx context.Context, _, _ string, _ job.OperationType, _ any,
+					) (string, *job.Response, error) {
+						<-ctx.Done()
+
+						return "", nil, ctx.Err()
+					})
+			},
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationPlan, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 1)
+				s.Equal(cluster.NoteNotRead, out.Hosts[0].Note)
 			},
 		},
 		{
@@ -552,6 +613,9 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			ctx := s.ctx
 			if tc.ctx != nil {
 				ctx = tc.ctx
+			}
+			if tc.budget != 0 {
+				cluster.SetPlanBudget(tc.budget)
 			}
 			out, err := cluster.Migration(ctx, tc.deps(), tc.in)
 			tc.validateFunc(out, err)

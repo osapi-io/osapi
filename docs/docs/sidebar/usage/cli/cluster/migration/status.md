@@ -2,7 +2,7 @@
 
 Deprecated: run osapi client cluster migration list, which this runs.
 
-Deprecated. It goes in v0.6.0: run osapi client cluster migration list. It
+Deprecated, and v0.6.0 removes it: run osapi client cluster migration list. It
 warns, then reads GET /api/cluster/migration, as the new command does, and
 prints the answer in the shape that this command had. It also lists each agent
 that the Cluster spec does not name, with its hostname as the address. A host of
@@ -76,7 +76,7 @@ With `--json`, the command prints:
 
 | Flag     | Description                                                            | Default |
 | -------- | ---------------------------------------------------------------------- | ------- |
-| `--file` | Ignored: the command reads the API. It goes with the command in v0.6.0 |         |
+| `--file` | Ignored: the command reads the API. v0.6.0 removes it with the command |         |
 
 ## Global flags
 

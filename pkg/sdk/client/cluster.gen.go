@@ -77,10 +77,11 @@ func (s *ClusterService) Migrations(
 // plans the new build over SSH. A host of the Cluster spec with no agent in
 // the registry has agent false. It needs install:read, the permission of
 // install get, and cluster:read, because it names the hosts of the spec. It
-// reads at most 16 hosts at a time. A token with a scope sees only the agents
-// of its scope. An agent that is pending, or whose registration does not
-// verify, gets no job. A name that no migration of the build of the controller
-// has is a 404.
+// reads at most 16 hosts at a time, for at most 5 minutes: a host that it did
+// not read in time has a note. A token with a scope sees only the agents of
+// its scope. An agent that is pending, or whose registration does not verify,
+// gets no job. A name that no migration of the build of the controller has is
+// a 404.
 //
 // It sends GET /api/cluster/migration/{name}, and needs the permission
 // install:read.

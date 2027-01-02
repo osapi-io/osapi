@@ -2,11 +2,11 @@
 
 Deprecated: run osapi client cluster migration get, which this runs.
 
-Deprecated. It goes in v0.6.0: run osapi client cluster migration get. It warns,
-then reads GET /api/cluster/migration/&#123;name&#125;, as the new command does,
-and prints the answer in the shape that this command had. It lists only the
-hosts where the migration did not run. It needs no cluster file and no SSH, and
-ignores --file and --allow-unsigned.
+Deprecated, and v0.6.0 removes it: run osapi client cluster migration get. It
+warns, then reads GET /api/cluster/migration/&#123;name&#125;, as the new
+command does, and prints the answer in the shape that this command had. It lists
+only the hosts where the migration did not run. It needs no cluster file and no
+SSH, and ignores --file and --allow-unsigned.
 
 ```bash
 osapi cluster migration get [flags]
@@ -65,8 +65,8 @@ With `--json`, the command prints:
 
 | Flag               | Description                                                                     | Default |
 | ------------------ | ------------------------------------------------------------------------------- | ------- |
-| `--allow-unsigned` | Ignored: the agent plans with its own build. It goes with the command in v0.6.0 |         |
-| `--file`           | Ignored: the command reads the API. It goes with the command in v0.6.0          |         |
+| `--allow-unsigned` | Ignored: the agent plans with its own build. v0.6.0 removes it with the command |         |
+| `--file`           | Ignored: the command reads the API. v0.6.0 removes it with the command          |         |
 | `--name`           | The migration, from osapi dsl migration list (required)                         |         |
 
 ## Global flags

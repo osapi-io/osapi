@@ -360,14 +360,14 @@ var cliPolicies = map[string]cliPolicy{
 	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
 	"cluster apply":            {skip: skipCluster, elsewhere: clusterTests},
 	"cluster migration status": {
-		skip: "the deprecated form of client cluster migration list, which goes in v0.6.0: " +
+		skip: "the deprecated form of client cluster migration list, which v0.6.0 removes: " +
 			"the suite runs the example of the new command",
 		elsewhere: []by{
 			goTests("internal/cli/commands/cluster", "TestDeprecatedPublicTestSuite"),
 		},
 	},
 	"cluster migration get": {
-		skip: "the deprecated form of client cluster migration get, which goes in v0.6.0, and " +
+		skip: "the deprecated form of client cluster migration get, which v0.6.0 removes, and " +
 			"osapi has no migration yet",
 		elsewhere: []by{
 			goTests("internal/cli/commands/cluster", "TestDeprecatedPublicTestSuite"),

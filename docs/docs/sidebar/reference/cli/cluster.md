@@ -88,7 +88,7 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 
 | FLAG   | TYPE   | VALIDATE  | HELP                                                                    |
 | ------ | ------ | --------- | ----------------------------------------------------------------------- |
-| --file | string | omitempty | Ignored: the command reads the API. It goes with the command in v0.6.0. |
+| --file | string | omitempty | Ignored: the command reads the API. v0.6.0 removes it with the command. |
 
 ## [osapi cluster migration get](../../usage/cli/cluster/migration/get.md)
 
@@ -103,5 +103,5 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 | FLAG             | TYPE   | VALIDATE  | HELP                                                                             |
 | ---------------- | ------ | --------- | -------------------------------------------------------------------------------- |
 | --name           | string | required  | The migration, from osapi dsl migration list                                     |
-| --file           | string | omitempty | Ignored: the command reads the API. It goes with the command in v0.6.0.          |
-| --allow-unsigned | bool   | omitempty | Ignored: the agent plans with its own build. It goes with the command in v0.6.0. |
+| --file           | string | omitempty | Ignored: the command reads the API. v0.6.0 removes it with the command.          |
+| --allow-unsigned | bool   | omitempty | Ignored: the agent plans with its own build. v0.6.0 removes it with the command. |

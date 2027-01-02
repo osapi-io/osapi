@@ -368,9 +368,9 @@ type host struct {
 }
 
 // MigrationStatusInput is the input of the deprecated osapi cluster
-// migration status, which goes in v0.6.0.
+// migration status, which v0.6.0 removes.
 type MigrationStatusInput struct {
-	File string `json:"file" validate:"omitempty" doc:"Ignored: the command reads the API. It goes with the command in v0.6.0."`
+	File string `json:"file" validate:"omitempty" doc:"Ignored: the command reads the API. v0.6.0 removes it with the command."`
 }
 
 // MigrationStatusOutput is the answer of GET /api/cluster/migration, in the
@@ -391,11 +391,11 @@ type MigrationHost struct {
 }
 
 // MigrationGetInput is the input of the deprecated osapi cluster migration
-// get, which goes in v0.6.0.
+// get, which v0.6.0 removes.
 type MigrationGetInput struct {
 	Name          string `json:"name"           validate:"required"  doc:"The migration, from osapi dsl migration list"`
-	File          string `json:"file"           validate:"omitempty" doc:"Ignored: the command reads the API. It goes with the command in v0.6.0."`
-	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Ignored: the agent plans with its own build. It goes with the command in v0.6.0."`
+	File          string `json:"file"           validate:"omitempty" doc:"Ignored: the command reads the API. v0.6.0 removes it with the command."`
+	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Ignored: the agent plans with its own build. v0.6.0 removes it with the command."`
 }
 
 // MigrationGetOutput is the answer of GET /api/cluster/migration/{name}, in

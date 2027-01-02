@@ -100,7 +100,8 @@ It needs the `cluster:read` permission.
 ## Notes
 
 A token with a scope sees only the agents of its scope, and no host of the
-Cluster spec that has no agent.
+Cluster spec that has no agent. The agents that the spec does not name need
+agent:read too, as osapi client agent list does.
 
 ## Global flags
 

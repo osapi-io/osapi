@@ -216,12 +216,12 @@ var Group = command.Register(command.Define(
 			"suite does not have").
 		Handle(Reset),
 	command.SubDoc("migration",
-		"Deprecated: osapi client cluster migration reads the migrations. These go in v0.6.0"),
+		"Deprecated: osapi client cluster migration reads the migrations. v0.6.0 removes these"),
 	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
 		Sub("migration").
 		Short("Deprecated: run osapi client cluster migration list, which this runs").
 		Deprecated("removed in v0.6.0; use osapi client cluster migration list").
-		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\n"+
+		Long("Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\n"+
 			"It warns, then reads GET /api/cluster/migration, as the new command does, and\n"+
 			"prints the answer in the shape that this command had. It also lists each agent\n"+
 			"that the Cluster spec does not name, with its hostname as the address. A host\n"+
@@ -237,7 +237,7 @@ var Group = command.Register(command.Define(
 		Sub("migration").
 		Short("Deprecated: run osapi client cluster migration get, which this runs").
 		Deprecated("removed in v0.6.0; use osapi client cluster migration get").
-		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\n"+
+		Long("Deprecated, and v0.6.0 removes it: run osapi client cluster migration get.\n"+
 			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
 			"and prints the answer in the shape that this command had. It lists only the\n"+
 			"hosts where the migration did not run. It needs no cluster file and no SSH, and\n"+

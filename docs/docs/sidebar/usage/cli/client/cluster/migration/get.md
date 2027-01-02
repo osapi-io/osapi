@@ -24,7 +24,7 @@ The command prints:
 
 ```ansi
 $ osapi client cluster migration get --name move-audit-log
-[1;38;2;0;213;255mCluster:[0m
+[1;38;2;0;213;255mMigration:[0m
   [38;2;176;48;176mName:[0m  move-audit-log
 
 [1;38;2;255;0;255mweb-01:[0m
@@ -79,11 +79,12 @@ It needs the `install:read` permission.
 It needs install:read, the permission of install get, and cluster:read, because
 the plan names the hosts of the Cluster spec. A token with no cluster:read gets
 a 403. A token with a scope sees only the agents of its scope. It reads at most
-16 hosts at a time. Only a migration of the build of the controller has a plan:
-a different name is a 404. A host whose build does not have the migration has a
-note, such as in a rollout before the upgrade of the host. An agent that is
-pending, or whose registration does not verify, gets no job, and its note says
-why. A read that fails gives its error as the note.
+16 hosts at a time, for at most 5 minutes, less than the CLI waits: a host that
+it did not read in time has a note. Only a migration of the build of the
+controller has a plan: a different name is a 404. A host whose build does not
+have the migration has a note, such as in a rollout before the upgrade of the
+host. An agent that is pending, or whose registration does not verify, gets no
+job, and its note says why. A read that fails gives its error as the note.
 
 ## Flags
 

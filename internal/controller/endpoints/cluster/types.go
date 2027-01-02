@@ -103,7 +103,7 @@ type MigrationList struct {
 // MigrationPlan is what one migration changes on each host where it is
 // pending.
 type MigrationPlan struct {
-	_ struct{} `schema:"ClusterMigrationPlan"`
+	_ struct{} `schema:"ClusterMigrationPlan" title:"Migration"`
 
 	Name  string          `json:"name"  doc:"The name of the migration."                                                                                                          example:"move-audit-log"`
 	Hosts []MigrationHost `json:"hosts" doc:"Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads."                          table:"sections" empty:"The migration ran on each host."`

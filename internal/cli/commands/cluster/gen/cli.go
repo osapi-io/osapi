@@ -79,7 +79,7 @@ var clusterMigrationStatusCmd = &cobra.Command{
 	Args:       cobra.NoArgs,
 	Deprecated: "removed in v0.6.0; use osapi client cluster migration list",
 	Example:    "  osapi cluster migration status\n  osapi cluster migration status --json",
-	Long:       "Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It also lists each agent\nthat the Cluster spec does not name, with its hostname as the address. A host\nof the spec with no agent has a note. It needs no cluster file and no SSH, and\nignores --file.",
+	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It also lists each agent\nthat the Cluster spec does not name, with its hostname as the address. A host\nof the spec with no agent has a note. It needs no cluster file and no SSH, and\nignores --file.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		file, _ := cmd.Flags().GetString("file")
 
@@ -97,7 +97,7 @@ var clusterMigrationGetCmd = &cobra.Command{
 	Args:       cobra.NoArgs,
 	Deprecated: "removed in v0.6.0; use osapi client cluster migration get",
 	Example:    "  osapi cluster migration get --name move-audit-log\n  osapi cluster migration get --name move-audit-log --json",
-	Long:       "Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It lists only the\nhosts where the migration did not run. It needs no cluster file and no SSH, and\nignores --file and --allow-unsigned.",
+	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It lists only the\nhosts where the migration did not run. It needs no cluster file and no SSH, and\nignores --file and --allow-unsigned.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		file, _ := cmd.Flags().GetString("file")
@@ -121,10 +121,10 @@ func init() {
 	clusterStatusCmd.Flags().String("interval", "2s", "How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s")
 	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
 	_ = clusterResetCmd.MarkFlagRequired("file")
-	clusterMigrationStatusCmd.Flags().String("file", "", "Ignored: the command reads the API. It goes with the command in v0.6.0")
+	clusterMigrationStatusCmd.Flags().String("file", "", "Ignored: the command reads the API. v0.6.0 removes it with the command")
 	clusterMigrationGetCmd.Flags().String("name", "", "The migration, from osapi dsl migration list")
 	_ = clusterMigrationGetCmd.MarkFlagRequired("name")
-	clusterMigrationGetCmd.Flags().String("file", "", "Ignored: the command reads the API. It goes with the command in v0.6.0")
-	clusterMigrationGetCmd.Flags().Bool("allow-unsigned", false, "Ignored: the agent plans with its own build. It goes with the command in v0.6.0")
+	clusterMigrationGetCmd.Flags().String("file", "", "Ignored: the command reads the API. v0.6.0 removes it with the command")
+	clusterMigrationGetCmd.Flags().Bool("allow-unsigned", false, "Ignored: the agent plans with its own build. v0.6.0 removes it with the command")
 	command.AddCommands(cluster.Group, clusterApplyCmd, clusterValidateCmd, clusterStatusCmd, clusterResetCmd, clusterMigrationStatusCmd, clusterMigrationGetCmd)
 }

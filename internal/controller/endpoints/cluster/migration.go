@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -62,12 +63,19 @@ var ErrNotPermitted = errors.New("the token does not have cluster:read, which th
 // planLimit is the most reads of a plan that one request sends at a time.
 const planLimit = 16
 
+// planBudget is the longest that one request of a plan reads its hosts: the
+// longest call of the API, so the CLI, which waits longer, gets the answer.
+// A test sets it.
+var planBudget = 5 * time.Minute
+
 // The notes of a host with no state or no plan of a migration.
 const (
 	NoteNoRows = "the agent sends no row of the ledger: the host ran no migration, or the " +
 		"agent cannot read the ledger"
 	NoteNotInBuild = "the build of the agent does not have the migration: osapi cluster apply " +
 		"--dry-run plans the new build over SSH"
+	NoteNotRead = "the request reached its limit of 5 minutes before it read the host: a " +
+		"token with a scope reads fewer hosts"
 )
 
 // fleetHost is a host of the fleet: its row, and its agent, nil when the
@@ -80,7 +88,8 @@ type fleetHost struct {
 // fleet is each host that stays in the spec, in its order, with its agent,
 // then each other agent of the registry, by hostname and by machine ID. A
 // host that the token of ctx may not see is not in it: a scoped token sees
-// only the agents of its scope, and no host with no agent.
+// only the agents of its scope, and no host with no agent. The agents that
+// the spec does not name need agent:read, as the list of the agents does.
 func fleet(
 	ctx context.Context,
 	d Deps,
@@ -125,8 +134,9 @@ func fleet(
 			out = append(out, fleetHost{row: row, agent: a})
 		}
 	}
+	others := authtoken.Granted(ctx, types.PermAgentRead)
 	for i := range agents {
-		if !named[agents[i].MachineID] && authtoken.Sees(ctx, agents[i].MachineID) {
+		if others && !named[agents[i].MachineID] && authtoken.Sees(ctx, agents[i].MachineID) {
 			out = append(out, fleetHost{
 				row: MigrationHost{
 					Host: agents[i].Hostname, MachineID: agents[i].MachineID, Agent: true,
@@ -207,7 +217,8 @@ type planAnswer struct {
 // Migration is what the migration of in changes on each host where it did
 // not run, from the ledger that the agent of the host sends. To each such
 // agent, by its machine ID, it sends install get, the read of the plan of
-// the install, with the build of the agent, at most planLimit at a time. A
+// the install, with the build of the agent, at most planLimit at a time and
+// for at most planBudget: a host that it did not read has NoteNotRead. A
 // build of the agent that does not have the migration has no plan of it:
 // osapi cluster apply --dry-run plans the new build over SSH. A host of the
 // spec with no agent has no plan. It changes nothing.
@@ -237,6 +248,8 @@ func Migration(
 		row.Migrations = []install.Migration{}
 		out.Hosts = append(out.Hosts, row)
 	}
+	ctx, cancel := context.WithTimeout(ctx, planBudget)
+	defer cancel()
 	var g errgroup.Group
 	g.SetLimit(planLimit)
 	for i := range out.Hosts {
@@ -267,6 +280,11 @@ func planOn(
 	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.migration.plan",
 		trace.WithAttributes(attribute.String("osapi.install.migration", name)))
 	defer span.End()
+	if ctx.Err() != nil {
+		row.Note = NoteNotRead
+
+		return
+	}
 	// The rule of the target of a job refuses an agent that is pending, or
 	// whose registration does not verify: such an agent gets no job.
 	if msg, ok := validation.Var(ctx, row.MachineID, "valid_target"); !ok {
@@ -285,6 +303,9 @@ func planOn(
 		// that could not be sent, which the note does not give.
 		span.RecordError(cmp.Or(errors.Unwrap(err), err))
 		row.Note = opspan.Status(span, err).Error()
+		if ctx.Err() != nil {
+			row.Note = NoteNotRead
+		}
 
 		return
 	}
