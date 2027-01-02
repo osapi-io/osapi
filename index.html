@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Home | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Home | OSAPI"><meta data-rh="true" name="description" content="You declare the state of your hosts, and osapi keeps them there. A cluster file"><meta data-rh="true" property="og:description" content="You declare the state of your hosts, and osapi keeps them there. A cluster file"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/" hreflang="x-default"><script data-rh="true">function insertBanner(){var n=document.createElement("div");n.id="__docusaurus-base-url-issue-banner-container";n.innerHTML='\n<div id="__docusaurus-base-url-issue-banner" style="border: thick solid red; background-color: rgb(255, 230, 179); margin: 20px; padding: 20px; font-size: 20px;">\n   <p style="font-weight: bold; font-size: 30px;">Your Docusaurus site did not load properly.</p>\n   <p>A very common reason is a wrong site <a href="https://docusaurus.io/docs/docusaurus.config.js/#baseUrl" style="font-weight: bold;">baseUrl configuration</a>.</p>\n   <p>Current configured baseUrl = <span style="font-weight: bold; color: red;">/osapi/</span> </p>\n   <p>We suggest trying baseUrl = <span id="__docusaurus-base-url-issue-banner-suggestion-container" style="font-weight: bold; color: green;"></span></p>\n</div>\n',document.body.prepend(n);var e=document.getElementById("__docusaurus-base-url-issue-banner-suggestion-container"),s=window.location.pathname,o="/"===s.substr(-1)?s:s+"/";e.textContent=o}document.addEventListener("DOMContentLoaded",function(){void 0===window.docusaurus&&insertBanner()})</script><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://osapi-io.github.io/osapi/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.dcee8e8f.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0c359d9f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -20,10 +20,13 @@
 names each host, its roles, its labels and its config.
 <a class="" href="/osapi/sidebar/usage/cli/cluster/apply"><code>osapi cluster apply</code></a> installs osapi on the hosts,
 and reconcilers keep each host at the state of the file.</p>
-<p>Each change to a host is a <strong>behavior</strong>: one typed operation, defined one time,
-with a fixed input and output. osapi checks each change before it puts the
-change on the queue. A second run changes nothing. The agent runs confined, and
-the audit log records each change.</p>
+<p>Each change that a request makes to a host is a <strong>behavior</strong>: one typed
+operation, defined one time, with a fixed input and output. osapi checks each
+change before it puts the change on the queue. A second run changes nothing. The
+agent runs confined, and the audit log records each change.</p>
+<p>A local command that installs, maintains or removes osapi itself, such as
+<code>osapi install</code> or <code>osapi cluster apply</code>, is the exception. Its work runs as
+root, outside the root broker, on the host or over SSH.</p>
 <p>Most behaviors run on each Linux family. Some run only on one family, such as
 the netplan writes on Debian. The
 <a class="" href="/osapi/sidebar/reference/behaviors">reference page</a> of each behavior gives its

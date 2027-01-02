@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Core concepts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/concepts"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Core concepts | OSAPI"><meta data-rh="true" name="description" content="These are the parts of osapi. Each section tells what the part is and where to"><meta data-rh="true" property="og:description" content="These are the parts of osapi. Each section tells what the part is and where to"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/concepts"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Core concepts","item":"https://osapi-io.github.io/osapi/sidebar/concepts"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.dcee8e8f.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0c359d9f.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.266bdb9c.js" defer="defer"></script>
 </head>
 <body>
@@ -88,6 +88,29 @@ host and does the work. <code>osapi install</code> installs the queue, the contr
 an agent on one Linux host, each as a service with its own user.</p>
 <p>Each agent has an identity. The controller signs each job, and an agent signs
 each answer. Refer to <a class="" href="/osapi/sidebar/architecture/agent-identity">Agent identity</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="cluster-file-and-cluster-spec">Cluster file and Cluster spec<a href="#cluster-file-and-cluster-spec" class="hash-link" aria-label="Direct link to Cluster file and Cluster spec" title="Direct link to Cluster file and Cluster spec" translate="no">​</a></h2>
+<p>A cluster file names each host of the fleet, its roles, its labels and its
+config. <code>osapi cluster apply</code> runs on your computer. It installs osapi on each
+host over SSH, then writes the Cluster spec to the controller. The Cluster spec
+is the desired state that the controller keeps. A second run of the same file
+and build changes nothing.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi cluster validate </span><span class="token parameter variable" style="color:#6b5cff">--file</span><span class="token plain"> osapi-cluster.yaml   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># check the file</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi cluster apply </span><span class="token parameter variable" style="color:#6b5cff">--file</span><span class="token plain"> osapi-cluster.yaml      </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># install, write the spec, wait</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi cluster status                               </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># each host of the spec, and its rollout</span><br></div></code></pre></div></div>
+<p>Refer to <a class="" href="/osapi/sidebar/usage/cli/cluster/apply"><code>osapi cluster apply</code></a> for the keys of the
+file, and to <a class="" href="/osapi/sidebar/operate/fleet">Run the fleet</a> for rollouts and upgrades.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reconciler">Reconciler<a href="#reconciler" class="hash-link" aria-label="Direct link to Reconciler" title="Direct link to Reconciler" translate="no">​</a></h2>
+<p>A reconciler is a loop that compares a desired state with the observed state,
+and fixes each difference. The <code>cluster</code> reconciler makes each host of the
+Cluster spec run the components, the version and the enabled list that the spec
+gives it. It checks each host again each hour. Other reconcilers write the
+heartbeat of each process. They also keep the keys of the agents, the key of the
+controller and the certificate of the NATS server.</p>
+<p>A reconciler runs in the controller, in each agent or in the NATS server. A
+reconciler of the controller changes a host with a behavior job, through
+<code>reconciler.Fix</code>. The <code>cluster</code> reconciler uses the behavior <code>install</code>.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi dsl reconciler list        </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># each reconciler in this build</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client reconciler list     </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># where each one runs, and its last error</span><br></div></code></pre></div></div>
+<p>Refer to <a class="" href="/osapi/sidebar/usage/cli/client/reconciler/list"><code>osapi client reconciler list</code></a>
+and <a class="" href="/osapi/sidebar/architecture/ui#reconcilers-reconcilers">the Reconcilers page</a> of the
+UI. <a class="" href="/osapi/sidebar/development/reconcilers">Building a reconciler</a> tells how to write one.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="skill">Skill<a href="#skill" class="hash-link" aria-label="Direct link to Skill" title="Direct link to Skill" translate="no">​</a></h2>
 <p>A skill tells an agent how to use osapi. <code>osapi skill install</code> installs four
 skills:</p>
@@ -101,13 +124,15 @@ skills:</p>
 the agent to ask the binary what exists. They do not keep a copy of the docs.
 Refer to <a class="" href="/osapi/sidebar/agents">Working with an agent</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="least-privilege">Least privilege<a href="#least-privilege" class="hash-link" aria-label="Direct link to Least privilege" title="Direct link to Least privilege" translate="no">​</a></h2>
-<p>The agent never runs as root. Each behavior declares the calls and the steps
-that need root. A root broker on the host runs them, and only for the behaviors
-that an admin enabled there. The agent cannot change that list.</p>
-<p>Parts of this are built. Command exec and docker exec run as root, through the
-broker, only on a host whose enabled list names <code>command</code>. The other parts are
-in
-<a href="https://github.com/osapi-io/specs/blob/main/components/osapi/least-privilege.md" target="_blank" rel="noopener noreferrer" class="">the plan</a>.</p>
+<p>The agent never runs as root. It runs as the <code>osapi</code> user, with no capability,
+in its own SELinux domain or AppArmor profile. Each behavior declares the calls
+and the steps that need root. A root broker on the host runs them, and only for
+the behaviors that an admin enabled there. The agent cannot change that list on
+its own.</p>
+<p>A local command that installs, maintains or removes osapi itself, such as
+<code>osapi install</code> or <code>osapi cluster apply</code>, is the exception. Its work runs as
+root, outside the root broker, on the host or over SSH. Refer to
+<a class="" href="/osapi/sidebar/operate/secure/least-privilege">Least privilege</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-built-yet-workflows">Not built yet: workflows<a href="#not-built-yet-workflows" class="hash-link" aria-label="Direct link to Not built yet: workflows" title="Direct link to Not built yet: workflows" translate="no">​</a></h2>
 <p>A workflow is a named, ordered set of behavior calls across hosts, in a file.
 osapi checks the file before it runs: each step names a real method, and each
@@ -116,7 +141,9 @@ step changed something. A second run of the same file reports <code>changed: fal
 <p>For example: set a kernel parameter on the web hosts, then restart the service
 that reads it, but only on the hosts where the parameter changed.</p>
 <p>Refer to
-<a href="https://github.com/osapi-io/specs/blob/main/components/osapi/workflows.md" target="_blank" rel="noopener noreferrer" class="">the workflows design</a>.</p>
+<a href="https://github.com/osapi-io/specs/blob/main/components/osapi/workflows.md" target="_blank" rel="noopener noreferrer" class="">the workflows design</a>.
+<a href="https://github.com/osapi-io/osapi-orchestrator/issues/151" target="_blank" rel="noopener noreferrer" class="">osapi-orchestrator#151</a>
+decides where the runner lives.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-built-yet-behaviors-on-one-system">Not built yet: behaviors on one system<a href="#not-built-yet-behaviors-on-one-system" class="hash-link" aria-label="Direct link to Not built yet: behaviors on one system" title="Direct link to Not built yet: behaviors on one system" translate="no">​</a></h2>
 <p>Now each behavior runs on a managed host. A behavior can also run on one system,
 for example the controller. Such a behavior can call a remote API, for example
@@ -124,6 +151,17 @@ the AWS SDK. A workflow can then use its output: get the instances from AWS,
 then configure each one.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-built-yet-scheduled-workflows">Not built yet: scheduled workflows<a href="#not-built-yet-scheduled-workflows" class="hash-link" aria-label="Direct link to Not built yet: scheduled workflows" title="Direct link to Not built yet: scheduled workflows" translate="no">​</a></h2>
 <p>A workflow file can declare a schedule, for example a cron expression. osapi
-then runs the workflow at those times.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Home</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/agents"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Working with an agent</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a></li><li><a href="#method" class="table-of-contents__link toc-highlight">Method</a></li><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#job" class="table-of-contents__link toc-highlight">Job</a></li><li><a href="#target" class="table-of-contents__link toc-highlight">Target</a></li><li><a href="#controller-and-agent" class="table-of-contents__link toc-highlight">Controller and agent</a></li><li><a href="#skill" class="table-of-contents__link toc-highlight">Skill</a></li><li><a href="#least-privilege" class="table-of-contents__link toc-highlight">Least privilege</a></li><li><a href="#not-built-yet-workflows" class="table-of-contents__link toc-highlight">Not built yet: workflows</a></li><li><a href="#not-built-yet-behaviors-on-one-system" class="table-of-contents__link toc-highlight">Not built yet: behaviors on one system</a></li><li><a href="#not-built-yet-scheduled-workflows" class="table-of-contents__link toc-highlight">Not built yet: scheduled workflows</a></li></ul></div></div></div></div></main></div></div></div></div>
+then runs the workflow at those times.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-built-yet-several-controllers">Not built yet: several controllers<a href="#not-built-yet-several-controllers" class="hash-link" aria-label="Direct link to Not built yet: several controllers" title="Direct link to Not built yet: several controllers" translate="no">​</a></h2>
+<p>Today <code>osapi cluster apply</code> installs one controller and one NATS server. The
+plan of high availability adds a NATS that you run, then several controllers on
+a NATS cluster. Each controller then answers the API and does a share of the
+reconcile work. Refer to
+<a href="https://github.com/osapi-io/specs/blob/main/components/osapi/high-availability.md" target="_blank" rel="noopener noreferrer" class="">the high availability design</a>
+and <a href="https://github.com/osapi-io/osapi/issues/2298" target="_blank" rel="noopener noreferrer" class="">osapi#2298</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-built-yet-host-pools">Not built yet: host pools<a href="#not-built-yet-host-pools" class="hash-link" aria-label="Direct link to Not built yet: host pools" title="Direct link to Not built yet: host pools" translate="no">​</a></h2>
+<p>A pool of the cluster file selects hosts by label. A host of a pool joins at its
+first boot with no SSH, and the reconcilers give it the spec of its pool. Refer
+to <a href="https://github.com/osapi-io/osapi/issues/2518" target="_blank" rel="noopener noreferrer" class="">osapi#2518</a>.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Home</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/agents"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Working with an agent</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a></li><li><a href="#method" class="table-of-contents__link toc-highlight">Method</a></li><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#job" class="table-of-contents__link toc-highlight">Job</a></li><li><a href="#target" class="table-of-contents__link toc-highlight">Target</a></li><li><a href="#controller-and-agent" class="table-of-contents__link toc-highlight">Controller and agent</a></li><li><a href="#cluster-file-and-cluster-spec" class="table-of-contents__link toc-highlight">Cluster file and Cluster spec</a></li><li><a href="#reconciler" class="table-of-contents__link toc-highlight">Reconciler</a></li><li><a href="#skill" class="table-of-contents__link toc-highlight">Skill</a></li><li><a href="#least-privilege" class="table-of-contents__link toc-highlight">Least privilege</a></li><li><a href="#not-built-yet-workflows" class="table-of-contents__link toc-highlight">Not built yet: workflows</a></li><li><a href="#not-built-yet-behaviors-on-one-system" class="table-of-contents__link toc-highlight">Not built yet: behaviors on one system</a></li><li><a href="#not-built-yet-scheduled-workflows" class="table-of-contents__link toc-highlight">Not built yet: scheduled workflows</a></li><li><a href="#not-built-yet-several-controllers" class="table-of-contents__link toc-highlight">Not built yet: several controllers</a></li><li><a href="#not-built-yet-host-pools" class="table-of-contents__link toc-highlight">Not built yet: host pools</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
