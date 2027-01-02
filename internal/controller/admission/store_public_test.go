@@ -76,15 +76,26 @@ type fakeKV struct {
 	beforeDelete func()
 	// beforePut runs at the start of each write, with the key.
 	beforePut func(key string)
+	// writes counts the writes of each key, so that a write of the same
+	// value has a new revision, as in NATS.
+	writes map[string]uint64
+	// created is the time of the last write of each key, from now. A key that
+	// a test sets in data directly has the zero time.
+	created map[string]time.Time
+	now     func() time.Time
 }
 
-// revisionOf is the revision of a value: a hash of it, so that a value that a
-// test sets in data directly has a new revision too.
-func revisionOf(value []byte) uint64 {
+// revisionOf is the revision of a value: a hash of it and of the count of the
+// writes of its key, so that a value that a test sets in data directly has a
+// new revision too. A caller holds mu.
+func (f *fakeKV) revisionOf(
+	key string,
+	value []byte,
+) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write(value)
 
-	return h.Sum64()
+	return h.Sum64() + f.writes[key]
 }
 
 // KVGet, put and remove fail when ctx ended, as a call of NATS does.
@@ -98,6 +109,7 @@ func (f *fakeKV) KVGet(
 	}
 	f.mu.Lock()
 	v, ok := f.data[key]
+	revision, created := f.revisionOf(key, v), f.created[key]
 	f.mu.Unlock()
 	time.Sleep(f.wait)
 	if f.beforeGet != nil {
@@ -111,7 +123,8 @@ func (f *fakeKV) KVGet(
 	}
 	e := jobMocks.NewMockKeyValueEntry(f.ctrl)
 	e.EXPECT().Value().Return(v).AnyTimes()
-	e.EXPECT().Revision().Return(revisionOf(v)).AnyTimes()
+	e.EXPECT().Revision().Return(revision).AnyTimes()
+	e.EXPECT().Created().Return(created).AnyTimes()
 
 	return e, nil
 }
@@ -121,7 +134,7 @@ func (f *fakeKV) put(
 	ctx context.Context,
 	key string,
 	value []byte,
-	check func(stored []byte, ok bool) error,
+	check func(key string, stored []byte, ok bool) error,
 ) (uint64, error) {
 	if f.beforePut != nil {
 		f.beforePut(key)
@@ -136,19 +149,26 @@ func (f *fakeKV) put(
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	stored, ok := f.data[key]
-	if err := check(stored, ok); err != nil {
+	if err := check(key, stored, ok); err != nil {
 		return 0, err
 	}
 	f.data[key] = value
+	if f.writes == nil {
+		f.writes, f.created = map[string]uint64{}, map[string]time.Time{}
+	}
+	f.writes[key]++
+	if f.now != nil {
+		f.created[key] = f.now()
+	}
 
-	return revisionOf(value), nil
+	return f.revisionOf(key, value), nil
 }
 
 // remove deletes key when check, which gets the stored value, passes.
 func (f *fakeKV) remove(
 	ctx context.Context,
 	key string,
-	check func(stored []byte, ok bool) error,
+	check func(key string, stored []byte, ok bool) error,
 ) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -159,7 +179,7 @@ func (f *fakeKV) remove(
 	time.Sleep(f.wait)
 	f.mu.Lock()
 	stored, ok := f.data[key]
-	err := check(stored, ok)
+	err := check(key, stored, ok)
 	if err == nil {
 		delete(f.data, key)
 	}
@@ -172,14 +192,20 @@ func (f *fakeKV) remove(
 }
 
 // always is the check of a write that does not look at the stored value.
-func always([]byte, bool) error { return nil }
+func always(
+	string,
+	[]byte,
+	bool,
+) error {
+	return nil
+}
 
-// atRevision is the check of a write at revision.
-func atRevision(
+// atRevision is the check of a write at revision. It runs with mu held.
+func (f *fakeKV) atRevision(
 	revision uint64,
-) func([]byte, bool) error {
-	return func(stored []byte, ok bool) error {
-		if !ok || revisionOf(stored) != revision {
+) func(string, []byte, bool) error {
+	return func(key string, stored []byte, ok bool) error {
+		if !ok || f.revisionOf(key, stored) != revision {
 			return jetstream.ErrKeyRevisionMismatch
 		}
 
@@ -202,7 +228,7 @@ func (f *fakeKV) KVCreate(
 	key string,
 	value []byte,
 ) (uint64, error) {
-	return f.put(ctx, key, value, func(_ []byte, ok bool) error {
+	return f.put(ctx, key, value, func(_ string, _ []byte, ok bool) error {
 		if ok {
 			return jetstream.ErrKeyExists
 		}
@@ -218,7 +244,7 @@ func (f *fakeKV) KVUpdate(
 	value []byte,
 	revision uint64,
 ) (uint64, error) {
-	return f.put(ctx, key, value, atRevision(revision))
+	return f.put(ctx, key, value, f.atRevision(revision))
 }
 
 func (f *fakeKV) KVDelete(
@@ -239,7 +265,7 @@ func (f *fakeKV) KVDeleteRevision(
 		f.beforeDelete()
 	}
 
-	return f.remove(ctx, key, atRevision(revision))
+	return f.remove(ctx, key, f.atRevision(revision))
 }
 
 func (f *fakeKV) KVKeys(_ context.Context, _ string, _ ...string) ([]string, error) {
@@ -1651,6 +1677,38 @@ func (s *StorePublicTestSuite) TestNames() {
 
 				s.Equal("m-7", holder("web-m-1"))
 				s.Equal("m-1", holder("web-09"))
+			},
+		},
+		{
+			name: "when a machine claims a name that it holds, the record gets a new revision",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				s.kv.data[admission.NameKey("web-m-1")] = []byte("m-1")
+				before, err := s.kv.KVGet(ctx, "enrollment", admission.NameKey("web-m-1"))
+				s.Require().NoError(err)
+
+				s.Require().NoError(s.watcher.RenameAgentKey(ctx, "m-1", "web-m-1"))
+
+				after, err := s.kv.KVGet(ctx, "enrollment", admission.NameKey("web-m-1"))
+				s.Require().NoError(err)
+				s.NotEqual(before.Revision(), after.Revision())
+				s.Equal("m-1", holder("web-m-1"))
+			},
+		},
+		{
+			name: "when a different machine takes a held name between the read and the write of a claim, the claim is refused",
+			validateFunc: func() {
+				s.kv.data[admission.NameKey("web-09")] = []byte("m-2")
+				s.duringRead(admission.NameKey("web-09"), 1, func() {
+					s.kv.data[admission.NameKey("web-09")] = []byte("m-7")
+				})
+
+				var held *job.HostnameHeldError
+				s.Require().ErrorAs(join(s.watcher, "m-2", "web-09"), &held)
+
+				s.Equal("m-7", held.MachineID)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-2")
+				s.Equal("m-7", holder("web-09"))
 			},
 		},
 		{

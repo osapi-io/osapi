@@ -68,6 +68,8 @@ var Defaults = config.Controller{
 		KeyDir:              "/var/lib/osapi/controller/pki",
 		RotationGracePeriod: "24h",
 		RetiredKeyLifetime:  "168h",
+		// A claim of a name writes its admitted record in seconds.
+		NameGracePeriod: "5m",
 	},
 	// A host that the Cluster reconciler drained for its upgrade gets 5m for
 	// its jobs; the stop of its agent waits for the rest.

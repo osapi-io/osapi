@@ -103,6 +103,16 @@ func (s *DurationsPublicTestSuite) TestParseDurations() {
 				)
 			},
 		},
+		{
+			name: "when the name grace period does not parse is the error with its key",
+			cfg:  func(c *config.Config) { c.Controller.PKI.NameGracePeriod = "soon" },
+			validateFunc: func(_, _ time.Duration, err error) {
+				s.EqualError(
+					err,
+					`controller.pki.name_grace_period: time: invalid duration "soon"`,
+				)
+			},
+		},
 	}
 
 	for _, tc := range tests {

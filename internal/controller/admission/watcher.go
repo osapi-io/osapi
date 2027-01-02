@@ -57,10 +57,10 @@ const kvPrefix = "enrollment."
 // must filter on kvPrefix rather than reading whatever keys it finds.
 const AcceptedKVPrefix = "accepted."
 
-// nameKVPrefix is the key prefix of the record of each name that an admitted
+// NameKVPrefix is the key prefix of the record of each name that an admitted
 // machine holds: its hostname and its machine ID (nameKey). The value is the
 // machine ID.
-const nameKVPrefix = "name."
+const NameKVPrefix = "name."
 
 // Watcher monitors NATS for agent enrollment requests and manages
 // pending agents in a JetStream KV bucket.

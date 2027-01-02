@@ -56,3 +56,42 @@ func (mr *MockDeleterMockRecorder) DeleteStale(ctx, seen, machineID, after any) 
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteStale", reflect.TypeOf((*MockDeleter)(nil).DeleteStale), ctx, seen, machineID, after)
 }
+
+// MockFreer is a mock of Freer interface.
+type MockFreer struct {
+	ctrl     *gomock.Controller
+	recorder *MockFreerMockRecorder
+	isgomock struct{}
+}
+
+// MockFreerMockRecorder is the mock recorder for MockFreer.
+type MockFreerMockRecorder struct {
+	mock *MockFreer
+}
+
+// NewMockFreer creates a new mock instance.
+func NewMockFreer(ctrl *gomock.Controller) *MockFreer {
+	mock := &MockFreer{ctrl: ctrl}
+	mock.recorder = &MockFreerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockFreer) EXPECT() *MockFreerMockRecorder {
+	return m.recorder
+}
+
+// FreeStaleName mocks base method.
+func (m *MockFreer) FreeStaleName(ctx context.Context, principal, key string, grace time.Duration) (time.Duration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FreeStaleName", ctx, principal, key, grace)
+	ret0, _ := ret[0].(time.Duration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FreeStaleName indicates an expected call of FreeStaleName.
+func (mr *MockFreerMockRecorder) FreeStaleName(ctx, principal, key, grace any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FreeStaleName", reflect.TypeOf((*MockFreer)(nil).FreeStaleName), ctx, principal, key, grace)
+}

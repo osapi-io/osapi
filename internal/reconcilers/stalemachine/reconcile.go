@@ -24,17 +24,26 @@ import (
 	"context"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconcile deletes the machine of the key, accepted.<machine ID>, when it
 // has not reported for d.After. A machine with a deadline that is not past
-// runs again at that deadline. A read that fails runs again after a backoff.
+// runs again at that deadline. It frees the record of a name, name.<the name
+// in base64>, that no admitted machine has, and runs a record that is younger
+// than d.Grace again when it is older. A read that fails runs again after a
+// backoff.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
 	r reconciler.Request,
 ) (reconciler.Result, error) {
+	if strings.HasPrefix(r.Key, admission.NameKVPrefix) {
+		wait, err := d.Names.FreeStaleName(ctx, "reconciler:"+name, r.Key, d.Grace)
+
+		return reconciler.Result{RequeueAfter: wait}, err
+	}
 	if d.Admission == nil {
 		return reconciler.Result{}, nil
 	}

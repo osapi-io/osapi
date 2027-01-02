@@ -41,7 +41,9 @@ type ReconcilePublicTestSuite struct {
 
 func (s *ReconcilePublicTestSuite) TestReconcile() {
 	tests := []struct {
-		name         string
+		name string
+		// key is the key of the request: accepted.m-1 when it is empty.
+		key          string
 		noAdmission  bool
 		wait         time.Duration
 		deleteErr    error
@@ -78,13 +80,56 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.Zero(res)
 			},
 		},
+		{
+			name:        "when the record of a name is younger than the grace period, it runs again when it is older",
+			key:         "name.d2ViLTA5",
+			noAdmission: true,
+			wait:        4 * time.Minute,
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{RequeueAfter: 4 * time.Minute}, res)
+			},
+		},
+		{
+			name:        "when the record of a name is freed or stays, the key is done",
+			key:         "name.d2ViLTA5",
+			noAdmission: true,
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Zero(res)
+			},
+		},
+		{
+			name:        "when the free of a name fails, the key runs again after a backoff",
+			key:         "name.d2ViLTA5",
+			noAdmission: true,
+			deleteErr:   errors.New("kv down"),
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.EqualError(err, "kv down")
+				s.NotErrorIs(err, reconciler.ErrEnded)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			seen := admissionmocks.NewMockSeen(ctrl)
-			deps := stalemachine.Deps{Seen: seen, After: time.Hour}
+			names := mocks.NewMockFreer(ctrl)
+			deps := stalemachine.Deps{
+				Seen:  seen,
+				After: time.Hour,
+				Names: names,
+				Grace: 5 * time.Minute,
+			}
+			key := tc.key
+			if key == "" {
+				key = "accepted.m-1"
+			} else {
+				names.EXPECT().
+					FreeStaleName(gomock.Any(), "reconciler:stale-machine", key, 5*time.Minute).
+					Return(tc.wait, tc.deleteErr)
+			}
 			if !tc.noAdmission {
 				deleter := mocks.NewMockDeleter(ctrl)
 				deleter.EXPECT().
@@ -96,7 +141,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			res, err := stalemachine.Reconcile(
 				context.Background(),
 				deps,
-				reconciler.Request{Key: "accepted.m-1"},
+				reconciler.Request{Key: key},
 			)
 
 			tc.validateFunc(res, err)

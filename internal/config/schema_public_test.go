@@ -811,6 +811,7 @@ func withKeys(
 	set(&c.Controller.API.JobTimeout, "30s")
 	set(&c.Controller.PKI.RotationGracePeriod, "24h")
 	set(&c.Controller.PKI.RetiredKeyLifetime, "168h")
+	set(&c.Controller.PKI.NameGracePeriod, "5m")
 	set(&c.Agent.Consumer.AckWait, "2m")
 	set(&c.Agent.Facts.Interval, "60s")
 	set(&c.Agent.Pending.RescueAfter, "90s")

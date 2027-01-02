@@ -19,7 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package stalemachine is the stale-machine reconciler. It deletes each
-// admitted machine that has not reported for controller.pki.delete_after.
+// admitted machine that has not reported for controller.pki.delete_after, and
+// frees the record of each name that no admitted machine has.
 package stalemachine
 
 import (
@@ -27,14 +28,21 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
+// name is the name of the reconciler. Its principal in the audit log is
+// reconciler:<name>.
+const name = "stale-machine"
+
 // Reconciler is the stale-machine reconciler's definition. osapi dsl
 // reconciler spec get lists every option. It reconciles the record of each
-// admitted machine, and runs again at the deadline of the machine.
+// admitted machine, and runs again at the deadline of the machine. It also
+// reconciles the record of each name, and runs again when the record is older
+// than controller.pki.name_grace_period.
 var Reconciler = reconciler.Register(reconciler.Define(
-	"stale-machine",
-	"Deletes each admitted machine that has not reported for controller.pki.delete_after.",
+	name,
+	"Deletes each admitted machine that has not reported for controller.pki.delete_after, and frees the record of each name that no admitted machine has.",
 	Reconcile,
 	reconciler.Kind("StaleMachine"),
-	reconciler.Audits("agent.delete"),
+	reconciler.Audits("agent.delete", "agent.name.free"),
 	reconciler.Watch(reconciler.BucketEnrollment, admission.AdmittedKeys),
+	reconciler.Watch(reconciler.BucketEnrollment, admission.NameKeys),
 ))

@@ -426,15 +426,28 @@ func (w *Watcher) RenameAgentKey(
 func nameKey(
 	name string,
 ) string {
-	return nameKVPrefix + base64.RawURLEncoding.EncodeToString([]byte(name))
+	return NameKVPrefix + base64.RawURLEncoding.EncodeToString([]byte(name))
+}
+
+// nameOf is the name of the record key of a name (nameKey), or key when it is
+// not the key of a name.
+func nameOf(
+	key string,
+) string {
+	name, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(key, NameKVPrefix))
+	if err != nil {
+		return key
+	}
+
+	return string(name)
 }
 
 // claimName makes machineID the holder of name. The record of the name is made
 // with a create, so of two controllers that give one free name at the same
-// time, one makes it and the other gets a job.HostnameHeldError. A name that
-// machineID holds is claimed already, and an empty name is no name. A name that
-// claimName makes is added to claimed, which a change that fails frees
-// (releaseNames).
+// time, one makes it and the other gets a job.HostnameHeldError. The record of
+// a name that machineID holds already is written again at its revision, and an
+// empty name is no name. A name that claimName makes is added to claimed, which
+// a change that fails frees (releaseNames).
 func (w *Watcher) claimName(
 	ctx context.Context,
 	machineID string,
@@ -463,6 +476,15 @@ func (w *Watcher) claimName(
 		return fmt.Errorf("read the name %s: %w", name, err)
 	case string(entry.Value()) != machineID:
 		return &job.HostnameHeldError{Hostname: name, MachineID: string(entry.Value())}
+	}
+	// The write gives the record a new revision and a new age, so a free of a
+	// record that no admitted machine has (FreeStaleName) does not take it
+	// from this claim.
+	_, err = w.enrollmentKV.KVUpdate(
+		ctx, w.enrollmentBucket, nameKey(name), entry.Value(), entry.Revision(),
+	)
+	if err != nil {
+		return fmt.Errorf("claim the name %s: %w", name, err)
 	}
 
 	return nil
@@ -502,14 +524,9 @@ func (w *Watcher) freeName(
 // A name that the stored record of machineID has stays, because a change of a
 // different controller can have written it. A caller gives it a context that
 // does not end with the change, because a change can fail at the end of its
-// context.
-//
-// shortcut: a controller that stops between a claim and the write, or that
-// cannot free a claim here, leaves a name with a machine that does not have
-// it. That machine takes the name at its next join, and a different machine
-// gets a job.HostnameHeldError. A removal does not free it, because it frees
-// the names of the admitted record. Add a reconcile of the records of names
-// if that occurs.
+// context. A claim that it does not free, such as of a controller that stops
+// between a claim and the write, is freed by the stale-machine reconciler
+// (FreeStaleName).
 func (w *Watcher) releaseNames(
 	ctx context.Context,
 	machineID string,

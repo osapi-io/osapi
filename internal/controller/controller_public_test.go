@@ -209,6 +209,7 @@ func startServer(
 		{ID: "test", Key: "test-key-of-at-least-32-characters"},
 	}
 	cfg.Controller.PKI.KeyDir = t.TempDir()
+	cfg.Controller.PKI.NameGracePeriod = "5m"
 	// The signer of the test holds the controller key, the build key and
 	// the vault keys.
 	cfg.Signer = config.Signer{KeyDir: t.TempDir(), Timeout: "5s"}
@@ -814,6 +815,8 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.Equal(tc.wantStaleAfter, got.StaleMachine.After)
 			s.Equal(tc.wantStaleAfter > 0, got.StaleMachine.Admission != nil)
 			s.NotNil(got.StaleMachine.Seen)
+			s.NotNil(got.StaleMachine.Names)
+			s.Equal(5*time.Minute, got.StaleMachine.Grace)
 			s.NotNil(got.ControllerKey.Rotation)
 			s.NotNil(got.NATSCert.Rotation)
 			s.Equal(tc.wantNotify, got.Conditions.Notifier != nil)
