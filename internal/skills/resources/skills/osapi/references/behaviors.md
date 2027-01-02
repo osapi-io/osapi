@@ -92,9 +92,13 @@ osapi client node install update --target web-01 --components agent --binary /us
 
 The agent installs the object only when a build key of the fleet that is not
 revoked signed its SHA-256 and its extensions: `osapi xbuild --sign` and
-`osapi cluster apply` ask the controller for the signature. Else the job fails
-with the reason. `--allow-unsigned` installs a development build with no
-signature.
+`osapi cluster apply` ask the controller for the signature. Root checks it again
+with the build key of `/usr/local/bin/osapi.sig`. `osapi cluster apply` writes
+that file on each host that it reaches, after the controller signs the binary.
+Else the job fails with the reason. `--allow-unsigned` installs a development
+build with no signature, only on a host where root wrote
+`/etc/osapi/privileged/allow-unsigned`. `sudo osapi install --allow-unsigned`
+and `osapi cluster apply --allow-unsigned` write that file.
 
 It cannot put the first agent on a host: a host with no agent gets one from
 `sudo osapi install --agent`, or from `osapi cluster apply` over SSH.

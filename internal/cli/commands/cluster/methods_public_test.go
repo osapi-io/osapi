@@ -1256,6 +1256,14 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
 				s.Equal("osapi binary", ctrl.stdin[upload])
 				s.Equal("osapi binary", agent.stdin[upload])
+				// The controller signs the binary after it starts: each host gets
+				// the signature after its install, for the step install.
+				for _, h := range []*fakeHost{ctrl, agent} {
+					var got types.BuildSignature
+					s.Require().NoError(json.Unmarshal([]byte(h.stdin[copySig]), &got))
+					s.Equal(sha256Hex("osapi binary"), got.SHA256)
+					s.Greater(slices.Index(h.got, copySig), slices.Index(h.got, upload))
+				}
 				s.Equal("key", ctrl.key)
 				s.Equal("key", agent.key)
 
@@ -2625,6 +2633,10 @@ telemetry:
 				for _, cmd := range agent.got {
 					s.NotContains(cmd, "osapi install")
 				}
+				// The Cluster reconciler upgrades it through the step install,
+				// which checks the signature beside the binary.
+				s.Contains(agent.got, copySig)
+				s.Contains(agent.got, "sudo -n rm -f "+install.UnsignedSetting)
 				s.Contains(hosts["192.0.2.10"].got,
 					"sudo -n /usr/local/bin/osapi install --json --url https://ops.example.com")
 				s.Equal(&clusterspec.Rollout{Batches: []clusterspec.Batch{{
@@ -2632,6 +2644,53 @@ telemetry:
 					Hosts: []string{machineID("192.0.2.11")},
 				}}}, s.api.spec.Rollout)
 				s.NotEmpty(s.api.spec.Binaries)
+			},
+		},
+		{
+			name: "when a run with --allow-unsigned has a rollout, a host of the plan gets " +
+				"the setting of a development build and no signature",
+			unsigned: true,
+			file: clusterFile + "rollout:\n  max_failures: 0\n" +
+				"  batches: [{size: 1, gates: [{kind: approval}]}]\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostPlanned, out.Hosts[1].State)
+				agent := hosts["192.0.2.11"]
+				s.Contains(agent.got, "sudo -n touch "+install.UnsignedSetting)
+				s.NotContains(agent.got, copySig)
+			},
+		},
+		{
+			name: "when the signature of a host of the plan does not copy, it is the error",
+			file: clusterFile + "rollout:\n  max_failures: 0\n" +
+				"  batches: [{size: 1, gates: [{kind: approval}]}]\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent: true, sum: thisSum, fail: map[string]error{"osapi.sig.new": errBoom},
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains(strings.Join(s.api.got, "\n"), "PUT cluster")
+			},
+		},
+		{
+			name: "when the setting of a host of the plan does not change, it is the error",
+			file: clusterFile + "rollout:\n  max_failures: 0\n" +
+				"  batches: [{size: 1, gates: [{kind: approval}]}]\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent: true, sum: thisSum, fail: map[string]error{"rm -f": errBoom},
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
@@ -2685,8 +2744,11 @@ telemetry:
 			},
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
-				s.NotContains(hosts["192.0.2.11"].got, copySig)
+				agent := hosts["192.0.2.11"]
+				s.Equal("arm binary", agent.stdin[upload])
+				// The controller signs the release after its install.
+				s.Greater(slices.Index(agent.got, copySig),
+					slices.Index(agent.got, "sudo -n /usr/local/bin/osapi install --json --agent"))
 			},
 		},
 		{

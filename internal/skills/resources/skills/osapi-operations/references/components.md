@@ -379,17 +379,16 @@ file. v0.3.0 and the releases before it have no attestations.
 After it uploads the binary of a platform to the object store, apply asks the
 controller to sign it with the build key of the fleet: a binary of a release
 with its version, and a build of `osapi xbuild` with the module of each
-extension. The admin token of the run has `build:sign`. The agents check the
-signature before they install the binary. When the controller of the config of
-the CLI answers at the start of a run, apply asks it for the signature before it
-copies a binary, and copies the signature beside the binary as
+extension. The admin token of the run has `build:sign`. When the controller of
+the config of the CLI answers at the start of a run, apply gets the signature
+before it copies a binary, and copies it beside the binary as
 `/usr/local/bin/osapi.sig`, also on a host that has the binary. `osapi install`
 on a host that has osapi takes a different binary only with that file, which a
-controller key of the host endorsed, or when the binary is a release whose
-attestation verifies. When that controller does not answer, apply refuses a
-build for a host that has osapi, before the copy: start the controller, or give
-`--allow-unsigned`. The first run has no controller: the first install trusts
-the binary.
+controller key of the host endorsed, or as a release whose attestation verifies.
+When that controller does not answer, apply refuses a build for a host that has
+osapi, before the copy: start the controller, or give `--allow-unsigned`. The
+first run has no controller: the first install trusts the binary, and apply
+copies its signature before the spec.
 
 ```sh
 osapi cluster apply --file osapi-cluster.yaml --allow-unsigned --json  # a development build
@@ -397,8 +396,8 @@ sudo osapi install --url https://ops.example.com --allow-unsigned --json
 ```
 
 `--allow-unsigned` installs a development build: apply signs nothing, each
-install gets `--allow-unsigned`, and the spec has `allow_unsigned`, so the
-agents install the binary with no signature.
+install gets it and writes `/etc/osapi/privileged/allow-unsigned`, and the spec
+has `allow_unsigned`.
 
 `binaries` of the output has a row for each platform: `source`, `verified: true`
 for a binary of a release, and `key`, the number of the build key that signed
@@ -448,8 +447,10 @@ The agent downloads and installs that binary only when the SHA-256 of the binary
 on its host differs, also for a different build of the same version, and only
 when a build key of the fleet that is not revoked signed it, or the spec allows
 a development build: `osapi cluster apply --allow-unsigned` writes
-`allow_unsigned` in the spec. An agent that ran a newer install of the spec
-refuses an older install or delete that comes late. A controller that was
+`allow_unsigned` in the spec. Root checks the signature again with the key of
+`/usr/local/bin/osapi.sig`, and takes none only with
+`/etc/osapi/privileged/allow-unsigned`. An agent that ran a newer install of the
+spec refuses an older install or delete that comes late. A controller that was
 installed after the spec was written, with a binary that the spec does not name,
 sends no binary: `osapi cluster apply` installs the controller first and writes
 the spec at its end. Until then, the note of a host is

@@ -297,15 +297,19 @@ var Behavior = behavior.Register(behavior.Define(
 			"checks that a build key of the fleet that is not revoked signed the SHA-256 and "+
 			"each extension of the object, as osapi cluster apply and osapi xbuild --sign ask "+
 			"the controller to: allow_unsigned installs a development build with no signature. "+
-			"The agent writes the object in its state directory, and the step checks its "+
-			"SHA-256 as root, "+
-			"and that it is osapi for the CPU of the host, and copies the bytes that it "+
-			"checked. The controller refuses an object that is not osapi for each host of the "+
+			"The agent writes the object in its state directory. The step checks its "+
+			"SHA-256 as root, and that it is osapi for the CPU of the host. It also checks "+
+			"that the build key of /usr/local/bin/osapi.sig signed it, with each extension. "+
+			"osapi cluster apply writes that file on each host. A host whose root wrote the "+
+			"file /etc/osapi/privileged/allow-unsigned takes a binary with no signature. Then "+
+			"the step copies the bytes that it checked, only to /usr/local/bin/osapi. The "+
+			"controller refuses an object that is not osapi for each host of the "+
 			"target before it sends the job. When the agent of the host runs the update, "+
 			"the step restarts the agent five seconds later, so the agent writes the result of "+
 			"its job first.").
 		Example("Upgrade the agent to a development build from the object store, which no key "+
-			"of the fleet signed, on a host that has its config",
+			"of the fleet signed, on a host that has its config and whose root allows a "+
+			"development build",
 			UpdateInput{
 				Components:    []Part{Agent},
 				Binary:        Binary,
@@ -337,7 +341,7 @@ var Behavior = behavior.Register(behavior.Define(
 					Behavior: directoryBehavior,
 					Method:   methodUpdate,
 					Item:     "/etc/osapi/privileged",
-					Changed:  true,
+					Changed:  false,
 				},
 				{
 					Behavior: fileBehavior,
@@ -393,6 +397,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{Behavior: fileBehavior, Method: methodUpdate, Item: BinarySum, Changed: true},
 			}},
 			append(installHost,
+				behavior.Exists(UnsignedSetting, ""),
 				behavior.Stored(exRelease, "osapi 1.1.0", types.ContentRaw),
 				behavior.Wrote(Binary, "osapi 1.1.0"),
 				behavior.Wrote(BinarySum, "agent "+newSum+"\n"))...).

@@ -202,8 +202,12 @@ type InstallUpdateInput struct {
 // is not revoked signed the SHA-256 and each extension of the object, as osapi
 // cluster apply and osapi xbuild --sign ask the controller to: allow_unsigned
 // installs a development build with no signature. The agent writes the object
-// in its state directory, and the step checks its SHA-256 as root, and that it
-// is osapi for the CPU of the host, and copies the bytes that it checked. The
+// in its state directory. The step checks its SHA-256 as root, and that it is
+// osapi for the CPU of the host. It also checks that the build key of
+// /usr/local/bin/osapi.sig signed it, with each extension. osapi cluster apply
+// writes that file on each host. A host whose root wrote the file
+// /etc/osapi/privileged/allow-unsigned takes a binary with no signature. Then
+// the step copies the bytes that it checked, only to /usr/local/bin/osapi. The
 // controller refuses an object that is not osapi for each host of the target
 // before it sends the job. When the agent of the host runs the update, the
 // step restarts the agent five seconds later, so the agent writes the result

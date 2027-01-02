@@ -37,7 +37,7 @@ The behaviors that install calls, and each call that its examples make.
 | └─ service list         |                                                         | \[]                                                                          |
 | └─ service list         |                                                         | \[]                                                                          |
 
-## Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config (update)
+## Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build (update)
 
 | CALL                    | SENDS                                                                        | GETS                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -50,7 +50,7 @@ The behaviors that install calls, and each call that its examples make.
 | └─ directory update     | group=osapi mode=0711 owner=osapi path=/var/lib/osapi/agent                  | changed=true path=/var/lib/osapi/agent                                        |
 | └─ directory update     | group=osapi-admin mode=2750 owner=osapi path=/var/lib/osapi/agent/pki        | changed=true path=/var/lib/osapi/agent/pki                                    |
 | └─ directory update     | group=root mode=0711 owner=root path=/var/lib/osapi/privileged               | changed=true path=/var/lib/osapi/privileged                                   |
-| └─ directory update     | group=root mode=0755 owner=root path=/etc/osapi/privileged                   | changed=true path=/etc/osapi/privileged                                       |
+| └─ directory update     | group=root mode=0755 owner=root path=/etc/osapi/privileged                   | changed=false path=/etc/osapi/privileged                                      |
 | └─ file update          | content=&lt;2 lines&gt; group=root mode=0644 owner=root path=/etc/osapi/pri… | changed=true path=/etc/osapi/privileged/enabled sha256=f74bdc5b744c62…        |
 | · └─ managedfile update | content=&lt;2 lines&gt; content_type=raw group=root mode=0644 owner=root pa… | changed=true path=/etc/osapi/privileged/enabled                               |
 | └─ group get            | name=osapi                                                                   | gid=999 name=osapi                                                            |

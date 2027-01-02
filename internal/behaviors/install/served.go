@@ -25,6 +25,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrUnsigned is the binary of an upgrade that no build key of the fleet
@@ -44,6 +46,13 @@ import (
 var ErrUnsigned = fmt.Errorf("%w: the binary of the upgrade has no valid signature of the "+
 	"fleet: sign it with osapi xbuild --sign or osapi cluster apply, or give allow_unsigned "+
 	"for a development build", behavior.ErrInvalid)
+
+// ErrUntrusted is the binary of an upgrade that the step install does not put
+// in place, as root: the build key of BinarySignature did not sign it, and
+// no UnsignedSetting allows a binary with no signature.
+var ErrUntrusted = fmt.Errorf("%w: root takes the binary of an upgrade only with a "+
+	"signature of the build key of "+BinarySignature+", which osapi cluster apply writes "+
+	"on each host, or with "+UnsignedSetting+" for a development build", behavior.ErrInvalid)
 
 // ErrOlderJob is a job that the agent gets after it ran a newer install with
 // Managed. Each job has the Cluster spec of its time, so an older install would
@@ -104,9 +113,11 @@ func (p served) Install(
 		// With no SHA-256, the step copies no binary.
 		si.SHA256 = ""
 	default:
-		if err := p.stage(ctx, in); err != nil {
+		sig, err := p.stage(ctx, in)
+		if err != nil {
 			return Result{}, err
 		}
+		si.Signature = sig
 		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
 	}
 	si.Later = p.h.Root != nil
@@ -196,55 +207,64 @@ func (p served) installed(
 }
 
 // stage writes the object of in at Staged, as the agent, when a build key of
-// the fleet signed it or in allows a binary with no signature. The binary
-// does not go in the input of the step, which holds a few KiB.
+// the fleet signed it or in allows a binary with no signature. It is the
+// signature as JSON, for the step to check as root, or "" for a binary with
+// no signature. The binary does not go in the input of the step, which
+// holds a few KiB.
 func (p served) stage(
 	ctx context.Context,
 	in UpdateInput,
-) error {
+) (string, error) {
 	if p.h.Objects == nil {
-		return fmt.Errorf("the object %s: this host has no object store", in.Object)
+		return "", fmt.Errorf("the object %s: this host has no object store", in.Object)
 	}
 	content, _, err := p.h.Objects.Object(ctx, in.Object)
 	if err != nil {
-		return err
+		return "", err
 	}
+	var sig []byte
 	if !in.AllowUnsigned {
-		if err := p.signed(ctx, in.SHA256, content); err != nil {
-			return fmt.Errorf("%w: %w", ErrUnsigned, err)
+		s, err := p.signed(ctx, in.SHA256, content)
+		if err != nil {
+			return "", fmt.Errorf("%w: %w", ErrUnsigned, err)
 		}
+		// A signature has no value that JSON cannot hold.
+		sig, _ = json.Marshal(s)
 	}
 
-	return p.write(ctx, Staged, content)
+	return string(sig), p.write(ctx, Staged, content)
 }
 
-// signed is nil when a build key of the fleet that is not revoked signed
-// content, with the SHA-256 sum and each module that osapi xbuild built in,
-// which the agent reads from the build information of content. The
-// controller writes the keys and the signatures, and the agent reads them.
-// The step checks that the bytes that it copies have sum.
+// signed is the signature of the fleet of content when a build key of the
+// fleet that is not revoked signed it, with the SHA-256 sum and each module
+// that osapi xbuild built in, which the agent reads from the build
+// information of content. The controller writes the keys and the
+// signatures, and the agent reads them. The step checks the signature again
+// against the build key of BinarySignature, and that the bytes that it copies
+// have sum.
 func (p served) signed(
 	ctx context.Context,
 	sum string,
 	content []byte,
-) error {
+) (types.BuildSignature, error) {
 	if p.h.Builds == nil {
-		return errors.New("this host has no store of the signatures of the fleet")
+		return types.BuildSignature{}, errors.New(
+			"this host has no store of the signatures of the fleet")
 	}
 	sig, err := p.h.Builds.BuildSignature(ctx, sum)
 	if err != nil {
-		return err
+		return types.BuildSignature{}, err
 	}
 	keys, err := p.h.Builds.BuildKeys(ctx)
 	if err != nil {
-		return err
+		return types.BuildSignature{}, err
 	}
 	info, err := p.h.ReadBuildInfo(bytes.NewReader(content))
 	if err != nil {
-		return fmt.Errorf("read the build information: %w", err)
+		return types.BuildSignature{}, fmt.Errorf("read the build information: %w", err)
 	}
 
-	return buildkey.Check(sig, keys, sum, extensions.Built(info))
+	return sig, buildkey.Check(sig, keys, sum, extensions.Built(info))
 }
 
 // write writes content at path, a file in AgentDir, as the agent.

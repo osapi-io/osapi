@@ -77,6 +77,10 @@ type UpdateInput struct {
 	// with its labels and its tracing: the run is for the units. Only a
 	// caller in this process sets it: no request, flag or page has it.
 	KeepConfig bool `json:"-"`
+	// Signature is the signature of the fleet of the object, as JSON, which
+	// the agent read for the step: the step checks it against BinarySignature. No
+	// request, flag or page has it.
+	Signature string `json:"-"`
 	// NATSURL is where each host reaches NATS, when NATS and the controller
 	// are on two hosts, such as tls://192.0.2.10:4222. NATSAuth is what the
 	// controller then takes from the host of NATS: a JSON object of each file

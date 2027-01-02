@@ -4,7 +4,9 @@ Rotate the build key of the controller.
 
 Makes a new build key in place of the key that the controller signs with.
 The new key signs each build from now on. The signatures of the old key
-stay valid: revoke it to make them not valid.
+stay valid: revoke it to make them not valid. The step install of a host
+takes a build of the new key after osapi cluster apply writes
+/usr/local/bin/osapi.sig on it again.
 
 ```bash
 osapi client build key rotate [flags]

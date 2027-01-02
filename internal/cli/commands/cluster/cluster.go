@@ -83,7 +83,9 @@ var Group = command.Register(command.Define(
 			"each module: osapi client extension approval approve --id <id>.\n"+
 			"--allow-unsigned installs a development build with no signature.\n"+
 			"- The first install: The first run has no controller, so the first install\n"+
-			"trusts the binary. The run signs it after the controller starts.\n"+
+			"trusts the binary. The run signs it after the controller starts. Before it\n"+
+			"writes the spec, it copies the signature to each host that does not have it.\n"+
+			"It also copies it to each host of the plan of a rollout.\n"+
 			"- Root: Each run enables install, which is root equivalent, on each host. The\n"+
 			"Cluster reconciler upgrades and fixes each host through it.\n\n"+
 			"A host with remove: true leaves the cluster: the run does not connect to it,\n"+

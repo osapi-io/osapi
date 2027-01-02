@@ -91,6 +91,9 @@ func writeSpec(
 		}
 		spec.Binaries = append(spec.Binaries, b)
 	}
+	if err := pin(ctx, st, hosts); err != nil {
+		return 0, nil, err
+	}
 	gone, err := dropped(ctx, c, m.old, spec)
 	if err == nil {
 		// The plan is fixed here: a host that joins later waits for the

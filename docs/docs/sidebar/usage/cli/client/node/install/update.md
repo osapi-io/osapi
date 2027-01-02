@@ -35,12 +35,16 @@ and sha256, it first copies a new binary from the object store to binary. The
 agent checks that a build key of the fleet that is not revoked signed the
 SHA-256 and each extension of the object, as osapi cluster apply and osapi
 xbuild --sign ask the controller to: allow_unsigned installs a development build
-with no signature. The agent writes the object in its state directory, and the
-step checks its SHA-256 as root, and that it is osapi for the CPU of the host,
-and copies the bytes that it checked. The controller refuses an object that is
-not osapi for each host of the target before it sends the job. When the agent of
-the host runs the update, the step restarts the agent five seconds later, so the
-agent writes the result of its job first.
+with no signature. The agent writes the object in its state directory. The step
+checks its SHA-256 as root, and that it is osapi for the CPU of the host. It
+also checks that the build key of /usr/local/bin/osapi.sig signed it, with each
+extension. osapi cluster apply writes that file on each host. A host whose root
+wrote the file /etc/osapi/privileged/allow-unsigned takes a binary with no
+signature. Then the step copies the bytes that it checked, only to
+/usr/local/bin/osapi. The controller refuses an object that is not osapi for
+each host of the target before it sends the job. When the agent of the host runs
+the update, the step restarts the agent five seconds later, so the agent writes
+the result of its job first.
 
 ```bash
 osapi client node install update [flags]
@@ -49,14 +53,15 @@ osapi client node install update [flags]
 ## Examples
 
 ```bash
-# Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config
+# Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build
 osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9 --allow-unsigned
 ```
 
 ## Result
 
 Upgrade the agent to a development build from the object store, which no key of
-the fleet signed, on a host that has its config, on one host:
+the fleet signed, on a host that has its config and whose root allows a
+development build, on one host:
 
 ```ansi
 $ osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9 --allow-unsigned
@@ -144,7 +149,7 @@ With `--json`, the API's response:
         },
         {
           "behavior": "directory",
-          "changed": true,
+          "changed": false,
           "item": "/etc/osapi/privileged",
           "method": "update"
         },
@@ -258,9 +263,9 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                                                                                                         | On the host                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config | writes `/usr/local/bin/osapi`: `osapi 1.1.0`; writes `/var/lib/osapi/osapi.sha256`: `agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9` |
+| Example                                                                                                                                                                   | On the host                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build | writes `/usr/local/bin/osapi`: `osapi 1.1.0`; writes `/var/lib/osapi/osapi.sha256`: `agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9` |
 
 The command fails in these cases:
 

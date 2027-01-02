@@ -86,6 +86,17 @@ const (
 	// AgentUnit is the unit of the agent: a host that has it has the agent
 	// installed.
 	AgentUnit = "/etc/systemd/system/osapi-agent.service"
+	// BinarySignature is the signature of the fleet beside Binary, which
+	// osapi cluster apply writes as root on each host that it reaches, after
+	// the controller signs the binary. Its build key is the key that the step
+	// install takes for the binary of an upgrade: the agent cannot write the
+	// file.
+	BinarySignature = Binary + ".sig"
+	// UnsignedSetting is the setting of root that lets the step install take the
+	// binary of an upgrade with no signature: a development build. osapi
+	// install --allow-unsigned writes it as root, beside the enabled list of
+	// the broker, and an install with no --allow-unsigned removes it.
+	UnsignedSetting = "/etc/osapi/privileged/allow-unsigned"
 )
 
 // AgentFiles are the files of the agent that its SELinux domain and its

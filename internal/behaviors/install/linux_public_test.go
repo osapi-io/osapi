@@ -66,6 +66,7 @@ import (
 	sysctlmocks "github.com/osapi-io/osapi/internal/behaviors/sysctl/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/natsauth"
@@ -74,6 +75,7 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 const (
@@ -1147,8 +1149,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the staged binary has the SHA-256, it is the new binary",
 			host: host{
 				files: map[string]string{
-					install.Staged:      "osapi 1.1.0",
-					install.AgentConfig: agentYAML,
+					install.Staged:          "osapi 1.1.0",
+					install.AgentConfig:     agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000",
 				fs:   upgraded,
@@ -1198,8 +1201,12 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the staged binary is over the read limit of the guard, the step copies it",
 			host: host{
-				files: map[string]string{install.Staged: big, install.AgentConfig: agentYAML},
-				ping:  "0 10000", guard: true,
+				files: map[string]string{
+					install.Staged:          big,
+					install.AgentConfig:     agentYAML,
+					install.UnsignedSetting: "",
+				},
+				ping: "0 10000", guard: true,
 			},
 			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf(big)},
 			validateFunc: func(r install.Result, _ *calls, err error) {
@@ -1280,11 +1287,15 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the binary cannot be written, it is the error",
 			host: host{
-				files: map[string]string{install.Staged: "osapi", install.AgentConfig: agentYAML},
-				ping:  "0 10000",
+				files: map[string]string{
+					install.Staged:          "osapi 1.1.0",
+					install.AgentConfig:     agentYAML,
+					install.UnsignedSetting: "",
+				},
+				ping: "0 10000", fs: failingOn(avfs.FnRename, "/usr/local/bin/"),
 			},
 			in: install.UpdateInput{
-				Components: agent, Binary: "/usr/local/bin", SHA256: sumOf("osapi"),
+				Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0"),
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "copy the binary of the upgrade")
@@ -2928,6 +2939,185 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		},
 	})
 
+	// key is build key 2, whose signature osapi cluster apply wrote beside the
+	// binary at the install, and other is a key that root did not pin.
+	key, err := buildkey.Load(context.Background(), memfs.New(), "/keys")
+	s.Require().NoError(err)
+	otherKey, err := buildkey.Load(context.Background(), memfs.New(), "/other")
+	s.Require().NoError(err)
+	// signature is the signature of the fleet of sum by build key number, as
+	// the agent gives it to the step.
+	signatureAt := func(number int, sum string, at time.Time) string {
+		sig, err := buildkey.Sign(context.Background(), types.BuildSignature{
+			Key: number, SHA256: sum, SignedBy: "alice", SignedAt: at,
+			Extensions: []types.BuildModule{},
+		}, key.Sign)
+		s.Require().NoError(err)
+		data, err := json.Marshal(sig)
+		s.Require().NoError(err)
+
+		return string(data)
+	}
+	signature := func(number int, sum string) string {
+		return signatureAt(number, sum, time.Time{})
+	}
+	// pinned is a host whose signature beside the binary names build key 2
+	// with pub.
+	pinned := func(pub []byte) map[string]string {
+		data, err := json.Marshal(types.BuildSignature{Key: 2, PublicKey: pub})
+		s.Require().NoError(err)
+
+		return map[string]string{
+			install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+			install.BinarySignature: string(data),
+		}
+	}
+	newSum := sumOf("osapi 1.1.0")
+	signedFS, unpinnedFS, otherPathFS, olderFS := memfs.New(), memfs.New(), memfs.New(),
+		memfs.New()
+	tests = append(tests,
+		updateRow{
+			name: "when the build key beside the binary signed the staged binary, root puts " +
+				"it in place",
+			host: host{files: pinned(key.PublicKey()), ping: "0 10000", fs: signedFS, later: true},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum, Signature: signature(2, newSum),
+			},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Replaced)
+				s.has(got, "plan:install --dry-run --json --agent")
+				data, err := signedFS.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi 1.1.0", string(data))
+			},
+		},
+		updateRow{
+			name: "when the host has no signature beside the binary, root refuses the upgrade " +
+				"before its plan, and the binary stays",
+			host: host{
+				files: map[string]string{
+					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", fs: unpinnedFS, later: true,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum, Signature: signature(2, newSum),
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "read "+install.BinarySignature)
+				s.NotContains([]string(*got), "plan:install --dry-run --json --agent")
+				data, err := unpinnedFS.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi", string(data))
+			},
+		},
+		updateRow{
+			name: "when the signature beside the binary has no build key, root refuses the upgrade",
+			host: host{
+				files: withMap(pinned(nil), install.BinarySignature, "{}"), ping: "0 10000",
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum, Signature: signature(2, newSum),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, install.BinarySignature+" has no build key")
+			},
+		},
+		updateRow{
+			name: "when the step has no signature of the staged binary, root refuses the upgrade",
+			host: host{files: pinned(key.PublicKey()), ping: "0 10000"},
+			in:   install.UpdateInput{Components: agent, Binary: bin, SHA256: newSum},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, "the step has no signature of the binary")
+			},
+		},
+		updateRow{
+			name: "when another build key signed the staged binary, root refuses the upgrade",
+			host: host{files: pinned(key.PublicKey()), ping: "0 10000"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum, Signature: signature(3, newSum),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, "build key 3 signed the binary, not build key 2")
+			},
+		},
+		updateRow{
+			name: "when the pinned key did not make the signature, root refuses the upgrade",
+			host: host{files: pinned(otherKey.PublicKey()), ping: "0 10000"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum, Signature: signature(2, newSum),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, "build key 2 did not sign the build")
+			},
+		},
+		updateRow{
+			name: "when the signature is of another binary, root refuses the upgrade",
+			host: host{files: pinned(key.PublicKey()), ping: "0 10000"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum,
+				Signature: signature(2, sumOf("other")),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, "the signature is of the SHA-256 "+sumOf("other"))
+			},
+		},
+		updateRow{
+			name: "when the pinned key signed the staged binary before the pinned build, root " +
+				"refuses the upgrade, and the binary stays",
+			host: host{
+				files: withMap(pinned(key.PublicKey()), install.BinarySignature, func() string {
+					data, err := json.Marshal(types.BuildSignature{
+						Key: 2, PublicKey: key.PublicKey(),
+						SignedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+					})
+					s.Require().NoError(err)
+
+					return string(data)
+				}()),
+				ping: "0 10000", fs: olderFS,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, SHA256: newSum,
+				Signature: signatureAt(2, newSum, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrUntrusted)
+				s.ErrorContains(err, "signed the binary before the build of "+
+					install.BinarySignature)
+				data, err := olderFS.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi", string(data))
+			},
+		},
+		updateRow{
+			name: "when the upgrade names another path than the binary, root refuses it " +
+				"and writes nothing there",
+			host: host{
+				files: withMap(pinned(key.PublicKey()), privileged.EnabledPath, "dns\n"),
+				ping:  "0 10000", fs: otherPathFS,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: install.UnsignedSetting, SHA256: newSum,
+				Signature: signature(2, newSum),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "copies the binary of an upgrade only to "+install.Binary)
+				_, err = otherPathFS.Stat(install.UnsignedSetting)
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+	)
+
 	upgradedLater, refusedLater := memfs.New(), memfs.New()
 	tests = append(tests,
 		updateRow{
@@ -2936,6 +3126,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", fs: upgradedLater, later: true,
 			},
@@ -2961,6 +3152,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", fs: refusedLater, later: true,
 				plan: `{"migrations":[{"number":1,"name":"move-agent","state":"pending",` +
@@ -2981,6 +3173,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", later: true, fail: map[string]error{"plan": errBoom},
 			},
@@ -2995,6 +3188,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", later: true, plan: "not json",
 			},
@@ -3175,6 +3369,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", later: true, fs: failingOn(avfs.FnRemoveAll, install.PlanDir),
 			},
@@ -3189,6 +3384,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", later: true, fs: failingOn(avfs.FnMkdirAll, install.PlanDir),
 			},
@@ -3203,6 +3399,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.Staged: "osapi 1.1.0", install.AgentConfig: agentYAML,
+					install.UnsignedSetting: "",
 				},
 				ping: "0 10000", later: true, fs: failingOn(avfs.FnOpenFile, install.PlanDir+"/"),
 			},

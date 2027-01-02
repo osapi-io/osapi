@@ -79,11 +79,13 @@ var Group = command.Register(command.Define(
 			"have the signature of the fleet beside it as <binary>.sig, which a\n"+
 			"controller key of the host endorsed: osapi xbuild --sign writes it, and\n"+
 			"osapi cluster apply copies it. --allow-unsigned installs a development\n"+
-			"build with neither. --tracing is the OTLP endpoint, host:port, that NATS,\n"+
-			"the controller and the agent send their traces to, and --tracing-tls,\n"+
-			"--tracing-server-name and --tracing-ca-file are the TLS of that\n"+
-			"connection, as telemetry.tracing.tls of the config of each component\n"+
-			"has them. --dry-run prints each step that it would\n"+
+			"build with neither, and writes /etc/osapi/privileged/allow-unsigned, so\n"+
+			"the agent also takes a later upgrade with no signature. An install with\n"+
+			"no --allow-unsigned removes that file. --tracing is the OTLP endpoint,\n"+
+			"host:port, that NATS, the controller and the agent send their traces\n"+
+			"to, and --tracing-tls, --tracing-server-name and --tracing-ca-file are\n"+
+			"the TLS of that connection, as telemetry.tracing.tls of the config of\n"+
+			"each component has them. --dry-run prints each step that it would\n"+
 			"change, and changes nothing. With --tls-credentials, the steps have the\n"+
 			"change of the TLS keys of each config that the host has.").
 		Example("--url https://ops.example.com").
@@ -177,7 +179,7 @@ var Group = command.Register(command.Define(
 				"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6",
 			},
 		}).
-		Audits(auditCopy, auditLimits, auditMigrate).
+		Audits(auditCopy, auditLimits, auditMigrate, auditUnsigned).
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop each component of osapi on this host, and remove it").

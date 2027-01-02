@@ -51,7 +51,7 @@ var buildKeyrotateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client build key rotate --number 1",
-	Long:    "Makes a new build key in place of the key that the controller signs with.\nThe new key signs each build from now on. The signatures of the old key\nstay valid: revoke it to make them not valid.",
+	Long:    "Makes a new build key in place of the key that the controller signs with.\nThe new key signs each build from now on. The signatures of the old key\nstay valid: revoke it to make them not valid. The step install of a host\ntakes a build of the new key after osapi cluster apply writes\n/usr/local/bin/osapi.sig on it again.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		number, _ := cmd.Flags().GetInt("number")
 
@@ -69,7 +69,7 @@ var buildKeyrevokeCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client build key revoke --number 1",
-	Long:    "A signature of a revoked key is not valid, and an agent does not install\nits build. Sign each build again with a key that signs, or make one with\nosapi client build key create.",
+	Long:    "A signature of a revoked key is not valid, and an agent does not install\nits build. Sign each build again with a key that signs, or make one with\nosapi client build key create. Root reads no revocation: the step install\nof a host takes a build of the key until osapi cluster apply writes\n/usr/local/bin/osapi.sig on it again.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		number, _ := cmd.Flags().GetInt("number")
 

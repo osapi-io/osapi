@@ -30,7 +30,7 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"get", "What the install of the agent would change on a new host", runGet},
-	{"update", "Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config", runUpdate},
+	{"update", "Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build", runUpdate},
 	{"delete", "Remove a NATS server that the host does not have", runDelete},
 }
 
@@ -48,7 +48,7 @@ func runGet(
 	return show(resp.Data)
 }
 
-// runUpdate runs the example update: upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config.
+// runUpdate runs the example update: upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build.
 func runUpdate(
 	ctx context.Context,
 	c *client.Client,

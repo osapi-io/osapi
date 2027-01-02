@@ -33,7 +33,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config\" is run",
+			name: "when the example \"Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config and whose root allows a development build\" is run",
 			args: []string{"node", "install", "update", "--target", "server1", "--components", "agent", "--binary", "/usr/local/bin/osapi", "--labels", "group=web", "--object", "osapi-1.1.0", "--sha256", "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9", "--allow-unsigned"},
 			want: commandtest.Request{
 				Method: "PUT",

@@ -102,7 +102,11 @@ person can also already run each job as root on each agent.
 Each place that puts a binary on a host checks it:
 
 - An agent installs a binary from the object store only when a build key of the
-  fleet that is not revoked signed it.
+  fleet that is not revoked signed it. Then root checks the signature again in
+  the step `install` of the root broker, before it runs the binary. The build
+  key of `/usr/local/bin/osapi.sig` must have signed the binary and its
+  extensions. The agent cannot write that file. The step copies the binary of an
+  upgrade only to `/usr/local/bin/osapi`.
 - `osapi install` on a host that has osapi takes a different binary only when it
   is a release whose attestation verifies, or when the signature is beside it as
   `<binary>.sig`, and a controller key of the host endorsed its build key. The
@@ -111,9 +115,36 @@ Each place that puts a binary on a host checks it:
   copies the signature beside it. When the controller of the config of the CLI
   does not answer, it refuses a build for a host that has osapi.
 
+`osapi cluster apply` writes `/usr/local/bin/osapi.sig` on each host that it
+reaches, before it writes the spec. On the first run, it writes the file after
+the controller starts and signs the binary. A host of the plan of a rollout gets
+the file too. A host that joined with no SSH gets the file from the next run of
+`osapi cluster apply` that has the host. Or put the file there yourself before
+`sudo osapi install`. `osapi xbuild --sign` writes it beside the binary, and
+`osapi client build signature get --json` prints it:
+
+```sh
+osapi client build signature get --sha256 "$(sha256sum ./osapi | cut -d' ' -f1)" --json \
+  | sudo tee /usr/local/bin/osapi.sig >/dev/null
+```
+
+Root reads no revocation of the fleet. The step `install` uses the key of
+`/usr/local/bin/osapi.sig` until `osapi cluster apply` writes the file again.
+Thus, after `osapi client build key revoke` or `rotate`, run
+`osapi cluster apply`. It writes the file on each host that it reaches. On a
+host that joined with no SSH, put the file there yourself, as above. The step
+also refuses a binary that the key signed before the build of that file.
+
 `--allow-unsigned` of each of them installs a development build with no
-signature. `osapi client agent get` shows who built the binary of a host, beside
-its version: `release v1.4.0`, `built by this fleet, key 2`, or `not signed`.
+signature. The step `install` takes a binary from the object store with no
+signature only on a host where root wrote the file
+`/etc/osapi/privileged/allow-unsigned`. `sudo osapi install --allow-unsigned`
+writes the file, and an install with no `--allow-unsigned` removes it.
+`osapi cluster apply --allow-unsigned` writes it on each host, also on a host of
+the plan of a rollout.
+
+`osapi client agent get` shows who built the binary of a host, beside its
+version: `release v1.4.0`, `built by this fleet, key 2`, or `not signed`.
 
 ## Verify a binary
 

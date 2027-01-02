@@ -33,6 +33,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/buildkey"
@@ -78,6 +79,10 @@ const auditLimits = "install.limits"
 // auditMigrate is the action of the entry of each migration that the
 // install ran.
 const auditMigrate = string(types.LocalActionInstallMigrate)
+
+// auditUnsigned is the action of the entry of a change of the setting of
+// root that lets the step install take a development build.
+const auditUnsigned = "install.unsigned"
 
 // auditUninstall is the action of the entry of an uninstall, which it
 // writes before it stops a unit.
@@ -134,6 +139,9 @@ func Install(
 		r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
 		recordLimits(ctx, d, r)
 		recordMigrations(ctx, d, r)
+		if err == nil {
+			err = allowUnsigned(ctx, d, in.AllowUnsigned)
+		}
 
 		return output(r, nil), err
 	}
@@ -166,6 +174,9 @@ func Install(
 	r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
 	recordLimits(ctx, d, r)
 	recordMigrations(ctx, d, r)
+	if err == nil {
+		err = allowUnsigned(ctx, d, in.AllowUnsigned)
+	}
 	if err != nil {
 		return output(servers, &r), err
 	}
@@ -173,6 +184,34 @@ func Install(
 	out.UI, out.Next = d.UI(), adminToken
 
 	return out, nil
+}
+
+// allowUnsigned writes install.UnsignedSetting as root when allow is true,
+// and removes it when allow is false. The step install of the agent then
+// takes the binary of an upgrade with no signature only on a host where a
+// person gave --allow-unsigned to the last install.
+func allowUnsigned(
+	ctx context.Context,
+	d Deps,
+	allow bool,
+) error {
+	if d.Exists(install.UnsignedSetting) == allow {
+		return nil
+	}
+	summary := "removed"
+	var err error
+	if allow {
+		summary = "allowed"
+		err = atomicfile.Write(ctx, d.FS, install.UnsignedSetting, nil, 0o644)
+	} else {
+		err = atomicfile.Remove(ctx, d.FS, install.UnsignedSetting)
+	}
+	if err != nil {
+		return fmt.Errorf("change %s: %w", install.UnsignedSetting, err)
+	}
+	audit.RecordLocal(ctx, d.Audit, auditUnsigned, install.UnsignedSetting, summary)
+
+	return nil
 }
 
 // checkBinary is nil when bin, this binary, may be the osapi of components

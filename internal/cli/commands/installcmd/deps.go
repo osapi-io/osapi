@@ -62,7 +62,8 @@ type Deps struct {
 	// debug/buildinfo.Read.
 	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// FS is the file system of this host, where the install keeps the audit
-	// entries of its migrations that the audit log did not take.
+	// entries of its migrations that the audit log did not take, and the
+	// setting of a development build.
 	FS avfs.VFS
 	// Release is nil when data is the binary of the release of this osapi
 	// for this platform, whose attestation the release workflow of osapi

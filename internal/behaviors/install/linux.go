@@ -21,6 +21,7 @@
 package install
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -51,12 +52,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/safefile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // pingRange is the parameter that names the groups that may open an ICMP
@@ -538,6 +542,12 @@ func (r *run) upgrade(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
+	// The agent names the path, and the step writes as root: it copies the
+	// binary of an upgrade only to the binary of osapi.
+	if in.Binary != Binary {
+		return false, fmt.Errorf("%w: the step copies the binary of an upgrade only to %s",
+			behavior.ErrInvalid, Binary)
+	}
 	// The step reads the staged bytes one time: each check and the copy are
 	// of these bytes, which the agent cannot change after the check.
 	data, err := r.l.readBinary(Staged)
@@ -555,6 +565,14 @@ func (r *run) upgrade(
 	}
 	cur, err := r.l.binarySum(in.Binary)
 	changed := err != nil || cur != in.SHA256
+	// Root checks the signature itself, before it runs the bytes in the plan
+	// or puts them in place: the agent that asks for the step can skip its
+	// own check.
+	if changed {
+		if err := r.l.trusted(data, in); err != nil {
+			return false, err
+		}
+	}
 	if changed && r.l.later {
 		if err := r.checkUpgrade(ctx, data); err != nil {
 			return false, err
@@ -568,6 +586,51 @@ func (r *run) upgrade(
 	r.step(file.Behavior.Name(), methodUpdate, in.Binary, changed)
 
 	return changed, nil
+}
+
+// trusted is nil when root may put data, the binary of an upgrade with the
+// SHA-256 of in, in place: the build key of BinarySignature signed it, with
+// each module that it has, or UnsignedSetting allows a binary with no
+// signature. The agent gives the signature in in, and it cannot write either
+// file. The signature beside Binary pins its key and its time: it need not be
+// of the binary that is there now, but the signature of data is not older.
+func (l *linux) trusted(
+	data []byte,
+	in UpdateInput,
+) error {
+	if _, err := l.fs.Stat(UnsignedSetting); err == nil {
+		return nil
+	}
+	pinned, err := l.fs.ReadFile(BinarySignature)
+	if err != nil {
+		return fmt.Errorf("%w: read %s: %w", ErrUntrusted, BinarySignature, err)
+	}
+	var key types.BuildSignature
+	if err := json.Unmarshal(pinned, &key); err != nil || len(key.PublicKey) == 0 {
+		return fmt.Errorf("%w: %s has no build key", ErrUntrusted, BinarySignature)
+	}
+	var sig types.BuildSignature
+	if err := json.Unmarshal([]byte(in.Signature), &sig); err != nil {
+		return fmt.Errorf("%w: the step has no signature of the binary", ErrUntrusted)
+	}
+	if sig.Key != key.Key {
+		return fmt.Errorf("%w: build key %d signed the binary, not build key %d", ErrUntrusted,
+			sig.Key, key.Key)
+	}
+	// upgrade refused data already when its build information does not read.
+	info, _ := l.buildInfo(bytes.NewReader(data))
+	keys := []types.BuildKey{{Number: key.Key, PublicKey: key.PublicKey}}
+	if err := buildkey.Check(sig, keys, in.SHA256, extensions.Built(info)); err != nil {
+		return fmt.Errorf("%w: %w", ErrUntrusted, err)
+	}
+	// Root does not go back to a build that the key signed before the pinned
+	// one: an older build can have no check of its own upgrades.
+	if sig.SignedAt.Before(key.SignedAt) {
+		return fmt.Errorf("%w: build key %d signed the binary before the build of %s",
+			ErrUntrusted, sig.Key, BinarySignature)
+	}
+
+	return nil
 }
 
 // nats makes the user, the directories, the config and the unit of NATS,

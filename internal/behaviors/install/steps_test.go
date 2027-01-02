@@ -23,6 +23,7 @@ package install
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -426,29 +427,68 @@ func (s *StepsTestSuite) TestFromJSON() {
 }
 
 func (s *StepsTestSuite) TestInstallStep() {
+	darwin := func() behavior.Host {
+		return behavior.Host{
+			Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
+			FileState: localstate.New(memfs.New(), localstate.Dir),
+		}
+	}
+	linuxFS := memfs.New()
 	tests := []struct {
 		name         string
 		h            behavior.Host
+		in           UpdateStepInput
 		validateFunc func(Result, error)
 	}{
 		{
 			name: "when the chain does not build, it is the error and nothing runs",
-			h: behavior.Host{
-				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
-				FileState: localstate.New(memfs.New(), localstate.Dir),
-			},
+			h:    darwin(),
+			in:   UpdateStepInput{Binary: Binary},
 			validateFunc: func(r Result, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 				s.Empty(r.Steps)
+			},
+		},
+		{
+			name: "when the step names the binary that runs it, the step goes on to the chain",
+			h:    darwin(),
+			in:   UpdateStepInput{Binary: s.running()},
+			validateFunc: func(_ Result, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+		{
+			name: "when the step names another binary, it refuses it and writes no unit",
+			h: behavior.Host{
+				Platform: "linux", FS: linuxFS, Logger: slog.Default(),
+				FileState: localstate.New(memfs.New(), localstate.Dir),
+			},
+			in: UpdateStepInput{
+				Components: []string{"agent"}, Binary: StateDir + "/agent/osapi",
+			},
+			validateFunc: func(r Result, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "installs only "+Binary+" or the binary that runs it")
+				s.Empty(r.Steps)
+				_, err = linuxFS.Stat(initsys.SystemdPath("osapi-agent"))
+				s.ErrorIs(err, os.ErrNotExist)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(installStep(context.Background(), tc.h, UpdateStepInput{}))
+			tc.validateFunc(installStep(context.Background(), tc.h, tc.in))
 		})
 	}
+}
+
+// running is the path of the binary that runs the test.
+func (s *StepsTestSuite) running() string {
+	bin, err := executable()
+	s.Require().NoError(err)
+
+	return bin
 }
 
 func (s *StepsTestSuite) TestPlanStep() {
@@ -797,6 +837,9 @@ func (s *StepsTestSuite) TestServedInstall() {
 				s.Require().NoError(err)
 				s.Equal(in.SHA256, got.SHA256)
 				s.True(got.Later)
+				var given types.BuildSignature
+				s.Require().NoError(json.Unmarshal([]byte(got.Signature), &given))
+				s.Equal(sig.Signature, given.Signature)
 				_, err = fs.Stat(Staged)
 				s.ErrorIs(err, avfs.ErrNoSuchFileOrDir)
 			},
@@ -891,6 +934,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
 				s.Require().NoError(err)
 				s.Equal(in.SHA256, got.SHA256)
+				s.Empty(got.Signature)
 			},
 		},
 		{

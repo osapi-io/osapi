@@ -4,7 +4,9 @@ Revoke a build key of the fleet.
 
 A signature of a revoked key is not valid, and an agent does not install
 its build. Sign each build again with a key that signs, or make one with
-osapi client build key create.
+osapi client build key create. Root reads no revocation: the step install
+of a host takes a build of the key until osapi cluster apply writes
+/usr/local/bin/osapi.sig on it again.
 
 ```bash
 osapi client build key revoke [flags]

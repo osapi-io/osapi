@@ -178,7 +178,9 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Rotate the build key of the controller",
 			"Makes a new build key in place of the key that the controller signs with.\n"+
 				"The new key signs each build from now on. The signatures of the old key\n"+
-				"stay valid: revoke it to make them not valid.").
+				"stay valid: revoke it to make them not valid. The step install of a host\n"+
+				"takes a build of the new key after osapi cluster apply writes\n"+
+				"/usr/local/bin/osapi.sig on it again.").
 		Example("--number 1").
 		NoCheck("a rotation changes the key that signs the builds of the lab").
 		Prints(sampleKey).
@@ -206,7 +208,9 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Revoke a build key of the fleet",
 			"A signature of a revoked key is not valid, and an agent does not install\n"+
 				"its build. Sign each build again with a key that signs, or make one with\n"+
-				"osapi client build key create.").
+				"osapi client build key create. Root reads no revocation: the step install\n"+
+				"of a host takes a build of the key until osapi cluster apply writes\n"+
+				"/usr/local/bin/osapi.sig on it again.").
 		Example("--number 1").
 		NoCheck("a revocation stops the builds of the lab that the key signed").
 		Prints(sampleRevoked).

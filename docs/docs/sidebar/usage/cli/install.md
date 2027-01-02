@@ -29,12 +29,14 @@ a release whose attestation verifies, as osapi cluster apply checks a release,
 or have the signature of the fleet beside it as &lt;binary&gt;.sig, which a
 controller key of the host endorsed: osapi xbuild --sign writes it, and osapi
 cluster apply copies it. --allow-unsigned installs a development build with
-neither. --tracing is the OTLP endpoint, host:port, that NATS, the controller
-and the agent send their traces to, and --tracing-tls, --tracing-server-name and
---tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls of
-the config of each component has them. --dry-run prints each step that it would
-change, and changes nothing. With --tls-credentials, the steps have the change
-of the TLS keys of each config that the host has.
+neither, and writes /etc/osapi/privileged/allow-unsigned, so the agent also
+takes a later upgrade with no signature. An install with no --allow-unsigned
+removes that file. --tracing is the OTLP endpoint, host:port, that NATS, the
+controller and the agent send their traces to, and --tracing-tls,
+--tracing-server-name and --tracing-ca-file are the TLS of that connection, as
+telemetry.tracing.tls of the config of each component has them. --dry-run prints
+each step that it would change, and changes nothing. With --tls-credentials, the
+steps have the change of the TLS keys of each config that the host has.
 
 ```bash
 osapi install [flags]

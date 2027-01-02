@@ -72,7 +72,9 @@ type hostOf struct {
 	binaryErr   error
 	providerErr error
 	agentConf   bool
-	joinErr     error
+	// unsigned is a host whose root allows a development build.
+	unsigned bool
+	joinErr  error
 	// audit writes the entries of the audit log.
 	audit func(ctx context.Context, e audit.Entry) error
 	// hostnameErr is the error of the read of the hostname.
@@ -109,7 +111,10 @@ func deps(
 
 			return p, nil
 		},
-		Exists: func(path string) bool { return f.agentConf && path == install.AgentConfig },
+		Exists: func(path string) bool {
+			return f.agentConf && path == install.AgentConfig ||
+				f.unsigned && path == install.UnsignedSetting
+		},
 		Join: func(context.Context) (string, error) {
 			return "nats://hub:4222?token=t", f.joinErr
 		},
@@ -237,6 +242,13 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	// unread is a host whose kept entries do not parse, and nodir a host
 	// with no directory for them.
 	unread, nodir := memfs.New(), memfs.New()
+	// allows and removes are hosts that get and lose the setting of a
+	// development build.
+	allows, removes := memfs.New(), memfs.New()
+	for _, h := range []avfs.VFS{allows, removes} {
+		s.Require().NoError(h.MkdirAll("/etc/osapi/privileged", 0o755))
+	}
+	s.Require().NoError(avfs.WriteFile(removes, install.UnsignedSetting, nil, 0o644))
 	s.Require().NoError(unread.MkdirAll("/var/lib/osapi", 0o755))
 	s.Require().NoError(avfs.WriteFile(unread, "/var/lib/osapi/install.audit", []byte("{"), 0o600))
 	tests := []struct {
@@ -249,6 +261,9 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		// limits is whether the audit log gets the limits that the install
 		// read back.
 		limits bool
+		// unsigned is whether the audit log gets the change of the setting of a
+		// development build.
+		unsigned bool
 		// migrate is how many entries install.migrate the audit log gets,
 		// and migrateErr what it answers.
 		migrate      int
@@ -478,12 +493,43 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name:  "when the host has another binary, and allows a development build, it installs it",
-			host:  hostOf{agentConf: true, files: upgrade(nil), releaseErr: errBoom},
+			name: "when the host has another binary, and allows a development build, it " +
+				"installs it, and root allows one for the step install",
+			host: hostOf{
+				agentConf: true, files: upgrade(nil), releaseErr: errBoom, fs: allows,
+			},
+			in:       installcmd.InstallInput{Agent: true, AllowUnsigned: true},
+			setup:    agentOnly,
+			unsigned: true,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				_, err = allows.Stat(install.UnsignedSetting)
+				s.Require().NoError(err)
+				s.Equal(install.UnsignedSetting, entry.Target)
+				s.Equal("allowed", entry.RequestSummary)
+			},
+		},
+		{
+			name: "when a host that allows a development build installs with no " +
+				"--allow-unsigned, root removes the setting",
+			host:     hostOf{agentConf: true, unsigned: true, fs: removes},
+			in:       installcmd.InstallInput{Agent: true},
+			setup:    agentOnly,
+			unsigned: true,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				_, err = removes.Stat(install.UnsignedSetting)
+				s.ErrorIs(err, fs.ErrNotExist)
+				s.Equal("removed", entry.RequestSummary)
+			},
+		},
+		{
+			name:  "when the setting of a development build cannot be written, it is the error",
+			host:  hostOf{agentConf: true, fs: memfs.New()},
 			in:    installcmd.InstallInput{Agent: true, AllowUnsigned: true},
 			setup: agentOnly,
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
-				s.Require().NoError(err)
+				s.ErrorContains(err, "change "+install.UnsignedSetting)
 			},
 		},
 		{
@@ -891,6 +937,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 						entry = e
 
 						return tc.migrateErr
+					})
+			}
+			if tc.unsigned {
+				w.EXPECT().Write(gomock.Any(), audittest.Action("install.unsigned")).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entry = e
+
+						return nil
 					})
 			}
 			if tc.limits {

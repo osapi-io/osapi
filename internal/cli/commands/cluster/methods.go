@@ -572,6 +572,7 @@ func apply(
 		// The Cluster reconciler updates it in its batch. The run still sums the
 		// binary of its platform, which writeSpec uploads for the reconciler.
 		_, _, err := summed(ctx, st, sh, h.Address)
+		st.planned[h.Address] = true
 
 		return HostPlanned, err
 	}
@@ -735,16 +736,67 @@ func put(
 		}
 	}
 	if sig != nil {
-		if _, err = run(ctx, sh, host, []string{
-			sudoProgram, "-n", "sh", "-c",
-			"umask 022 && cat > " + binary + ".sig.new && mv -f " + binary + ".sig.new " +
-				binary + ".sig",
-		}, sig); err != nil {
+		if err := copySignature(ctx, st, sh, host, sig); err != nil {
 			return false, err
 		}
 	}
 
 	return !same, nil
+}
+
+// copySignature writes sig as root beside the binary of host, through sh. The
+// step install of the host then takes the binary of an upgrade that its build
+// key signed.
+func copySignature(
+	ctx context.Context,
+	st *store,
+	sh Shell,
+	host string,
+	sig []byte,
+) error {
+	if _, err := run(ctx, sh, host, []string{
+		sudoProgram, "-n", "sh", "-c",
+		"umask 022 && cat > " + binary + ".sig.new && mv -f " + binary + ".sig.new " +
+			binary + ".sig",
+	}, sig); err != nil {
+		return err
+	}
+	st.pinned[host] = true
+
+	return nil
+}
+
+// pin gives each host of hosts, as root, what its step install checks for the
+// binary of the next upgrade, before the spec asks for one. A host that put
+// gave no signature gets the signature of the run, as on the first run. A host
+// of the plan of a rollout gets no install: it gets the setting of a
+// development build for a run with --allow-unsigned, and else loses it.
+func pin(
+	ctx context.Context,
+	st *store,
+	hosts []joined,
+) error {
+	for _, h := range hosts {
+		if sig, ok := st.signatures[st.platforms[h.Address]]; ok && !st.pinned[h.Address] {
+			// A signature has no value that JSON cannot hold.
+			data, _ := json.Marshal(sig)
+			if err := copySignature(ctx, st, h.sh, h.Address, data); err != nil {
+				return err
+			}
+		}
+		if !st.planned[h.Address] {
+			continue
+		}
+		cmd := []string{sudoProgram, "-n", "rm", "-f", install.UnsignedSetting}
+		if st.unsigned {
+			cmd = []string{sudoProgram, "-n", "touch", install.UnsignedSetting}
+		}
+		if _, err := run(ctx, h.sh, h.Address, cmd, nil); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // summed is the platform of host, from uname -sm through sh, and the SHA-256
@@ -761,6 +813,7 @@ func summed(
 		return "", "", err
 	}
 	p := platform(string(res.Stdout))
+	st.platforms[host] = p
 	want, err := st.sum(ctx, p)
 	if err != nil {
 		return "", "", fmt.Errorf("the host %s, %s: %w", host, p, err)
@@ -828,6 +881,12 @@ type store struct {
 	migrated   []hostMigrations
 	shown      []hostMigrations
 	signatures map[string]types.BuildSignature
+	// platforms are the platform of each host, by address, pinned the hosts
+	// that have the signature of the run beside the binary, and planned the
+	// hosts of the plan of a rollout, which get no install.
+	platforms map[string]string
+	pinned    map[string]bool
+	planned   map[string]bool
 }
 
 // newStore is the store of a run with the deps d and the file f.
@@ -838,6 +897,7 @@ func newStore(
 	return &store{
 		d: d, f: f, from: map[string]BinaryResult{}, sums: map[string]string{},
 		data: map[string][]byte{}, signatures: map[string]types.BuildSignature{},
+		platforms: map[string]string{}, pinned: map[string]bool{}, planned: map[string]bool{},
 	}
 }
 

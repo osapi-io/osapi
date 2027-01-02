@@ -96,6 +96,7 @@ func steps() []behavior.Option {
 			Data("tracing_server_name", 255).
 			Data("tracing_ca_file", 4096).
 			Arg("sha256", "([0-9a-f]{64})?").
+			Data("signature", 32768).
 			Arg("later", "true|false").
 			Arg("managed", "true|false").
 			Arg("keep_config", "true|false").
@@ -186,13 +187,16 @@ type UpdateStepInput struct {
 	Restart    bool     `json:"restart,omitempty"`
 	URL        string   `json:"url,omitempty"`
 	// The tracing of the config of the agent, as UpdateInput has it.
-	Tracing           string   `json:"tracing,omitempty"`
-	TracingTLS        bool     `json:"tracing_tls,omitempty"`
-	TracingServerName string   `json:"tracing_server_name,omitempty"`
-	TracingCAFile     string   `json:"tracing_ca_file,omitempty"`
-	SHA256            string   `json:"sha256,omitempty"`
-	Managed           bool     `json:"managed,omitempty"`
-	NATSKeys          []string `json:"nats_keys,omitempty"`
+	Tracing           string `json:"tracing,omitempty"`
+	TracingTLS        bool   `json:"tracing_tls,omitempty"`
+	TracingServerName string `json:"tracing_server_name,omitempty"`
+	TracingCAFile     string `json:"tracing_ca_file,omitempty"`
+	SHA256            string `json:"sha256,omitempty"`
+	// Signature is the signature of the fleet of the binary at Staged, as
+	// UpdateInput has it.
+	Signature string   `json:"signature,omitempty"`
+	Managed   bool     `json:"managed,omitempty"`
+	NATSKeys  []string `json:"nats_keys,omitempty"`
 	// ControllerKeys and AgentKeys are the keys of the config of the
 	// controller and of the agent, as NATSKeys has those of NATS.
 	ControllerKeys []string `json:"controller_keys,omitempty"`
@@ -334,6 +338,7 @@ func (in UpdateStepInput) update() UpdateInput {
 		Restart:           in.Restart,
 		URL:               in.URL,
 		SHA256:            in.SHA256,
+		Signature:         in.Signature,
 		Tracing:           in.Tracing,
 		TracingTLS:        in.TracingTLS,
 		TracingServerName: in.TracingServerName,
@@ -356,6 +361,14 @@ func installStep(
 	h behavior.Host,
 	in UpdateStepInput,
 ) (Result, error) {
+	// Each unit of the install runs in.Binary as root: it is the binary of
+	// osapi, or the binary that runs this step, which osapi install gives.
+	if in.Binary != Binary {
+		if bin, err := executable(); err != nil || bin != in.Binary {
+			return Result{}, fmt.Errorf("%w: the step installs only %s or the binary that runs it",
+				behavior.ErrInvalid, Binary)
+		}
+	}
 	l, err := chain(h)
 	if err != nil {
 		return Result{}, err
