@@ -97,6 +97,9 @@ Do these steps on the host of NATS and the controller.
    - NATS takes a request or a switch only when it agrees with its own files,
      and each reader keeps the serial of the last record that it took. Thus a
      record of an earlier rotation that someone writes again changes nothing.
+   - Each record that the controller writes in a step is the audit entry
+     `cert.rotate`, with its phase, its serial and the fingerprints. NATS writes
+     `cert.create` and `cert.switch` of its files.
    - NATS refuses a rotation of a `cert_file` of its own.
      `osapi client pki nats get` shows the reason, and `requested_at` while NATS
      has not answered.

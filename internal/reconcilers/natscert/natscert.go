@@ -42,7 +42,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Takes the rotation of the NATS server's certificate one step: the offer of NATS, the switch when each agent that the rotation waits for trusts the next certificate or the grace period ended, and the record of the switch when NATS serves it.",
 	Reconcile,
 	reconciler.Kind("NATSCert"),
-	reconciler.Audits("cert.create", "cert.switch"),
+	reconciler.Audits("cert.create", "cert.switch", "cert.rotate"),
 	reconciler.Watch(reconciler.BucketState, pki.NATSCertStateKey),
 	reconciler.Watch(reconciler.BucketState, pki.NATSCertOfferKey),
 	reconciler.Every(10*time.Second),

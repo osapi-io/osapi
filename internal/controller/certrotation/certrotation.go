@@ -26,12 +26,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -441,15 +443,20 @@ func (r *Rotation) accept(
 		return nil
 	}
 	next := pki.CertRecord{Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Current}
+	phase := "start"
 	if o.Refused != "" {
-		next.Refused = o.Refused
+		next.Refused, phase = o.Refused, "refused"
 		r.cfg.Logger.Warn("NATS refused the rotation", slog.String("reason", o.Refused))
 	} else {
 		next.Next = o.Next
 		next.StartedAt = r.cfg.Now().UTC().Format(time.RFC3339Nano)
 	}
+	if err := r.write(ctx, next, revision); err != nil {
+		return err
+	}
+	r.record(ctx, phase, next)
 
-	return r.write(ctx, next, revision)
+	return nil
 }
 
 // decide writes the switch of the rotation rec when each agent that the
@@ -478,8 +485,12 @@ func (r *Rotation) decide(
 	}
 	rec.Serial++
 	rec.Switch = reason
+	if err := r.write(ctx, rec, revision); err != nil {
+		return err
+	}
+	r.record(ctx, "switch", rec)
 
-	return r.write(ctx, rec, revision)
+	return nil
 }
 
 // done writes the record of the switch rec when NATS serves the next
@@ -497,12 +508,43 @@ func (r *Rotation) done(
 	if pki.CertFingerprint(served) != next {
 		return false, nil
 	}
-	if err := r.write(ctx, pki.CertRecord{
-		Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Next,
-	}, revision); err != nil {
+	done := pki.CertRecord{Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Next}
+	if err := r.write(ctx, done, revision); err != nil {
 		return false, err
 	}
 	r.cfg.Logger.Info("NATS serves its next certificate", slog.String("fingerprint", next))
+	r.record(ctx, "done", done)
 
 	return true, nil
+}
+
+// record writes the audit entry cert.rotate of the record rec that a step
+// wrote in phase, with its serial and the fingerprints of its certificates,
+// never a certificate. An entry that does not write is logged: the step is
+// done.
+func (r *Rotation) record(
+	ctx context.Context,
+	phase string,
+	rec pki.CertRecord,
+) {
+	if r.cfg.Audit == nil {
+		return
+	}
+	summary := "phase=" + phase + " serial=" + strconv.FormatUint(rec.Serial, 10) +
+		" current=" + pki.CertFingerprint(rec.Current)
+	if len(rec.Next) > 0 {
+		summary += " next=" + pki.CertFingerprint(rec.Next)
+	}
+	if rec.Switch != "" {
+		summary += " switch=" + rec.Switch
+	}
+	if rec.Refused != "" {
+		summary += " refused=" + rec.Refused
+	}
+	entry := audit.Change(ctx, audit.ActorSystem, "controller", "cert.rotate", rec.Name,
+		http.StatusOK, summary)
+	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
+		r.cfg.Logger.Warn("failed to write an audit entry",
+			slog.String("action", "cert.rotate"), slog.String("error", err.Error()))
+	}
 }

@@ -334,6 +334,7 @@ func startEnrollment(
 		Admitted: watcher,
 		Seen:     conn.Jobs,
 		Grace:    d.rotationGrace,
+		Audit:    auditLog,
 		Logger:   log,
 	})
 

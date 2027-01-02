@@ -36,6 +36,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
@@ -61,8 +63,10 @@ var errBoom = errors.New("boom")
 type CertRotationPublicTestSuite struct {
 	suite.Suite
 
-	ctrl     *gomock.Controller
-	kv       *mocks.MockKV
+	ctrl *gomock.Controller
+	kv   *mocks.MockKV
+	// auditLog is the audit log of the rotation, or nil.
+	auditLog audit.Writer
 	admitted *mocks.MockAdmitted
 	seen     *mocks.MockSeen
 	keys     *pki.Manager
@@ -93,6 +97,7 @@ func TestCertRotationPublicTestSuite(t *testing.T) {
 func (s *CertRotationPublicTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.kv = mocks.NewMockKV(s.ctrl)
+	s.auditLog = nil
 	s.admitted = mocks.NewMockAdmitted(s.ctrl)
 	s.seen = mocks.NewMockSeen(s.ctrl)
 	dir := s.T().TempDir()
@@ -162,7 +167,7 @@ func (s *CertRotationPublicTestSuite) rotation(
 
 			return s.served, s.servedErr
 		},
-		Grace: time.Hour, Now: func() time.Time { return s.now },
+		Grace: time.Hour, Now: func() time.Time { return s.now }, Audit: s.auditLog,
 	}
 	if !bare {
 		cfg.Admitted, cfg.Seen = s.admitted, s.seen
@@ -565,8 +570,14 @@ func (s *CertRotationPublicTestSuite) TestStatus() {
 
 func (s *CertRotationPublicTestSuite) TestStep() {
 	tests := []struct {
-		name         string
-		setup        func()
+		name  string
+		setup func()
+		// wantAudit is in the summary of the entry cert.rotate that the step
+		// writes; empty is no entry. auditErr is the answer of the log.
+		wantAudit string
+		auditErr  error
+		// noAudit is a rotation with no audit log.
+		noAudit      bool
 		validateFunc func(switched bool, err error)
 	}{
 		{
@@ -615,6 +626,42 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 				s.False(switched)
 				s.Equal(uint64(5), s.serial)
 			},
+			wantAudit: "phase=start serial=5 current=",
+		},
+		{
+			name: "when the next certificate does not write, it is an error and no entry",
+			setup: func() {
+				s.record(s.request(), s.keys.PrivateKey())
+				s.offer(pki.CertOffer{Serial: 4, Next: s.next})
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any(), uint64(3)).
+					Return(uint64(0), errBoom)
+			},
+			validateFunc: func(_ bool, err error) { s.ErrorIs(err, errBoom) },
+		},
+		{
+			name: "with no audit log, a step writes its record and no entry",
+			setup: func() {
+				s.record(s.request(), s.keys.PrivateKey())
+				s.offer(pki.CertOffer{Serial: 4, Next: s.next})
+				s.written()
+			},
+			noAudit:      true,
+			validateFunc: func(_ bool, err error) { s.Require().NoError(err) },
+		},
+		{
+			name: "when the entry cert.rotate does not write, the step is still done",
+			setup: func() {
+				s.record(s.request(), s.keys.PrivateKey())
+				s.offer(pki.CertOffer{Serial: 4, Next: s.next})
+				s.written()
+			},
+			wantAudit: "phase=start",
+			auditErr:  errBoom,
+			validateFunc: func(_ bool, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(5), s.serial)
+			},
 		},
 		{
 			name: "on a request, it writes the reason that NATS refused",
@@ -628,6 +675,7 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 					s.False(rec.Requested())
 				})
 			},
+			wantAudit:    "phase=refused serial=5 current=",
 			validateFunc: func(_ bool, err error) { s.Require().NoError(err) },
 		},
 		{
@@ -720,6 +768,7 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 					s.Equal(s.next, rec.Next)
 				})
 			},
+			wantAudit: "switch=" + pki.SwitchTrusted,
 			validateFunc: func(switched bool, err error) {
 				s.Require().NoError(err)
 				s.False(switched)
@@ -732,7 +781,18 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 				rec := s.written()
 				s.T().Cleanup(func() { s.Equal(pki.SwitchGrace, rec.Switch) })
 			},
+			wantAudit:    "switch=" + pki.SwitchGrace,
 			validateFunc: func(_ bool, err error) { s.Require().NoError(err) },
+		},
+		{
+			name: "when the switch does not write, it is an error and no entry",
+			setup: func() {
+				s.record(s.rotating(s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any(), uint64(3)).
+					Return(uint64(0), errBoom)
+			},
+			validateFunc: func(_ bool, err error) { s.ErrorIs(err, errBoom) },
 		},
 		{
 			name: "when the agents do not list, the switch waits",
@@ -756,6 +816,7 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 					}, *done)
 				})
 			},
+			wantAudit: "phase=done serial=7 current=",
 			validateFunc: func(switched bool, err error) {
 				s.Require().NoError(err)
 				s.True(switched)
@@ -804,6 +865,23 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
+			w := auditmocks.NewMockWriter(s.ctrl)
+			if tc.wantAudit != "" {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						s.Equal("cert.rotate", e.Action)
+						s.Equal("nats", e.Target)
+						s.Equal(audit.ActorSystem, e.Actor)
+						s.Contains(e.RequestSummary, tc.wantAudit)
+						s.NotContains(e.RequestSummary, "CERTIFICATE")
+
+						return tc.auditErr
+					})
+			}
+			s.auditLog = w
+			if tc.noAudit {
+				s.auditLog = nil
+			}
 
 			tc.validateFunc(s.rotation(false).Step(context.Background()))
 		})

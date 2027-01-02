@@ -38,6 +38,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -97,6 +98,10 @@ type Config struct {
 	Seen     Seen
 	// Grace is how long a rotation waits for the agents before it switches.
 	Grace time.Duration
+	// Audit is the audit log, which has the entry cert.rotate of each record
+	// that a step writes: the start, a refusal, the switch and its end, or
+	// nil. The start of a rotation is a request, whose entry the API writes.
+	Audit audit.Writer
 	// Logger logs the start and the switch.
 	Logger *slog.Logger
 	// Now is the clock. Nil is time.Now.
