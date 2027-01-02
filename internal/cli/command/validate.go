@@ -73,6 +73,7 @@ var Actions = map[string]bool{
 	"generate": true, verbValidate: true, "setup": true, "rotate": true,
 	"reveal": true, "rescue": true, "pause": true, "resume": true, "run": true,
 	"apply": true, "reset": true, "verify": true, "approve": true, "deny": true,
+	"save": true, "restore": true,
 }
 
 // RootGroup is a word directly under osapi, and what goes under it.
@@ -92,11 +93,11 @@ type RootGroup struct {
 // controller, agent or nats for the process or the files of that component
 // on this host, config for the config that each component reads, dsl for
 // the definitions of osapi, extension for an extension module, skill for the
-// skills in the binary, sdk for the Go SDK in the binary, and cluster for the
-// hosts of a cluster file, over SSH. Only
-// install, uninstall, version and xbuild act on the whole binary or host. TestCommandShape fails
-// on any other word. A new word is a decision of the owner, recorded in the
-// specs cli.md.
+// skills in the binary, sdk for the Go SDK in the binary, cluster for the
+// hosts of a cluster file, over SSH, and snapshot for a copy of the stores
+// of osapi in NATS. Only install, uninstall, version and xbuild act on the
+// whole binary or host. TestCommandShape fails on any other word. A new word
+// is a decision of the owner, recorded in the specs cli.md.
 var RootGroups = []RootGroup{
 	{Name: "install", Purpose: "Install osapi on this host as services", Leaf: true},
 	{Name: "uninstall", Purpose: "Stop and remove osapi on this host", Leaf: true},
@@ -128,6 +129,7 @@ var RootGroups = []RootGroup{
 		Name:    "cluster",
 		Purpose: "Install osapi on the hosts of a cluster file over SSH, show their state, and remove it",
 	},
+	{Name: "snapshot", Purpose: "Save the stores of osapi in NATS to a file, and restore them"},
 	{Name: "dsl", Purpose: "Describe, check and document the definitions of osapi, for authors"},
 	{Name: "extension", Purpose: "Generate the code of an extension module of osapi, for authors"},
 	{Name: "client", Purpose: "Call the API of the controller"},
@@ -208,7 +210,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleRoot,
-		Requires: "A command goes where it runs and what it touches. Its first word is one of command.RootGroups: controller, agent or nats for the process or the files of that component on this host, config for the config that each component reads, dsl for the definitions of osapi, skill for the skills in the binary, sdk for the Go SDK in the binary, cluster for the hosts of a cluster file over SSH, and client for a call to the API. A local group calls no API, so it is never under client. Only install, uninstall, version and xbuild are commands of the root itself.",
+		Requires: "A command goes where it runs and what it touches. Its first word is one of command.RootGroups: controller, agent or nats for the process or the files of that component on this host, config for the config that each component reads, dsl for the definitions of osapi, skill for the skills in the binary, sdk for the Go SDK in the binary, cluster for the hosts of a cluster file over SSH, snapshot for a copy of the stores of osapi in NATS, and client for a call to the API. A local group calls no API, so it is never under client. Only install, uninstall, version and xbuild are commands of the root itself.",
 		Fix:      "Put the group Under the command.Parent of the component whose process or files it works on, or of dsl for a command for authors. Add a word to command.RootGroups only as a decision of the owner, recorded in the specs cli.md.",
 	},
 	{

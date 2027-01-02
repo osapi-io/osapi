@@ -67,7 +67,7 @@ For each other task, ask the binary first (rule 1).
 | A key, its fingerprint or ID, making or rotating one, a build key or a signature  | [references/keys.md](references/keys.md)                 |
 | Is it healthy, why a host is missing, a stuck job                                 | [references/health.md](references/health.md)             |
 | Joining a host, its service, removing a host                                      | [references/join.md](references/join.md)                 |
-| Setting up NATS, the controller, a config                                         | [references/setup.md](references/setup.md)               |
+| Setting up NATS, the controller, a config, a snapshot of the stores               | [references/setup.md](references/setup.md)               |
 | Agents, timeline, jobs, audit, files, secrets, traces                             | [references/fleet.md](references/fleet.md)               |
 | Connecting an MCP client to the controller                                        | [references/mcp.md](references/mcp.md)                   |
 | The build of the binary, the code of an extension, and its skills in a repository | [references/binary.md](references/binary.md)             |

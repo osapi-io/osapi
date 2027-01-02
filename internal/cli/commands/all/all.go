@@ -51,6 +51,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/sinkdsl"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/skill"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/snapshot"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/token"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/vaultdsl"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/version"
