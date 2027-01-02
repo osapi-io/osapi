@@ -18,18 +18,27 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package apicontract reduces an OpenAPI document to its contract: one line
-// for each tag, operation and schema property, sorted. Two documents with the
-// same lines accept the same requests and give the same responses, whatever
-// their prose, their order or where a parameter is declared. The tests that
-// hold a generated spec to a hand-written one, and the full spec to its
-// golden copy, compare these lines.
+// Package apicontract reduces an OpenAPI document and a command tree to their
+// contract: one line for each tag, operation and schema property, or for each
+// command and flag, sorted. Two documents with the same lines accept the same
+// requests and give the same responses, whatever their prose, their order or
+// where a parameter is declared. The tests that hold a generated spec to a
+// hand-written one, and the full spec to its golden copy, compare these lines.
+// The tests that hold the API and the commands to the last release compare
+// their facts with Broken.
 package apicontract
 
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+	"golang.org/x/mod/semver"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // Lines is the contract of doc, an OpenAPI document read into maps, such as
@@ -65,6 +74,205 @@ func Lines(
 	return out
 }
 
+// Facts is Lines with each operation split into its head, each parameter,
+// its body and each response. A parameter or a response that a change adds
+// is a new fact, and each fact of the release stays.
+func Facts(
+	doc map[string]any,
+) []string {
+	var out []string
+	for _, line := range Lines(doc) {
+		if !strings.HasPrefix(line, "op ") {
+			out = append(out, line)
+		}
+	}
+	for path, item := range obj(doc["paths"]) {
+		for verb, raw := range obj(item) {
+			op := obj(raw)
+			if op["responses"] == nil {
+				continue
+			}
+			at := "op " + strings.ToUpper(verb) + " " + path
+			mark := removedIn(op)
+			out = append(out, fmt.Sprintf("%s id=%s tags=%v auth=%s%s",
+				at, str(op["operationId"]), sortedTags(op), auth(op), mark))
+			for _, p := range list(op["parameters"]) {
+				out = append(out, at+" param "+parameter(doc, obj(p))+mark)
+			}
+			if rb := obj(op["requestBody"]); rb != nil {
+				body := content(obj(rb["content"]))
+				if rb["required"] == true {
+					body += "!"
+				}
+				out = append(out, at+" body "+body+mark)
+			}
+			for code, r := range obj(op["responses"]) {
+				out = append(out, at+" response "+code+"="+content(obj(obj(r)["content"]))+mark)
+			}
+		}
+	}
+	sort.Strings(out)
+
+	return out
+}
+
+// Commands is the contract of a command tree: a line for each command and
+// each alias, and for each flag with its shorthand, ! when it is required,
+// and its type. A hidden command or flag is not in the contract, and help
+// and completion are cobra's own. A command or a flag that cobra marks
+// Deprecated carries the release that its message names, and a command
+// gives its mark to each line under it.
+func Commands(
+	root *cobra.Command,
+) []string {
+	var out []string
+	var walk func(c *cobra.Command, mark string)
+	walk = func(c *cobra.Command, mark string) {
+		if c.Hidden || c.Name() == "help" || c.Name() == "completion" {
+			return
+		}
+		mark += releaseOf(c.Deprecated)
+		path := c.CommandPath()
+		out = append(out, "cmd "+path+mark)
+		for _, a := range c.Aliases {
+			out = append(out, "alias "+path+" "+a+mark)
+		}
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			// MarkDeprecated hides a flag too, and it stays in the contract.
+			if f.Name == "help" || (f.Hidden && f.Deprecated == "") {
+				return
+			}
+			name := "--" + f.Name
+			if f.Shorthand != "" {
+				name += "/-" + f.Shorthand
+			}
+			if _, ok := f.Annotations[cobra.BashCompOneRequiredFlag]; ok {
+				name += "!"
+			}
+			out = append(out, fmt.Sprintf("flag %s %s:%s%s%s",
+				path, name, f.Value.Type(), mark, releaseOf(f.Deprecated)))
+		})
+		for _, sub := range c.Commands() {
+			walk(sub, mark)
+		}
+	}
+	walk(root, "")
+	sort.Strings(out)
+
+	return out
+}
+
+var (
+	// removal is the release that removes a fact, in a line: ~v0.6.0.
+	removal = pattern.New(`~(v[0-9]+\.[0-9]+\.[0-9]+)`)
+	// release is a release that a Deprecated message of cobra names.
+	release = pattern.New(`v[0-9]+\.[0-9]+\.[0-9]+`)
+)
+
+// Broken is each fact of a release that current breaks: a fact that is not
+// in current, with or without a mark, and that the release did not mark for
+// removal by the next minor release. A form that a release removes or
+// renames keeps working, with a warning, for one minor release, and then
+// goes (ADR 0082).
+func Broken(
+	facts []string,
+	version string,
+	current []string,
+) []string {
+	have := make(map[string]bool, len(current))
+	for _, f := range current {
+		have[removal.ReplaceAllString(f, "")] = true
+	}
+	next := nextMinor(version)
+
+	var out []string
+	for _, f := range facts {
+		if have[removal.ReplaceAllString(f, "")] {
+			continue
+		}
+		removable := false
+		for _, m := range removal.FindAllStringSubmatchIndex(f, -1) {
+			if semver.Compare(f[m[2]:m[3]], next) <= 0 {
+				removable = true
+			}
+		}
+		if !removable {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
+// ParseRelease reads a golden file of a release: its first line is
+// "release <version>", and each other line is a fact.
+func ParseRelease(
+	data []byte,
+) (string, []string) {
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+
+	return strings.TrimPrefix(lines[0], "release "), lines[1:]
+}
+
+// FormatRelease is the golden file of a release that ParseRelease reads.
+func FormatRelease(
+	version string,
+	facts []string,
+) []byte {
+	return []byte("release " + version + "\n" + strings.Join(facts, "\n") + "\n")
+}
+
+// nextMinor is the first release of the minor after version: v0.5.0 for
+// v0.4.1.
+func nextMinor(
+	version string,
+) string {
+	parts := strings.Split(strings.TrimPrefix(semver.MajorMinor(version), "v"), ".")
+	if len(parts) != 2 {
+		return "v0.0.0"
+	}
+	minor, _ := strconv.Atoi(parts[1])
+
+	return fmt.Sprintf("v%s.%d.0", parts[0], minor+1)
+}
+
+// removedIn is the mark of the release that removes an operation, a
+// parameter, a schema or a property: its x-osapi-removed-in.
+func removedIn(
+	m map[string]any,
+) string {
+	if v := str(m["x-osapi-removed-in"]); v != "" {
+		return "~" + v
+	}
+
+	return ""
+}
+
+// releaseOf is the mark of the release that a Deprecated message of cobra
+// names, or nothing.
+func releaseOf(
+	msg string,
+) string {
+	if m := release.FindStringSubmatch(msg); m != nil {
+		return "~" + m[0]
+	}
+
+	return ""
+}
+
+// sortedTags is the tags of an operation, sorted.
+func sortedTags(
+	op map[string]any,
+) []string {
+	tags := make([]string, 0, len(list(op["tags"])))
+	for _, t := range list(op["tags"]) {
+		tags = append(tags, str(t))
+	}
+	sort.Strings(tags)
+
+	return tags
+}
+
 // operation is one line: the verb, the path, the operationId, the tags, the
 // auth, each parameter, the request body and each response.
 func operation(
@@ -73,11 +281,7 @@ func operation(
 	path string,
 	op map[string]any,
 ) string {
-	tags := make([]string, 0, len(list(op["tags"])))
-	for _, t := range list(op["tags"]) {
-		tags = append(tags, str(t))
-	}
-	sort.Strings(tags)
+	tags := sortedTags(op)
 
 	params := make([]string, 0, len(list(op["parameters"])))
 	for _, raw := range list(op["parameters"]) {
@@ -99,8 +303,8 @@ func operation(
 	}
 	sort.Strings(responses)
 
-	return fmt.Sprintf("op %s %s id=%s tags=%v auth=%s params=%v body=%s responses=%v",
-		verb, path, str(op["operationId"]), tags, auth(op), params, body, responses)
+	return fmt.Sprintf("op %s %s id=%s tags=%v auth=%s params=%v body=%s responses=%v%s",
+		verb, path, str(op["operationId"]), tags, auth(op), params, body, responses, removedIn(op))
 }
 
 // auth is the scopes an operation needs, or public when it has none.
@@ -142,7 +346,8 @@ func parameter(
 		required = "!"
 	}
 
-	return fmt.Sprintf("%s:%s%s:%s", str(p["in"]), str(p["name"]), required, sig(obj(p["schema"])))
+	return fmt.Sprintf("%s:%s%s:%s%s",
+		str(p["in"]), str(p["name"]), required, sig(obj(p["schema"])), removedIn(p))
 }
 
 // content is each media type of a body with its schema.
@@ -169,7 +374,7 @@ func schema(
 ) []string {
 	props := obj(s["properties"])
 	if str(s["$ref"]) != "" || len(props) == 0 {
-		return []string{"schema " + name + " = " + sig(s)}
+		return []string{"schema " + name + " = " + sig(s) + removedIn(s)}
 	}
 	required := map[string]bool{}
 	for _, r := range list(s["required"]) {
@@ -181,7 +386,8 @@ func schema(
 		if required[prop] {
 			mark = "!"
 		}
-		out = append(out, fmt.Sprintf("schema %s.%s%s = %s", name, prop, mark, sig(obj(raw))))
+		out = append(out, fmt.Sprintf("schema %s.%s%s = %s%s",
+			name, prop, mark, sig(obj(raw)), removedIn(s)+removedIn(obj(raw))))
 	}
 
 	return out

@@ -31,6 +31,7 @@ import (
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
@@ -41,6 +42,16 @@ import (
 //
 //	go test ./internal/apicontract -run TestContractPublicTestSuite/TestJoinedSpec -update
 var update = flag.Bool("update", false, "rewrite the golden contract of the full spec")
+
+// release rewrites the golden facts of the full spec at a release. Run it on
+// the commit of the release, with its version:
+//
+//	go test ./internal/apicontract -run TestContractPublicTestSuite/TestRelease -release v0.5.0
+var release = flag.String(
+	"release",
+	"",
+	"rewrite the golden facts of the full spec at this release",
+)
 
 type ContractPublicTestSuite struct {
 	suite.Suite
@@ -212,6 +223,245 @@ components:
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, apicontract.Lines(s.load(tc.doc)))
 		})
+	}
+}
+
+func (s *ContractPublicTestSuite) TestFacts() {
+	tests := []struct {
+		name string
+		doc  string
+		want []string
+	}{
+		{
+			name: "when an operation is split into facts",
+			doc: `
+paths:
+  /api/agent:
+    get:
+      operationId: listAgent
+      parameters:
+        - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        "200": {content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}}
+        "404": {description: none}
+`,
+			want: []string{
+				"op GET /api/agent id=listAgent tags=[] auth=public",
+				"op GET /api/agent param query:limit:integer",
+				"op GET /api/agent response 200=application/json:Agent",
+				"op GET /api/agent response 404=-",
+			},
+		},
+		{
+			name: "when an operation, a parameter, a schema and a property are marked",
+			doc: `
+paths:
+  /api/old:
+    post:
+      x-osapi-removed-in: v0.6.0
+      requestBody: {content: {application/json: {schema: {type: string}}}}
+      responses: {"204": {description: none}}
+  /api/new:
+    get:
+      parameters:
+        - {name: all, in: query, schema: {type: boolean}, x-osapi-removed-in: v0.5.0}
+      responses: {"204": {description: none}}
+components:
+  schemas:
+    Agent:
+      type: object
+      properties:
+        name: {type: string}
+        host: {type: string, x-osapi-removed-in: v0.5.0}
+    Old: {type: string, x-osapi-removed-in: v0.6.0}
+`,
+			want: []string{
+				"op GET /api/new id= tags=[] auth=public",
+				"op GET /api/new param query:all:boolean~v0.5.0",
+				"op GET /api/new response 204=-",
+				"op POST /api/old body application/json:string~v0.6.0",
+				"op POST /api/old id= tags=[] auth=public~v0.6.0",
+				"op POST /api/old response 204=-~v0.6.0",
+				"schema Agent.host = string~v0.5.0",
+				"schema Agent.name = string",
+				"schema Old = string~v0.6.0",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, apicontract.Facts(s.load(tc.doc)))
+		})
+	}
+}
+
+func (s *ContractPublicTestSuite) TestCommands() {
+	tests := []struct {
+		name string
+		root func() *cobra.Command
+		want []string
+	}{
+		{
+			name: "when a tree has aliases, required, hidden and deprecated parts",
+			root: func() *cobra.Command {
+				root := &cobra.Command{Use: "osapi"}
+				list := &cobra.Command{
+					Use:     "list",
+					Aliases: []string{"ls"},
+					Run:     func(*cobra.Command, []string) {},
+				}
+				list.Flags().StringP("target", "t", "", "The target")
+				list.Flags().Int("limit", 0, "The limit")
+				list.Flags().Bool("all", false, "All")
+				list.Flags().Bool("secret", false, "Hidden")
+				s.Require().NoError(list.MarkFlagRequired("target"))
+				s.Require().
+					NoError(list.Flags().MarkDeprecated("all", "removed in v0.6.0; use --limit"))
+				s.Require().NoError(list.Flags().MarkHidden("secret"))
+				old := &cobra.Command{
+					Use:        "old",
+					Deprecated: "removed in v0.5.0",
+					Run:        func(*cobra.Command, []string) {},
+				}
+				old.Flags().String("name", "", "The name")
+				root.AddCommand(
+					list,
+					old,
+					&cobra.Command{
+						Use:    "internal",
+						Hidden: true,
+						Run:    func(*cobra.Command, []string) {},
+					},
+				)
+
+				return root
+			},
+			want: []string{
+				"alias osapi list ls",
+				"cmd osapi",
+				"cmd osapi list",
+				"cmd osapi old~v0.5.0",
+				"flag osapi list --all:bool~v0.6.0",
+				"flag osapi list --limit:int",
+				"flag osapi list --target/-t!:string",
+				"flag osapi old --name:string~v0.5.0",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, apicontract.Commands(tc.root()))
+		})
+	}
+}
+
+func (s *ContractPublicTestSuite) TestBroken() {
+	facts := []string{
+		"cmd osapi list",
+		"flag osapi list --all:bool~v0.5.0",
+		"flag osapi list --old:bool~v0.6.0",
+		"flag osapi list --target:string",
+	}
+	tests := []struct {
+		name    string
+		current []string
+		want    []string
+	}{
+		{
+			name: "when each fact stays and one is added",
+			current: []string{
+				"cmd osapi list",
+				"flag osapi list --all:bool~v0.5.0",
+				"flag osapi list --new:bool",
+				"flag osapi list --old:bool~v0.6.0",
+				"flag osapi list --target:string",
+			},
+		},
+		{
+			name: "when a fact gains a mark, it stays",
+			current: []string{
+				"cmd osapi list~v0.6.0",
+				"flag osapi list --all:bool~v0.5.0",
+				"flag osapi list --old:bool~v0.6.0",
+				"flag osapi list --target:string~v0.6.0",
+			},
+		},
+		{
+			name: "when a fact with a mark of the next minor goes",
+			current: []string{
+				"cmd osapi list",
+				"flag osapi list --old:bool~v0.6.0",
+				"flag osapi list --target:string",
+			},
+		},
+		{
+			name: "when a fact with no mark goes",
+			current: []string{
+				"cmd osapi list",
+				"flag osapi list --all:bool~v0.5.0",
+				"flag osapi list --old:bool~v0.6.0",
+			},
+			want: []string{"flag osapi list --target:string"},
+		},
+		{
+			name: "when a fact changes",
+			current: []string{
+				"cmd osapi list",
+				"flag osapi list --all:bool~v0.5.0",
+				"flag osapi list --old:bool~v0.6.0",
+				"flag osapi list --target:int",
+			},
+			want: []string{"flag osapi list --target:string"},
+		},
+		{
+			name: "when a fact with a mark of a later minor goes",
+			current: []string{
+				"cmd osapi list",
+				"flag osapi list --all:bool~v0.5.0",
+				"flag osapi list --target:string",
+			},
+			want: []string{"flag osapi list --old:bool~v0.6.0"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, apicontract.Broken(facts, "v0.4.1", tc.current))
+		})
+	}
+}
+
+// TestRelease holds the full spec to the facts of the last release. Each
+// route, parameter, body, response and field of the release stays, until
+// the release marks it with x-osapi-removed-in for the next minor release
+// (ADR 0082).
+func (s *ContractPublicTestSuite) TestRelease() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the full spec keeps each fact of the last release",
+			validateFunc: func() {
+				golden := filepath.Join("testdata", "release-api.golden")
+				current := apicontract.Facts(s.doc)
+				if *release != "" {
+					s.Require().NoError(
+						os.WriteFile(golden, apicontract.FormatRelease(*release, current), 0o644),
+					)
+				}
+				data, err := os.ReadFile(golden)
+				s.Require().NoError(err)
+				version, facts := apicontract.ParseRelease(data)
+				s.Empty(apicontract.Broken(facts, version, current))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
