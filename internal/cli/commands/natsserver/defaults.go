@@ -46,7 +46,7 @@ var Defaults = config.NATS{
 		// first start (osapi-io/osapi#1413).
 		Auth: config.NATSServerAuth{Type: "operator"},
 		Metrics: config.MetricsServer{
-			Enabled: true, Host: "0.0.0.0", Port: 9092, TLS: config.ServerTLS{Enabled: true},
+			Enabled: true, Host: "localhost", Port: 9092, TLS: config.ServerTLS{Enabled: true},
 		},
 		// TLS on, with a self-signed certificate made at the first start
 		// (osapi-io/osapi#1413).

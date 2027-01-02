@@ -27,8 +27,8 @@ $ osapi agent start
 [2m10:00AM[0m [92mINF[0m agent configuration [2mcomponent=[0magent [2msubsystem=[0magent [2mmachine_id=[0meccbc87e4b5ce2fe28308fd9f2a7baf3 [2mhostname=[0mweb-03 [2mmax_jobs=[0m10 [2mlabels=[0mmap[group:web.dev.us-east]
 [2m10:00AM[0m [92mINF[0m registered in agent registry [2mcomponent=[0magent [2msubsystem=[0magent.heartbeat [2mmachine_id=[0meccbc87e4b5ce2fe28308fd9f2a7baf3 [2mhostname=[0mweb-03 [2mkey=[0magents.eccbc87e4b5ce2fe28308fd9f2a7baf3
 [2m10:00AM[0m [92mINF[0m node agent started successfully [2mcomponent=[0magent [2msubsystem=[0magent
-[2m10:00AM[0m [92mINF[0m metrics server started [2mcomponent=[0magent [2msubsystem=[0mmetrics [2maddr=[0m0.0.0.0:9091
-[2m10:00AM[0m [92mINF[0m http(s) server started [2mcomponent=[0magent [2msubsystem=[0mmetrics [2maddress=[0m[::]:9091
+[2m10:00AM[0m [92mINF[0m metrics server started [2mcomponent=[0magent [2msubsystem=[0mmetrics [2maddr=[0mlocalhost:9091
+[2m10:00AM[0m [92mINF[0m http(s) server started [2mcomponent=[0magent [2msubsystem=[0mmetrics [2maddress=[0m127.0.0.1:9091
 ```
 
 With `--json`, the command prints:
@@ -38,8 +38,8 @@ With `--json`, the command prints:
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"agent configuration","component":"agent","subsystem":"agent","machine_id":"eccbc87e4b5ce2fe28308fd9f2a7baf3","hostname":"web-03","max_jobs":10,"labels":{"group":"web.dev.us-east"}}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"registered in agent registry","component":"agent","subsystem":"agent.heartbeat","machine_id":"eccbc87e4b5ce2fe28308fd9f2a7baf3","hostname":"web-03","key":"agents.eccbc87e4b5ce2fe28308fd9f2a7baf3"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"node agent started successfully","component":"agent","subsystem":"agent"}
-{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"metrics server started","component":"agent","subsystem":"metrics","addr":"0.0.0.0:9091"}
-{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"http(s) server started","component":"agent","subsystem":"metrics","address":"[::]:9091"}
+{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"metrics server started","component":"agent","subsystem":"metrics","addr":"localhost:9091"}
+{"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"http(s) server started","component":"agent","subsystem":"metrics","address":"127.0.0.1:9091"}
 ```
 
 ## Flags

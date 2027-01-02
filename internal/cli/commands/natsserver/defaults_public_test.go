@@ -51,6 +51,12 @@ func (s *DefaultsPublicTestSuite) TestDefaults() {
 				s.LessOrEqual(total, int64(2<<30))
 			},
 		},
+		{
+			name: "the metrics server needs no token, so it listens on localhost",
+			validateFunc: func() {
+				s.Equal("localhost", natsserver.Defaults.Server.Metrics.Host)
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

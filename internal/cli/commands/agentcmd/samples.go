@@ -75,7 +75,7 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "agent"),
 			slog.String("subsystem", "metrics"),
-			slog.String("addr", "0.0.0.0:9091"),
+			slog.String("addr", "localhost:9091"),
 		},
 	},
 	{
@@ -84,7 +84,7 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "agent"),
 			slog.String("subsystem", "metrics"),
-			slog.String("address", "[::]:9091"),
+			slog.String("address", "127.0.0.1:9091"),
 		},
 	},
 }

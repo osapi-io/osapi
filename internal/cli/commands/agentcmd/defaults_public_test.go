@@ -60,6 +60,12 @@ func (s *DefaultsPublicTestSuite) TestDefaults() {
 				s.Greater(wait, longest)
 			},
 		},
+		{
+			name: "the metrics server needs no token, so it listens on localhost",
+			validateFunc: func() {
+				s.Equal("localhost", agentcmd.Defaults.Metrics.Host)
+			},
+		},
 	}
 
 	for _, tc := range tests {

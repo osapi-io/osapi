@@ -89,8 +89,9 @@ type Telemetry struct {
 type MetricsServer struct {
 	// Enabled activates the metrics server.
 	Enabled bool `mapstructure:"enabled" doc:"Enable the metrics endpoint."`
-	// Host the metrics server binds to.
-	Host string `mapstructure:"host" doc:"Host the metrics server binds to."`
+	// Host the metrics server binds to. The endpoints need no token, so the
+	// default is localhost.
+	Host string `mapstructure:"host" doc:"Host the metrics server binds to. The endpoints need no token, so the default is localhost. Set an address of the host for a Prometheus on another host."`
 	// Port the metrics server listens on.
 	Port int `mapstructure:"port" doc:"Port the metrics server listens on." validate:"required_if=Enabled true,omitempty,min=1,max=65535"`
 	// URL is where a person opens the metrics endpoint. Health shows it

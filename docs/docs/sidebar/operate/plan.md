@@ -14,6 +14,9 @@ decision about where each process runs, and which NATS server they share.
 | Controller | `osapi controller start` | 8080 for the API and the UI, 9090  | NATS           |
 | Agent      | `osapi agent start`      | 9091 for metrics only              | NATS           |
 
+The metrics ports listen on localhost by default. To read them from a different
+host, set `*.metrics.host` to an address of the host.
+
 On a real host, each process is a service with its own system user.
 `osapi install` makes them
 ([Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)).

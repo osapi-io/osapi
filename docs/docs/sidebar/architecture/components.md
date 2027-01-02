@@ -63,8 +63,9 @@ needs no privileges on a host. It runs these parts:
   conditions of a component change. Refer to
   [Reconcilers](../development/reconcilers.md) and
   [Observability](observability.md).
-- **A metrics server** on its own port, 9090 by default
-  (`controller.metrics.port`), with `/metrics`, `/health` and `/health/ready`.
+- **A metrics server** on its own port, `localhost:9090` by default
+  (`controller.metrics.host` and `controller.metrics.port`), with `/metrics`,
+  `/health` and `/health/ready`.
 
 ## Agent
 

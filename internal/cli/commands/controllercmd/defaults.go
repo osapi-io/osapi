@@ -51,7 +51,7 @@ var Defaults = config.Controller{
 		TLS:        config.ClientTLS{Enabled: true},
 	},
 	Metrics: config.MetricsServer{
-		Enabled: true, Host: "0.0.0.0", Port: 9090, TLS: config.ServerTLS{Enabled: true},
+		Enabled: true, Host: "localhost", Port: 9090, TLS: config.ServerTLS{Enabled: true},
 	},
 	Notifications: config.NotificationsConfig{
 		Enabled:          true,

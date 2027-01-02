@@ -647,7 +647,9 @@ tells how to build osapi with an extension and put the build on the hosts.
 
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process
-supervisor or a load balancer.
+supervisor or a load balancer. It listens on localhost by default. For a load
+balancer or a Prometheus on another host, set `*.metrics.host` to an address of
+the host.
 
 `nats.server.pprof.enabled`, or `osapi nats start --nats-server-pprof-enabled`,
 serves the Go profiles of the NATS process at `/debug/pprof/`, on `127.0.0.1` at

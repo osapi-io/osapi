@@ -39,10 +39,11 @@ backend, for example Jaeger or Tempo. The `stdout` exporter prints them.
 
 Each process can run a metrics server on its own port. The server has `/metrics`
 in the Prometheus format, and the `/health` and `/health/ready` probes. The
-metrics server of the controller is on 9090 by default. `agent.metrics` and
-`nats.server.metrics` set the servers of the agent and the NATS server. osapi
-records metrics through OpenTelemetry and exports them with the `osapi_` prefix,
-together with the Go runtime and process metrics. Watch these metrics first:
+metrics server of the controller is on `localhost:9090` by default.
+`agent.metrics` and `nats.server.metrics` set the servers of the agent and the
+NATS server. osapi records metrics through OpenTelemetry and exports them with
+the `osapi_` prefix, together with the Go runtime and process metrics. Watch
+these metrics first:
 
 | Metric                                         | From       | Watch for                                  |
 | ---------------------------------------------- | ---------- | ------------------------------------------ |

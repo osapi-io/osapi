@@ -161,9 +161,11 @@ the REST API health checks and require no authentication.
 | `/health`       | 9090 / 9091 / 9092 | Liveness. Always returns 200            |
 | `/health/ready` | 9090 / 9091 / 9092 | Readiness. 200 when ready, 503 when not |
 
-Use these probes to monitor each component without the controller API. For
-example, a Kubernetes pod spec or an external load balancer can probe the
-metrics server of the agent or of NATS directly.
+Use these probes to monitor each component without the controller API. Each
+metrics server listens on `localhost` by default. Thus a Kubernetes pod spec or
+an external load balancer can probe the metrics server of the agent or of NATS
+only after you set `<component>.metrics.host` to an address of the host. Refer
+to [Endpoints](metrics.md#endpoints) for the setting.
 
 Refer to [Metrics](metrics.md) for probe details and a Kubernetes example.
 

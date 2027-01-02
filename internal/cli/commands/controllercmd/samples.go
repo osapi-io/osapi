@@ -62,7 +62,7 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "controller"),
 			slog.String("subsystem", "metrics"),
-			slog.String("addr", "0.0.0.0:9090"),
+			slog.String("addr", "localhost:9090"),
 		},
 	},
 	{
@@ -71,7 +71,7 @@ var StartLogs = []command.LogLine{
 		Attrs: []slog.Attr{
 			slog.String("component", "controller"),
 			slog.String("subsystem", "metrics"),
-			slog.String("address", "[::]:9090"),
+			slog.String("address", "127.0.0.1:9090"),
 		},
 	},
 	{

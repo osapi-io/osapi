@@ -61,7 +61,7 @@ var Defaults = config.AgentConfig{
 		PressureThreshold:       20,
 	},
 	Metrics: config.MetricsServer{
-		Enabled: true, Host: "0.0.0.0", Port: 9091, TLS: config.ServerTLS{Enabled: true},
+		Enabled: true, Host: "localhost", Port: 9091, TLS: config.ServerTLS{Enabled: true},
 	},
 	// The agent writes its keys under the state directory of its unit,
 	// apart from the controller's and the NATS server's. It only reads
