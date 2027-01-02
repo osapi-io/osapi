@@ -6,6 +6,7 @@ import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { DataTable } from "@/components/ui/data-table";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { Time } from "@/components/ui/time";
@@ -275,18 +276,28 @@ export function RolloutPage() {
                       id: "migrations",
                       label: "Migrations",
                       count: migrations.data?.total_items,
-                      content: migrations.data ? (
-                        <ClusterMigrations
-                          hosts={migrations.data.items}
-                          canPlan={canCall("GetClusterMigration")}
-                        />
-                      ) : (
-                        <Text
-                          variant={migrations.error ? "error" : "muted"}
-                          as="p"
-                        >
-                          {migrations.error ?? "Reading the migrations"}
-                        </Text>
+                      content: (
+                        <>
+                          {migrations.error && (
+                            <ErrorBanner
+                              message={migrations.error}
+                              onRetry={() => void migrations.refresh()}
+                              className="mb-4"
+                            />
+                          )}
+                          {migrations.data ? (
+                            <ClusterMigrations
+                              hosts={migrations.data.items}
+                              canPlan={canCall("GetClusterMigration")}
+                            />
+                          ) : (
+                            !migrations.error && (
+                              <Text variant="muted" as="p">
+                                Reading the migrations
+                              </Text>
+                            )
+                          )}
+                        </>
                       ),
                     },
                   ]

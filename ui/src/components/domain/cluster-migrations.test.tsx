@@ -109,7 +109,7 @@ describe("ClusterMigrations", () => {
     expect(screen.getByText("ops-01")).toBeDefined();
     expect(screen.getAllByText(/0005 move-audit-log/)).toHaveLength(3);
     expect(screen.getByText(/the install did not run it yet/)).toBeDefined();
-    expect(row("192.0.2.12").textContent).toContain("no");
+    expect(within(row("192.0.2.12")).getByText("no")).toBeDefined();
     expect(
       screen.getByText("the agent sends no row of the ledger"),
     ).toBeDefined();

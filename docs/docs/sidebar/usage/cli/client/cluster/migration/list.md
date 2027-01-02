@@ -97,6 +97,11 @@ With `--json`, the API's response:
 It needs the `cluster:read` permission.
 `osapi controller role get --name <role>` shows what a role grants.
 
+## Notes
+
+A token with a scope sees only the agents of its scope, and no host of the
+Cluster spec that has no agent.
+
 ## Global flags
 
 | Flag               | Description                                                                      | Default                  |

@@ -3,11 +3,9 @@
 Get what one migration changes on each host where it is pending.
 
 The agent of each host where the migration did not run reads its plan, with the
-build of the agent, as osapi install --dry-run does. It changes no host. Only a
-migration of the build of the controller has a plan: a different name is a 404.
-A host whose build does not have the migration has a note, such as in a rollout
-before the upgrade of the host. To preview a build that the fleet does not run
-yet, osapi cluster apply --dry-run plans it over SSH.
+build of the agent, as osapi install --dry-run does. It changes no host. To
+preview a build that the fleet does not run yet, osapi cluster apply --dry-run
+plans it over SSH.
 
 ```bash
 osapi client cluster migration get [flags]
@@ -75,6 +73,17 @@ With `--json`, the API's response:
 
 It needs the `install:read` permission.
 `osapi controller role get --name <role>` shows what a role grants.
+
+## Notes
+
+It needs install:read, the permission of install get, and cluster:read, because
+the plan names the hosts of the Cluster spec. A token with no cluster:read gets
+a 403. A token with a scope sees only the agents of its scope. It reads at most
+16 hosts at a time. Only a migration of the build of the controller has a plan:
+a different name is a 404. A host whose build does not have the migration has a
+note, such as in a rollout before the upgrade of the host. An agent that is
+pending, or whose registration does not verify, gets no job, and its note says
+why. A read that fails gives its error as the note.
 
 ## Flags
 

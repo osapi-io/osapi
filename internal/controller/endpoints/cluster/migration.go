@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -35,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -76,7 +78,9 @@ type fleetHost struct {
 }
 
 // fleet is each host that stays in the spec, in its order, with its agent,
-// then each other agent of the registry.
+// then each other agent of the registry, by hostname and by machine ID. A
+// host that the token of ctx may not see is not in it: a scoped token sees
+// only the agents of its scope, and no host with no agent.
 func fleet(
 	ctx context.Context,
 	d Deps,
@@ -92,6 +96,11 @@ func fleet(
 	if err != nil {
 		return nil, err
 	}
+	// The registry lists the agents in no order, so a poll keeps its rows in
+	// place only by this sort.
+	slices.SortFunc(agents, func(a, b job.AgentInfo) int {
+		return cmp.Or(cmp.Compare(a.Hostname, b.Hostname), cmp.Compare(a.MachineID, b.MachineID))
+	})
 	byID := map[string]*job.AgentInfo{}
 	for i := range agents {
 		byID[agents[i].MachineID] = &agents[i]
@@ -104,14 +113,18 @@ func fleet(
 		}
 		named[h.MachineID] = true
 		row := MigrationHost{Host: h.Address, Address: h.Address, MachineID: h.MachineID}
+		hostname := ""
 		a := byID[h.MachineID]
 		if a != nil {
+			hostname = a.Hostname
 			row.Host, row.Agent = a.Hostname, true
 		}
-		out = append(out, fleetHost{row: row, agent: a})
+		if authtoken.Sees(ctx, hostname) {
+			out = append(out, fleetHost{row: row, agent: a})
+		}
 	}
 	for i := range agents {
-		if !named[agents[i].MachineID] {
+		if !named[agents[i].MachineID] && authtoken.Sees(ctx, agents[i].Hostname) {
 			out = append(out, fleetHost{
 				row: MigrationHost{
 					Host: agents[i].Hostname, MachineID: agents[i].MachineID, Agent: true,
@@ -192,9 +205,10 @@ type planAnswer struct {
 // Migration is what the migration of in changes on each host where it did
 // not run, from the ledger that the agent of the host sends. To each such
 // agent, by its machine ID, it sends install get, the read of the plan of
-// the install, with the build of the agent, at most planLimit at a time. A build of the agent that does not have the migration
-// has no plan of it: osapi cluster apply --dry-run plans the new build over
-// SSH. A host of the spec with no agent has no plan. It changes nothing.
+// the install, with the build of the agent, at most planLimit at a time. A
+// build of the agent that does not have the migration has no plan of it:
+// osapi cluster apply --dry-run plans the new build over SSH. A host of the
+// spec with no agent has no plan. It changes nothing.
 func Migration(
 	ctx context.Context,
 	d Deps,
@@ -251,6 +265,13 @@ func planOn(
 	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "cluster.migration.plan",
 		trace.WithAttributes(attribute.String("osapi.install.migration", name)))
 	defer span.End()
+	// The rule of the target of a job refuses an agent that is pending, or
+	// whose registration does not verify: such an agent gets no job.
+	if msg, ok := validation.Var(ctx, row.MachineID, "valid_target"); !ok {
+		row.Note = msg
+
+		return
+	}
 	answer, err := dispatch.Run[planAnswer](ctx, d.Jobs,
 		behavior.Lookup(install.Behavior.Name()), "get", row.MachineID, false,
 		install.GetInput{Components: []install.Part{install.Agent}})

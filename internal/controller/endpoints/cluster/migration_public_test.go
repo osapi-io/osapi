@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/migration"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -104,6 +105,8 @@ type MigrationPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	ctx      context.Context
+	// targets are the agents that the rule valid_target reads.
+	targets []validation.AgentTarget
 }
 
 func TestMigrationPublicTestSuite(t *testing.T) {
@@ -119,6 +122,16 @@ func (s *MigrationPublicTestSuite) SetupSubTest() {
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.ctx, _ = otel.Tracer("test").Start(authtoken.WithPermissions(context.Background(),
 		map[authtoken.Permission]bool{"cluster:read": true}), "request")
+	s.targets = nil
+	for _, a := range fleetAgents() {
+		s.targets = append(s.targets, validation.AgentTarget{
+			MachineID: a.MachineID, Hostname: a.Hostname, State: types.AgentReady,
+			Verified: true,
+		})
+	}
+	validation.RegisterTargetValidator(func(context.Context) ([]validation.AgentTarget, error) {
+		return s.targets, nil
+	})
 }
 
 func (s *MigrationPublicTestSuite) TearDownSubTest() {
@@ -146,12 +159,13 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 	tests := []struct {
 		name         string
 		setup        func()
+		ctx          context.Context
 		deps         func() cluster.Deps
 		validateFunc func(cluster.MigrationList, error)
 	}{
 		{
 			name: "when the fleet has the build, each host has the state of each migration, " +
-				"and a host with no agent or no row has a note",
+				"a host with no agent has agent false, and an agent that sends no row has a note",
 			setup: s.fleet,
 			deps:  func() cluster.Deps { return s.deps(moveLog) },
 			validateFunc: func(out cluster.MigrationList, err error) {
@@ -179,6 +193,37 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 				s.Equal([]string{"lab-01", "", cluster.NoteNoRows},
 					[]string{other.Host, other.Address, other.Note})
 				s.Equal("pending", other.Migrations[0].State)
+			},
+		},
+		{
+			name:  "when the token has a scope, the list has only the agents of its scope",
+			setup: s.fleet,
+			ctx:   authtoken.WithTargets(context.Background(), []string{"web-01"}),
+			deps:  func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Items, 1)
+				s.Equal("web-01", out.Items[0].Host)
+			},
+		},
+		{
+			name: "when the spec does not name an agent, the agents come by hostname, then " +
+				"by machine ID",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-02", MachineID: ranID},
+					{Hostname: "web-01", MachineID: strayID},
+					{Hostname: "web-01", MachineID: pendingID},
+				}, nil)
+			},
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Items, 3)
+				s.Equal([]string{pendingID, strayID, ranID}, []string{
+					out.Items[0].MachineID, out.Items[1].MachineID, out.Items[2].MachineID,
+				})
 			},
 		},
 		{
@@ -234,7 +279,11 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 			if tc.setup != nil {
 				tc.setup()
 			}
-			out, err := cluster.Migrations(s.ctx, tc.deps(), cluster.MigrationsInput{})
+			ctx := s.ctx
+			if tc.ctx != nil {
+				ctx = tc.ctx
+			}
+			out, err := cluster.Migrations(ctx, tc.deps(), cluster.MigrationsInput{})
 			tc.validateFunc(out, err)
 		})
 	}
@@ -362,7 +411,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			validateFunc: func(out cluster.MigrationPlan, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(out.Hosts, 1)
-				s.NotEmpty(out.Hosts[0].Note)
+				s.Equal("the job could not be sent", out.Hosts[0].Note)
 			},
 		},
 		{
@@ -387,6 +436,40 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				s.Require().Len(out.Hosts, 2)
 				s.Equal([]install.Migration{movePlan}, out.Hosts[0].Migrations)
 				s.Equal(cluster.NoteNotInBuild, out.Hosts[1].Note)
+			},
+		},
+		{
+			name: "when the token has a scope, the plan reads only the agents of its scope",
+			in:   cluster.MigrationInput{Name: "move-audit-log"},
+			ctx: authtoken.WithTargets(authtoken.WithPermissions(context.Background(),
+				map[authtoken.Permission]bool{"cluster:read": true}), []string{"web-01"}),
+			setup: func() {
+				s.fleet()
+				s.jobs.EXPECT().
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
+					Return("job-1", plan("web-01", movePlan), nil)
+			},
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationPlan, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 1)
+				s.Equal([]install.Migration{movePlan}, out.Hosts[0].Migrations)
+			},
+		},
+		{
+			name: "when an agent is pending, it gets no job, and its note says why",
+			in:   cluster.MigrationInput{Name: "move-audit-log"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(fleetAgents()[1:2], nil)
+				s.targets[1].State = types.AgentPending
+			},
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationPlan, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 1)
+				s.Contains(out.Hosts[0].Note, "pending")
+				s.Empty(out.Hosts[0].Migrations)
 			},
 		},
 		{

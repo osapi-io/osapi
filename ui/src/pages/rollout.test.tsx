@@ -273,7 +273,7 @@ describe("RolloutPage", () => {
     expect(await screen.findByText(/the files differ/)).toBeDefined();
   });
 
-  test("a list of the migrations that fails shows its error in the tab", async () => {
+  test("a list of the migrations that fails shows its error in the tab, with Retry", async () => {
     allowed = ["GetClusterRollout", "ListClusterMigrations"];
     listAnswer = {
       status: 503,
@@ -284,7 +284,13 @@ describe("RolloutPage", () => {
     expect(
       await screen.findByText("The config names no bucket for the spec."),
     ).toBeDefined();
+    // Retry reads the list again, and the table replaces the error.
     listAnswer = { status: 200, data: migrations };
+    fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
+    expect(await screen.findByText(/the files differ/)).toBeDefined();
+    expect(
+      screen.queryByText("The config names no bucket for the spec."),
+    ).toBeNull();
   });
 
   test("a role that cannot list the migrations has no Migrations tab", async () => {
