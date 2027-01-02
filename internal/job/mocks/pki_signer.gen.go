@@ -69,6 +69,20 @@ func (mr *MockPKISignerMockRecorder) Fingerprint() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Fingerprint", reflect.TypeOf((*MockPKISigner)(nil).Fingerprint))
 }
 
+// PublicKey mocks base method.
+func (m *MockPKISigner) PublicKey() pki.PublicKey {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PublicKey")
+	ret0, _ := ret[0].(pki.PublicKey)
+	return ret0
+}
+
+// PublicKey indicates an expected call of PublicKey.
+func (mr *MockPKISignerMockRecorder) PublicKey() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublicKey", reflect.TypeOf((*MockPKISigner)(nil).PublicKey))
+}
+
 // SignContext mocks base method.
 func (m *MockPKISigner) SignContext(ctx context.Context, data []byte) ([]byte, error) {
 	m.ctrl.T.Helper()

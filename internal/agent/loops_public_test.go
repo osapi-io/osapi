@@ -71,8 +71,10 @@ func (s *AgentPublicTestSuite) TestStartLoops() {
 			name: "when the agent is admitted, it runs no enrollment and no renewal",
 			setup: func() *agent.Agent {
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					Return(uint64(1), nil).AnyTimes()
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
 				a := s.registryAgent(m)
 				agent.SetAgentState(a, types.AgentReady)
 
@@ -84,8 +86,10 @@ func (s *AgentPublicTestSuite) TestStartLoops() {
 			name: "when the agent is pending, it asks to be admitted",
 			setup: func() *agent.Agent {
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					Return(uint64(1), nil).AnyTimes()
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
 				m.kv.EXPECT().Subscribe(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(&nats.Subscription{}, nil).MinTimes(1)
 				m.kv.EXPECT().PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -150,13 +154,13 @@ func (s *AgentPublicTestSuite) loopAgent(
 	m registryMocks,
 	regs chan<- job.AgentRegistration,
 ) *agent.Agent {
-	m.kv.EXPECT().KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+	m.jobClient.EXPECT().PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) error {
 			var reg job.AgentRegistration
 			s.NoError(json.Unmarshal(data, &reg))
 			regs <- reg
 
-			return 1, nil
+			return nil
 		}).AnyTimes()
 	// A heartbeat can find that a condition started, and writes its event.
 	m.jobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),

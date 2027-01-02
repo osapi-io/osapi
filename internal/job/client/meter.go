@@ -49,6 +49,14 @@ func (c *Client) SetMeterProvider(
 		return fmt.Errorf("the instrument %s: %w", instruments.JobsCut.Name, err)
 	}
 	c.jobsCut = cut
+	ignored, err := mp.Meter("osapi-controller").Int64Counter(
+		instruments.RecordsIgnored.Name,
+		metric.WithDescription(instruments.RecordsIgnored.Doc),
+	)
+	if err != nil {
+		return fmt.Errorf("the instrument %s: %w", instruments.RecordsIgnored.Name, err)
+	}
+	c.recordsIgnored = ignored
 
 	return nil
 }

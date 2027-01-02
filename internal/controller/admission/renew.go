@@ -38,9 +38,6 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
-// renewSkew is how far the time of a renewal can be from the controller's.
-const renewSkew = 5 * time.Minute
-
 // Mint is a JWT for the NATS user key of an admitted machine.
 type Mint func(userKey string, machineID string) (string, error)
 
@@ -111,7 +108,7 @@ func (w *Watcher) renewChecked(
 	req pki.RenewRequest,
 	mint Mint,
 ) (pki.JoinReply, int) {
-	if d := nowFn().Sub(time.Unix(req.At, 0)); d > renewSkew || d < -renewSkew {
+	if d := nowFn().Sub(time.Unix(req.At, 0)); d > pki.Skew || d < -pki.Skew {
 		return pki.JoinReply{Error: "the time of the renewal is not now"}, http.StatusBadRequest
 	}
 	record, err := w.readAdmitted(ctx, req.MachineID)

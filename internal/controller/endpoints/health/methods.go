@@ -106,7 +106,7 @@ func Status(
 	}
 	rollup(out.Registry)
 	certs := certLines(ctx, d)
-	out.Attention = attention(out, certs)
+	out.Attention = attention(out, append(recordLines(ctx, d, in), certs...))
 	if out.Agents != nil {
 		// A copy, because requests share the agents of the cached status.
 		agents := *out.Agents
@@ -164,6 +164,42 @@ func certLines(
 
 // kindCert is the kind of a line of a certificate in the attention.
 const kindCert = "cert"
+
+// recordLines are the lines of the attention of each admitted machine whose
+// records the controller ignored, of each host that the token sees, for a
+// request of each component or of the agents: the kind of the records, how
+// many and why. A record of a machine that is not admitted is only in the
+// metric records_ignored_total, because the list of the admissions shows
+// such a machine.
+func recordLines(
+	ctx context.Context,
+	d Deps,
+	in StatusInput,
+) []Attention {
+	if d.Records == nil || in.Component != "" && in.Component != types.ComponentAgent {
+		return nil
+	}
+	var lines []Attention
+	for _, r := range d.Records.IgnoredRecords() {
+		if !authtoken.Sees(ctx, r.Hostname) {
+			continue
+		}
+		noun := "records"
+		if r.Count == 1 {
+			noun = "record"
+		}
+		lines = append(lines, Attention{
+			Tone:     cli.ToneWarn,
+			Kind:     string(types.ComponentAgent),
+			Hostname: r.Hostname,
+			Name:     r.Kind,
+			Text: fmt.Sprintf("%s: the controller ignored %d %s %s: %s",
+				r.Hostname, r.Count, r.Kind, noun, r.Reason),
+		})
+	}
+
+	return lines
+}
 
 // timelineLimit is the size of a page of the timeline when the request names
 // none.

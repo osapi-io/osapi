@@ -266,22 +266,18 @@ func (a *Agent) writeRegistration(
 	// agent's timeline.
 	a.noteRegistration(ctx, reg)
 
-	// Sign the routing fields and the loops. Without this the controller cannot tell this
-	// registration from one written by anything else that can reach the
-	// bucket, which is what lets a hostname be claimed by a machine that
-	// never enrolled under it. Unsigned when PKI is disabled, which leaves
-	// behaviour as it was.
-	if a.pkiManager != nil {
-		reg.Signature = a.pkiManager.Sign(job.RegistrationSigningBytes(&reg))
-	}
-
 	data, err := marshalJSON(reg)
 	if err != nil {
 		return fmt.Errorf("marshal the registration of the agent: %w", err)
 	}
 
+	// The job client signs the whole registration as a record of the
+	// machine. Without this the controller cannot tell this registration
+	// from one written by anything else that can reach the bucket, which is
+	// what lets a hostname be claimed by a machine that never enrolled under
+	// it.
 	key := registryKey(a.machineID)
-	if _, err := a.natsClient.KVPut(ctx, a.registryBucket, key, data); err != nil {
+	if err := a.jobClient.PutRecord(ctx, a.registryBucket, key, data); err != nil {
 		return fmt.Errorf("write the registration %s: %w", key, err)
 	}
 	now := time.Now()
@@ -336,7 +332,7 @@ func (a *Agent) pkiFingerprint() string {
 func registryKey(
 	machineID string,
 ) string {
-	return "agents." + job.SanitizeHostname(machineID)
+	return "agents." + job.MachineKey(machineID)
 }
 
 // writeSeen records when the agent last reported, at most once each

@@ -54,6 +54,11 @@ type AgentPublicTestSuite struct {
 	mockNC         *jobmocks.MockNATSClient
 	pub            pki.PublicKey
 	priv           pki.PrivateKey
+	// other is a key of a machine that the controller did not admit.
+	other pki.PrivateKey
+	// signers is the key that signs the registration of each machine in
+	// the registry that a row writes: none when a row names none.
+	signers map[string]pki.PrivateKey
 }
 
 func (s *AgentPublicTestSuite) SetupTest() {
@@ -72,6 +77,13 @@ func (s *AgentPublicTestSuite) SetupTest() {
 	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.pub, s.priv = pub, priv
+	_, s.other, err = pki.GenerateKey()
+	s.Require().NoError(err)
+	s.signers = map[string]pki.PrivateKey{}
+}
+
+func (s *AgentPublicTestSuite) SetupSubTest() {
+	s.signers = map[string]pki.PrivateKey{}
 }
 
 func (s *AgentPublicTestSuite) TearDownTest() {
@@ -1361,11 +1373,14 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 	web := map[string]string{"group": "web"}
 	db := map[string]string{"group": "db"}
 	trustTests := []struct {
-		name         string
-		reg          func() job.AgentRegistration
-		setupStore   func(*jobmocks.MockAgentKeyStore)
-		noStore      bool
-		config       []byte
+		name       string
+		reg        func() job.AgentRegistration
+		setupStore func(*jobmocks.MockAgentKeyStore)
+		noStore    bool
+		config     []byte
+		// ignored is the reason of a registration that the list leaves
+		// out, and counts.
+		ignored      string
 		validateFunc func(job.AgentInfo)
 	}{
 		{
@@ -1417,12 +1432,16 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 		},
 		{
-			name:       "a registration that the admitted key did not sign has no label that counts",
-			reg:        func() job.AgentRegistration { return labeled(web) },
-			setupStore: joined(web),
+			name: "a registration of a machine that is not admitted has no label that counts",
+			reg:  func() job.AgentRegistration { return s.unadmitted(labeled(web), types.AgentPending) },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(nil, client.ErrResponseKeyUnknown)
+			},
 			validateFunc: func(a job.AgentInfo) {
 				s.Nil(a.Labels)
 				s.Equal(web, a.ReportedLabels)
+				s.False(a.Verified)
 			},
 		},
 		{
@@ -1454,11 +1473,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 						PublicKey: s.pub,
 					}, nil)
 			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-				s.False(a.Signed)
-				s.True(a.KeyStored, "the key is stored; the registration just is not signed")
-			},
+			ignored: "no signature",
 		},
 		{
 			name: "a registration signed by another key is not authoritative",
@@ -1474,9 +1489,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 						PublicKey: other,
 					}, nil)
 			},
-			validateFunc: func(a job.AgentInfo) {
-				s.False(a.Verified)
-			},
+			ignored: "bad signature",
 		},
 		{
 			name: "an agent with no stored key is visible but not authoritative",
@@ -1557,7 +1570,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 		},
 		{
 			name:    "with no store wired no registration is trusted",
-			reg:     func() job.AgentRegistration { return s.base() },
+			reg:     func() job.AgentRegistration { return s.signed(s.base()) },
 			noStore: true,
 			validateFunc: func(a job.AgentInfo) {
 				s.False(a.Verified)
@@ -1601,6 +1614,15 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 
 			agents, err := c.ListAgents(s.ctx)
 			s.Require().NoError(err)
+			if tt.ignored != "" {
+				s.Empty(agents)
+				s.Equal([]job.IgnoredRecord{{
+					MachineID: "machine-001", Hostname: "web-01", Kind: "registration",
+					Reason: tt.ignored, Count: 1,
+				}}, c.IgnoredRecords())
+
+				return
+			}
 			s.Require().Len(agents, 1)
 
 			tt.validateFunc(agents[0])
@@ -1704,17 +1726,20 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			},
 		},
 		{
-			name:   "when unmarshal fails on direct lookup returns error",
+			name:   "when the registration does not decode, the agent is not found",
 			target: "abc123",
 			setupClient: func() *client.Client {
 				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				entry.EXPECT().Value().Return([]byte("not-valid-json"))
+				entry.EXPECT().Value().Return([]byte("not-valid-json")).Times(2)
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "registry", "agents.abc123").
-					Return(entry, nil)
+					Return(entry, nil).Times(2)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.abc123"}, nil)
 				return s.newClientWithAllKVs("registry", "", "")
 			},
-			expectedErr: "failed to unmarshal agent registration",
+			expectedErr: "agent abc123: not found",
 		},
 		{
 			name:   "when hostname fallback finds agent",
@@ -1998,7 +2023,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			setupClient: func() *client.Client {
 				return s.newClientWithMachines(
 					map[string]string{"machine-002": "web-01"}, nil,
-					unsigned(s.machine("machine-001", "web-01"), types.AgentPending),
+					s.unadmitted(s.machine("machine-001", "web-01"), types.AgentPending),
 				)
 			},
 			expectedErr: "agent web-01: not found: machine machine-002 holds the name",
@@ -2035,7 +2060,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			setupClient: func() *client.Client {
 				return s.newClientWithMachines(
 					map[string]string{"machine-002": "web-01"}, nil,
-					unsigned(s.machine("web-01", "web-03"), types.AgentPending),
+					s.unadmitted(s.machine("web-01", "web-03"), types.AgentPending),
 					s.machine("machine-002", "web-01"),
 				)
 			},
@@ -2044,18 +2069,16 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			},
 		},
 		{
-			name:   "when the machine that holds the name is not verified, it is still its agent",
+			name:   "when the admitted key of the machine that holds the name did not sign its registration, the name has no agent",
 			target: "web-01",
 			setupClient: func() *client.Client {
 				return s.newClientWithMachines(
 					map[string]string{"machine-001": "web-02", "machine-002": "web-01"}, nil,
 					s.machine("machine-001", "web-01"),
-					unsigned(s.machine("machine-002", "web-01"), types.AgentReady),
+					s.unadmitted(s.machine("machine-002", "web-01"), types.AgentReady),
 				)
 			},
-			validateFunc: func(info *job.AgentInfo) {
-				s.Equal("machine-002", info.MachineID)
-			},
+			expectedErr: "machine machine-002 holds the name and has no registration with it",
 		},
 		{
 			name:   "when no machine holds the name, it is the lowest machine ID that is not pending",
@@ -2063,9 +2086,9 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			setupClient: func() *client.Client {
 				return s.newClientWithMachines(
 					nil, nil,
-					unsigned(s.machine("machine-001", "web-01"), types.AgentPending),
-					unsigned(s.machine("machine-003", "web-01"), types.AgentReady),
-					unsigned(s.machine("machine-002", "web-01"), types.AgentReady),
+					s.unadmitted(s.machine("machine-001", "web-01"), types.AgentPending),
+					s.unadmitted(s.machine("machine-003", "web-01"), types.AgentReady),
+					s.unadmitted(s.machine("machine-002", "web-01"), types.AgentReady),
 				)
 			},
 			validateFunc: func(info *job.AgentInfo) {
@@ -2078,7 +2101,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			setupClient: func() *client.Client {
 				return s.newClientWithMachines(
 					nil, errors.New("nats: timeout"),
-					unsigned(s.machine("machine-001", "web-01"), types.AgentReady),
+					s.unadmitted(s.machine("machine-001", "web-01"), types.AgentReady),
 				)
 			},
 			expectedErr: "nats: timeout",
@@ -2246,6 +2269,8 @@ func (testSigner) StoredRecordKeys() []pki.PublicKey {
 	return []pki.PublicKey{testControllerPub}
 }
 
+func (testSigner) PublicKey() pki.PublicKey { return testControllerPub }
+
 // testAgentKeys is the admission store of the tests: each machine ID
 // m-<hostname> is an agent admitted as <hostname>, with testAgentPub.
 type testAgentKeys struct{}
@@ -2340,8 +2365,9 @@ func controllerSigned(
 
 // signingNATS is the NATS of the tests, with each value signed as the
 // controller and the agents write it: a job record (jobs.<id>) by the
-// controller, a response (responses.*) by its agent. The tests give the
-// mock plain JSON. It is the second exception of CONTRIBUTING's Test
+// controller, a response (responses.*) by its agent, and a record of a
+// machine (agents.<M>, facts.<M>, seen.<M>, timeline.<M>.*) by the agent of
+// the machine. The tests give the mock plain JSON. It is the second exception of CONTRIBUTING's Test
 // doubles: it wraps the generated mock with a real implementation of the
 // behavior under test, signatures from the key pairs that the test makes.
 type signingNATS struct {
@@ -2355,7 +2381,8 @@ type signedEntry struct {
 }
 
 // Value is the value of the entry, signed. A value that a test gives as a
-// signed envelope already is the value as the test wrote it.
+// signed envelope or a signed record already is the value as the test wrote
+// it.
 func (e signedEntry) Value() []byte {
 	value := e.KeyValueEntry.Value()
 	var env job.SignedEnvelope
@@ -2367,6 +2394,7 @@ func (e signedEntry) Value() []byte {
 }
 
 func signerOf(
+	bucket string,
 	key string,
 ) func([]byte) []byte {
 	switch {
@@ -2374,6 +2402,13 @@ func signerOf(
 		return controllerSigned
 	case strings.HasPrefix(key, "responses."):
 		return func(resp []byte) []byte { return agentSigned(key, resp) }
+	case strings.HasPrefix(key, "agents."), strings.HasPrefix(key, "facts."),
+		strings.HasPrefix(key, "seen."), strings.HasPrefix(key, "timeline."):
+		machineID := strings.Split(key, ".")[1]
+
+		return func(value []byte) []byte {
+			return sealed(testAgentPriv, bucket, key, machineID, value)
+		}
 	default:
 		return nil
 	}
@@ -2385,7 +2420,7 @@ func (n signingNATS) KVGet(
 	key string,
 ) (jetstream.KeyValueEntry, error) {
 	entry, err := n.MockNATSClient.KVGet(ctx, bucket, key)
-	if sign := signerOf(key); entry != nil && sign != nil {
+	if sign := signerOf(bucket, key); entry != nil && sign != nil {
 		return signedEntry{KeyValueEntry: entry, sign: sign}, err
 	}
 
@@ -2399,7 +2434,7 @@ func (n signingNATS) KVWatch(
 	opts ...jetstream.WatchOpt,
 ) (<-chan jetstream.KeyValueEntry, error) {
 	in, err := n.MockNATSClient.KVWatch(ctx, bucket, pattern, opts...)
-	sign := signerOf(pattern)
+	sign := signerOf(bucket, pattern)
 	if in == nil || sign == nil {
 		return in, err
 	}
@@ -2439,8 +2474,7 @@ func (s *AgentPublicTestSuite) registry(
 ) {
 	s.T().Helper()
 
-	data, err := json.Marshal(reg)
-	s.Require().NoError(err)
+	data := s.seal(reg)
 
 	s.mockNC.EXPECT().
 		KVKeys(gomock.Any(), "registry").
@@ -2458,9 +2492,28 @@ func (s *AgentPublicTestSuite) signed(
 ) job.AgentRegistration {
 	s.T().Helper()
 
-	reg.Signature = pki.Sign(s.priv, job.RegistrationSigningBytes(&reg))
+	s.signers[reg.MachineID] = s.priv
 
 	return reg
+}
+
+// seal is reg as the registry holds it: the record of its machine at
+// agents.<machine ID>, signed with the key of its machine in s.signers, or
+// with no signature when the row names none.
+func (s *AgentPublicTestSuite) seal(
+	reg job.AgentRegistration,
+) []byte {
+	s.T().Helper()
+	data, err := json.Marshal(reg)
+	s.Require().NoError(err)
+
+	return sealed(
+		s.signers[reg.MachineID],
+		"registry",
+		"agents."+reg.MachineID,
+		reg.MachineID,
+		data,
+	)
 }
 
 func (s *AgentPublicTestSuite) base() job.AgentRegistration {
@@ -2484,12 +2537,14 @@ func (s *AgentPublicTestSuite) machine(
 	return s.signed(reg)
 }
 
-// unsigned is reg with no signature, in state.
-func unsigned(
+// unadmitted is reg in state, signed with a key that the controller did not
+// admit, as a machine that waits for admission signs it.
+func (s *AgentPublicTestSuite) unadmitted(
 	reg job.AgentRegistration,
 	state types.AgentState,
 ) job.AgentRegistration {
-	reg.Signature, reg.State = nil, state
+	s.signers[reg.MachineID] = s.other
+	reg.State = state
 
 	return reg
 }
@@ -2508,8 +2563,7 @@ func (s *AgentPublicTestSuite) newClientWithMachines(
 	entries := map[string]jetstream.KeyValueEntry{}
 	keys := make([]string, 0, len(regs))
 	for _, r := range regs {
-		data, err := json.Marshal(r)
-		s.Require().NoError(err)
+		data := s.seal(r)
 		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 		entry.EXPECT().Value().Return(data).AnyTimes()
 		keys = append(keys, "agents."+r.MachineID)
@@ -2591,12 +2645,7 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 	record := func(machineID, hostname string) *client.AgentKey {
 		return &client.AgentKey{MachineID: machineID, Hostname: hostname, PublicKey: s.pub}
 	}
-	encode := func(reg job.AgentRegistration) []byte {
-		data, err := json.Marshal(reg)
-		s.Require().NoError(err)
-
-		return data
-	}
+	encode := s.seal
 	tests := []struct {
 		name string
 		// value is the value of the key in the registry.
@@ -2698,9 +2747,12 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
-			name:         "when the key does not decode, nothing follows",
-			value:        func() []byte { return []byte("not json") },
-			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
+			name:  "when the value is not a signed record, nothing follows",
+			value: func() []byte { return []byte("not json") },
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().LookupAgentKey(gomock.Any(), "machine-001").
+					Return(record("machine-001", "web-01"), nil)
+			},
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
@@ -2713,7 +2765,7 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 			name:         "when the registry cannot be read, it is the error",
 			getErr:       errors.New("nats: down"),
 			setupStore:   func(*jobmocks.MockAgentKeyStore) {},
-			wantErrText:  "read the registration agents.web-01: nats: down",
+			wantErrText:  "read the registration agents.machine-001: nats: down",
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{
@@ -2758,11 +2810,11 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 					e.EXPECT().Value().Return(tc.value()).AnyTimes()
 					entry = e
 				}
-				s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.web-01").
+				s.mockNC.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-001").
 					Return(entry, tc.getErr)
 			}
 
-			err = c.FollowHostname(s.ctx, "agents.web-01")
+			err = c.FollowHostname(s.ctx, "agents.machine-001")
 
 			switch {
 			case tc.wantErr != nil:

@@ -48,6 +48,22 @@ func (m *MockJobClient) EXPECT() *MockJobClientMockRecorder {
 	return m.recorder
 }
 
+// AgentRegistration mocks base method.
+func (m *MockJobClient) AgentRegistration(ctx context.Context, key string) (*job.AgentRegistration, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AgentRegistration", ctx, key)
+	ret0, _ := ret[0].(*job.AgentRegistration)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// AgentRegistration indicates an expected call of AgentRegistration.
+func (mr *MockJobClientMockRecorder) AgentRegistration(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AgentRegistration", reflect.TypeOf((*MockJobClient)(nil).AgentRegistration), ctx, key)
+}
+
 // AgentsLastSeen mocks base method.
 func (m *MockJobClient) AgentsLastSeen(ctx context.Context) (map[string]time.Time, error) {
 	m.ctrl.T.Helper()
@@ -416,6 +432,20 @@ func (mr *MockJobClientMockRecorder) HasJobResponse(ctx, jobID, hostname any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasJobResponse", reflect.TypeOf((*MockJobClient)(nil).HasJobResponse), ctx, jobID, hostname)
 }
 
+// IgnoredRecords mocks base method.
+func (m *MockJobClient) IgnoredRecords() []job.IgnoredRecord {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IgnoredRecords")
+	ret0, _ := ret[0].([]job.IgnoredRecord)
+	return ret0
+}
+
+// IgnoredRecords indicates an expected call of IgnoredRecords.
+func (mr *MockJobClientMockRecorder) IgnoredRecords() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IgnoredRecords", reflect.TypeOf((*MockJobClient)(nil).IgnoredRecords))
+}
+
 // ListAgents mocks base method.
 func (m *MockJobClient) ListAgents(ctx context.Context) ([]job.AgentInfo, error) {
 	m.ctrl.T.Helper()
@@ -525,6 +555,21 @@ func (mr *MockJobClientMockRecorder) NATSCert(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NATSCert", reflect.TypeOf((*MockJobClient)(nil).NATSCert), ctx)
 }
 
+// OwnRecord mocks base method.
+func (m *MockJobClient) OwnRecord(ctx context.Context, bucket, key string) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OwnRecord", ctx, bucket, key)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OwnRecord indicates an expected call of OwnRecord.
+func (mr *MockJobClientMockRecorder) OwnRecord(ctx, bucket, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OwnRecord", reflect.TypeOf((*MockJobClient)(nil).OwnRecord), ctx, bucket, key)
+}
+
 // Publish mocks base method.
 func (m *MockJobClient) Publish(ctx context.Context, jobType types.JobType, target, category string, operation job.OperationType, data any) (string, error) {
 	m.ctrl.T.Helper()
@@ -552,6 +597,20 @@ func (m *MockJobClient) PutBuildSignature(ctx context.Context, s types.BuildSign
 func (mr *MockJobClientMockRecorder) PutBuildSignature(ctx, s any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutBuildSignature", reflect.TypeOf((*MockJobClient)(nil).PutBuildSignature), ctx, s)
+}
+
+// PutRecord mocks base method.
+func (m *MockJobClient) PutRecord(ctx context.Context, bucket, key string, value []byte) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutRecord", ctx, bucket, key, value)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutRecord indicates an expected call of PutRecord.
+func (mr *MockJobClientMockRecorder) PutRecord(ctx, bucket, key, value any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutRecord", reflect.TypeOf((*MockJobClient)(nil).PutRecord), ctx, bucket, key, value)
 }
 
 // Query mocks base method.

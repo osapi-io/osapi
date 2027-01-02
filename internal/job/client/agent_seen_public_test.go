@@ -33,6 +33,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/record"
 )
 
 type AgentSeenPublicTestSuite struct {
@@ -54,7 +56,7 @@ func (s *AgentSeenPublicTestSuite) SetupSubTest() {
 func (s *AgentSeenPublicTestSuite) client(
 	stateBucket string,
 ) *client.Client {
-	c, err := client.New(slog.Default(), s.nc, &client.Options{
+	c, err := newTrusted(s.nc, &client.Options{
 		Timeout: time.Second, JobsBucket: "jobs", StateBucket: stateBucket,
 	})
 	s.Require().NoError(err)
@@ -68,18 +70,21 @@ func (s *AgentSeenPublicTestSuite) TestWriteAgentSeen() {
 		validateFunc func()
 	}{
 		{
-			name: "when the state bucket is set writes the time under the machine ID",
+			name: "when the state bucket is set writes the time under the key form of the machine ID, signed",
 			validateFunc: func() {
 				var stored []byte
-				s.nc.EXPECT().KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
+				s.nc.EXPECT().KVPut(gomock.Any(), "state", "seen.m_1", gomock.Any()).
 					DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
 						stored = v
 						return 1, nil
 					})
 
-				s.Require().NoError(s.client("state").WriteAgentSeen(context.Background(), "m-1"))
+				s.Require().NoError(s.client("state").WriteAgentSeen(context.Background(), "M-1"))
+				r, err := record.Open(stored, "state", "seen.m_1", "m_1")
+				s.Require().NoError(err)
+				s.Require().NoError(r.Verify([]pki.PublicKey{testControllerPub}))
 				var t time.Time
-				s.Require().NoError(t.UnmarshalText(stored))
+				s.Require().NoError(t.UnmarshalText(r.Value))
 				s.WithinDuration(time.Now(), t, 5*time.Second)
 			},
 		},
@@ -87,7 +92,7 @@ func (s *AgentSeenPublicTestSuite) TestWriteAgentSeen() {
 			name: "when the write fails returns the error",
 			validateFunc: func() {
 				s.nc.EXPECT().
-					KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
+					KVPut(gomock.Any(), "state", "seen.m_1", gomock.Any()).
 					Return(uint64(0), errors.New("kv down"))
 
 				s.ErrorContains(
@@ -119,7 +124,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentsLastSeen() {
 		"when the bucket has times returns them by machine ID, leaving out those that do not read",
 		func() {
 			s.nc.EXPECT().KVKeys(gomock.Any(), "state", "seen.>").
-				Return([]string{"seen.m-1", "seen.bad", "seen.gone"}, nil)
+				Return([]string{"seen.m-1", "seen.bad", "seen.gone", "seen.forged"}, nil)
 			good := jobmocks.NewMockKeyValueEntry(s.ctrl)
 			text, err := at.MarshalText()
 			s.Require().NoError(err)
@@ -131,6 +136,11 @@ func (s *AgentSeenPublicTestSuite) TestAgentsLastSeen() {
 			s.nc.EXPECT().
 				KVGet(gomock.Any(), "state", "seen.gone").
 				Return(nil, errors.New("not found"))
+			forged := jobmocks.NewMockKeyValueEntry(s.ctrl)
+			forged.EXPECT().
+				Value().
+				Return(sealed(testControllerPriv, "state", "seen.forged", "forged", text))
+			s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.forged").Return(forged, nil)
 
 			got, err := s.client("state").AgentsLastSeen(context.Background())
 
@@ -172,7 +182,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
 				text, err := at.MarshalText()
 				s.Require().NoError(err)
 				entry.EXPECT().Value().Return(text)
-				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(entry, nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m_1").Return(entry, nil)
 			},
 			validateFunc: func(got time.Time, err error) {
 				s.Require().NoError(err)
@@ -183,7 +193,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
 			name:        "when the machine never reported returns the zero time",
 			stateBucket: "state",
 			setup: func() {
-				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m_1").
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(got time.Time, err error) {
@@ -197,7 +207,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
 			setup: func() {
 				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
 				entry.EXPECT().Value().Return([]byte("yesterday"))
-				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(entry, nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m_1").Return(entry, nil)
 			},
 			validateFunc: func(got time.Time, err error) {
 				s.Require().NoError(err)
@@ -208,11 +218,28 @@ func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
 			name:        "when the read fails returns the error",
 			stateBucket: "state",
 			setup: func() {
-				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m_1").
 					Return(nil, errors.New("kv down"))
 			},
 			validateFunc: func(_ time.Time, err error) {
 				s.EqualError(err, "read last seen of m-1: kv down")
+			},
+		},
+		{
+			name:        "when the record is of a different machine, it is ignored and the error",
+			stateBucket: "state",
+			setup: func() {
+				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				text, err := at.MarshalText()
+				s.Require().NoError(err)
+				entry.EXPECT().
+					Value().
+					Return(sealed(testAgentPriv, "state", "seen.m_2", "m_2", text))
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m_1").Return(entry, nil)
+			},
+			validateFunc: func(_ time.Time, err error) {
+				s.ErrorIs(err, client.ErrRecordIgnored)
+				s.ErrorIs(err, record.ErrWrongPlace)
 			},
 		},
 		{

@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/record"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -778,8 +779,10 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 				m.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "db-01").Return(nil)
 			},
 			timeline: func(data []byte) {
+				r, err := record.Parse(data)
+				s.Require().NoError(err)
 				var ev job.TimelineEvent
-				s.Require().NoError(json.Unmarshal(data, &ev))
+				s.Require().NoError(json.Unmarshal(r.Value, &ev))
 				s.Equal("hostname_changed", ev.Event)
 				s.Equal(job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}, ev.Actor)
 			},
@@ -847,6 +850,11 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			if tt.setupMock != nil {
 				tt.setupMock(store)
 			}
+			// The registration is of the machine of its key, admitted with
+			// the key that signs it.
+			store.EXPECT().LookupAgentKey(gomock.Any(), "machine_001").Return(&client.AgentKey{
+				MachineID: "machine_001", Hostname: "web-01", PublicKey: testAgentPub,
+			}, nil).AnyTimes()
 			nc := jobmocks.NewMockNATSClient(s.mockCtrl)
 			if tt.registry != nil {
 				tt.registry(nc)

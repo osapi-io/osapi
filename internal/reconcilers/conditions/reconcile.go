@@ -34,6 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -108,7 +109,7 @@ func (d Deps) reconcile(
 	if err != nil {
 		return reconciler.Result{}, err
 	}
-	entry, err := d.Store.KVGet(ctx, d.Registry, key)
+	rep, err := d.report(ctx, key, componentType, identifier)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		if !found {
 			return reconciler.Result{}, nil
@@ -116,18 +117,56 @@ func (d Deps) reconcile(
 
 		return d.expired(ctx, key, componentType, rec)
 	}
+	if errors.Is(err, errNotSigned) {
+		return reconciler.Result{}, nil
+	}
 	if err != nil {
 		return reconciler.Result{}, fmt.Errorf("read the registration %s: %w", key, err)
 	}
 
-	return reconciler.Result{}, d.reported(
-		ctx,
-		key,
-		componentType,
-		identifier,
-		entry.Value(),
-		rec,
-	)
+	return reconciler.Result{}, d.reported(ctx, key, componentType, rep, rec)
+}
+
+// errNotSigned is a registration of an agent that the admitted key of its
+// machine did not sign: of a machine that is not admitted, or a record that
+// the job client ignored. It sends nothing.
+var errNotSigned = errors.New("the registration is not signed by the admitted key")
+
+// report is the registration at key of the component: the name of the
+// component and its conditions. The job client reads the registration of an
+// agent and checks its record.
+func (d Deps) report(
+	ctx context.Context,
+	key string,
+	componentType string,
+	identifier string,
+) (report, error) {
+	if componentType == componentAgent {
+		reg, signed, err := d.Agents.AgentRegistration(ctx, key)
+		if errors.Is(err, client.ErrRecordIgnored) || err == nil && !signed {
+			return report{}, errNotSigned
+		}
+		if err != nil {
+			return report{}, err
+		}
+		name := identifier
+		if reg.Hostname != "" {
+			name = reg.Hostname
+		}
+
+		return report{name: name, conditions: reg.Conditions}, nil
+	}
+	entry, err := d.Store.KVGet(ctx, d.Registry, key)
+	if err != nil {
+		return report{}, err
+	}
+	// A controller or a NATS server.
+	var reg job.ComponentRegistration
+	if err := json.Unmarshal(entry.Value(), &reg); err != nil {
+		return report{name: identifier, err: err}, nil
+	}
+
+	return report{name: identifier, conditions: reg.Conditions}, nil
 }
 
 // expired sends that the heartbeat of the component at key expired, one
@@ -170,18 +209,17 @@ func (d Deps) expired(
 	return reconciler.Result{RequeueAfter: staleAfter}, nil
 }
 
-// reported sends what changed in the registration value of the component
-// at key since rec, and records what it sent.
+// reported sends what changed in rep, the registration of the component at
+// key, since rec, and records what it sent.
 func (d Deps) reported(
 	ctx context.Context,
 	key string,
 	componentType string,
-	identifier string,
-	value []byte,
+	rep report,
 	rec record,
 ) error {
 	now := nowFn()
-	name := resolveDisplayName(componentType, identifier, value)
+	name := rep.name
 	next := record{Name: name, Unreachable: rec.Unreachable, Expired: rec.Expired, Sent: rec.Sent}
 	var errs []error
 	if rec.Unreachable {
@@ -198,15 +236,14 @@ func (d Deps) reported(
 			next.Unreachable, next.Expired = false, time.Time{}
 		}
 	}
-	conditions, err := extractConditions(componentType, value)
-	if err != nil {
+	if rep.err != nil {
 		errs = append(
 			errs,
-			fmt.Errorf("%w: the registration %s: %w", reconciler.ErrEnded, key, err),
+			fmt.Errorf("%w: the registration %s: %w", reconciler.ErrEnded, key, rep.err),
 		)
 	} else {
 		var sendErrs []error
-		next.Sent, sendErrs = d.transitions(ctx, componentType, name, conditions, rec.Sent, now)
+		next.Sent, sendErrs = d.transitions(ctx, componentType, name, rep.conditions, rec.Sent, now)
 		errs = append(errs, sendErrs...)
 	}
 	if !equal(rec, next) {
@@ -329,54 +366,9 @@ func equal(
 		maps.EqualFunc(a.Sent, b.Sent, time.Time.Equal)
 }
 
-// resolveDisplayName returns the hostname from an agent registration value,
-// or the identifier as-is for non-agent components.
-func resolveDisplayName(
-	componentType string,
-	identifier string,
-	value []byte,
-) string {
-	if componentType != componentAgent {
-		return identifier
-	}
-
-	var reg struct {
-		Hostname string `json:"hostname"`
-	}
-	if err := json.Unmarshal(value, &reg); err == nil && reg.Hostname != "" {
-		return reg.Hostname
-	}
-
-	return identifier
-}
-
 // componentAgent is the component type of an agent, which its
 // registration names by its machine ID.
 const componentAgent = "agent"
-
-// extractConditions parses a registration value into its conditions, by
-// the component type.
-func extractConditions(
-	componentType string,
-	value []byte,
-) ([]job.Condition, error) {
-	switch componentType {
-	case componentAgent:
-		var reg job.AgentRegistration
-		if err := json.Unmarshal(value, &reg); err != nil {
-			return nil, err
-		}
-		return reg.Conditions, nil
-
-	default:
-		// A controller or a NATS server.
-		var reg job.ComponentRegistration
-		if err := json.Unmarshal(value, &reg); err != nil {
-			return nil, err
-		}
-		return reg.Conditions, nil
-	}
-}
 
 // parseRegistryKey splits a registry key like "agents.web-01" into its
 // component type and hostname. Returns ok=false for unrecognized prefixes.

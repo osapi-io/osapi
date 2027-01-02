@@ -68,6 +68,17 @@ func (suite *IdentityPublicTestSuite) TestGetIdentity() {
 			},
 		},
 		{
+			name:           "when the machine ID has upper case and hyphens, the identity has its key form",
+			configHostname: "my-host",
+			machineIDFn: func(_ avfs.VFS) (string, error) {
+				return "4C4C4544-0042-3510", nil
+			},
+			validateFunc: func(got *identity.Identity, err error) {
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), "4c4c4544_0042_3510", got.MachineID)
+			},
+		},
+		{
 			name:           "when config hostname is empty falls back to system hostname",
 			configHostname: "",
 			machineIDFn: func(_ avfs.VFS) (string, error) {

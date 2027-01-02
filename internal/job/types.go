@@ -562,14 +562,10 @@ type AgentRegistration struct {
 	// start.
 	Crypto *cryptoreport.Report `json:"crypto,omitempty"`
 	// NATS is the NATS server that the process is on, a report that the
-	// heartbeat reads again at each write. It is not signed.
+	// heartbeat reads again at each write.
 	NATS *natsconn.Connection `json:"nats,omitempty"`
 	// Loops are the state of the loops of the agent.
 	Loops []Loop `json:"loops,omitempty"`
-	// Signature is the agent's signature over the routing fields and
-	// the loops of this registration, as RegistrationSigningBytes encodes them. Empty before
-	// the agent loads its keys, and then unverifiable rather than trusted.
-	Signature []byte `json:"signature,omitempty"`
 }
 
 // AgentInfo represents information about an active agent.
@@ -674,18 +670,18 @@ type AgentInfo struct {
 	// Crypto is the crypto of the agent's process.
 	Crypto *cryptoreport.Report `json:"crypto,omitempty"`
 	// NATS is the NATS server that the process is on, a report that the
-	// heartbeat reads again at each write. It is not signed.
+	// heartbeat reads again at each write.
 	NATS *natsconn.Connection `json:"nats,omitempty"`
 	// Timeline contains the chronological sequence of state transition events.
 	Timeline []TimelineEvent `json:"timeline,omitempty"`
-	// Verified reports whether this registration's signature checked out
-	// against the key stored for its machine ID. Only a verified registration
-	// may decide where work goes. True when the controller is not enforcing,
-	// which is the behaviour before verification existed.
+	// Verified reports whether the admitted key of the machine signed this
+	// registration, and its hostname is the hostname of the record. Only a
+	// verified registration may decide where work goes.
 	Verified bool `json:"verified"`
 	// KeyStored reports whether the controller holds a key for this agent at
-	// all, so an operator can tell an agent that has not re-enrolled from one
-	// whose registration is being forged.
+	// all, so an operator can tell an agent that is not admitted from one
+	// that is. A registration that the admitted key did not sign is not in
+	// the list.
 	KeyStored bool `json:"key_stored"`
 	// Signed reports whether the key stored for the machine ID signed this
 	// registration. Verified is that too, with the hostname of the record: a
@@ -770,4 +766,21 @@ type AgentConfig struct {
 	FactsInterval string `json:"facts_interval,omitempty"`
 	// UpdatedAt is when the config last changed.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
+}
+
+// IgnoredRecord is a count of the records of one kind of one admitted
+// machine that a reader ignored for one reason, such as the registrations
+// of web-01 with a bad signature.
+type IgnoredRecord struct {
+	// MachineID is the machine of the records, as their keys hold it.
+	MachineID string `json:"machine_id"`
+	// Hostname is the hostname of the admitted record of the machine.
+	Hostname string `json:"hostname"`
+	// Kind is the kind of the records: registration, facts, seen or
+	// timeline.
+	Kind string `json:"kind"`
+	// Reason is why the reader ignored them, such as "bad signature".
+	Reason string `json:"reason"`
+	// Count is how many different records the reader ignored.
+	Count int `json:"count"`
 }

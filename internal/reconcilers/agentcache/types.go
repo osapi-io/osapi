@@ -23,26 +23,28 @@ package agentcache
 import (
 	"context"
 
-	"github.com/nats-io/nats.go/jetstream"
-
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // Deps is what the agent-cache reconciler uses.
 type Deps struct {
-	// Registry reads a registration: the controller's NATS client.
-	Registry Reader
-	// Bucket is the registry bucket.
-	Bucket string
+	// Registry reads a registration and checks its record: the
+	// controller's job client.
+	Registry Registrations
 	// Cache is the cache of the agent list of the controller.
 	Cache Forgetter
 	// Audit is the audit log of the controller, or nil when it keeps none.
 	Audit audit.Writer
 }
 
-// Reader reads a key of a bucket.
-type Reader interface {
-	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
+// Registrations read the registration at a key of the registry, as the job
+// client checks its record.
+type Registrations interface {
+	AgentRegistration(
+		ctx context.Context,
+		key string,
+	) (*job.AgentRegistration, bool, error)
 }
 
 // Forgetter drops the cached agent list.

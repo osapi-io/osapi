@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -483,7 +484,7 @@ func (s *SpanPublicTestSuite) TestTimelineEvents() {
 		validateFunc func()
 	}{
 		{
-			name: "when the timelines of each agent are read, agent.timeline has no machine ID",
+			name: "when the timelines of each agent are read, agent.timeline has no machine ID, and the counts of the records",
 			validateFunc: func() {
 				jobs, err := newTrusted(s.nats, &client.Options{
 					Timeout:     time.Second,
@@ -492,7 +493,20 @@ func (s *SpanPublicTestSuite) TestTimelineEvents() {
 					StateBucket: "state",
 				})
 				s.Require().NoError(err)
-				s.nats.EXPECT().KVKeys(gomock.Any(), "state", "timeline.>").Return(nil, nil)
+				good, forged := "timeline.m1.started.2", "timeline.m2.started.1"
+				s.nats.EXPECT().KVKeys(gomock.Any(), "state", "timeline.>").
+					Return([]string{good, forged}, nil)
+				value := []byte(`{"event":"started"}`)
+				_, other, err := pki.GenerateKey()
+				s.Require().NoError(err)
+				for key, data := range map[string][]byte{
+					good:   value,
+					forged: sealed(other, "state", forged, "m2", value),
+				} {
+					entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
+					entry.EXPECT().Value().Return(data).AnyTimes()
+					s.nats.EXPECT().KVGet(gomock.Any(), "state", key).Return(entry, nil)
+				}
 
 				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
 
@@ -502,7 +516,10 @@ func (s *SpanPublicTestSuite) TestTimelineEvents() {
 
 				span := s.spans()["agent.timeline"]
 				s.Require().NotNil(span)
-				s.Empty(attrMap(span))
+				s.Equal([]string{
+					"osapi.record.verified=1", "osapi.record.ignored=1",
+					`osapi.record.reason=["bad signature"]`,
+				}, attrMap(span))
 				s.Equal(codes.Unset, span.Status().Code)
 			},
 		},

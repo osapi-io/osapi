@@ -286,7 +286,7 @@ func (c *Client) listAgents(
 
 	agents := make([]job.AgentInfo, 0, len(keys))
 	for _, key := range keys {
-		if !strings.HasPrefix(key, "agents.") {
+		if !strings.HasPrefix(key, registrationPrefix) {
 			continue
 		}
 
@@ -295,13 +295,14 @@ func (c *Client) listAgents(
 			continue
 		}
 
-		var reg job.AgentRegistration
-		if err := json.Unmarshal(entry.Value(), &reg); err != nil {
+		// A registration that the reader ignores is not in the list.
+		reg, admitted, err := c.registration(ctx, key, entry.Value())
+		if err != nil {
 			continue
 		}
 
-		info := agentInfoFromRegistration(&reg)
-		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, &reg, &info))
+		info := agentInfoFromRegistration(reg)
+		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, reg, admitted, &info))
 		c.mergeFacts(ctx, &info)
 		c.overlayDrainState(ctx, &info)
 
@@ -325,20 +326,21 @@ func (c *Client) getAgent(
 		return nil, fmt.Errorf("agent registry not configured")
 	}
 
-	// Try as machine ID first (direct KV lookup).
-	key := "agents." + target
+	// Try as machine ID first (direct KV lookup). A registration that the
+	// reader ignores is not the agent: the scan leaves it out too.
+	key := registrationPrefix + target
 	entry, err := c.natsClient.KVGet(ctx, c.registryBucket, key)
 	if err != nil && !errors.Is(err, jetstream.ErrKeyNotFound) {
 		return nil, readError("agent", target, err)
 	}
+	var reg *job.AgentRegistration
+	var admitted *AgentKey
 	if err == nil {
-		var reg job.AgentRegistration
-		if err := json.Unmarshal(entry.Value(), &reg); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal agent registration: %w", err)
-		}
-
-		info := agentInfoFromRegistration(&reg)
-		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, &reg, &info))
+		reg, admitted, err = c.registration(ctx, key, entry.Value())
+	}
+	if err == nil {
+		info := agentInfoFromRegistration(reg)
+		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, reg, admitted, &info))
 		if c.refuseClaim(ctx, &info, target) == nil {
 			c.mergeFacts(ctx, &info)
 			c.overlayDrainState(ctx, &info)
@@ -455,7 +457,8 @@ func (c *Client) overlayDrainState(
 }
 
 // mergeFacts reads facts from the facts KV bucket and merges them into the
-// AgentInfo. If factsKV is nil or the read fails, this is a no-op.
+// AgentInfo. If factsKV is nil, the read fails or the reader ignores the
+// record of the facts, this is a no-op.
 func (c *Client) mergeFacts(
 	ctx context.Context,
 	info *job.AgentInfo,
@@ -464,14 +467,13 @@ func (c *Client) mergeFacts(
 		return
 	}
 
-	key := "facts." + info.MachineID
-	entry, err := c.natsClient.KVGet(ctx, c.factsBucket, key)
+	r, _, err := c.readRecord(ctx, c.factsBucket, factsPrefix+job.MachineKey(info.MachineID))
 	if err != nil {
 		return
 	}
 
 	var facts types.Facts
-	if err := json.Unmarshal(entry.Value(), &facts); err != nil {
+	if err := json.Unmarshal(r.Value, &facts); err != nil {
 		return
 	}
 
@@ -528,44 +530,34 @@ func agentInfoFromRegistration(
 }
 
 // applyRegistrationTrust records whether this registration may decide where
-// work goes.
+// work goes. admitted is the admitted record of the machine of the key of
+// reg, when its admitted key signed the whole registration, or nil.
 //
-// The machine ID selects which stored record to check against, so a
-// registration naming another agent is verified against that agent's key and
-// fails unless it was actually signed by it. The hostname must also match the
-// one recorded at acceptance: an accepted agent is not entitled to answer for
-// a host it did not enrol as, which is the claim GHSA-j73r describes. A
-// hostname changes, though: a person renames a host, or cloud-init does.
-// FollowHostname renames the record for a signed registration with a new
-// hostname. A read changes nothing: until the record follows, such a
-// registration is not verified. It is Signed, so a target that is its machine
-// ID still reaches it, and HostnameHeldBy names the machine that holds its
-// hostname, which is why the record does not follow.
+// The key of the registration selects which stored record to check against,
+// and the signature covers the key, so a registration of another machine
+// does not verify. The hostname must also match the one recorded at
+// acceptance: an accepted agent is not entitled to answer for a host it did
+// not enrol as, which is the claim GHSA-j73r describes. A hostname changes,
+// though: a person renames a host, or cloud-init does. FollowHostname
+// renames the record for a signed registration with a new hostname. A read
+// changes nothing: until the record follows, such a registration is not
+// verified. It is Signed, so a target that is its machine ID still reaches
+// it, and HostnameHeldBy names the machine that holds its hostname, which is
+// why the record does not follow.
 //
-// The fingerprint needs no separate check. It is inside the signed bytes, so a
-// wrong one would have to be signed by the right key.
-//
-// A job client with no store, which is not the controller's, trusts no
+// A registration with no admitted record is of a machine that is not
+// admitted, or that the store cannot check, and is not verified. A job
+// client with no store, which is not the controller's, trusts no
 // registration: PKI is always on.
 //
-// It returns the stored record of the machine when its key signed reg, and
-// nil when it did not.
+// It returns admitted.
 func (c *Client) applyRegistrationTrust(
 	ctx context.Context,
 	reg *job.AgentRegistration,
+	admitted *AgentKey,
 	info *job.AgentInfo,
 ) *AgentKey {
-	if c.agentKeyStore == nil {
-		info.Verified = false
-		info.KeyStored = false
-
-		return nil
-	}
-
-	record, err := c.agentKeyStore.LookupAgentKey(ctx, reg.MachineID)
-	if err != nil {
-		// No stored key, or the store could not be read. Either way this
-		// registration is not authoritative, and the fleet view shows why.
+	if admitted == nil {
 		info.Verified = false
 		info.KeyStored = false
 
@@ -573,27 +565,10 @@ func (c *Client) applyRegistrationTrust(
 	}
 
 	info.KeyStored = true
-
-	signedByStoredKey := false
-
-	for _, key := range record.AcceptableKeys(nowFn()) {
-		if job.VerifyRegistration(reg, key) {
-			signedByStoredKey = true
-
-			break
-		}
-	}
-
-	if !signedByStoredKey {
-		info.Verified = false
-
-		return nil
-	}
-
 	info.Signed = true
-	info.Verified = reg.Hostname == record.Hostname
+	info.Verified = reg.Hostname == admitted.Hostname
 	if info.Verified {
-		return record
+		return admitted
 	}
 	var held *job.HostnameHeldError
 	if errors.As(
@@ -602,7 +577,7 @@ func (c *Client) applyRegistrationTrust(
 		info.HostnameHeldBy = held.MachineID
 	}
 
-	return record
+	return admitted
 }
 
 // withLabels gives info the labels that count, from record, the stored
@@ -682,31 +657,14 @@ func (c *Client) FollowHostname(
 	if err != nil {
 		return fmt.Errorf("read the registration %s: %w", key, err)
 	}
-	var reg job.AgentRegistration
-	if json.Unmarshal(entry.Value(), &reg) != nil {
+	// Only a registration that the admitted key of its machine signed
+	// renames the record.
+	reg, admitted, err := c.registration(ctx, key, entry.Value())
+	if err != nil || admitted == nil || reg.Hostname == admitted.Hostname {
 		return nil
 	}
 
-	return c.followRegistration(ctx, &reg)
-}
-
-// followRegistration renames the record of reg's machine to reg's hostname,
-// when the two differ and the machine's key signed reg.
-func (c *Client) followRegistration(
-	ctx context.Context,
-	reg *job.AgentRegistration,
-) error {
-	record, err := c.agentKeyStore.LookupAgentKey(ctx, reg.MachineID)
-	if err != nil || reg.Hostname == record.Hostname {
-		return nil
-	}
-	for _, key := range record.AcceptableKeys(nowFn()) {
-		if job.VerifyRegistration(reg, key) {
-			return c.followHostname(ctx, reg, record.Hostname)
-		}
-	}
-
-	return nil
+	return c.followHostname(ctx, reg, admitted.Hostname)
 }
 
 // followHostname renames the record of reg's machine to reg's hostname,
@@ -768,13 +726,16 @@ func sanitizeKeyForNATS(
 	return invalidKeyChars.ReplaceAllString(input, "_")
 }
 
-// ListAgents returns each agent in the registry, in an agent.list span.
+// ListAgents returns each agent in the registry, in an agent.list span with
+// the counts of the records that it verified and ignored.
 func (c *Client) ListAgents(
 	ctx context.Context,
 ) ([]job.AgentInfo, error) {
 	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.list")
 	defer span.End()
+	ctx, tally := withTally(ctx)
 	agents, err := c.listAgents(ctx)
+	tally.annotate(span)
 	if err == nil {
 		span.SetAttributes(attribute.Int("osapi.agent.count", len(agents)))
 	}
@@ -794,7 +755,9 @@ func (c *Client) GetAgent(
 		),
 	)
 	defer span.End()
+	ctx, tally := withTally(ctx)
 	info, err := c.getAgent(ctx, target)
+	tally.annotate(span)
 
 	return info, opspan.Status(span, err)
 }

@@ -78,7 +78,10 @@ func defaultGetMachineID(
 
 // GetIdentity resolves the machine identity by reading the machine ID and
 // hostname. The agent must refuse to start without a machine ID; this
-// function returns an error rather than a fallback value.
+// function returns an error rather than a fallback value. The machine ID is
+// in the form of job.MachineKey, as each key of the machine holds it: thus
+// the admitted record, the machine ID that the agent signs and the part of
+// each key are the same string. /etc/machine-id is in that form already.
 func GetIdentity(
 	fs avfs.VFS,
 	configHostname string,
@@ -95,7 +98,7 @@ func GetIdentity(
 	hostname, err := getAgentHostnameFn(configHostname)
 
 	return &Identity{
-		MachineID:   machineID,
+		MachineID:   job.MachineKey(machineID),
 		Hostname:    hostname,
 		HostnameErr: err,
 	}, nil

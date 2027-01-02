@@ -179,6 +179,16 @@ func SanitizeHostname(
 // cannot hold, compiled once: SanitizeHostname runs for each job.
 var unsafeNameChars = pattern.New(`[^a-zA-Z0-9_]`)
 
+// MachineKey is the form of a machine ID in a key or a subject, <M>: lower
+// case, then each character that is not a letter, a digit or `_` as `_`.
+// The agent reports its machine ID in this form, so the admitted record, the
+// signed machine ID and the part of each key are the same string.
+func MachineKey(
+	machineID string,
+) string {
+	return SanitizeHostname(strings.ToLower(machineID))
+}
+
 // ParseTarget parses a --target value into routing components.
 // Returns routingType ("host", "label", AnyHost, or BroadcastHost), key, and value.
 // Label values may contain dots for hierarchical targeting (e.g., "group:web.dev.us-east").
@@ -239,7 +249,9 @@ func agentCanReceiveJobs(
 }
 
 // ExpectedAgentHostnames returns the hostnames of agents expected to respond
-// to a broadcast target. Uses the same filtering logic as CountExpectedAgents.
+// to a broadcast target: each verified registration of an agent that can
+// take jobs. An agent whose registration is not verified gets no work, so
+// nothing expects its row.
 func ExpectedAgentHostnames(
 	agents []AgentInfo,
 	target string,
@@ -249,7 +261,7 @@ func ExpectedAgentHostnames(
 	var hostnames []string
 
 	for i := range agents {
-		if !agentCanReceiveJobs(agents[i].State) {
+		if !agents[i].Verified || !agentCanReceiveJobs(agents[i].State) {
 			continue
 		}
 

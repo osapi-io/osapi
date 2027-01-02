@@ -27,6 +27,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/osapi-io/osapi/internal/controller/notify"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -39,9 +40,14 @@ type Deps struct {
 	// Renotify sends an active condition again after this time, at a
 	// report of its component. Zero sends it one time.
 	Renotify time.Duration
-	// Store reads the registry, and keeps what the reconciler sent: the
-	// controller's NATS client.
+	// Store reads the registrations of the controllers and the NATS
+	// servers, and keeps what the reconciler sent: the controller's NATS
+	// client.
 	Store Store
+	// Agents reads the registration of an agent and checks its record: the
+	// controller's job client. Only a registration that the admitted key of
+	// its machine signed sends a notification.
+	Agents Registrations
 	// Registry is the registry bucket.
 	Registry string
 	// Records is the bucket of what the reconciler sent: the reconcile
@@ -58,6 +64,15 @@ type Store interface {
 	KVKeys(ctx context.Context, bucket string, filters ...string) ([]string, error)
 }
 
+// Registrations read the registration of an agent, and whether the admitted
+// key of its machine signed it.
+type Registrations interface {
+	AgentRegistration(
+		ctx context.Context,
+		key string,
+	) (*job.AgentRegistration, bool, error)
+}
+
 // record is what the reconciler sent for one component, at the key
 // conditions.<registry key> of the reconcile bucket.
 type record struct {
@@ -70,4 +85,13 @@ type record struct {
 	Expired     time.Time `json:"expired,omitzero"`
 	// Sent is when the reconciler last sent each active condition.
 	Sent map[types.ConditionType]time.Time `json:"sent,omitempty"`
+}
+
+// report is the registration of a component, as the reconciler reads it:
+// its name in a notification, its conditions, and the error of a value that
+// does not decode.
+type report struct {
+	name       string
+	conditions []job.Condition
+	err        error
 }

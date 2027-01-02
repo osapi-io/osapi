@@ -110,7 +110,7 @@ func (w *Watcher) rotateChecked(
 	ctx context.Context,
 	req pki.RotateRequest,
 ) (pki.RotateReply, int) {
-	if d := nowFn().Sub(time.Unix(req.At, 0)); d > renewSkew || d < -renewSkew {
+	if d := nowFn().Sub(time.Unix(req.At, 0)); d > pki.Skew || d < -pki.Skew {
 		return pki.RotateReply{Error: "the time of the rotation is not now"}, http.StatusBadRequest
 	}
 	if !pki.ValidEncryptionKey(req.EncryptionKey) {

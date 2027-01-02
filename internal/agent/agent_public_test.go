@@ -144,20 +144,18 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil).
 		AnyTimes()
-	// The agent reads its previous registration and facts once, for
-	// the timeline; there is none.
-	m.kv.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 
 	return m
 }
 
 // loopReads allows the reads of the loops of an agent that Start runs: its
-// drain flag, its config, the deny list of the extensions and the key of the
-// controller, which are not there.
+// drain flag, its config, the deny list of the extensions, the key of the
+// controller, and its previous registration and facts, which are not there.
 func loopReads(
 	jobs *mocks.MockJobClient,
 ) {
+	jobs.EXPECT().OwnRecord(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return("", nil).AnyTimes()
 	jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil).AnyTimes()
 	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -493,9 +491,9 @@ func (s *AgentPublicTestSuite) TestStart() {
 			name: "when the registry is set, registers and deregisters",
 			setupFunc: func() *agent.Agent {
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().
-					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					Return(uint64(1), nil).
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					Return(nil).
 					MinTimes(1)
 				m.kv.EXPECT().
 					KVDelete(gomock.Any(), "registry", gomock.Any()).
@@ -525,15 +523,15 @@ func (s *AgentPublicTestSuite) TestStart() {
 			setupFunc: func() *agent.Agent {
 				s.calls = nil
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().
-					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					DoAndReturn(func(ctx context.Context, _, _ string, _ []byte) (uint64, error) {
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _, _ string, _ []byte) error {
 						s.record("heartbeat")
 						<-ctx.Done()
 						time.Sleep(20 * time.Millisecond)
 						s.record("heartbeat ends")
 
-						return 1, nil
+						return nil
 					}).
 					MinTimes(1)
 				m.kv.EXPECT().
@@ -575,12 +573,12 @@ func (s *AgentPublicTestSuite) TestStart() {
 			setupFunc: func() *agent.Agent {
 				s.calls = nil
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().
-					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte) error {
 						s.record("heartbeat")
 
-						return 1, nil
+						return nil
 					}).
 					MinTimes(1)
 				m.kv.EXPECT().
@@ -618,12 +616,12 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.calls = nil
 				agent.SetConsumerFirstWait(20 * time.Millisecond)
 				m := s.newRegistryMocks()
-				m.kv.EXPECT().
-					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+				m.jobClient.EXPECT().
+					PutRecord(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte) error {
 						s.record("heartbeat")
 
-						return 1, nil
+						return nil
 					}).
 					MinTimes(1)
 				m.kv.EXPECT().

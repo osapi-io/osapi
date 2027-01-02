@@ -137,6 +137,17 @@ func (s *MeterPublicTestSuite) TestSetMeterProvider() {
 				)
 			},
 		},
+		{
+			name: "when the counter of the ignored records is not made returns the error",
+			validateFunc: func(*metrics.Server) {
+				s.EqualError(
+					s.jobsClient.SetMeterProvider(
+						failingProvider{fail: instruments.RecordsIgnored.Name},
+					),
+					"the instrument "+instruments.RecordsIgnored.Name+": no counter",
+				)
+			},
+		},
 	}
 
 	for _, tt := range tests {

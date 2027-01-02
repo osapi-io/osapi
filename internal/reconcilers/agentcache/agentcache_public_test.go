@@ -29,12 +29,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/client"
+	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentcache"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -56,6 +61,12 @@ type AgentcachePublicTestSuite struct {
 	suite.Suite
 
 	nc *natsclient.Client
+	// key is the key pair of the agents, which the controller admitted for
+	// each machine.
+	key *pki.Manager
+	// jobs is the job client of the controller, which reads and checks
+	// each registration.
+	jobs *client.Client
 }
 
 func TestAgentcachePublicTestSuite(t *testing.T) {
@@ -86,24 +97,29 @@ func (s *AgentcachePublicTestSuite) SetupTest() {
 			jetstream.KeyValueConfig{Bucket: b, Storage: jetstream.MemoryStorage}))
 	}
 
-	// The agent list of the controller is the registry.
+	s.key = pki.New(memfs.New(), "/keys", "agent")
+	s.Require().NoError(s.key.LoadOrGenerate(context.Background()))
+	store := jobmocks.NewMockAgentKeyStore(gomock.NewController(s.T()))
+	store.EXPECT().LookupAgentKey(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, id string) (*client.AgentKey, error) {
+			return &client.AgentKey{MachineID: id, PublicKey: s.key.PublicKey()}, nil
+		}).AnyTimes()
+	store.EXPECT().RefuseHeldHostname(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil).AnyTimes()
+	s.jobs = s.jobClient()
+	s.jobs.SetAgentKeyStore(store)
+
+	// The agent list of the controller is the registry, as its job client
+	// reads it.
 	validation.RegisterTargetValidator(func(ctx context.Context) ([]validation.AgentTarget, error) {
-		keys, err := s.nc.KVKeys(ctx, registryBucket)
+		agents, err := s.jobs.ListAgents(ctx)
 		if err != nil {
 			return nil, err
 		}
-		var list []validation.AgentTarget
-		for _, key := range keys {
-			entry, err := s.nc.KVGet(ctx, registryBucket, key)
-			if err != nil {
-				return nil, err
-			}
-			var reg job.AgentRegistration
-			if err := json.Unmarshal(entry.Value(), &reg); err != nil {
-				return nil, err
-			}
+		list := make([]validation.AgentTarget, 0, len(agents))
+		for _, a := range agents {
 			list = append(list, validation.AgentTarget{
-				MachineID: reg.MachineID, Hostname: reg.Hostname, Verified: true,
+				MachineID: a.MachineID, Hostname: a.Hostname, Verified: true,
 			})
 		}
 
@@ -111,9 +127,7 @@ func (s *AgentcachePublicTestSuite) SetupTest() {
 	})
 	s.Require().NoError(reconciler.Provide(reconciler.Lookup(agentcache.Reconciler.Name()),
 		func() agentcache.Deps {
-			return agentcache.Deps{
-				Registry: s.nc, Bucket: registryBucket, Cache: validation.AgentCache{},
-			}
+			return agentcache.Deps{Registry: s.jobs, Cache: validation.AgentCache{}}
 		}))
 	m, err := reconciler.New(reconciler.Config{
 		KV:          s.nc,
@@ -128,16 +142,29 @@ func (s *AgentcachePublicTestSuite) SetupTest() {
 	m.Start(ctx)
 }
 
+// jobClient is a job client on the registry of the test.
+func (s *AgentcachePublicTestSuite) jobClient() *client.Client {
+	c, err := client.New(slog.New(slog.DiscardHandler), s.nc, &client.Options{
+		JobsBucket: "jobs", RegistryBucket: registryBucket,
+	})
+	s.Require().NoError(err)
+
+	return c
+}
+
 // register writes the registration of machineID with hostname, as its agent
-// does.
+// does: a record of the machine, signed with its key.
 func (s *AgentcachePublicTestSuite) register(
 	machineID string,
 	hostname string,
 ) {
 	data, err := json.Marshal(job.AgentRegistration{MachineID: machineID, Hostname: hostname})
 	s.Require().NoError(err)
-	_, err = s.nc.KVPut(context.Background(), registryBucket, "agents."+machineID, data)
-	s.Require().NoError(err)
+	agent := s.jobClient()
+	agent.SetPKISigner(s.key)
+	agent.SetMachineID(machineID)
+	s.Require().NoError(
+		agent.PutRecord(context.Background(), registryBucket, "agents."+machineID, data))
 }
 
 func (s *AgentcachePublicTestSuite) TestNameMoves() {

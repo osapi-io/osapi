@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -47,6 +48,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
@@ -384,8 +386,13 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.nc.EXPECT().KVKeys(gomock.Any(), "registry").Return([]string{
 			"agents.web-01", "agents.bad-json", "controller.ctl_01",
 			"nats.bad-json", "nodot", "unknown.x", "agents.gone", "agents.app-01",
-			"agents.drain-01",
+			"agents.drain-01", "agents.forged",
 		}, nil)
+		// registration is the registration of key that the job client
+		// reads and checks.
+		registration := func(key string, reg job.AgentRegistration) {
+			s.jobs.EXPECT().AgentRegistration(gomock.Any(), key).Return(&reg, true, nil)
+		}
 		// Only drain-01 has its drain flag set, and it has not applied it.
 		// The flags of the others cannot be read, so they keep the state
 		// that they reported.
@@ -398,32 +405,31 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 				return "", errBoom
 			}).
 			AnyTimes()
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "registry", "agents.drain-01").
-			Return(s.entry(job.AgentRegistration{
-				Hostname:  "drain-01",
-				MachineID: "m-drain",
-				State:     types.AgentReady,
-			}), nil)
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "registry", "agents.web-01").
-			Return(s.entry(job.AgentRegistration{
-				Hostname:      "web-01",
-				AgentVersion:  "v1.2.3-agent",
-				StartedAt:     started,
-				Conditions:    conditions,
-				Process:       process,
-				SubComponents: subs,
-				Crypto:        &cryptoreport.Report{Mode: types.FIPSOn},
-				NATS:          &natsconn.Connection{ServerName: "nats-1"},
-			}), nil)
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "registry", "agents.app-01").
-			Return(s.entry(job.AgentRegistration{
-				Hostname: "app-01",
-				State:    types.AgentCordoned,
-			}), nil)
-		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.bad-json").Return(s.entry("{"), nil)
+		registration("agents.drain-01", job.AgentRegistration{
+			Hostname:  "drain-01",
+			MachineID: "m-drain",
+			State:     types.AgentReady,
+		})
+		registration("agents.web-01", job.AgentRegistration{
+			Hostname:      "web-01",
+			AgentVersion:  "v1.2.3-agent",
+			StartedAt:     started,
+			Conditions:    conditions,
+			Process:       process,
+			SubComponents: subs,
+			Crypto:        &cryptoreport.Report{Mode: types.FIPSOn},
+			NATS:          &natsconn.Connection{ServerName: "nats-1"},
+		})
+		registration("agents.app-01", job.AgentRegistration{
+			Hostname: "app-01",
+			State:    types.AgentCordoned,
+		})
+		s.jobs.EXPECT().AgentRegistration(gomock.Any(), "agents.bad-json").
+			Return(nil, false, errors.New("decode the registration agents.bad-json: unexpected EOF"))
+		// A registration that the job client ignores is counted there, and
+		// is not a row.
+		s.jobs.EXPECT().AgentRegistration(gomock.Any(), "agents.forged").
+			Return(nil, false, fmt.Errorf("%w: bad signature", jobclient.ErrRecordIgnored))
 		s.nc.EXPECT().
 			KVGet(gomock.Any(), "registry", "controller.ctl_01").
 			Return(s.entry(job.ComponentRegistration{
@@ -440,8 +446,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 				BinarySHA256:  "9b74c989",
 			}), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "nats.bad-json").Return(s.entry("{"), nil)
-		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "unknown.x").Return(s.entry("{}"), nil)
-		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.gone").Return(nil, errBoom)
+		s.jobs.EXPECT().AgentRegistration(gomock.Any(), "agents.gone").Return(nil, false, errBoom)
 
 		got, err := s.provider("registry").ComponentRegistryFn(context.Background())
 

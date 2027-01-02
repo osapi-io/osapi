@@ -140,6 +140,7 @@ func handlers(
 			healthEndpoint.Deps{
 				Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d)),
 				Extensions: extensions.Binary{}, Denials: d.jobs, Builds: d.jobs,
+				Records: d.jobs,
 			},
 			// The routes of an extension that a person disabled are refused.
 			endpointserver.Gate{Refusal: extensionRefusal(d.jobs)},

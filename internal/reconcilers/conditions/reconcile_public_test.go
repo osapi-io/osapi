@@ -22,6 +22,7 @@ package conditions_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -32,6 +33,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	notifymocks "github.com/osapi-io/osapi/internal/controller/notify/mocks"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions/mocks"
@@ -89,6 +92,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		recordErr error
 		// registration is the registry value of the key; empty is none.
 		registration string
+		// unsigned is a registration of an agent that the admitted key of
+		// its machine did not sign.
+		unsigned     bool
 		registryErr  error
 		renotify     time.Duration
 		notifyErr    error
@@ -391,12 +397,40 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name:         "when a registration does not read the key ends, with the name recorded",
-			registration: `{"hostname":`,
+			name: "when a controller that never reported has no registration sends nothing",
+			key:  "controller.ctl-01",
 			validateFunc: func(r result) {
-				s.ErrorIs(r.err, reconciler.ErrEnded)
-				s.ErrorContains(r.err, "the registration agents.m-1: ")
-				s.JSONEq(`{"name":"m-1"}`, r.written)
+				s.NoError(r.err)
+				s.Empty(r.sent)
+			},
+		},
+		{
+			name:         "when the admitted key of the machine did not sign the registration sends nothing",
+			registration: pressure,
+			unsigned:     true,
+			validateFunc: func(r result) {
+				s.NoError(r.err)
+				s.Empty(r.sent)
+				s.Empty(r.written)
+			},
+		},
+		{
+			name:        "when the job client ignores the registration sends nothing",
+			record:      sentPressure,
+			registryErr: client.ErrRecordIgnored,
+			validateFunc: func(r result) {
+				s.NoError(r.err)
+				s.Empty(r.sent)
+				s.Empty(r.written)
+			},
+		},
+		{
+			name:         "when the registration of an agent has no hostname names it by its machine ID",
+			registration: `{"conditions":[{"type":"MemoryPressure","status":true}]}`,
+			validateFunc: func(r result) {
+				s.NoError(r.err)
+				s.Len(r.sent, 1)
+				s.Equal("m-1", r.sent[0].Hostname)
 			},
 		},
 		{
@@ -489,8 +523,20 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 
 					return tc.deleteErr
 				}).AnyTimes()
+			agents := mocks.NewMockRegistrations(ctrl)
+			agents.EXPECT().AgentRegistration(gomock.Any(), key).
+				DoAndReturn(func(context.Context, string) (*job.AgentRegistration, bool, error) {
+					if _, err := entry(ctrl, tc.registration, tc.registryErr); err != nil {
+						return nil, false, err
+					}
+					var reg job.AgentRegistration
+					s.Require().NoError(json.Unmarshal([]byte(tc.registration), &reg))
+
+					return &reg, !tc.unsigned, nil
+				}).AnyTimes()
 			deps := conditions.Deps{
-				Renotify: tc.renotify, Store: store, Registry: "registry", Records: "reconcile",
+				Renotify: tc.renotify, Store: store, Agents: agents,
+				Registry: "registry", Records: "reconcile",
 			}
 			if !tc.off {
 				notifier := notifymocks.NewMockNotifier(ctrl)

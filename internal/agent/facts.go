@@ -187,7 +187,7 @@ func (a *Agent) writeFacts(
 	}
 
 	key := factsKey(a.machineID)
-	if _, err := a.natsClient.KVPut(ctx, a.factsBucket, key, data); err != nil {
+	if err := a.jobClient.PutRecord(ctx, a.factsBucket, key, data); err != nil {
 		return fmt.Errorf("write the facts %s: %w", key, err)
 	}
 
@@ -381,7 +381,7 @@ func (f *agentFacts) machineID() string {
 func factsKey(
 	machineID string,
 ) string {
-	return "facts." + job.SanitizeHostname(machineID)
+	return "facts." + job.MachineKey(machineID)
 }
 
 // factsFromGohai is the facts entry of gohai's facts. A collector that

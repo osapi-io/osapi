@@ -28,8 +28,11 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // seenKVPrefix is the key prefix of each agent's last-seen time in the
@@ -37,7 +40,7 @@ import (
 const seenKVPrefix = "seen."
 
 // WriteAgentSeen records now as when the agent with machineID last
-// reported.
+// reported, as the agent's signed record seen.<M>.
 func (c *Client) WriteAgentSeen(
 	ctx context.Context,
 	machineID string,
@@ -45,19 +48,28 @@ func (c *Client) WriteAgentSeen(
 	if c.stateBucket == "" {
 		return fmt.Errorf("agent state bucket not configured")
 	}
-	data := []byte(time.Now().UTC().Format(time.RFC3339Nano))
-	if _, err := c.natsClient.KVPut(ctx, c.stateBucket, seenKVPrefix+machineID, data); err != nil {
+	m := job.MachineKey(machineID)
+	data := []byte(nowFn().UTC().Format(time.RFC3339Nano))
+	if err := c.writeRecord(ctx, c.stateBucket, seenKVPrefix+m, m, data); err != nil {
 		return fmt.Errorf("write last seen: %w", err)
 	}
 
 	return nil
 }
 
-// AgentsLastSeen returns when each agent last reported, by machine ID. A
-// value that does not read is left out.
+// AgentsLastSeen returns when each agent last reported, by machine ID, in an
+// agent.seen span. A value that does not read, and a record that the reader
+// ignores, is left out.
 func (c *Client) AgentsLastSeen(
 	ctx context.Context,
-) (map[string]time.Time, error) {
+) (_ map[string]time.Time, err error) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.seen")
+	defer span.End()
+	ctx, tally := withTally(ctx)
+	defer func() {
+		tally.annotate(span)
+		err = opspan.Status(span, err)
+	}()
 	seen := map[string]time.Time{}
 	if c.stateBucket == "" {
 		return seen, nil
@@ -71,8 +83,12 @@ func (c *Client) AgentsLastSeen(
 		if err != nil {
 			continue
 		}
+		r, _, err := c.openRecord(ctx, c.stateBucket, key, entry.Value())
+		if err != nil {
+			continue
+		}
 		var t time.Time
-		if t.UnmarshalText(entry.Value()) != nil {
+		if t.UnmarshalText(r.Value) != nil {
 			continue
 		}
 		seen[strings.TrimPrefix(key, seenKVPrefix)] = t
@@ -81,17 +97,23 @@ func (c *Client) AgentsLastSeen(
 	return seen, nil
 }
 
-// AgentLastSeen returns when the agent with machineID last reported. A
-// machine that never reported has the zero time, and so has a value that
-// does not read.
+// AgentLastSeen returns when the agent with machineID last reported, in an
+// agent.seen span. A machine that never reported has the zero time, and so
+// has a value that does not read. A record that the reader ignores is an
+// error, not the zero time: a forged record does not move the time at which
+// a machine that does not report is deleted.
 func (c *Client) AgentLastSeen(
 	ctx context.Context,
 	machineID string,
-) (time.Time, error) {
+) (_ time.Time, err error) {
+	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.seen",
+		trace.WithAttributes(attribute.String("osapi.agent.machine_id", machineID)))
+	defer span.End()
+	defer func() { err = opspan.Status(span, err) }()
 	if c.stateBucket == "" {
 		return time.Time{}, nil
 	}
-	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, seenKVPrefix+machineID)
+	r, _, err := c.readRecord(ctx, c.stateBucket, seenKVPrefix+job.MachineKey(machineID))
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return time.Time{}, nil
 	}
@@ -99,7 +121,7 @@ func (c *Client) AgentLastSeen(
 		return time.Time{}, fmt.Errorf("read last seen of %s: %w", machineID, err)
 	}
 	var t time.Time
-	if t.UnmarshalText(entry.Value()) != nil {
+	if t.UnmarshalText(r.Value) != nil {
 		return time.Time{}, nil
 	}
 
@@ -115,7 +137,11 @@ func (c *Client) AgentRegistered(
 	if c.registryBucket == "" {
 		return false, fmt.Errorf("agent registry not configured")
 	}
-	_, err := c.natsClient.KVGet(ctx, c.registryBucket, "agents."+job.SanitizeHostname(machineID))
+	_, err := c.natsClient.KVGet(
+		ctx,
+		c.registryBucket,
+		registrationPrefix+job.MachineKey(machineID),
+	)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return false, nil
 	}

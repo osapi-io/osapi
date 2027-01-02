@@ -31,11 +31,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
-	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	dockerMocks "github.com/osapi-io/osapi/internal/behaviors/container/docker/mocks"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -55,22 +53,28 @@ func (s *AgentPublicTestSuite) events() *[]string {
 	return &got
 }
 
-// previous is a NATS client whose bucket holds v under each key, or none.
-func (s *AgentPublicTestSuite) previous(v any) *agentMocks.MockNATSClient {
-	nc := agentMocks.NewMockNATSClient(s.mockCtrl)
-	if v == nil {
-		nc.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
+// previous gives the func that makes v the record of the agent's own
+// machine under each key, which its job client reads back verified, or none
+// for a nil v, for the rest of the test.
+func (s *AgentPublicTestSuite) previous() func(v any) {
+	var data []byte
+	s.mockJobClient.EXPECT().OwnRecord(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) ([]byte, error) {
+			if data == nil {
+				return nil, jetstream.ErrKeyNotFound
+			}
 
-		return nc
+			return data, nil
+		}).AnyTimes()
+
+	return func(v any) {
+		data = nil
+		if v != nil {
+			var err error
+			data, err = json.Marshal(v)
+			s.Require().NoError(err)
+		}
 	}
-	data, err := json.Marshal(v)
-	s.Require().NoError(err)
-	entry := mocks.NewMockKeyValueEntry(s.mockCtrl)
-	entry.EXPECT().Value().Return(data).AnyTimes()
-	nc.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).Return(entry, nil).AnyTimes()
-
-	return nc
 }
 
 func reg(os string, labels map[string]string, conds ...job.Condition) job.AgentRegistration {
@@ -137,13 +141,14 @@ func (s *AgentPublicTestSuite) TestNoteRegistration() {
 		},
 	}
 	got := s.events()
+	previous := s.previous()
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			*got = nil
 			a := s.buildAgent()
-			nc := s.previous(tt.previous)
+			previous(tt.previous)
 			for _, r := range tt.regs {
-				agent.ExportNoteRegistration(a, nc, "registry", tt.version, r)
+				agent.ExportNoteRegistration(a, "registry", tt.version, r)
 			}
 			s.Equal(tt.want, *got)
 		})
@@ -152,8 +157,8 @@ func (s *AgentPublicTestSuite) TestNoteRegistration() {
 	s.Run("an agent with no registry bucket starts from its first report", func() {
 		*got = nil
 		a := s.buildAgent()
-		agent.ExportNoteRegistration(a, nil, "", 0, reg("22.04", nil))
-		agent.ExportNoteRegistration(a, nil, "", 0, reg("24.04", nil))
+		agent.ExportNoteRegistration(a, "", 0, reg("22.04", nil))
+		agent.ExportNoteRegistration(a, "", 0, reg("24.04", nil))
 		s.Equal([]string{"os_changed: ubuntu 22.04 → ubuntu 24.04"}, *got)
 	})
 }
@@ -219,13 +224,14 @@ func (s *AgentPublicTestSuite) TestNoteFacts() {
 		},
 	}
 	got := s.events()
+	previous := s.previous()
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			*got = nil
 			a := s.buildAgent()
-			nc := s.previous(tt.previous)
+			previous(tt.previous)
 			for _, f := range tt.facts {
-				agent.ExportNoteFacts(a, nc, tt.bucket, "m-1", f)
+				agent.ExportNoteFacts(a, tt.bucket, "m-1", f)
 			}
 			s.Equal(tt.want, *got)
 		})

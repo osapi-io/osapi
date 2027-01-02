@@ -205,6 +205,10 @@ func newController(
 	if err != nil {
 		return nil, err
 	}
+	// A record of an agent from before the signature has none, and no
+	// reader takes it. The key store is ready, and no reconciler reads the
+	// state bucket yet.
+	conn.Jobs.SweepRecords(ctx)
 
 	vaults, err := openVaults(ctx, log, conn, cfg, keys)
 	if err != nil {

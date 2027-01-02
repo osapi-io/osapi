@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	jetstream "github.com/nats-io/nats.go/jetstream"
+	job "github.com/osapi-io/osapi/internal/job"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -103,4 +104,44 @@ func (m *MockStore) KVPut(ctx context.Context, bucket, key string, value []byte)
 func (mr *MockStoreMockRecorder) KVPut(ctx, bucket, key, value any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "KVPut", reflect.TypeOf((*MockStore)(nil).KVPut), ctx, bucket, key, value)
+}
+
+// MockRegistrations is a mock of Registrations interface.
+type MockRegistrations struct {
+	ctrl     *gomock.Controller
+	recorder *MockRegistrationsMockRecorder
+	isgomock struct{}
+}
+
+// MockRegistrationsMockRecorder is the mock recorder for MockRegistrations.
+type MockRegistrationsMockRecorder struct {
+	mock *MockRegistrations
+}
+
+// NewMockRegistrations creates a new mock instance.
+func NewMockRegistrations(ctrl *gomock.Controller) *MockRegistrations {
+	mock := &MockRegistrations{ctrl: ctrl}
+	mock.recorder = &MockRegistrationsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRegistrations) EXPECT() *MockRegistrationsMockRecorder {
+	return m.recorder
+}
+
+// AgentRegistration mocks base method.
+func (m *MockRegistrations) AgentRegistration(ctx context.Context, key string) (*job.AgentRegistration, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AgentRegistration", ctx, key)
+	ret0, _ := ret[0].(*job.AgentRegistration)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// AgentRegistration indicates an expected call of AgentRegistration.
+func (mr *MockRegistrationsMockRecorder) AgentRegistration(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AgentRegistration", reflect.TypeOf((*MockRegistrations)(nil).AgentRegistration), ctx, key)
 }

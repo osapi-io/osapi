@@ -36,7 +36,7 @@ import (
 
 // ListLoops is the loops of each agent and of each NATS server, from their
 // registrations in the registry, in a loop.list span. The loops of an agent
-// are only in the list when its key signed the registration, so nothing else
+// are only in the list when its registration is verified, so nothing else
 // that can write the registry can tell that a loop works, or that it does not.
 // The registration of a NATS server has no signature: its loops are a report.
 // An entry that is gone or that does not decode is left out.
@@ -45,7 +45,9 @@ func (c *Client) ListLoops(
 ) ([]job.ProcessLoops, error) {
 	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "loop.list")
 	defer span.End()
+	ctx, tally := withTally(ctx)
 	out, err := c.listLoops(ctx)
+	tally.annotate(span)
 	if err == nil {
 		loops := 0
 		for _, p := range out {
@@ -63,7 +65,7 @@ func (c *Client) listLoops(
 	if c.registryBucket == "" {
 		return nil, errors.New("agent registry not configured")
 	}
-	keys, err := c.natsClient.KVKeys(ctx, c.registryBucket, "agents.>", "nats.>")
+	keys, err := c.natsClient.KVKeys(ctx, c.registryBucket, registrationPrefix+">", "nats.>")
 	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, fmt.Errorf("list the processes of the registry: %w", err)
 	}
@@ -86,12 +88,12 @@ func (c *Client) listLoops(
 
 			continue
 		}
-		var reg job.AgentRegistration
-		if json.Unmarshal(entry.Value(), &reg) != nil {
+		reg, admitted, err := c.registration(ctx, key, entry.Value())
+		if err != nil {
 			continue
 		}
 		var info job.AgentInfo
-		c.applyRegistrationTrust(ctx, &reg, &info)
+		c.applyRegistrationTrust(ctx, reg, admitted, &info)
 		if info.Verified {
 			out = append(out, job.ProcessLoops{
 				Process: "agent", Hostname: reg.Hostname, Loops: reg.Loops,

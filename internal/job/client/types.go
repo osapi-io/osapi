@@ -23,6 +23,7 @@ package client
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -49,6 +50,9 @@ type PKISigner interface {
 	// the controller stored, such as a job: the current one and each one a
 	// rotation replaced.
 	StoredRecordKeys() []pki.PublicKey
+	// PublicKey returns the public key of the signer, which verifies the
+	// records that it signed.
+	PublicKey() pki.PublicKey
 }
 
 // AgentKey is what the controller holds for an accepted agent: the key its
@@ -176,6 +180,11 @@ var (
 	// ErrResponseSignatureInvalid means a key that is not the stored key
 	// for that agent signed the response.
 	ErrResponseSignatureInvalid = errors.New("invalid agent signature on response")
+
+	// ErrRecordIgnored means a record of a machine that the reader does not
+	// take. The error also holds the cause, a cause of package record, such
+	// as record.ErrBadSignature.
+	ErrRecordIgnored = errors.New("the record is ignored")
 )
 
 const (
@@ -329,6 +338,20 @@ type JobClient interface {
 		before int64,
 		fn func(*job.QueuedJob) bool,
 	) error
+
+	// The signed records of a machine. PutRecord signs a value as the
+	// record of this client's machine and writes it; OwnRecord reads one
+	// back, verified with the client's own key. AgentRegistration is the
+	// registration at a key of the registry, and whether the admitted key
+	// of its machine signed it. IgnoredRecords counts each record of an
+	// admitted machine that this client did not take.
+	PutRecord(ctx context.Context, bucket string, key string, value []byte) error
+	OwnRecord(ctx context.Context, bucket string, key string) ([]byte, error)
+	AgentRegistration(
+		ctx context.Context,
+		key string,
+	) (*job.AgentRegistration, bool, error)
+	IgnoredRecords() []job.IgnoredRecord
 
 	// Agent last seen, for admission: an admitted agent that is offline
 	// keeps when it last reported, which its registry entry does not.
@@ -492,6 +515,51 @@ type computedJobStatus struct {
 	AgentStates map[string]job.AgentState
 	Timeline    []job.TimelineEvent
 }
+
+// recordKind is a kind of the records that a machine writes, as a reader
+// checks it.
+type recordKind struct {
+	// name is the kind in a count, a metric and a row of health.
+	name string
+	// maxAge is how old a record can be: the TTL of its bucket and
+	// pki.Skew, or 0 for no limit.
+	maxAge time.Duration
+	// rewritten is a key that its machine writes again, which the guard of
+	// the sequence keeps.
+	rewritten bool
+	// controller is a kind that a controller key can also sign.
+	controller bool
+}
+
+// ignoredRecords is each record of a machine that the client did not take.
+type ignoredRecords struct {
+	mu sync.Mutex
+	// last is the SHA-256 of the last record that the client ignored at
+	// each place, a bucket and a key, so a second read of it does not
+	// count again.
+	last map[string][32]byte
+	// counts are the records of each admitted machine, by kind and reason.
+	counts map[ignoredKey]*job.IgnoredRecord
+}
+
+// ignoredKey is the machine, the kind and the reason of a count.
+type ignoredKey struct {
+	machineID string
+	kind      string
+	reason    string
+}
+
+// recordTally counts the records that one read of many keys verified and
+// ignored, for the attributes of its span.
+type recordTally struct {
+	mu       sync.Mutex
+	verified int
+	ignored  int
+	reasons  map[string]struct{}
+}
+
+// tallyKey is the key of the recordTally of a read in its ctx.
+type tallyKey struct{}
 
 // Ensure Client implements JobClient interface
 var _ JobClient = (*Client)(nil)

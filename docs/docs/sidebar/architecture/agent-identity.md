@@ -324,30 +324,122 @@ the machine that signed it.
 The controller also checks its own signature on a stored job before it shows the
 job or sends it again, and checks that the signed ID is the ID of that job.
 
-## Registration signing
+## Record signing
 
-An agent sends more than job responses. At each heartbeat, it writes its own
-entry in the agent registry again. Targeting reads that entry. It reads the
-hostname that a job names, and the scheduling state, which decides if the agent
-can get work. The labels that a label target selects do not come from the entry.
-They are the labels of the join token of the agent, then the labels of the
-controller's config of the agent over them, and only for an entry that the
-admitted key of the agent signed.
+An agent writes the records of its machine to the KV buckets. Each other client
+that can write a bucket can write these keys too, such as a different agent on
+the same NATS user. Thus the agent signs each record with its own key pair, and
+each reader verifies it:
 
-The agent signs the routing fields of its registration with its own key pair.
-The signature includes:
+| Record                   | Key                           | Bucket   |
+| ------------------------ | ----------------------------- | -------- |
+| The registration         | `agents.<M>`                  | registry |
+| The facts                | `facts.<M>`                   | facts    |
+| The time last seen       | `seen.<M>`                    | state    |
+| An event of the timeline | `timeline.<M>.<event>.<time>` | state    |
 
-| Field         | Why the agent signs it                                              |
-| ------------- | ------------------------------------------------------------------- |
-| `machine_id`  | It selects the stored key that checks the signature                 |
-| `hostname`    | A job names it. A false one sends the work of that host elsewhere   |
-| `fingerprint` | The fleet view shows it as the key of this agent                    |
-| `state`       | osapi refuses work to a `Pending` agent. A false `Ready` stops that |
-| `labels`      | The fleet view shows the labels that the agent reports              |
+`<M>` is the machine ID in lower case, with each character that is not a letter,
+a digit or `_` as `_`. The agent reports its machine ID in this form, so the
+admitted record, the signed machine ID and the key are the same string.
+`/etc/machine-id` is in this form already. A machine whose ID has upper case or
+`-` reports a different ID after the upgrade, and gets admission again.
 
-The other fields of a registration, for example uptime, load, memory and
-conditions, only report data. They do not route work, and the agent does not
-sign them. The signature is next to these fields, not in the signed bytes.
+At each heartbeat, the agent writes its registration again. Targeting reads it.
+It reads the hostname that a job names, and the scheduling state, which decides
+if the agent can get work. The labels that a label target selects do not come
+from the registration. They are the labels of the join token of the agent, then
+the labels of the controller's config of the agent over them, and only for a
+registration that the admitted key of the agent signed.
+
+Each record is in an envelope:
+
+```json
+{
+  "bucket": "agent-registry",
+  "key": "agents.a1b2c3d4e5f6",
+  "machine_id": "a1b2c3d4e5f6",
+  "sequence": 1798761600000000001,
+  "time": "2027-01-01T00:00:00Z",
+  "value": "<the record, in base64>",
+  "signature": "<the suite ID, the Ed25519 signature, the ML-DSA-65 signature>"
+}
+```
+
+The signature covers `osapi-record-v1`, the bucket, the key, the machine ID, the
+sequence, the time and the value. Each field has its size before it. Thus a
+record that somebody copies to a different key, bucket or machine does not
+verify. The bucket is the name with its namespace, as the agent and the
+controller both use it.
+
+The sequence goes up by one at each write of the agent. At the first write, the
+agent reads its registration, its facts and its time last seen. It starts above
+the highest sequence of the records that its own key verifies, and above the
+time of the write in nanoseconds. Thus a clock that goes back, or a restored VM,
+does not give a lower sequence, and a record that a different key signed does
+not move the sequence.
+
+### What a reader takes
+
+A reader takes a record when each of these is true:
+
+- The bucket, the key and the machine ID of the record are the ones of the read.
+- The admitted key of the machine signed it, or the key that a rotation
+  replaced, in its grace period. The controller writes events of the timeline of
+  a machine too, such as `admitted`, `drain` and `hostname_changed`, and signs
+  them with its own key. A reader takes an event of a timeline that a controller
+  key signed.
+- The sequence is higher than the sequence of the last record that the reader
+  took at the key. This applies to the registration, the facts and the time last
+  seen, which the agent writes again. A second read of the same record is not a
+  replay. Each reader keeps the sequences in memory.
+- A registration or facts is not older than the TTL of its bucket and 5 minutes.
+  The time last seen has no age, because it can be days old. An event of a
+  timeline has its time in its key, which the signature covers.
+
+Each record that the reader does not take has one of these reasons:
+
+| Reason                  | Cause                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `no signature`          | The value is not a signed record, such as a record of a release before signatures |
+| `bad signature`         | No key of the machine verifies the signature, and no controller key for an event  |
+| `wrong place`           | The record is of a different bucket, key or machine                               |
+| `replay`                | The sequence is not higher than the sequence of the last record at the key        |
+| `too old`               | A registration or facts is older than its bucket keeps it                         |
+| `not admitted`          | The machine has no admitted key                                                   |
+| `key store unavailable` | The controller cannot read the admitted keys, so it does not trust the record     |
+
+The reader ignores such a record. A registration that the admitted key did not
+sign is not in `agent list`, and gets no work. A registration of a machine that
+is not admitted, or that the key store cannot check, is in the list as not
+verified. Thus `admission list` shows a machine that waits for admission as
+online. A broadcast expects a row only from a verified registration. An event of
+a timeline that a key signed before a rotation of the key of the agent does not
+verify after the grace period, and the timeline does not show it.
+
+The controller counts each different record that it ignored. The metric
+`records_ignored_total` counts them by kind and reason. For an admitted machine,
+`osapi client health status` has a line with the host, the kind of the record,
+the count and the reason:
+
+```text
+web-01: the controller ignored 2 registration records: bad signature
+```
+
+A record of a machine that is not admitted is only in the metric: the list of
+the admissions shows such a machine. The count is of each controller, since its
+start. The span of each read has `osapi.record.verified`, and
+`osapi.record.reason` for a record that it ignored. A read of one record has the
+result as a bool. A read of many records, such as `agent.list`, has the counts
+`osapi.record.verified` and `osapi.record.ignored`, and each reason. A span
+never has the value, the signature or a key.
+
+At its start, after its key store is ready, the controller deletes each key
+under `timeline.` and `seen.` of the state bucket whose value is not a signed
+record. These are the records from before the signature, of each machine part.
+The delete leaves each other key of the bucket, such as `component.`, `pki.` and
+`drain.`. It writes the audit entry `record.sweep` with the count, and the span
+`record.sweep`. The registry and the facts have a TTL, and the agent writes each
+of them again.
 
 ### A hostname that changes
 

@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/record"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -93,6 +95,24 @@ type Client struct {
 	// verifier knows which stored key to check them against. Empty on the
 	// controller.
 	machineID string
+	// registrationKind and factsKind are the kinds of the records of the
+	// registry and of the facts, with the age of their buckets.
+	registrationKind recordKind
+	factsKind        recordKind
+	// sequenceMu guards sequence, the sequence of the last record that
+	// this client signed, and sequenceSet, which is true after the first
+	// write read the floor of the sequence.
+	sequenceMu  sync.Mutex
+	sequence    uint64
+	sequenceSet bool
+	// guard keeps the highest sequence of each record of a machine that
+	// this client took at a key that the machine writes again.
+	guard record.Guard
+	// ignored is each record of a machine that this client did not take.
+	ignored ignoredRecords
+	// recordsIgnored counts each record that this client did not take, by
+	// kind and reason. Nil until SetMeterProvider.
+	recordsIgnored metric.Int64Counter
 }
 
 // Options configures the jobs client.
@@ -109,6 +129,11 @@ type Options struct {
 	FactsBucket string
 	// StateBucket is the KV bucket of the agent state.
 	StateBucket string
+	// RegistryTTL and FactsTTL are the TTLs of the registry and of the
+	// facts. A reader ignores a registration or facts older than its TTL
+	// and pki.Skew. Zero is no limit.
+	RegistryTTL time.Duration
+	FactsTTL    time.Duration
 	// ConfigBucket is the KV bucket of the signed config of each agent,
 	// which only the controller writes when NATS has users or an operator.
 	ConfigBucket string
@@ -157,6 +182,10 @@ func New(
 		targetResolver: opts.TargetResolver,
 		consumers:      opts.Consumers,
 		purger:         opts.Purger,
+		registrationKind: recordKind{
+			name: kindRegistration, maxAge: maxAgeOf(opts.RegistryTTL), rewritten: true,
+		},
+		factsKind: recordKind{name: kindFacts, maxAge: maxAgeOf(opts.FactsTTL), rewritten: true},
 	}, nil
 }
 

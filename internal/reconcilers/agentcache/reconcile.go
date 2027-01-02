@@ -22,7 +22,6 @@ package agentcache
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -34,6 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
@@ -41,10 +41,10 @@ import (
 // tracerName is the tracer of the agent-cache reconciler.
 const tracerName = "osapi-agentcache"
 
-// Reconcile reads the registration r.Key, and drops the cached agent list
-// when the list does not have it, in an agent_cache.forget span under the
-// span of the reconcile. A registration that does not decode is none, as
-// the agent list leaves it out. A drop of a list that the cache had changes
+// Reconcile reads the registration r.Key through the job client, and drops
+// the cached agent list when the list does not have it, in an
+// agent_cache.forget span under the span of the reconcile. A registration
+// that the job client ignores is none, as the agent list leaves it out. A drop of a list that the cache had changes
 // the state of the controller, so it writes an audit entry.
 func Reconcile(
 	ctx context.Context,
@@ -61,14 +61,14 @@ func Reconcile(
 		),
 	)
 	defer span.End()
-	var reg job.AgentRegistration
-	entry, err := d.Registry.KVGet(ctx, d.Bucket, r.Key)
+	reg, _, err := d.Registry.AgentRegistration(ctx, r.Key)
 	switch {
-	case errors.Is(err, jetstream.ErrKeyNotFound):
+	case errors.Is(err, jetstream.ErrKeyNotFound), errors.Is(err, client.ErrRecordIgnored):
+		reg = &job.AgentRegistration{}
 	case err != nil:
 		return reconciler.Result{}, opspan.Status(span,
 			fmt.Errorf("read the registration %s: %w", r.Key, err))
-	case json.Unmarshal(entry.Value(), &reg) == nil && reg.MachineID != "":
+	case reg.MachineID != "":
 		machineID = reg.MachineID
 	}
 	dropped := d.Cache.ForgetAgent(machineID, reg.Hostname, reg.MachineID != "")

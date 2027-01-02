@@ -293,6 +293,42 @@ func (suite *SubjectsPublicTestSuite) TestParseSubject() {
 	}
 }
 
+func (suite *SubjectsPublicTestSuite) TestMachineKey() {
+	tests := []struct {
+		name         string
+		machineID    string
+		validateFunc func(string)
+	}{
+		{
+			name:      "when the ID is lower-case hexadecimal",
+			machineID: "a1b2c3d4e5f6",
+			validateFunc: func(got string) {
+				suite.Equal("a1b2c3d4e5f6", got)
+			},
+		},
+		{
+			name:      "when the ID has upper case and hyphens",
+			machineID: "A1B2-C3D4",
+			validateFunc: func(got string) {
+				suite.Equal("a1b2_c3d4", got)
+			},
+		},
+		{
+			name:      "when the ID is already in the form",
+			machineID: "a1b2_c3d4",
+			validateFunc: func(got string) {
+				suite.Equal("a1b2_c3d4", got)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			tt.validateFunc(job.MachineKey(tt.machineID))
+		})
+	}
+}
+
 func (suite *SubjectsPublicTestSuite) TestSanitizeHostname() {
 	tests := []struct {
 		name         string
@@ -741,10 +777,10 @@ func (suite *SubjectsPublicTestSuite) TestRecipients() {
 
 func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 	agents := []job.AgentInfo{
-		{Hostname: "web-01", Labels: map[string]string{"group": "web.dev.us-east"}},
-		{Hostname: "web-02", Labels: map[string]string{"group": "web.dev.us-west"}},
-		{Hostname: "db-01", Labels: map[string]string{"group": "db.prod"}},
-		{Hostname: "plain-01"},
+		{Verified: true, Hostname: "web-01", Labels: map[string]string{"group": "web.dev.us-east"}},
+		{Verified: true, Hostname: "web-02", Labels: map[string]string{"group": "web.dev.us-west"}},
+		{Verified: true, Hostname: "db-01", Labels: map[string]string{"group": "db.prod"}},
+		{Verified: true, Hostname: "plain-01"},
 	}
 
 	tests := []struct {
@@ -812,9 +848,9 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 		{
 			name: "when _all excludes cordoned agents",
 			agents: []job.AgentInfo{
-				{Hostname: "web-01"},
-				{Hostname: "web-02", State: types.AgentCordoned},
-				{Hostname: "web-03"},
+				{Verified: true, Hostname: "web-01"},
+				{Verified: true, Hostname: "web-02", State: types.AgentCordoned},
+				{Verified: true, Hostname: "web-03"},
 			},
 			target: "_all",
 			validateFunc: func(got []string) {
@@ -824,8 +860,8 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 		{
 			name: "when _all excludes draining agents",
 			agents: []job.AgentInfo{
-				{Hostname: "web-01"},
-				{Hostname: "web-02", State: types.AgentDraining},
+				{Verified: true, Hostname: "web-01"},
+				{Verified: true, Hostname: "web-02", State: types.AgentDraining},
 			},
 			target: "_all",
 			validateFunc: func(got []string) {
@@ -835,8 +871,8 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 		{
 			name: "when _all excludes pending agents",
 			agents: []job.AgentInfo{
-				{Hostname: "web-01"},
-				{Hostname: "web-02", State: types.AgentPending},
+				{Verified: true, Hostname: "web-01"},
+				{Verified: true, Hostname: "web-02", State: types.AgentPending},
 			},
 			target: "_all",
 			validateFunc: func(got []string) {
@@ -847,15 +883,27 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 			name: "when label match excludes cordoned agents",
 			agents: []job.AgentInfo{
 				{
+					Verified: true,
 					Hostname: "web-01",
 					Labels:   map[string]string{"group": "web.dev"},
 					State:    types.AgentCordoned,
 				},
-				{Hostname: "web-02", Labels: map[string]string{"group": "web.dev"}},
+				{Verified: true, Hostname: "web-02", Labels: map[string]string{"group": "web.dev"}},
 			},
 			target: "group:web",
 			validateFunc: func(got []string) {
 				suite.Equal([]string{"web-02"}, got)
+			},
+		},
+		{
+			name: "when a registration is not verified skips it",
+			agents: []job.AgentInfo{
+				{Verified: true, Hostname: "web-01"},
+				{Hostname: "web-02", Signed: true},
+			},
+			target: "_all",
+			validateFunc: func(got []string) {
+				suite.Equal([]string{"web-01"}, got)
 			},
 		},
 	}

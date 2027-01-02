@@ -23,12 +23,17 @@ package pki
 import (
 	"bytes"
 	"strconv"
+	"time"
 )
 
 // RenewRequestSuffix is the NATS subject suffix of the renewal of an
 // agent's NATS user in operator mode: a request that the controller replies
 // to with a JoinReply that has a new JWT.
 const RenewRequestSuffix = "join.renew"
+
+// Skew is how far the time of a signed message, such as a renewal or a
+// record of an agent, can be from the clock of the controller that reads it.
+const Skew = 5 * time.Minute
 
 // renewDomain starts the bytes that a renewal signs, so that its signature
 // is not a signature of anything else.

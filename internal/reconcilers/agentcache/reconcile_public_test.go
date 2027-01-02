@@ -22,7 +22,9 @@ package agentcache_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -38,7 +40,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
-	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/job/client"
 	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentcache"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentcache/mocks"
@@ -141,9 +144,13 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name:   "when the registration does not decode, the machine has none, as the agent list leaves it out",
-			key:    registration,
-			value:  `{`,
+			name: "when the job client ignores the registration, the machine has none, as the agent list leaves it out",
+			key:  registration,
+			readErr: fmt.Errorf(
+				"%w: the registration %s: bad signature",
+				client.ErrRecordIgnored,
+				registration,
+			),
 			forget: &forget{machineID, "", false, false},
 			validateFunc: func(err error, _ []sdktrace.ReadOnlySpan, e *audit.Entry) {
 				s.NoError(err)
@@ -203,18 +210,21 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 			defer otel.SetTracerProvider(previous)
 			ctrl := gomock.NewController(s.T())
-			registry := mocks.NewMockReader(ctrl)
+			registry := mocks.NewMockRegistrations(ctrl)
 			if tc.value != "" || tc.readErr != nil {
-				entry := jobmocks.NewMockKeyValueEntry(ctrl)
-				entry.EXPECT().Value().Return([]byte(tc.value)).AnyTimes()
-				registry.EXPECT().KVGet(gomock.Any(), "agent-registry", tc.key).
-					Return(entry, tc.readErr)
+				var reg *job.AgentRegistration
+				if tc.value != "" {
+					reg = &job.AgentRegistration{}
+					s.Require().NoError(json.Unmarshal([]byte(tc.value), reg))
+				}
+				registry.EXPECT().AgentRegistration(gomock.Any(), tc.key).
+					Return(reg, true, tc.readErr)
 			}
 			cache := mocks.NewMockForgetter(ctrl)
 			if f := tc.forget; f != nil {
 				cache.EXPECT().ForgetAgent(f.machineID, f.hostname, f.registered).Return(f.dropped)
 			}
-			deps := agentcache.Deps{Registry: registry, Bucket: "agent-registry", Cache: cache}
+			deps := agentcache.Deps{Registry: registry, Cache: cache}
 			var written *audit.Entry
 			if !tc.noAudit {
 				w := auditmocks.NewMockWriter(ctrl)

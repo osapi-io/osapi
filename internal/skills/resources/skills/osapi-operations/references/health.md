@@ -17,12 +17,20 @@ drained.
 
 `.attention` of `health status --json` has each thing that needs a person, the
 worst first: a check that is not ok, a component that is not Ready or has a
-condition, a sub-component that is not ok, and a certificate that expires in 30
-days or less or that expired. The certificate lines have `kind` `cert`, and only
-a token with `pki:read` gets them. Each line has `tone` (`err` or `warn`),
-`kind`, `hostname`, `name` and `text`. Each component of `.registry` has
-`health`, the worst tone of its status, its conditions and its sub-components,
-and `parts`, such as `2/3` of its sub-components ok.
+condition, a sub-component that is not ok, an admitted machine whose records the
+controller ignored, and a certificate that expires in 30 days or less or that
+expired. The certificate lines have `kind` `cert`, and only a token with
+`pki:read` gets them. Each line has `tone` (`err` or `warn`), `kind`,
+`hostname`, `name` and `text`. Each component of `.registry` has `health`, the
+worst tone of its status, its conditions and its sub-components, and `parts`,
+such as `2/3` of its sub-components ok.
+
+A line of ignored records has `kind` `agent` and the kind of the record in
+`name`: `registration`, `facts`, `seen` or `timeline`. `text` has the count and
+the reason: `no signature`, `bad signature`, `wrong place`, `replay` or
+`too old`. The admitted key of the machine did not write such a record, as an
+agent on the same NATS user can. A record of a machine that is not admitted is
+only in the metric `records_ignored_total`.
 
 Each component of `.registry`, and each agent of `agent list` and `agent get`,
 has `fips` in words, such as `off · 1 TLS listener not approved`, with
@@ -51,7 +59,9 @@ The timeline of an agent is `.timeline` of `agent get --json`.
 
 Any other host missing from `agent list` has not sent a heartbeat within
 `nats.registry.ttl`: its agent is down, cannot reach NATS, or uses a different
-`namespace`. Compare that agent's `config list` with the server's.
+`namespace`. Compare that agent's `config list` with the server's. A
+registration that the controller ignored is missing too. A broadcast has no
+`timeout` row for a host with no verified registration.
 
 An agent reports the conditions high load, memory pressure and disk pressure,
 with the numbers that tripped them. The thresholds are under `agent.conditions`.

@@ -77,7 +77,7 @@ func (s *FactsPublicTestSuite) SetupTest() {
 	s.mockFactsKV = agentMocks.NewMockNATSClient(s.mockCtrl)
 	// The agent reads its previous registration and facts once, for
 	// the timeline; there is none.
-	s.mockFactsKV.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+	s.mockJobClient.EXPECT().OwnRecord(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	s.mockHostProvider = hostMocks.NewDefaultMockProvider(s.mockCtrl)
 
@@ -110,14 +110,14 @@ func (s *FactsPublicTestSuite) collectExtension(
 func (s *FactsPublicTestSuite) expectFacts(
 	want map[string]any,
 ) {
-	s.mockFactsKV.EXPECT().
-		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+	s.mockJobClient.EXPECT().
+		PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) error {
 			var reg types.Facts
 			s.NoError(json.Unmarshal(data, &reg))
 			s.Equal(want, reg.Facts)
 
-			return uint64(1), nil
+			return nil
 		})
 }
 
@@ -203,15 +203,15 @@ func (s *FactsPublicTestSuite) expectCgroupFacts(
 	version string,
 	systemd int,
 ) {
-	s.mockFactsKV.EXPECT().
-		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+	s.mockJobClient.EXPECT().
+		PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) error {
 			var reg types.Facts
 			s.NoError(json.Unmarshal(data, &reg))
 			s.Equal(version, reg.CgroupVersion)
 			s.Equal(systemd, reg.SystemdVersion)
 
-			return uint64(1), nil
+			return nil
 		})
 }
 
@@ -230,14 +230,14 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		{
 			name: "when Put succeeds writes facts",
 			setupMock: func() {
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
 						_ string,
 						data []byte,
-					) (uint64, error) {
+					) error {
 						var reg types.Facts
 						err := json.Unmarshal(data, &reg)
 						s.NoError(err)
@@ -271,16 +271,16 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 							{Destination: "192.0.2.0", Interface: "eth0", Mask: "/24"},
 							{Destination: "127", Gateway: "127.0.0.1", Interface: "lo"},
 						}, reg.Routes, "IPv4 only")
-						return uint64(1), nil
+						return nil
 					})
 			},
 		},
 		{
 			name: "when Put fails it is the error",
 			setupMock: func() {
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(0), errors.New("put failed"))
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(errors.New("put failed"))
 			},
 			wantErr: "write the facts facts.test_machine_id: put failed",
 		},
@@ -312,9 +312,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					job.Actor{Kind: job.ActorAgent, Name: "test-machine-id"},
 				).
 					Return(nil)
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(nil)
 			},
 		},
 		{
@@ -323,9 +323,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
 					return nil, errors.New("refused")
 				})
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(nil)
 			},
 		},
 		{
@@ -340,9 +340,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						return agent.FakeFacts(ctx)
 					},
 				)
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(nil)
 			},
 		},
 		{
@@ -508,9 +508,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						},
 					}, nil
 				})
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(nil)
 			},
 			validateFunc: func() {
 				s.Equal("x86_64", agent.GetAgentCachedFacts(s.testAgent).Architecture)
@@ -522,18 +522,18 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return &gohai.Facts{}, nil
 				})
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
 						_ string,
 						data []byte,
-					) (uint64, error) {
+					) error {
 						var reg types.Facts
 						s.NoError(json.Unmarshal(data, &reg))
 						s.Equal(types.Facts{}, reg)
-						return uint64(1), nil
+						return nil
 					})
 			},
 		},
@@ -587,9 +587,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					return agent.ExportGohaiFacts(ctx,
 						gohai.WithCollectors("cgroup"), gohai.WithSources(src))
 				})
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.mockJobClient.EXPECT().
+					PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(nil)
 			},
 			validateFunc: func() {
 				cg := s.testAgent.Cgroup()
@@ -704,9 +704,9 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 		s.Run(tt.name, func() {
 			a := s.newAgent(config.AgentFacts{Interval: tt.interval}, nil)
 			agent.SetAgentMachineID(a, "test-machine-id")
-			s.mockFactsKV.EXPECT().
-				KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-				Return(uint64(1), tt.putErr)
+			s.mockJobClient.EXPECT().
+				PutRecord(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+				Return(tt.putErr)
 			if tt.config != "" {
 				agent.SetAppFs(a, memfs.New())
 				s.mockJobClient.EXPECT().

@@ -2162,9 +2162,15 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			answer := tt.responseData(store)
 
 			// The broadcast path also lists agents to learn who is expected to
-			// answer, and that now verifies each registration. Those lookups
-			// are not what this test asserts, and the registry agent was never
-			// accepted, so they report no stored key.
+			// answer: each verified registration. The registry agent server1
+			// is admitted with the key that signs its registration. Each
+			// other machine has no stored key.
+			store.EXPECT().
+				LookupAgentKey(gomock.Any(), "server1").
+				Return(&client.AgentKey{
+					MachineID: "server1", Hostname: "server1", PublicKey: testAgentPub,
+				}, nil).
+				AnyTimes()
 			store.EXPECT().
 				LookupAgentKey(gomock.Any(), gomock.Any()).
 				Return(nil, client.ErrResponseKeyUnknown).
@@ -2920,7 +2926,8 @@ type createInput struct {
 	Env  map[string]secret.Value `json:"env,omitempty"`
 }
 
-// registry makes the registry hold an agent for each registration.
+// registry makes the registry hold an agent for each registration, signed
+// with the key testAgentPriv of its machine.
 func (s *ClientPublicTestSuite) registry(
 	regs ...job.AgentRegistration,
 ) {
@@ -2929,6 +2936,7 @@ func (s *ClientPublicTestSuite) registry(
 		keys = append(keys, "agents."+reg.MachineID)
 		data, err := json.Marshal(reg)
 		s.Require().NoError(err)
+		data = sealed(testAgentPriv, "registry", "agents."+reg.MachineID, reg.MachineID, data)
 		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 		entry.EXPECT().Value().Return(data)
 		s.mockNC.EXPECT().
@@ -2951,8 +2959,9 @@ func (s *ClientPublicTestSuite) store(
 				return nil, client.ErrResponseKeyUnknown
 			}
 
-			return &client.AgentKey{MachineID: id, EncryptionKey: key}, nil
+			return &client.AgentKey{MachineID: id, PublicKey: testAgentPub, EncryptionKey: key}, nil
 		}).AnyTimes()
+	st.EXPECT().RefuseHeldHostname(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 
 	return st
 }
@@ -2973,15 +2982,6 @@ func (s *ClientPublicTestSuite) joinedStore(
 		}).AnyTimes()
 
 	return st
-}
-
-// signedReg is reg, signed with the key testAgentPriv.
-func signedReg(
-	reg job.AgentRegistration,
-) job.AgentRegistration {
-	reg.Signature = pki.Sign(testAgentPriv, job.RegistrationSigningBytes(&reg))
-
-	return reg
 }
 
 // newClientSeal is a job client with store, whose config bucket holds no
@@ -3040,9 +3040,9 @@ func (s *ClientPublicTestSuite) TestRequest() {
 	db := job.AgentRegistration{MachineID: "m-db", Hostname: "db-01"}
 	old := job.AgentRegistration{MachineID: "m-old", Hostname: "old-01"}
 	// A signed registration of m-db that reports the label group=db.
-	dbLabeled := signedReg(job.AgentRegistration{
+	dbLabeled := job.AgentRegistration{
 		MachineID: "m-db", Hostname: "db-01", Labels: map[string]string{"group": "db"},
-	})
+	}
 	input := createInput{Name: "app", Env: map[string]secret.Value{"TOKEN": "hunter2"}}
 
 	tests := []struct {

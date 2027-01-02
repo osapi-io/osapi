@@ -23,7 +23,6 @@ package client_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -587,11 +586,7 @@ func (s *AgentDrainPublicTestSuite) TestOverlayDrainState() {
 					Return([]string{}, nil)
 			}
 
-			jobsClient, err := client.New(
-				slog.Default(),
-				s.mockNATSClient,
-				opts,
-			)
+			jobsClient, err := newTrusted(s.mockNATSClient, opts)
 			s.Require().NoError(err)
 
 			info, err := jobsClient.GetAgent(s.ctx, "abc123")

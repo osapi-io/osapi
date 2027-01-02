@@ -65,8 +65,10 @@ osapi-operations:
   # cordon of an upgrade, its audit entries, the flags of its waits, the cut
   # of a job and the host fields of rollout get. The events of a host that
   # upgrades and of its migrations, and the migrations of rollout get. The
-  # typed steps that extension generate writes, and the tidy after it.
-  references: 115700
+  # typed steps that extension generate writes, and the tidy after it. The
+  # lines of health status for the records of a machine that the controller
+  # ignored, with their reasons.
+  references: 116400
   tasks:
     - task: check the health of osapi
       steps: 2

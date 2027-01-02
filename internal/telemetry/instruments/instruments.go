@@ -72,6 +72,9 @@ const (
 // labelSlice is the label of a systemd slice, such as osapi.slice.
 const labelSlice = "slice"
 
+// labelKind is the label of the kind of what an instrument counts.
+const labelKind = "kind"
+
 // The labels of an audit sink: its name and its type.
 const (
 	labelAuditSink     = "osapi_audit_sink"
@@ -109,7 +112,7 @@ var (
 	}
 	SliceMemory = Instrument{
 		Name: "slice_memory_bytes", Kind: KindGauge, Unit: "By", Component: componentAgent,
-		Labels: []string{labelSlice, "kind"},
+		Labels: []string{labelSlice, labelKind},
 		Doc: "The memory of each systemd slice under the root of the cgroups: kind current " +
 			"now, and peak since the slice started.",
 	}
@@ -134,7 +137,7 @@ var (
 	}
 	HostPressure = Instrument{
 		Name: "host_pressure_ratio", Kind: KindGauge, Unit: "1", Component: componentAgent,
-		Labels: []string{"resource", "kind", "window"},
+		Labels: []string{"resource", labelKind, "window"},
 		Doc: "The pressure stall information (PSI) of the host: the part of the window in " +
 			"which a task (some) or each task (full) stalled on the resource.",
 	}
@@ -285,6 +288,14 @@ var (
 		Doc: "Jobs that an agent cut at its stop, by operation: the job still ran at the end of " +
 			"agent.shutdown_timeout. The controller counts each one when it writes its audit entry job.cut.",
 	}
+	RecordsIgnored = Instrument{
+		Name: "records_ignored_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{labelKind, "reason"},
+		Doc: "Records of the agents that the controller did not take, by kind and reason: a " +
+			"registration, facts, a time last seen or an event of a timeline with no signature, " +
+			"a bad signature, the wrong place, a replay, too old, of a machine that is not " +
+			"admitted, or that the key store could not check. Each different record counts one time.",
+	}
 	JobsProcessed = Instrument{
 		Name: "jobs_processed_total", Kind: KindCounter, Component: componentAgent,
 		Labels: []string{"status"},
@@ -331,16 +342,47 @@ var (
 // All are the instruments that osapi records.
 func All() []Instrument {
 	return []Instrument{
-		ComponentUp, SubsystemUp, HeartbeatAge, ResourceLimit,
-		SliceMemory, SliceTasks, SliceCPU, SliceIO, HostPressure,
-		JobStoreBytes, JobStoreMaxBytes,
-		AuditWrites, AuditWrite, AuditDropped, AuditRefused, AuditWaiting,
-		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
-		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
-		ClusterRolloutHosts, ClusterRolloutRevision, ClusterRolloutBatch, ClusterRolloutGateWait,
-		ClusterUpgrades, ClusterUpgradeHost, ClusterRolloutBatchTime,
-		JobsCreated, JobsCut, JobsProcessed, JobsRedelivered, JobsActive, JobDuration,
-		BehaviorCalls, BehaviorDuration, BehaviorChanges,
+		ComponentUp,
+		SubsystemUp,
+		HeartbeatAge,
+		ResourceLimit,
+		SliceMemory,
+		SliceTasks,
+		SliceCPU,
+		SliceIO,
+		HostPressure,
+		JobStoreBytes,
+		JobStoreMaxBytes,
+		AuditWrites,
+		AuditWrite,
+		AuditDropped,
+		AuditRefused,
+		AuditWaiting,
+		AuditSinkBacklog,
+		AuditSinkFailures,
+		AuditSinkEntries,
+		AuditSinkBytes,
+		AuditSinkBatches,
+		AuditSinkRetries,
+		AuditSinkDelivery,
+		AuditSinkLastDelivery,
+		ClusterRolloutHosts,
+		ClusterRolloutRevision,
+		ClusterRolloutBatch,
+		ClusterRolloutGateWait,
+		ClusterUpgrades,
+		ClusterUpgradeHost,
+		ClusterRolloutBatchTime,
+		JobsCreated,
+		JobsCut,
+		RecordsIgnored,
+		JobsProcessed,
+		JobsRedelivered,
+		JobsActive,
+		JobDuration,
+		BehaviorCalls,
+		BehaviorDuration,
+		BehaviorChanges,
 	}
 }
 

@@ -34,6 +34,8 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/record"
 )
 
 type AgentTimelinePublicTestSuite struct {
@@ -79,12 +81,15 @@ func (s *AgentTimelinePublicTestSuite) newClientWithoutState() *client.Client {
 
 func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 	tests := []struct {
-		name         string
-		hostname     string
-		event        string
-		message      string
-		useState     bool
-		marshalErr   bool
+		name       string
+		hostname   string
+		event      string
+		message    string
+		useState   bool
+		marshalErr bool
+		// signErr is a signer that cannot sign, as a signer process that is
+		// gone.
+		signErr      error
 		setupMocks   func(*jobmocks.MockNATSClient)
 		validateFunc func(error)
 	}{
@@ -104,9 +109,11 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 					) (uint64, error) {
 						s.Contains(key, "timeline.machine_001.drain.")
 
+						r, err := record.Open(data, "state", key, "machine_001")
+						s.Require().NoError(err)
+						s.NoError(r.Verify([]pki.PublicKey{testControllerPub}))
 						var te job.TimelineEvent
-						err := json.Unmarshal(data, &te)
-						s.NoError(err)
+						s.NoError(json.Unmarshal(r.Value, &te))
 						s.Equal("drain", te.Event)
 						s.Equal("server1", te.Hostname)
 						s.Equal("node marked for drain", te.Message)
@@ -148,6 +155,21 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 			},
 		},
 		{
+			name:     "when the signer cannot sign, no event is written",
+			hostname: "server1",
+			event:    "drain",
+			message:  "drain requested",
+			useState: true,
+			signErr:  errors.New("signer gone"),
+			validateFunc: func(err error) {
+				s.ErrorContains(
+					err,
+					"write timeline event: sign the record timeline.machine_001.drain.",
+				)
+				s.ErrorContains(err, "signer gone")
+			},
+		},
+		{
 			name:       "when json marshal fails returns error",
 			hostname:   "server1",
 			event:      "drain",
@@ -180,6 +202,11 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 				jobsClient.JSONMarshalFn = func(_ any) ([]byte, error) {
 					return nil, errors.New("marshal failed")
 				}
+			}
+			if tt.signErr != nil {
+				signer := jobmocks.NewMockPKISigner(s.mockCtrl)
+				signer.EXPECT().SignContext(gomock.Any(), gomock.Any()).Return(nil, tt.signErr)
+				jobsClient.SetPKISigner(signer)
 			}
 
 			tt.validateFunc(jobsClient.WriteAgentTimelineEvent(

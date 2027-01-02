@@ -335,19 +335,18 @@ func newMetricsProvider(
 				}
 				prefix := parts[0]
 
-				kvEntry, err := nc.KVGet(fnCtx, registryBucket, key)
-				if err != nil {
-					skipped[key] = err
-
-					continue
-				}
-
 				var entry health.ComponentEntry
 
 				switch prefix {
 				case "agents":
-					var reg job.AgentRegistration
-					if err := json.Unmarshal(kvEntry.Value(), &reg); err != nil {
+					// The job client reads the registration and checks its
+					// record. A registration that it ignores is counted,
+					// and health shows the count in place of the row.
+					reg, _, err := jc.AgentRegistration(fnCtx, key)
+					if errors.Is(err, jobclient.ErrRecordIgnored) {
+						continue
+					}
+					if err != nil {
 						skipped[key] = err
 
 						continue
@@ -379,6 +378,12 @@ func newMetricsProvider(
 					}
 					entry.SubComponents = convertSubComponents(reg.SubComponents)
 				case componentController, "nats":
+					kvEntry, err := nc.KVGet(fnCtx, registryBucket, key)
+					if err != nil {
+						skipped[key] = err
+
+						continue
+					}
 					var reg job.ComponentRegistration
 					if err := json.Unmarshal(kvEntry.Value(), &reg); err != nil {
 						skipped[key] = err

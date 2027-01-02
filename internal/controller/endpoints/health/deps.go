@@ -49,6 +49,15 @@ type Deps struct {
 	// Builds read the signatures of the fleet, which say who built the
 	// binary of each controller. Nil leaves the words out.
 	Builds buildkey.Signatures
+	// Records count the records of each admitted machine that the
+	// controller ignored: the job client. Nil gives no line.
+	Records Records
+}
+
+// Records count the records of the admitted machines that the controller
+// ignored, such as a registration with a bad signature.
+type Records interface {
+	IgnoredRecords() []job.IgnoredRecord
 }
 
 // Denials read the deny list of the extensions.

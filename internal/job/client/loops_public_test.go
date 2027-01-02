@@ -67,14 +67,14 @@ func (s *LoopsPublicTestSuite) TestListLoops() {
 	s.Require().NoError(err)
 	failed := []job.Loop{{Name: "agent-facts", LastErr: "no bucket", Retries: 2}}
 	follow := []job.Loop{{Name: "nats-follow"}}
-	// agent is the registration of web-01, signed with key.
+	// agent is the registration of web-01, the record of m-1 signed with
+	// key.
 	agent := func(key pki.PrivateKey) []byte {
 		reg := job.AgentRegistration{MachineID: "m-1", Hostname: "web-01", Loops: failed}
-		reg.Signature = pki.Sign(key, job.RegistrationSigningBytes(&reg))
 		data, err := json.Marshal(reg)
 		s.Require().NoError(err)
 
-		return data
+		return sealed(key, "registry", "agents.m-1", "m-1", data)
 	}
 	nats, err := json.Marshal(
 		job.ComponentRegistration{Type: "nats", Hostname: "hub", Loops: follow},

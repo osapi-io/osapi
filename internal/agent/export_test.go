@@ -1237,28 +1237,24 @@ func ExportApplyConfig(
 // registry bucket, at config version.
 func ExportNoteRegistration(
 	a *Agent,
-	nc NATSClient,
 	bucket string,
 	version int,
 	reg job.AgentRegistration,
 ) {
 	a.machineID = reg.MachineID
-	a.natsClient = nc
 	a.registryBucket = bucket
 	reg.ConfigVersion = version
 	a.noteRegistration(context.Background(), reg)
 }
 
-// ExportNoteFacts calls noteFacts on a with nc and the facts bucket.
+// ExportNoteFacts calls noteFacts on a with the facts bucket.
 func ExportNoteFacts(
 	a *Agent,
-	nc NATSClient,
 	bucket string,
 	machineID string,
 	f types.Facts,
 ) {
 	a.machineID = machineID
-	a.natsClient = nc
 	a.factsBucket = bucket
 	a.noteFacts(context.Background(), machineID, f)
 }

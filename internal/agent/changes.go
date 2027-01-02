@@ -126,7 +126,8 @@ func (a *Agent) noteRegistration(
 }
 
 // loadSeenRegistration takes the agent's previous registration as what it
-// last reported. With none, the first heartbeat is the baseline.
+// last reported. With none, or one that its own key did not sign, the first
+// heartbeat is the baseline.
 func (a *Agent) loadSeenRegistration(
 	ctx context.Context,
 	machineID string,
@@ -134,12 +135,12 @@ func (a *Agent) loadSeenRegistration(
 	if a.registryBucket == "" {
 		return
 	}
-	entry, err := a.natsClient.KVGet(ctx, a.registryBucket, registryKey(machineID))
+	value, err := a.jobClient.OwnRecord(ctx, a.registryBucket, registryKey(machineID))
 	if err != nil {
 		return
 	}
 	var prev job.AgentRegistration
-	if unmarshalJSON(entry.Value(), &prev) != nil {
+	if unmarshalJSON(value, &prev) != nil {
 		return
 	}
 	a.seen.os = osName(prev)
@@ -174,13 +175,13 @@ func (a *Agent) noteFacts(
 	if !a.seen.factsLoaded {
 		a.seen.factsLoaded = true
 		if a.factsBucket != "" {
-			if entry, err := a.natsClient.KVGet(
+			if value, err := a.jobClient.OwnRecord(
 				ctx,
 				a.factsBucket,
 				factsKey(machineID),
 			); err == nil {
 				var prev types.Facts
-				if unmarshalJSON(entry.Value(), &prev) == nil {
+				if unmarshalJSON(value, &prev) == nil {
 					a.seen.address = primaryAddress(prev)
 				}
 			}

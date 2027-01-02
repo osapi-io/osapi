@@ -2309,7 +2309,16 @@ func (s *JobsPublicTestSuite) TestCreateJob() {
 			opData: map[string]interface{}{"type": "node.hostname.get"},
 			target: "_all",
 			setupMocks: func() {
-				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"web-01", "web-02"})
+				// The registrations of m-web-01 and m-web-02, which the test
+				// store admitted as web-01 and web-02: each one is verified.
+				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.m-web-01", "agents.m-web-02"}, nil)
+				for _, h := range []string{"web-01", "web-02"} {
+					entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+					entry.EXPECT().Value().Return(registrationJSON(h))
+					s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "registry", "agents.m-"+h).
+						Return(entry, nil)
+				}
 				record()
 			},
 			validateFunc: func(_ *client.CreateJobResult, _ string, err error) {

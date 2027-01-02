@@ -19,6 +19,44 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
+// MockRecords is a mock of Records interface.
+type MockRecords struct {
+	ctrl     *gomock.Controller
+	recorder *MockRecordsMockRecorder
+	isgomock struct{}
+}
+
+// MockRecordsMockRecorder is the mock recorder for MockRecords.
+type MockRecordsMockRecorder struct {
+	mock *MockRecords
+}
+
+// NewMockRecords creates a new mock instance.
+func NewMockRecords(ctrl *gomock.Controller) *MockRecords {
+	mock := &MockRecords{ctrl: ctrl}
+	mock.recorder = &MockRecordsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRecords) EXPECT() *MockRecordsMockRecorder {
+	return m.recorder
+}
+
+// IgnoredRecords mocks base method.
+func (m *MockRecords) IgnoredRecords() []job.IgnoredRecord {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IgnoredRecords")
+	ret0, _ := ret[0].([]job.IgnoredRecord)
+	return ret0
+}
+
+// IgnoredRecords indicates an expected call of IgnoredRecords.
+func (mr *MockRecordsMockRecorder) IgnoredRecords() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IgnoredRecords", reflect.TypeOf((*MockRecords)(nil).IgnoredRecords))
+}
+
 // MockDenials is a mock of Denials interface.
 type MockDenials struct {
 	ctrl     *gomock.Controller

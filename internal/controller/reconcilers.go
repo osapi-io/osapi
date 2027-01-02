@@ -177,7 +177,9 @@ func newReconcilers(
 	cert := natscert.Deps{Rotation: enrolled.certs}
 	// The conditions reconciler keeps what it sent in the reconcile bucket,
 	// so a new leader does not send it again.
-	cond := conditions.Deps{Store: conn.NATS, Registry: conn.RegistryBucket, Records: kv.Bucket}
+	cond := conditions.Deps{
+		Store: conn.NATS, Agents: conn.Jobs, Registry: conn.RegistryBucket, Records: kv.Bucket,
+	}
 	cond.Notifier, cond.Renotify = notifier(log, cfg.Controller.Notifications)
 	pending := pendingconfirm.Deps{Jobs: conn.Jobs}
 	// The key cache of this controller follows the enrollment bucket, so a
@@ -186,7 +188,7 @@ func newReconcilers(
 	// The list of the agents of this controller follows the registry, so a
 	// job to a name that moved does not go to the machine that had it.
 	agents := agentcache.Deps{
-		Registry: conn.NATS, Bucket: conn.RegistryBucket, Cache: validation.AgentCache{},
+		Registry: conn.Jobs, Cache: validation.AgentCache{},
 		Audit: auditLog,
 	}
 	// The Cluster reconciler runs install update on the agent of each host

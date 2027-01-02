@@ -197,9 +197,70 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		// denials, when set, reads the deny list.
 		denials func() health.Denials
 		// builds, when set, reads the signatures of the fleet.
-		builds       func() buildkey.Signatures
+		builds func() buildkey.Signatures
+		// records, when set, counts the records that the controller ignored.
+		records      []job.IgnoredRecord
 		validateFunc func(got health.StatusResponse)
 	}{
+		{
+			name: "when the controller ignored records of an admitted machine, a line names the host, the kind and the reason",
+			resp: health.StatusResponse{Status: "ok"},
+			records: []job.IgnoredRecord{
+				{
+					MachineID: "m1",
+					Hostname:  "web-01",
+					Kind:      "registration",
+					Reason:    "bad signature",
+					Count:     2,
+				},
+				{
+					MachineID: "m1",
+					Hostname:  "web-01",
+					Kind:      "timeline",
+					Reason:    "no signature",
+					Count:     1,
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]health.Attention{
+					{
+						Tone:     "warn",
+						Kind:     "agent",
+						Hostname: "web-01",
+						Name:     "registration",
+						Text:     "web-01: the controller ignored 2 registration records: bad signature",
+					},
+					{
+						Tone: "warn", Kind: "agent", Hostname: "web-01", Name: "timeline",
+						Text: "web-01: the controller ignored 1 timeline record: no signature",
+					},
+				}, got.Attention)
+			},
+		},
+		{
+			name:  "when the token does not see a host, it gets no line of its records",
+			resp:  health.StatusResponse{Status: "ok"},
+			scope: []string{"web-02"},
+			records: []job.IgnoredRecord{
+				{MachineID: "m1", Hostname: "web-01", Kind: "facts", Reason: "replay", Count: 1},
+				{MachineID: "m2", Hostname: "web-02", Kind: "facts", Reason: "replay", Count: 1},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Len(got.Attention, 1)
+				s.Equal("web-02", got.Attention[0].Hostname)
+			},
+		},
+		{
+			name:      "when the request is of a different component, it gets no line of the records",
+			resp:      health.StatusResponse{Status: "ok"},
+			component: "nats",
+			records: []job.IgnoredRecord{
+				{MachineID: "m1", Hostname: "web-01", Kind: "seen", Reason: "replay", Count: 1},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Empty(got.Attention)
+			},
+		},
 		{
 			name: "when a key of the fleet signed the binary of a controller, its row says who built it",
 			resp: health.StatusResponse{Registry: []health.ComponentEntry{
@@ -601,6 +662,11 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			}
 			if tc.builds != nil {
 				d.Builds = tc.builds()
+			}
+			if tc.records != nil {
+				records := mocks.NewMockRecords(s.ctrl)
+				records.EXPECT().IgnoredRecords().Return(tc.records).AnyTimes()
+				d.Records = records
 			}
 			got, err := health.Status(ctx, d, health.StatusInput{Component: tc.component})
 

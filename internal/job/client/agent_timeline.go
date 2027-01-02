@@ -44,7 +44,8 @@ import (
 // WriteAgentTimelineEvent writes an append-only timeline event for an
 // agent state transition, under the agent's machine ID, which a rename does
 // not change. The event keeps the hostname that the agent had then, and
-// actor, who made it.
+// actor, who made it. It is a record of the machine that this client
+// signs: the agent with its key, and the controller with its own.
 func (c *Client) WriteAgentTimelineEvent(
 	ctx context.Context,
 	machineID, hostname, event, message string,
@@ -55,12 +56,8 @@ func (c *Client) WriteAgentTimelineEvent(
 	}
 
 	now := time.Now()
-	key := fmt.Sprintf(
-		"timeline.%s.%s.%d",
-		job.SanitizeHostname(machineID),
-		event,
-		now.UnixNano(),
-	)
+	m := job.MachineKey(machineID)
+	key := fmt.Sprintf("%s%s.%s.%d", timelinePrefix, m, event, now.UnixNano())
 
 	data, err := c.JSONMarshalFn(job.TimelineEvent{
 		Timestamp: now,
@@ -73,8 +70,7 @@ func (c *Client) WriteAgentTimelineEvent(
 		return fmt.Errorf("marshal timeline event: %w", err)
 	}
 
-	_, err = c.natsClient.KVPut(ctx, c.stateBucket, key, data)
-	if err != nil {
+	if err := c.writeRecord(ctx, c.stateBucket, key, m, data); err != nil {
 		return fmt.Errorf("write timeline event: %w", err)
 	}
 
@@ -102,7 +98,7 @@ func (c *Client) agentTimeline(
 	// Ask the server for this agent's timeline keys only: the bucket holds
 	// each agent's drain, config, seen and timeline keys, and the timeline
 	// keys are never removed.
-	filter := "timeline." + job.SanitizeHostname(machineID) + ".>"
+	filter := timelinePrefix + job.MachineKey(machineID) + ".>"
 
 	keys, err := c.natsClient.KVKeys(ctx, c.stateBucket, filter)
 	if err != nil {
@@ -115,13 +111,13 @@ func (c *Client) agentTimeline(
 
 	events := []job.TimelineEvent{}
 	for _, key := range keys {
-		entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+		r, _, err := c.readRecord(ctx, c.stateBucket, key)
 		if err != nil {
 			continue
 		}
 
 		var te job.TimelineEvent
-		if err := json.Unmarshal(entry.Value(), &te); err != nil {
+		if err := json.Unmarshal(r.Value, &te); err != nil {
 			continue
 		}
 
@@ -150,7 +146,9 @@ func (c *Client) GetAgentTimeline(
 		),
 	)
 	defer span.End()
+	ctx, tally := withTally(ctx)
 	events, err := c.agentTimeline(ctx, machineID, hostname)
+	tally.annotate(span)
 
 	return events, opspan.Status(span, err)
 }
@@ -168,8 +166,11 @@ func (c *Client) TimelineEvents(
 ) error {
 	ctx, span := opspan.Tracer(ctx, tracerName).Start(ctx, "agent.timeline")
 	defer span.End()
+	ctx, tally := withTally(ctx)
+	err := c.timelineEvents(ctx, before, fn)
+	tally.annotate(span)
 
-	return opspan.Status(span, c.timelineEvents(ctx, before, fn))
+	return opspan.Status(span, err)
 }
 
 // timelineEvents is TimelineEvents with no span.
@@ -181,7 +182,7 @@ func (c *Client) timelineEvents(
 	if c.stateBucket == "" {
 		return fmt.Errorf("agent state bucket not configured")
 	}
-	keys, err := c.natsClient.KVKeys(ctx, c.stateBucket, "timeline.>")
+	keys, err := c.natsClient.KVKeys(ctx, c.stateBucket, timelinePrefix+">")
 	if err != nil {
 		return fmt.Errorf("list the timeline keys: %w", err)
 	}
@@ -211,8 +212,12 @@ func (c *Client) timelineEvents(
 		if err != nil {
 			return fmt.Errorf("read the timeline event %s: %w", e.key, err)
 		}
+		r, _, err := c.openRecord(ctx, c.stateBucket, e.key, entry.Value())
+		if err != nil {
+			continue
+		}
 		var te job.TimelineEvent
-		if err := json.Unmarshal(entry.Value(), &te); err != nil {
+		if err := json.Unmarshal(r.Value, &te); err != nil {
 			continue
 		}
 		te.MachineID = e.machineID
