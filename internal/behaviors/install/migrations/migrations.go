@@ -26,7 +26,7 @@
 // and its test. A change that deletes a migration keeps its number and its
 // name in retired.go, with migration.Retire.
 //
-// While osapi keeps no backward compatibility (CONTRIBUTING.md), a change
-// writes a migration only for a state that a release with osapi install has. Thus the list is empty: no release has a
-// state that moved.
+// A change writes a migration for each state that a release with osapi
+// install has, and that the change moves (CONTRIBUTING.md). The list is
+// empty: no release has a state that moved.
 package migrations

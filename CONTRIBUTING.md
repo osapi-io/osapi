@@ -14,13 +14,20 @@ Thank you for your contribution to osapi.
   difference.
 - **Examine the work that exists.** Look for a pull request or an issue about
   the change. If you find one, use what it says in your work.
-- **No backward compatibility while the initial version is built.** When a
-  change makes something old or inconsistent, change it or delete it everywhere,
-  in the same change. Do not add a deprecated flag, a field for old callers, or
-  a shim for an old setup. For a change to the API, open an issue first. Then
-  the maintainers can discuss it before you do the work. This rule is temporary.
-  When the maintainers say that the initial version is complete, a rule that
-  keeps backward compatibility replaces it in each repository.
+- **Keep each release compatible.** From v0.4.0, a release of osapi keeps what
+  the last minor release gives its users, because a team builds its platform on
+  a release
+  ([ADR 0082](https://github.com/osapi-io/specs/blob/main/adr/0082-each-release-is-compatible-with-the-last-minor.md)).
+  The rule covers the API, the SDK and the CLI commands with their flags and
+  their `--json` output. It also covers the config keys, the cluster file, the
+  join string, the NATS subjects and KV keys that components share, and the
+  stored state. A form that a change removes or renames keeps working, with a
+  warning, for one minor release. The next minor release removes it. A
+  controller works with the agents of the last minor release. Stored state moves
+  only through a migration. A form that no release has, such as a form that only
+  `main` has, changes everywhere in one change, with no deprecated flag and no
+  field for old callers. For a change to the API, open an issue first. Then the
+  maintainers can discuss it before you do the work.
 
 ## The design of osapi
 
@@ -1186,6 +1193,32 @@ go test ./internal/apicontract -run TestContractPublicTestSuite/TestJoinedSpec -
 
 The diff of the file shows the change to the API. A change that you did not
 make, such as a schema that a generator changed, fails the test.
+
+`internal/apicontract/testdata/release-api.golden` and `release-commands.golden`
+are the facts of the last release. Each tag, route, parameter, body, response,
+schema, schema property and enum value is a fact, and each command, alias and
+flag is a fact. `TestRelease`, in `internal/apicontract`, and
+`TestCommandsKeepTheRelease`, in `cmd`, fail when a change removes or changes a
+fact of the release. To remove or rename a form, keep the old form for one minor
+release, with the release that removes it:
+
+- An operation, a parameter, a schema or a property of the spec gets
+  `x-osapi-removed-in: v0.6.0`. The DSLs of a behavior and an endpoint do not
+  write this mark yet, and `just generate` writes each spec under `gen/` again.
+  Thus, until a DSL writes the mark, keep each route and each field of a
+  release.
+- A command gets `Deprecated`, and a flag gets `MarkDeprecated`, with a message
+  that names the release, such as `removed in v0.6.0; use --target`. Cobra
+  writes the message as the warning.
+
+The next minor release can then remove the form. A new fact needs no mark. After
+you tag a release, write the two files again on a checkout of the tag, and merge
+them to `main`:
+
+```bash
+go test ./internal/apicontract -run TestContractPublicTestSuite/TestRelease -release v0.6.0
+go test ./cmd -run TestRootTestSuite/TestCommandsKeepTheRelease -release v0.6.0
+```
 
 Each operation obeys the conventions of the API, which `components/osapi/api.md`
 in osapi-io/specs states. `TestConventions`, in `internal/apicontract`, fails on

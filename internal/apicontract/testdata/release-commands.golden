@@ -1,0 +1,1144 @@
+release v0.4.1
+cmd osapi
+cmd osapi agent
+cmd osapi agent collector
+cmd osapi agent collector get
+cmd osapi agent collector list
+cmd osapi agent collector spec
+cmd osapi agent collector spec get
+cmd osapi agent collector validate
+cmd osapi agent policy
+cmd osapi agent policy get
+cmd osapi agent policy status
+cmd osapi agent privileged
+cmd osapi agent privileged disable
+cmd osapi agent privileged enable
+cmd osapi agent privileged list
+cmd osapi agent rescue
+cmd osapi agent start
+cmd osapi client
+cmd osapi client admission
+cmd osapi client admission admit
+cmd osapi client admission delete
+cmd osapi client admission get
+cmd osapi client admission list
+cmd osapi client admission reject
+cmd osapi client admission revoke
+cmd osapi client agent
+cmd osapi client agent config
+cmd osapi client agent config get
+cmd osapi client agent config update
+cmd osapi client agent drain
+cmd osapi client agent facts
+cmd osapi client agent facts list
+cmd osapi client agent get
+cmd osapi client agent list
+cmd osapi client agent undrain
+cmd osapi client audit
+cmd osapi client audit export
+cmd osapi client audit get
+cmd osapi client audit list
+cmd osapi client audit sink
+cmd osapi client audit sink list
+cmd osapi client build
+cmd osapi client build key
+cmd osapi client build key create
+cmd osapi client build key list
+cmd osapi client build key revoke
+cmd osapi client build key rotate
+cmd osapi client build signature
+cmd osapi client build signature get
+cmd osapi client catalog
+cmd osapi client catalog get
+cmd osapi client cluster
+cmd osapi client cluster delete
+cmd osapi client cluster get
+cmd osapi client cluster rollout
+cmd osapi client cluster rollout approve
+cmd osapi client cluster rollout deny
+cmd osapi client cluster rollout get
+cmd osapi client cluster rollout resume
+cmd osapi client cluster update
+cmd osapi client extension
+cmd osapi client extension approval
+cmd osapi client extension approval approve
+cmd osapi client extension approval deny
+cmd osapi client extension approval get
+cmd osapi client extension approval list
+cmd osapi client extension disable
+cmd osapi client extension enable
+cmd osapi client extension list
+cmd osapi client file
+cmd osapi client file delete
+cmd osapi client file get
+cmd osapi client file list
+cmd osapi client file stale
+cmd osapi client file stale list
+cmd osapi client file update
+cmd osapi client file upload
+cmd osapi client health
+cmd osapi client health liveness
+cmd osapi client health ready
+cmd osapi client health status
+cmd osapi client health timeline
+cmd osapi client health timeline list
+cmd osapi client job
+cmd osapi client job deadletter
+cmd osapi client job deadletter get
+cmd osapi client job deadletter list
+cmd osapi client job delete
+cmd osapi client job get
+cmd osapi client job list
+cmd osapi client job retry
+cmd osapi client node
+cmd osapi client node certificate
+cmd osapi client node certificate create
+cmd osapi client node certificate delete
+cmd osapi client node certificate get
+cmd osapi client node certificate list
+cmd osapi client node certificate update
+cmd osapi client node command
+cmd osapi client node command exec
+cmd osapi client node command shell
+cmd osapi client node connectivity
+cmd osapi client node connectivity ping
+cmd osapi client node directory
+cmd osapi client node directory delete
+cmd osapi client node directory get
+cmd osapi client node directory update
+cmd osapi client node disk
+cmd osapi client node disk get
+cmd osapi client node dns
+cmd osapi client node dns delete
+cmd osapi client node dns get
+cmd osapi client node dns update
+cmd osapi client node docker
+cmd osapi client node docker create
+cmd osapi client node docker delete
+cmd osapi client node docker exec
+cmd osapi client node docker get
+cmd osapi client node docker list
+cmd osapi client node docker start
+cmd osapi client node docker stop
+cmd osapi client node file
+cmd osapi client node file delete
+cmd osapi client node file get
+cmd osapi client node file update
+cmd osapi client node group
+cmd osapi client node group create
+cmd osapi client node group delete
+cmd osapi client node group get
+cmd osapi client node group list
+cmd osapi client node group update
+cmd osapi client node hostname
+cmd osapi client node hostname get
+cmd osapi client node hostname update
+cmd osapi client node image
+cmd osapi client node image delete
+cmd osapi client node image list
+cmd osapi client node image pull
+cmd osapi client node install
+cmd osapi client node install delete
+cmd osapi client node install get
+cmd osapi client node install update
+cmd osapi client node interface
+cmd osapi client node interface create
+cmd osapi client node interface delete
+cmd osapi client node interface get
+cmd osapi client node interface list
+cmd osapi client node interface route
+cmd osapi client node interface route create
+cmd osapi client node interface route delete
+cmd osapi client node interface route list
+cmd osapi client node interface route update
+cmd osapi client node interface update
+cmd osapi client node load
+cmd osapi client node load get
+cmd osapi client node log
+cmd osapi client node log list
+cmd osapi client node log source
+cmd osapi client node log source list
+cmd osapi client node memory
+cmd osapi client node memory get
+cmd osapi client node ntp
+cmd osapi client node ntp create
+cmd osapi client node ntp delete
+cmd osapi client node ntp get
+cmd osapi client node ntp update
+cmd osapi client node os
+cmd osapi client node os get
+cmd osapi client node package
+cmd osapi client node package create
+cmd osapi client node package delete
+cmd osapi client node package get
+cmd osapi client node package list
+cmd osapi client node package updates
+cmd osapi client node package updates list
+cmd osapi client node package updates update
+cmd osapi client node pending
+cmd osapi client node pending get
+cmd osapi client node pending list
+cmd osapi client node power
+cmd osapi client node power reboot
+cmd osapi client node power shutdown
+cmd osapi client node process
+cmd osapi client node process get
+cmd osapi client node process list
+cmd osapi client node process signal
+cmd osapi client node schedule
+cmd osapi client node schedule create
+cmd osapi client node schedule delete
+cmd osapi client node schedule get
+cmd osapi client node schedule list
+cmd osapi client node schedule update
+cmd osapi client node service
+cmd osapi client node service create
+cmd osapi client node service delete
+cmd osapi client node service disable
+cmd osapi client node service enable
+cmd osapi client node service get
+cmd osapi client node service list
+cmd osapi client node service restart
+cmd osapi client node service start
+cmd osapi client node service stop
+cmd osapi client node service update
+cmd osapi client node status
+cmd osapi client node status get
+cmd osapi client node sysctl
+cmd osapi client node sysctl create
+cmd osapi client node sysctl delete
+cmd osapi client node sysctl get
+cmd osapi client node sysctl list
+cmd osapi client node sysctl update
+cmd osapi client node timezone
+cmd osapi client node timezone get
+cmd osapi client node timezone update
+cmd osapi client node uptime
+cmd osapi client node uptime get
+cmd osapi client node user
+cmd osapi client node user create
+cmd osapi client node user delete
+cmd osapi client node user get
+cmd osapi client node user list
+cmd osapi client node user password
+cmd osapi client node user password update
+cmd osapi client node user sshkey
+cmd osapi client node user sshkey create
+cmd osapi client node user sshkey delete
+cmd osapi client node user sshkey list
+cmd osapi client node user update
+cmd osapi client pki
+cmd osapi client pki cert
+cmd osapi client pki cert get
+cmd osapi client pki cert list
+cmd osapi client pki key
+cmd osapi client pki key get
+cmd osapi client pki key rotate
+cmd osapi client pki nats
+cmd osapi client pki nats get
+cmd osapi client pki nats rotate
+cmd osapi client pki tls
+cmd osapi client pki tls get
+cmd osapi client pki tls list
+cmd osapi client reconciler
+cmd osapi client reconciler get
+cmd osapi client reconciler list
+cmd osapi client reconciler pause
+cmd osapi client reconciler resume
+cmd osapi client reconciler run
+cmd osapi client reconciler timeline
+cmd osapi client reconciler timeline list
+cmd osapi client secret
+cmd osapi client secret create
+cmd osapi client secret delete
+cmd osapi client secret get
+cmd osapi client secret list
+cmd osapi client secret reveal
+cmd osapi client secret update
+cmd osapi client secret vault
+cmd osapi client secret vault list
+cmd osapi client telemetry
+cmd osapi client telemetry trace
+cmd osapi client telemetry trace get
+cmd osapi client timeline
+cmd osapi client timeline list
+cmd osapi cluster
+cmd osapi cluster apply
+cmd osapi cluster migration
+cmd osapi cluster migration get
+cmd osapi cluster migration status
+cmd osapi cluster reset
+cmd osapi cluster status
+cmd osapi cluster validate
+cmd osapi config
+cmd osapi config default
+cmd osapi config default get
+cmd osapi config get
+cmd osapi config list
+cmd osapi config spec
+cmd osapi config spec get
+cmd osapi config validate
+cmd osapi controller
+cmd osapi controller join
+cmd osapi controller join token
+cmd osapi controller join token create
+cmd osapi controller join token list
+cmd osapi controller join token revoke
+cmd osapi controller role
+cmd osapi controller role get
+cmd osapi controller role list
+cmd osapi controller signer
+cmd osapi controller signer start
+cmd osapi controller start
+cmd osapi controller token
+cmd osapi controller token generate
+cmd osapi controller token validate
+cmd osapi dsl
+cmd osapi dsl behavior
+cmd osapi dsl behavior create
+cmd osapi dsl behavior get
+cmd osapi dsl behavior list
+cmd osapi dsl behavior method
+cmd osapi dsl behavior method get
+cmd osapi dsl behavior openapi
+cmd osapi dsl behavior openapi get
+cmd osapi dsl behavior privileges
+cmd osapi dsl behavior privileges get
+cmd osapi dsl behavior spec
+cmd osapi dsl behavior spec get
+cmd osapi dsl behavior validate
+cmd osapi dsl behavior verify
+cmd osapi dsl chain
+cmd osapi dsl chain get
+cmd osapi dsl chain list
+cmd osapi dsl chain spec
+cmd osapi dsl chain spec get
+cmd osapi dsl chain validate
+cmd osapi dsl command
+cmd osapi dsl command create
+cmd osapi dsl command get
+cmd osapi dsl command list
+cmd osapi dsl command method
+cmd osapi dsl command method get
+cmd osapi dsl command spec
+cmd osapi dsl command spec get
+cmd osapi dsl command validate
+cmd osapi dsl docs
+cmd osapi dsl docs generate
+cmd osapi dsl endpoint
+cmd osapi dsl endpoint create
+cmd osapi dsl endpoint get
+cmd osapi dsl endpoint list
+cmd osapi dsl endpoint method
+cmd osapi dsl endpoint method get
+cmd osapi dsl endpoint openapi
+cmd osapi dsl endpoint openapi get
+cmd osapi dsl endpoint spec
+cmd osapi dsl endpoint spec get
+cmd osapi dsl endpoint validate
+cmd osapi dsl migration
+cmd osapi dsl migration get
+cmd osapi dsl migration list
+cmd osapi dsl migration spec
+cmd osapi dsl migration spec get
+cmd osapi dsl migration validate
+cmd osapi dsl reconciler
+cmd osapi dsl reconciler create
+cmd osapi dsl reconciler get
+cmd osapi dsl reconciler list
+cmd osapi dsl reconciler spec
+cmd osapi dsl reconciler spec get
+cmd osapi dsl reconciler validate
+cmd osapi dsl sink
+cmd osapi dsl sink get
+cmd osapi dsl sink list
+cmd osapi dsl sink spec
+cmd osapi dsl sink spec get
+cmd osapi dsl sink validate
+cmd osapi dsl vault
+cmd osapi dsl vault get
+cmd osapi dsl vault list
+cmd osapi dsl vault spec
+cmd osapi dsl vault spec get
+cmd osapi dsl vault validate
+cmd osapi extension
+cmd osapi extension create
+cmd osapi extension generate
+cmd osapi extension get
+cmd osapi extension list
+cmd osapi extension spec
+cmd osapi extension spec get
+cmd osapi extension validate
+cmd osapi install
+cmd osapi nats
+cmd osapi nats auth
+cmd osapi nats auth nkey
+cmd osapi nats auth nkey create
+cmd osapi nats auth operator
+cmd osapi nats auth operator create
+cmd osapi nats auth operator update
+cmd osapi nats auth password
+cmd osapi nats auth password create
+cmd osapi nats permissions
+cmd osapi nats permissions get
+cmd osapi nats setup
+cmd osapi nats start
+cmd osapi pki
+cmd osapi pki cert
+cmd osapi pki cert get
+cmd osapi pki cert list
+cmd osapi pki cert rotate
+cmd osapi pki key
+cmd osapi pki key create
+cmd osapi pki key get
+cmd osapi pki key list
+cmd osapi pki key rotate
+cmd osapi pki list
+cmd osapi sdk
+cmd osapi sdk get
+cmd osapi sdk list
+cmd osapi sdk spec
+cmd osapi sdk spec get
+cmd osapi sdk validate
+cmd osapi skill
+cmd osapi skill get
+cmd osapi skill install
+cmd osapi skill list
+cmd osapi uninstall
+cmd osapi version
+cmd osapi xbuild
+flag osapi --debug/-d:bool
+flag osapi --json/-j:bool
+flag osapi --osapi-file/-f:string
+flag osapi agent --directory-writes:stringSlice
+flag osapi agent --file-writes:stringSlice
+flag osapi agent --managedfile-free-disk:int
+flag osapi agent --managedfile-max-size:int
+flag osapi agent --managedfile-max-staged:int
+flag osapi agent --managedfile-staging:string
+flag osapi agent --managedfile-stale-after:string
+flag osapi agent --service-journal-lines:int
+flag osapi agent --service-settle:string
+flag osapi agent --sysctl-dir:string
+flag osapi agent collector get --name!:string
+flag osapi agent policy get --kind:string
+flag osapi agent privileged disable --name!:stringSlice
+flag osapi agent privileged enable --name!:stringSlice
+flag osapi agent rescue --all:bool
+flag osapi agent rescue --check:bool
+flag osapi agent rescue --job:string
+flag osapi agent rescue --wait:bool
+flag osapi agent start --agent-consumer-ack-wait:string
+flag osapi agent start --agent-consumer-back-off:stringSlice
+flag osapi agent start --agent-consumer-inactive-threshold:string
+flag osapi agent start --agent-consumer-max-ack-pending:int
+flag osapi agent start --agent-consumer-max-deliver:int
+flag osapi agent start --agent-consumer-max-waiting:int
+flag osapi agent start --agent-consumer-replay-policy:string
+flag osapi agent start --agent-hostname:string
+flag osapi agent start --agent-max-jobs:int
+flag osapi agent start --agent-nats-client-name:string
+flag osapi agent start --agent-nats-urls:stringSlice
+flag osapi agent start --agent-shutdown-timeout:string
+flag osapi client --url:string
+flag osapi client admission admit --fingerprint!:string
+flag osapi client admission admit --machine-id!:string
+flag osapi client admission delete --machine-id!:string
+flag osapi client admission get --machine-id!:string
+flag osapi client admission list --state:string
+flag osapi client admission reject --machine-id!:string
+flag osapi client admission reject --reason:string
+flag osapi client admission revoke --machine-id!:string
+flag osapi client agent config get --hostname!:string
+flag osapi client agent config update --facts-interval:string
+flag osapi client agent config update --hostname!:string
+flag osapi client agent config update --labels:stringToString
+flag osapi client agent config update --log-level:string
+flag osapi client agent config update --max-jobs:int
+flag osapi client agent drain --hostname!:string
+flag osapi client agent get --hostname!:string
+flag osapi client agent list --target/-T:string
+flag osapi client agent undrain --hostname!:string
+flag osapi client audit export --after:string
+flag osapi client audit export --limit:int
+flag osapi client audit get --id!:string
+flag osapi client audit list --limit:int
+flag osapi client audit list --offset:int
+flag osapi client audit list --operation:string
+flag osapi client audit list --status:int
+flag osapi client audit list --target:string
+flag osapi client audit list --user:string
+flag osapi client audit list --writes:bool
+flag osapi client build key revoke --number!:int
+flag osapi client build key rotate --number!:int
+flag osapi client build signature get --sha256!:string
+flag osapi client cluster delete --revision!:int
+flag osapi client cluster rollout approve --id!:string
+flag osapi client cluster rollout deny --id!:string
+flag osapi client cluster rollout deny --reason!:string
+flag osapi client cluster rollout resume --revision!:int
+flag osapi client cluster update --file!:string
+flag osapi client cluster update --revision:int
+flag osapi client extension approval approve --id!:string
+flag osapi client extension approval deny --id!:string
+flag osapi client extension approval deny --reason!:string
+flag osapi client extension approval get --id!:string
+flag osapi client extension approval list --state:string
+flag osapi client extension disable --name!:string
+flag osapi client extension disable --reason!:string
+flag osapi client extension disable --version:string
+flag osapi client extension enable --name!:string
+flag osapi client extension enable --version:string
+flag osapi client file delete --name!:string
+flag osapi client file get --name!:string
+flag osapi client file update --content-type:string
+flag osapi client file update --file!:string
+flag osapi client file update --name!:string
+flag osapi client file upload --content-type:string
+flag osapi client file upload --file!:string
+flag osapi client file upload --name!:string
+flag osapi client health status --component:string
+flag osapi client health timeline list --after:string
+flag osapi client health timeline list --component:string
+flag osapi client health timeline list --host:string
+flag osapi client health timeline list --limit:int
+flag osapi client job deadletter get --seq!:int
+flag osapi client job deadletter list --limit:int
+flag osapi client job deadletter list --offset:int
+flag osapi client job delete --id!:string
+flag osapi client job get --id!:string
+flag osapi client job list --limit:int
+flag osapi client job list --offset:int
+flag osapi client job list --status:string
+flag osapi client job list --writes:bool
+flag osapi client job retry --id!:string
+flag osapi client job retry --target/-T:string
+flag osapi client node certificate create --name!:string
+flag osapi client node certificate create --no-wait:bool
+flag osapi client node certificate create --object!:string
+flag osapi client node certificate create --target/-T!:string
+flag osapi client node certificate delete --name!:string
+flag osapi client node certificate delete --no-wait:bool
+flag osapi client node certificate delete --target/-T!:string
+flag osapi client node certificate get --name!:string
+flag osapi client node certificate get --no-wait:bool
+flag osapi client node certificate get --target/-T!:string
+flag osapi client node certificate list --limit:int
+flag osapi client node certificate list --match:string
+flag osapi client node certificate list --no-wait:bool
+flag osapi client node certificate list --target/-T!:string
+flag osapi client node certificate update --name!:string
+flag osapi client node certificate update --no-wait:bool
+flag osapi client node certificate update --object:string
+flag osapi client node certificate update --target/-T!:string
+flag osapi client node command exec --args:stringSlice
+flag osapi client node command exec --command!:string
+flag osapi client node command exec --cwd:string
+flag osapi client node command exec --no-wait:bool
+flag osapi client node command exec --target/-T!:string
+flag osapi client node command exec --timeout:int
+flag osapi client node command shell --command!:string
+flag osapi client node command shell --cwd:string
+flag osapi client node command shell --no-wait:bool
+flag osapi client node command shell --target/-T!:string
+flag osapi client node command shell --timeout:int
+flag osapi client node connectivity ping --address!:string
+flag osapi client node connectivity ping --no-wait:bool
+flag osapi client node connectivity ping --target/-T!:string
+flag osapi client node directory delete --no-wait:bool
+flag osapi client node directory delete --path!:string
+flag osapi client node directory delete --recursive:bool
+flag osapi client node directory delete --target/-T!:string
+flag osapi client node directory get --no-wait:bool
+flag osapi client node directory get --path!:string
+flag osapi client node directory get --target/-T!:string
+flag osapi client node directory update --group:string
+flag osapi client node directory update --mode!:string
+flag osapi client node directory update --no-wait:bool
+flag osapi client node directory update --owner:string
+flag osapi client node directory update --path!:string
+flag osapi client node directory update --target/-T!:string
+flag osapi client node disk get --no-wait:bool
+flag osapi client node disk get --target/-T!:string
+flag osapi client node dns delete --interface-name!:string
+flag osapi client node dns delete --no-wait:bool
+flag osapi client node dns delete --rescue-after:string
+flag osapi client node dns delete --target/-T!:string
+flag osapi client node dns get --interface-name!:string
+flag osapi client node dns get --no-wait:bool
+flag osapi client node dns get --target/-T!:string
+flag osapi client node dns update --interface-name!:string
+flag osapi client node dns update --no-wait:bool
+flag osapi client node dns update --override-dhcp:bool
+flag osapi client node dns update --rescue-after:string
+flag osapi client node dns update --search-domains:stringSlice
+flag osapi client node dns update --servers:stringSlice
+flag osapi client node dns update --target/-T!:string
+flag osapi client node docker create --auto-start:bool
+flag osapi client node docker create --command:stringSlice
+flag osapi client node docker create --container-hostname:string
+flag osapi client node docker create --dns:stringSlice
+flag osapi client node docker create --env:stringToString
+flag osapi client node docker create --image!:string
+flag osapi client node docker create --limits-cpu-weight:int
+flag osapi client node docker create --limits-cpus:string
+flag osapi client node docker create --limits-io-weight:int
+flag osapi client node docker create --limits-memory-reservation:string
+flag osapi client node docker create --limits-memory:string
+flag osapi client node docker create --limits-tasks:int
+flag osapi client node docker create --name!:string
+flag osapi client node docker create --no-wait:bool
+flag osapi client node docker create --ports:stringSlice
+flag osapi client node docker create --target/-T!:string
+flag osapi client node docker create --volumes:stringSlice
+flag osapi client node docker delete --name!:string
+flag osapi client node docker delete --no-wait:bool
+flag osapi client node docker delete --target/-T!:string
+flag osapi client node docker exec --command!:stringSlice
+flag osapi client node docker exec --env:stringToString
+flag osapi client node docker exec --name!:string
+flag osapi client node docker exec --no-wait:bool
+flag osapi client node docker exec --target/-T!:string
+flag osapi client node docker exec --working-dir:string
+flag osapi client node docker get --name!:string
+flag osapi client node docker get --no-wait:bool
+flag osapi client node docker get --target/-T!:string
+flag osapi client node docker list --limit:int
+flag osapi client node docker list --match:string
+flag osapi client node docker list --no-wait:bool
+flag osapi client node docker list --state:string
+flag osapi client node docker list --target/-T!:string
+flag osapi client node docker start --name!:string
+flag osapi client node docker start --no-wait:bool
+flag osapi client node docker start --target/-T!:string
+flag osapi client node docker stop --name!:string
+flag osapi client node docker stop --no-wait:bool
+flag osapi client node docker stop --target/-T!:string
+flag osapi client node docker stop --timeout:int
+flag osapi client node file delete --no-wait:bool
+flag osapi client node file delete --path!:string
+flag osapi client node file delete --target/-T!:string
+flag osapi client node file get --no-wait:bool
+flag osapi client node file get --path!:string
+flag osapi client node file get --target/-T!:string
+flag osapi client node file update --content-type:string
+flag osapi client node file update --content:string
+flag osapi client node file update --group:string
+flag osapi client node file update --mode:string
+flag osapi client node file update --no-wait:bool
+flag osapi client node file update --object-name:string
+flag osapi client node file update --owner:string
+flag osapi client node file update --path!:string
+flag osapi client node file update --target/-T!:string
+flag osapi client node file update --vars:stringToString
+flag osapi client node group create --gid:int
+flag osapi client node group create --name!:string
+flag osapi client node group create --no-wait:bool
+flag osapi client node group create --system:bool
+flag osapi client node group create --target/-T!:string
+flag osapi client node group delete --name!:string
+flag osapi client node group delete --no-wait:bool
+flag osapi client node group delete --target/-T!:string
+flag osapi client node group get --name!:string
+flag osapi client node group get --no-wait:bool
+flag osapi client node group get --target/-T!:string
+flag osapi client node group list --limit:int
+flag osapi client node group list --match:string
+flag osapi client node group list --no-wait:bool
+flag osapi client node group list --target/-T!:string
+flag osapi client node group update --members:stringSlice
+flag osapi client node group update --name!:string
+flag osapi client node group update --no-wait:bool
+flag osapi client node group update --target/-T!:string
+flag osapi client node hostname get --no-wait:bool
+flag osapi client node hostname get --target/-T!:string
+flag osapi client node hostname update --name!:string
+flag osapi client node hostname update --no-wait:bool
+flag osapi client node hostname update --target/-T!:string
+flag osapi client node image delete --force:bool
+flag osapi client node image delete --image!:string
+flag osapi client node image delete --no-wait:bool
+flag osapi client node image delete --target/-T!:string
+flag osapi client node image list --limit:int
+flag osapi client node image list --no-wait:bool
+flag osapi client node image list --target/-T!:string
+flag osapi client node image pull --image!:string
+flag osapi client node image pull --no-wait:bool
+flag osapi client node image pull --target/-T!:string
+flag osapi client node install delete --components!:stringSlice
+flag osapi client node install delete --no-wait:bool
+flag osapi client node install delete --purge:bool
+flag osapi client node install delete --target/-T!:string
+flag osapi client node install get --components!:stringSlice
+flag osapi client node install get --no-wait:bool
+flag osapi client node install get --privileged:stringSlice
+flag osapi client node install get --restart:bool
+flag osapi client node install get --target/-T!:string
+flag osapi client node install get --url:string
+flag osapi client node install update --agent-keys:stringToString
+flag osapi client node install update --allow-unsigned:bool
+flag osapi client node install update --binary!:string
+flag osapi client node install update --components!:stringSlice
+flag osapi client node install update --controller-keys:stringToString
+flag osapi client node install update --join:string
+flag osapi client node install update --labels:stringToString
+flag osapi client node install update --managed:bool
+flag osapi client node install update --nats-keys:stringToString
+flag osapi client node install update --no-wait:bool
+flag osapi client node install update --object:string
+flag osapi client node install update --privileged:stringSlice
+flag osapi client node install update --restart:bool
+flag osapi client node install update --sha256:string
+flag osapi client node install update --target/-T!:string
+flag osapi client node install update --tracing-ca-file:string
+flag osapi client node install update --tracing-server-name:string
+flag osapi client node install update --tracing-tls:bool
+flag osapi client node install update --tracing:string
+flag osapi client node install update --url:string
+flag osapi client node interface create --addresses:stringSlice
+flag osapi client node interface create --dhcp4:bool
+flag osapi client node interface create --dhcp6:bool
+flag osapi client node interface create --gateway4:string
+flag osapi client node interface create --gateway6:string
+flag osapi client node interface create --mac-address:string
+flag osapi client node interface create --mtu:int
+flag osapi client node interface create --name!:string
+flag osapi client node interface create --no-wait:bool
+flag osapi client node interface create --rescue-after:string
+flag osapi client node interface create --target/-T!:string
+flag osapi client node interface create --type:string
+flag osapi client node interface create --wakeonlan:bool
+flag osapi client node interface delete --name!:string
+flag osapi client node interface delete --no-wait:bool
+flag osapi client node interface delete --rescue-after:string
+flag osapi client node interface delete --target/-T!:string
+flag osapi client node interface get --name!:string
+flag osapi client node interface get --no-wait:bool
+flag osapi client node interface get --target/-T!:string
+flag osapi client node interface list --limit:int
+flag osapi client node interface list --match:string
+flag osapi client node interface list --no-wait:bool
+flag osapi client node interface list --target/-T!:string
+flag osapi client node interface route create --destination!:string
+flag osapi client node interface route create --metric:int
+flag osapi client node interface route create --name!:string
+flag osapi client node interface route create --no-wait:bool
+flag osapi client node interface route create --rescue-after:string
+flag osapi client node interface route create --target/-T!:string
+flag osapi client node interface route create --via!:string
+flag osapi client node interface route delete --destination!:string
+flag osapi client node interface route delete --name!:string
+flag osapi client node interface route delete --no-wait:bool
+flag osapi client node interface route delete --rescue-after:string
+flag osapi client node interface route delete --target/-T!:string
+flag osapi client node interface route list --limit:int
+flag osapi client node interface route list --name!:string
+flag osapi client node interface route list --no-wait:bool
+flag osapi client node interface route list --target/-T!:string
+flag osapi client node interface route update --destination!:string
+flag osapi client node interface route update --metric:int
+flag osapi client node interface route update --name!:string
+flag osapi client node interface route update --no-wait:bool
+flag osapi client node interface route update --rescue-after:string
+flag osapi client node interface route update --target/-T!:string
+flag osapi client node interface route update --via!:string
+flag osapi client node interface update --addresses:stringSlice
+flag osapi client node interface update --dhcp4:bool
+flag osapi client node interface update --dhcp6:bool
+flag osapi client node interface update --gateway4:string
+flag osapi client node interface update --gateway6:string
+flag osapi client node interface update --mac-address:string
+flag osapi client node interface update --mtu:int
+flag osapi client node interface update --name!:string
+flag osapi client node interface update --no-wait:bool
+flag osapi client node interface update --rescue-after:string
+flag osapi client node interface update --target/-T!:string
+flag osapi client node interface update --type:string
+flag osapi client node interface update --wakeonlan:bool
+flag osapi client node load get --no-wait:bool
+flag osapi client node load get --target/-T!:string
+flag osapi client node log list --limit:int
+flag osapi client node log list --no-wait:bool
+flag osapi client node log list --priority:string
+flag osapi client node log list --since:string
+flag osapi client node log list --target/-T!:string
+flag osapi client node log list --unit:string
+flag osapi client node log source list --limit:int
+flag osapi client node log source list --match:string
+flag osapi client node log source list --no-wait:bool
+flag osapi client node log source list --target/-T!:string
+flag osapi client node memory get --no-wait:bool
+flag osapi client node memory get --target/-T!:string
+flag osapi client node ntp create --no-wait:bool
+flag osapi client node ntp create --servers!:stringSlice
+flag osapi client node ntp create --target/-T!:string
+flag osapi client node ntp delete --no-wait:bool
+flag osapi client node ntp delete --target/-T!:string
+flag osapi client node ntp get --no-wait:bool
+flag osapi client node ntp get --target/-T!:string
+flag osapi client node ntp update --no-wait:bool
+flag osapi client node ntp update --servers!:stringSlice
+flag osapi client node ntp update --target/-T!:string
+flag osapi client node os get --no-wait:bool
+flag osapi client node os get --target/-T!:string
+flag osapi client node package create --name!:string
+flag osapi client node package create --no-wait:bool
+flag osapi client node package create --target/-T!:string
+flag osapi client node package create --version:string
+flag osapi client node package delete --name!:string
+flag osapi client node package delete --no-wait:bool
+flag osapi client node package delete --target/-T!:string
+flag osapi client node package get --name!:string
+flag osapi client node package get --no-wait:bool
+flag osapi client node package get --target/-T!:string
+flag osapi client node package list --limit:int
+flag osapi client node package list --match:string
+flag osapi client node package list --no-wait:bool
+flag osapi client node package list --target/-T!:string
+flag osapi client node package updates list --limit:int
+flag osapi client node package updates list --match:string
+flag osapi client node package updates list --no-wait:bool
+flag osapi client node package updates list --target/-T!:string
+flag osapi client node package updates update --no-wait:bool
+flag osapi client node package updates update --target/-T!:string
+flag osapi client node pending get --job!:string
+flag osapi client node pending get --no-wait:bool
+flag osapi client node pending get --target/-T!:string
+flag osapi client node pending list --limit:int
+flag osapi client node pending list --no-wait:bool
+flag osapi client node pending list --target/-T!:string
+flag osapi client node power reboot --delay:int
+flag osapi client node power reboot --message:string
+flag osapi client node power reboot --no-wait:bool
+flag osapi client node power reboot --target/-T!:string
+flag osapi client node power shutdown --delay:int
+flag osapi client node power shutdown --message:string
+flag osapi client node power shutdown --no-wait:bool
+flag osapi client node power shutdown --target/-T!:string
+flag osapi client node process get --no-wait:bool
+flag osapi client node process get --pid!:int
+flag osapi client node process get --target/-T!:string
+flag osapi client node process list --limit:int
+flag osapi client node process list --match:string
+flag osapi client node process list --no-wait:bool
+flag osapi client node process list --target/-T!:string
+flag osapi client node process signal --no-wait:bool
+flag osapi client node process signal --pid!:int
+flag osapi client node process signal --signal!:string
+flag osapi client node process signal --target/-T!:string
+flag osapi client node schedule create --content-type:string
+flag osapi client node schedule create --limits-cpu-weight:int
+flag osapi client node schedule create --limits-cpus:string
+flag osapi client node schedule create --limits-io-weight:int
+flag osapi client node schedule create --limits-memory-reservation:string
+flag osapi client node schedule create --limits-memory:string
+flag osapi client node schedule create --limits-tasks:int
+flag osapi client node schedule create --name!:string
+flag osapi client node schedule create --no-wait:bool
+flag osapi client node schedule create --object!:string
+flag osapi client node schedule create --schedule!:string
+flag osapi client node schedule create --target/-T!:string
+flag osapi client node schedule create --user:string
+flag osapi client node schedule create --vars:stringToString
+flag osapi client node schedule delete --name!:string
+flag osapi client node schedule delete --no-wait:bool
+flag osapi client node schedule delete --target/-T!:string
+flag osapi client node schedule get --name!:string
+flag osapi client node schedule get --no-wait:bool
+flag osapi client node schedule get --target/-T!:string
+flag osapi client node schedule list --limit:int
+flag osapi client node schedule list --match:string
+flag osapi client node schedule list --no-wait:bool
+flag osapi client node schedule list --target/-T!:string
+flag osapi client node schedule update --content-type:string
+flag osapi client node schedule update --limits-cpu-weight:int
+flag osapi client node schedule update --limits-cpus:string
+flag osapi client node schedule update --limits-io-weight:int
+flag osapi client node schedule update --limits-memory-reservation:string
+flag osapi client node schedule update --limits-memory:string
+flag osapi client node schedule update --limits-tasks:int
+flag osapi client node schedule update --name!:string
+flag osapi client node schedule update --no-wait:bool
+flag osapi client node schedule update --object:string
+flag osapi client node schedule update --schedule:string
+flag osapi client node schedule update --target/-T!:string
+flag osapi client node schedule update --user:string
+flag osapi client node schedule update --vars:stringToString
+flag osapi client node service create --content:string
+flag osapi client node service create --name!:string
+flag osapi client node service create --no-wait:bool
+flag osapi client node service create --object:string
+flag osapi client node service create --target/-T!:string
+flag osapi client node service delete --name!:string
+flag osapi client node service delete --no-wait:bool
+flag osapi client node service delete --target/-T!:string
+flag osapi client node service disable --name!:string
+flag osapi client node service disable --no-wait:bool
+flag osapi client node service disable --target/-T!:string
+flag osapi client node service enable --name!:string
+flag osapi client node service enable --no-wait:bool
+flag osapi client node service enable --target/-T!:string
+flag osapi client node service get --name!:string
+flag osapi client node service get --no-wait:bool
+flag osapi client node service get --target/-T!:string
+flag osapi client node service list --limit:int
+flag osapi client node service list --match:string
+flag osapi client node service list --no-wait:bool
+flag osapi client node service list --target/-T!:string
+flag osapi client node service restart --name!:string
+flag osapi client node service restart --no-wait:bool
+flag osapi client node service restart --target/-T!:string
+flag osapi client node service start --name!:string
+flag osapi client node service start --no-wait:bool
+flag osapi client node service start --target/-T!:string
+flag osapi client node service stop --name!:string
+flag osapi client node service stop --no-wait:bool
+flag osapi client node service stop --target/-T!:string
+flag osapi client node service update --content:string
+flag osapi client node service update --name!:string
+flag osapi client node service update --no-wait:bool
+flag osapi client node service update --object:string
+flag osapi client node service update --target/-T!:string
+flag osapi client node status get --no-wait:bool
+flag osapi client node status get --target/-T!:string
+flag osapi client node sysctl create --key!:string
+flag osapi client node sysctl create --no-wait:bool
+flag osapi client node sysctl create --target/-T!:string
+flag osapi client node sysctl create --value!:string
+flag osapi client node sysctl delete --key!:string
+flag osapi client node sysctl delete --no-wait:bool
+flag osapi client node sysctl delete --target/-T!:string
+flag osapi client node sysctl get --key!:string
+flag osapi client node sysctl get --no-wait:bool
+flag osapi client node sysctl get --target/-T!:string
+flag osapi client node sysctl list --limit:int
+flag osapi client node sysctl list --match:string
+flag osapi client node sysctl list --no-wait:bool
+flag osapi client node sysctl list --target/-T!:string
+flag osapi client node sysctl update --key!:string
+flag osapi client node sysctl update --no-wait:bool
+flag osapi client node sysctl update --target/-T!:string
+flag osapi client node sysctl update --value!:string
+flag osapi client node timezone get --no-wait:bool
+flag osapi client node timezone get --target/-T!:string
+flag osapi client node timezone update --no-wait:bool
+flag osapi client node timezone update --target/-T!:string
+flag osapi client node timezone update --timezone!:string
+flag osapi client node uptime get --no-wait:bool
+flag osapi client node uptime get --target/-T!:string
+flag osapi client node user create --gid:int
+flag osapi client node user create --groups:stringSlice
+flag osapi client node user create --home:string
+flag osapi client node user create --name!:string
+flag osapi client node user create --no-home:bool
+flag osapi client node user create --no-wait:bool
+flag osapi client node user create --password:string
+flag osapi client node user create --shell:string
+flag osapi client node user create --system:bool
+flag osapi client node user create --target/-T!:string
+flag osapi client node user create --uid:int
+flag osapi client node user delete --name!:string
+flag osapi client node user delete --no-wait:bool
+flag osapi client node user delete --target/-T!:string
+flag osapi client node user get --name!:string
+flag osapi client node user get --no-wait:bool
+flag osapi client node user get --target/-T!:string
+flag osapi client node user list --limit:int
+flag osapi client node user list --match:string
+flag osapi client node user list --no-wait:bool
+flag osapi client node user list --target/-T!:string
+flag osapi client node user password update --name!:string
+flag osapi client node user password update --no-wait:bool
+flag osapi client node user password update --password:string
+flag osapi client node user password update --target/-T!:string
+flag osapi client node user sshkey create --key!:string
+flag osapi client node user sshkey create --name!:string
+flag osapi client node user sshkey create --no-wait:bool
+flag osapi client node user sshkey create --target/-T!:string
+flag osapi client node user sshkey delete --fingerprint!:string
+flag osapi client node user sshkey delete --name!:string
+flag osapi client node user sshkey delete --no-wait:bool
+flag osapi client node user sshkey delete --target/-T!:string
+flag osapi client node user sshkey list --limit:int
+flag osapi client node user sshkey list --name!:string
+flag osapi client node user sshkey list --no-wait:bool
+flag osapi client node user sshkey list --target/-T!:string
+flag osapi client node user update --groups:stringSlice
+flag osapi client node user update --home:string
+flag osapi client node user update --lock:string
+flag osapi client node user update --name!:string
+flag osapi client node user update --no-wait:bool
+flag osapi client node user update --shell:string
+flag osapi client node user update --target/-T!:string
+flag osapi client pki cert get --hostname:string
+flag osapi client pki cert get --name!:string
+flag osapi client pki cert list --hostname:string
+flag osapi client pki tls get --component!:string
+flag osapi client pki tls get --hostname:string
+flag osapi client pki tls list --component:string
+flag osapi client pki tls list --hostname:string
+flag osapi client reconciler get --name!:string
+flag osapi client reconciler pause --name!:string
+flag osapi client reconciler resume --name!:string
+flag osapi client reconciler run --key:string
+flag osapi client reconciler run --name!:string
+flag osapi client reconciler timeline list --after:string
+flag osapi client reconciler timeline list --key:string
+flag osapi client reconciler timeline list --limit:int
+flag osapi client reconciler timeline list --name!:string
+flag osapi client reconciler timeline list --outcome:string
+flag osapi client secret create --key!:string
+flag osapi client secret create --value!:string
+flag osapi client secret create --vault!:string
+flag osapi client secret delete --key!:string
+flag osapi client secret delete --vault!:string
+flag osapi client secret get --key!:string
+flag osapi client secret get --vault!:string
+flag osapi client secret list --vault!:string
+flag osapi client secret reveal --key!:string
+flag osapi client secret reveal --vault!:string
+flag osapi client secret update --key!:string
+flag osapi client secret update --value!:string
+flag osapi client secret update --vault!:string
+flag osapi client telemetry trace get --all:bool
+flag osapi client telemetry trace get --id!:string
+flag osapi client timeline list --after:string
+flag osapi client timeline list --agent:string
+flag osapi client timeline list --certificate:string
+flag osapi client timeline list --component:string
+flag osapi client timeline list --host:string
+flag osapi client timeline list --job:string
+flag osapi client timeline list --kind:string
+flag osapi client timeline list --limit:int
+flag osapi client timeline list --machine:string
+flag osapi client timeline list --reconciler:string
+flag osapi client timeline list --secret:string
+flag osapi cluster apply --allow-unsigned:bool
+flag osapi cluster apply --dry-run:bool
+flag osapi cluster apply --file:string
+flag osapi cluster apply --interval:string
+flag osapi cluster apply --wait-timeout:string
+flag osapi cluster apply --wait:bool
+flag osapi cluster migration get --allow-unsigned:bool
+flag osapi cluster migration get --file:string
+flag osapi cluster migration get --name!:string
+flag osapi cluster migration status --file:string
+flag osapi cluster reset --file!:string
+flag osapi cluster status --interval:string
+flag osapi cluster status --watch:bool
+flag osapi cluster validate --file:string
+flag osapi config get --key!:string
+flag osapi controller join token create --expires:string
+flag osapi controller join token create --labels:stringToString
+flag osapi controller join token create --transport:string
+flag osapi controller join token create --uses:int
+flag osapi controller join token revoke --id!:string
+flag osapi controller role get --name!:string
+flag osapi controller signer start --signer-socket:string
+flag osapi controller start --controller-api-port:int
+flag osapi controller start --controller-audit-batch:int
+flag osapi controller start --controller-audit-behind:int
+flag osapi controller start --controller-audit-retry-max:string
+flag osapi controller start --controller-audit-retry-min:string
+flag osapi controller start --controller-audit-store-timeout:string
+flag osapi controller start --controller-audit-timeout:string
+flag osapi controller start --controller-audit-wait:string
+flag osapi controller start --controller-cluster-quiet-timeout:string
+flag osapi controller start --controller-extensions-separate-approver:bool
+flag osapi controller start --controller-secrets-timeout:string
+flag osapi controller token generate --permissions/-p:stringSlice
+flag osapi controller token generate --roles/-r!:stringSlice
+flag osapi controller token generate --subject/-u!:string
+flag osapi controller token generate --targets/-t:stringSlice
+flag osapi controller token validate --token/-t!:string
+flag osapi dsl behavior create --description!:string
+flag osapi dsl behavior create --name!:string
+flag osapi dsl behavior create --package:string
+flag osapi dsl behavior create --path:string
+flag osapi dsl behavior create --requires:stringSlice
+flag osapi dsl behavior get --name!:string
+flag osapi dsl behavior method get --method!:string
+flag osapi dsl behavior method get --name!:string
+flag osapi dsl behavior openapi get --name!:string
+flag osapi dsl behavior privileges get --name!:string
+flag osapi dsl behavior privileges get --platform:string
+flag osapi dsl behavior verify --name!:string
+flag osapi dsl chain get --name!:string
+flag osapi dsl command create --description!:string
+flag osapi dsl command create --name!:string
+flag osapi dsl command create --under!:string
+flag osapi dsl command get --name!:string
+flag osapi dsl command method get --method!:string
+flag osapi dsl command method get --name!:string
+flag osapi dsl docs generate --path:string
+flag osapi dsl endpoint create --description!:string
+flag osapi dsl endpoint create --name!:string
+flag osapi dsl endpoint get --name!:string
+flag osapi dsl endpoint method get --method!:string
+flag osapi dsl endpoint method get --name!:string
+flag osapi dsl endpoint openapi get --name!:string
+flag osapi dsl migration get --name!:string
+flag osapi dsl reconciler create --description!:string
+flag osapi dsl reconciler create --name!:string
+flag osapi dsl reconciler get --name!:string
+flag osapi dsl sink get --name!:string
+flag osapi dsl vault get --name!:string
+flag osapi extension create --dir:string
+flag osapi extension create --kind!:string
+flag osapi extension create --module:string
+flag osapi extension create --name!:string
+flag osapi extension create --osapi-path:string
+flag osapi extension create --osapi-version:string
+flag osapi extension generate --dir:string
+flag osapi extension get --name!:string
+flag osapi install --agent:bool
+flag osapi install --allow-unsigned:bool
+flag osapi install --controller:bool
+flag osapi install --dry-run:bool
+flag osapi install --join:string
+flag osapi install --labels:stringToString
+flag osapi install --nats-auth:string
+flag osapi install --nats-url:string
+flag osapi install --nats:bool
+flag osapi install --privileged:stringSlice
+flag osapi install --restart:bool
+flag osapi install --tls-credentials:stringSlice
+flag osapi install --tracing-ca-file:string
+flag osapi install --tracing-server-name:string
+flag osapi install --tracing-tls:bool
+flag osapi install --tracing:string
+flag osapi install --url:string
+flag osapi nats auth nkey create --dir!:string
+flag osapi nats auth nkey create --force:bool
+flag osapi nats auth nkey create --print:bool
+flag osapi nats auth operator create --dir!:string
+flag osapi nats auth operator create --force:bool
+flag osapi nats auth operator create --print:bool
+flag osapi nats auth operator update --dir!:string
+flag osapi nats auth operator update --print:bool
+flag osapi nats auth password create --dir!:string
+flag osapi nats auth password create --force:bool
+flag osapi nats auth password create --print:bool
+flag osapi nats permissions get --role!:string
+flag osapi nats start --nats-server-jetstream-max-file-store:int
+flag osapi nats start --nats-server-max-pending:int
+flag osapi nats start --nats-server-pprof-enabled:bool
+flag osapi nats start --nats-server-pprof-port:int
+flag osapi nats start --nats-stream-max-consumers:int
+flag osapi pki cert get --name!:string
+flag osapi pki cert rotate --name!:string
+flag osapi pki key create --name!:string
+flag osapi pki key get --name!:string
+flag osapi pki key rotate --key-file:string
+flag osapi pki key rotate --name!:string
+flag osapi sdk get --name!:string
+flag osapi skill get --name!:string
+flag osapi skill get --reference:string
+flag osapi skill install --check:bool
+flag osapi skill install --path:string
+flag osapi skill install --tool:stringSlice
+flag osapi uninstall --purge:bool
+flag osapi xbuild --dir:string
+flag osapi xbuild --output/-o:string
+flag osapi xbuild --sign:bool
+flag osapi xbuild --with!:stringSlice

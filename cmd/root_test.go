@@ -20,6 +20,7 @@
 package cmd
 
 import (
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -38,6 +39,7 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/apicontract"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -310,6 +312,57 @@ func (s *RootTestSuite) TestEveryCommand() {
 		}
 	}
 	walk(rootCmd)
+}
+
+// recordRelease rewrites the golden facts of the commands at a release. Run
+// it on the commit of the release, with its version:
+//
+//	go test ./cmd -run TestRootTestSuite/TestCommandsKeepTheRelease -release v0.5.0
+var recordRelease = flag.String(
+	"release",
+	"",
+	"rewrite the golden facts of the commands at this release",
+)
+
+// TestCommandsKeepTheRelease holds the command tree to the facts of the last
+// release. Each command, alias and flag of the release stays, until the
+// release marks it Deprecated with the release that removes it, the next
+// minor release (ADR 0082).
+func (s *RootTestSuite) TestCommandsKeepTheRelease() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the command tree keeps each fact of the last release",
+			validateFunc: func() {
+				golden := filepath.Join(
+					"..",
+					"internal",
+					"apicontract",
+					"testdata",
+					"release-commands.golden",
+				)
+				current := apicontract.Commands(rootCmd)
+				if *recordRelease != "" {
+					s.Require().NoError(
+						os.WriteFile(golden, apicontract.FormatRelease(*recordRelease, current), 0o644),
+					)
+				}
+				data, err := os.ReadFile(golden)
+				s.Require().NoError(err)
+				version, facts := apicontract.ParseRelease(data)
+				s.Require().NotEmpty(facts)
+				broken, err := apicontract.Broken(facts, version, current)
+				s.Require().NoError(err)
+				s.Empty(broken)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestCommandShape holds each command under osapi client, and each command

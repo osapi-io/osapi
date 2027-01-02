@@ -217,8 +217,8 @@ func (w *Watcher) handleEnrollmentRequest(
 	span.SetAttributes(attribute.String("osapi.agent.machine_id", req.MachineID))
 
 	// The fingerprint that admits the agent covers its encryption key. An
-	// agent older than the controller sends none, and there is no
-	// compatibility: it is upgraded and enrolls again.
+	// agent of a build before v0.4.0 sends no valid one. The compatibility rule
+	// starts at v0.4.0, so such an agent is upgraded and enrolls again.
 	if !pki.ValidEncryptionKey(req.EncryptionKey) {
 		failed = errors.New("the enrollment request has no valid encryption key")
 		w.logger.Warn(
