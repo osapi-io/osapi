@@ -1408,6 +1408,16 @@ func ResetJobTimeoutFn() {
 	jobTimeout = origJobTimeout
 }
 
+// ExportRedeliverLater exposes the private redeliverLater for testing.
+func ExportRedeliverLater(
+	ctx context.Context,
+	a *Agent,
+	msg jetstream.Msg,
+	err error,
+) error {
+	return a.redeliverLater(ctx, msg, err)
+}
+
 // ExportJobDeadline exposes the private jobDeadline for testing.
 func ExportJobDeadline(
 	a *Agent,

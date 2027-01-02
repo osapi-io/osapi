@@ -35,11 +35,13 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	natstest "github.com/nats-io/nats-server/v2/test"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -669,7 +671,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
-			name: "when the job data does not read, NATS delivers it again",
+			name: "when the job data does not read, NATS delivers it again after a wait",
 			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
 				// No TermWithReason: the message is not terminated.
 				m := agentmocks.NewMockMsg(ctrl)
@@ -679,6 +681,8 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Metadata().
 					Return(&jetstream.MsgMetadata{NumDelivered: 1}, nil).
 					AnyTimes()
+				// TestRedeliverLater checks the wait.
+				m.EXPECT().NakWithDelay(gomock.Any()).Return(nil)
 
 				return m
 			},
@@ -2482,10 +2486,15 @@ func (s *HandlerPublicTestSuite) TestJobDeadline() {
 			broker: "1s",
 			exec:   "1s",
 			declare: func() {
-				behavior.Register(behavior.Define("longstep", "Runs long", behavior.Node,
+				behavior.Register(behavior.Define(
+					"longstep",
+					"Runs long",
+					behavior.Node,
 					behavior.Privileged("long", func(context.Context, any, struct{}) (struct{}, error) {
 						return struct{}{}, nil
-					}).MaxRuntime(400*time.Hour)))
+					}).
+						MaxRuntime(400*time.Hour),
+				))
 				s.T().Cleanup(func() { behavior.Unregister("longstep") })
 			},
 			validateFunc: func(got time.Duration, err error) {
@@ -2536,6 +2545,213 @@ func (s *HandlerPublicTestSuite) TestJobDeadline() {
 			got, err := agent.ExportJobDeadline(s.testAgent)
 			tt.validateFunc(got, err)
 		})
+	}
+}
+
+// TestRedeliverLater is the wait before NATS delivers a job again after an
+// error that a later delivery can fix: the back_off entry of the delivery,
+// not a Nak with no delay.
+func (s *HandlerPublicTestSuite) TestRedeliverLater() {
+	backOff := config.AgentConsumer{AckWait: "2m", BackOff: []string{"30s", "2m"}}
+	tests := []struct {
+		name      string
+		consumer  config.AgentConsumer
+		delivered uint64
+		metaErr   error
+		nakErr    error
+		// live runs the row on a NATS server of the test, which delivers the
+		// job again: a mock cannot show when NATS does.
+		live bool
+		// delay is the delay of the Nak, and wait is the wait of the event
+		// and of the next delivery. wantErr is the error of a setting that
+		// does not parse, which sends no Nak and no event.
+		delay   time.Duration
+		wait    time.Duration
+		wantErr string
+	}{
+		{
+			name:      "when there is no back_off, ack_wait",
+			consumer:  config.AgentConsumer{AckWait: "2m"},
+			delivered: 3,
+			delay:     2 * time.Minute,
+			wait:      2 * time.Minute,
+		},
+		{
+			name:      "when it is the first delivery, the first back_off entry",
+			consumer:  backOff,
+			delivered: 1,
+			delay:     30 * time.Second,
+			wait:      30 * time.Second,
+		},
+		{
+			name:      "when it is the second delivery, the second back_off entry",
+			consumer:  backOff,
+			delivered: 2,
+			delay:     30 * time.Second,
+			wait:      2 * time.Minute,
+		},
+		{
+			name:      "when the deliveries pass the list, the last back_off entry",
+			consumer:  backOff,
+			delivered: 5,
+			delay:     30 * time.Second,
+			wait:      2 * time.Minute,
+		},
+		{
+			name:     "when the metadata does not read, the first back_off entry",
+			consumer: backOff,
+			metaErr:  errors.New("no reply subject"),
+			delay:    30 * time.Second,
+			wait:     30 * time.Second,
+		},
+		{
+			name:      "when the Nak fails, the error of the job",
+			consumer:  config.AgentConsumer{AckWait: "2m"},
+			delivered: 1,
+			nakErr:    errors.New("nats: connection closed"),
+			delay:     2 * time.Minute,
+			wait:      2 * time.Minute,
+		},
+		{
+			name:      "when NATS delivers the job again, after the back_off entry of the delivery",
+			consumer:  config.AgentConsumer{AckWait: "1s", BackOff: []string{"100ms", "1s"}},
+			delivered: 2,
+			live:      true,
+			wait:      time.Second,
+		},
+		{
+			name:      "when ack_wait does not parse, no Nak and the error",
+			consumer:  config.AgentConsumer{AckWait: "soon"},
+			delivered: 1,
+			wantErr:   "agent.consumer.ack_wait",
+		},
+		{
+			name:      "when the first back_off entry does not parse, no Nak and the error",
+			consumer:  config.AgentConsumer{AckWait: "2m", BackOff: []string{"soon", "2m"}},
+			delivered: 2,
+			wantErr:   "agent.consumer.back_off",
+		},
+		{
+			name:      "when the back_off entry of the delivery does not parse, no Nak and the error",
+			consumer:  config.AgentConsumer{AckWait: "2m", BackOff: []string{"30s", "soon"}},
+			delivered: 2,
+			wantErr:   "agent.consumer.back_off",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			cfg := s.appConfig
+			cfg.Agent.Consumer = tt.consumer
+			agent.SetAgentAppConfig(s.testAgent, cfg)
+			var msg jetstream.Msg
+			var next func() time.Time
+			if tt.live {
+				msg, next = s.delivery(tt.consumer, tt.delivered)
+			} else {
+				m := agentmocks.NewMockMsg(s.mockCtrl)
+				m.EXPECT().
+					Metadata().
+					Return(&jetstream.MsgMetadata{NumDelivered: tt.delivered}, tt.metaErr).
+					AnyTimes()
+				if tt.wantErr == "" {
+					m.EXPECT().NakWithDelay(tt.delay).Return(tt.nakErr)
+				}
+				msg = m
+			}
+			recorder := tracetest.NewSpanRecorder()
+			ctx, span := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).
+				Tracer("test").Start(context.Background(), "job.process")
+			jobErr := errors.New("job not found")
+
+			gaveBack := time.Now()
+			err := agent.ExportRedeliverLater(ctx, s.testAgent, msg, jobErr)
+			span.End()
+
+			events := recorder.Ended()[0].Events()
+			if tt.wantErr != "" {
+				s.ErrorIs(err, jobErr)
+				s.ErrorContains(err, tt.wantErr)
+				s.Empty(events)
+
+				return
+			}
+			s.Equal(jobErr, err)
+			s.Require().Len(events, 1)
+			s.Equal("job.redelivery_delayed", events[0].Name)
+			s.Equal(
+				attribute.Int64("job.delay_ms", tt.wait.Milliseconds()),
+				events[0].Attributes[0],
+			)
+			if next != nil {
+				// A Nak with the entry as its delay, in place of back_off[0],
+				// makes NATS wait the entry less back_off[0] more: 1.9s.
+				took := next().Sub(gaveBack)
+				s.GreaterOrEqual(took, tt.wait)
+				s.Less(took, tt.wait+tt.wait/2)
+			}
+		})
+	}
+}
+
+// delivery is delivery n of a job on a consumer of c, on a NATS server of the
+// test, and a func that waits for the next delivery and gives its time.
+func (s *HandlerPublicTestSuite) delivery(
+	c config.AgentConsumer,
+	n uint64,
+) (jetstream.Msg, func() time.Time) {
+	opts := natstest.DefaultTestOptions
+	opts.Port = -1
+	opts.JetStream = true
+	opts.StoreDir = s.T().TempDir()
+	srv := natstest.RunServer(&opts)
+	s.T().Cleanup(srv.Shutdown)
+	nc, err := nats.Connect(srv.ClientURL())
+	s.Require().NoError(err)
+	s.T().Cleanup(nc.Close)
+	js, err := jetstream.New(nc)
+	s.Require().NoError(err)
+	ctx := context.Background()
+	_, err = js.CreateStream(
+		ctx,
+		jetstream.StreamConfig{Name: "JOBS", Subjects: []string{"jobs.>"}},
+	)
+	s.Require().NoError(err)
+	ackWait, err := time.ParseDuration(c.AckWait)
+	s.Require().NoError(err)
+	backOff := make([]time.Duration, 0, len(c.BackOff))
+	for _, b := range c.BackOff {
+		d, err := time.ParseDuration(b)
+		s.Require().NoError(err)
+		backOff = append(backOff, d)
+	}
+	cons, err := js.CreateOrUpdateConsumer(ctx, "JOBS", jetstream.ConsumerConfig{
+		Durable:    "agent",
+		AckPolicy:  jetstream.AckExplicitPolicy,
+		AckWait:    ackWait,
+		BackOff:    backOff,
+		MaxDeliver: 10,
+	})
+	s.Require().NoError(err)
+	_, err = js.Publish(ctx, "jobs.query.host.test-agent", []byte("test-job"))
+	s.Require().NoError(err)
+	fetch := func() jetstream.Msg {
+		msg, err := cons.Next(jetstream.FetchMaxWait(5 * time.Second))
+		s.Require().NoError(err)
+
+		return msg
+	}
+	// A Nak with no delay gives the next delivery at once.
+	msg := fetch()
+	for range n - 1 {
+		s.Require().NoError(msg.Nak())
+		msg = fetch()
+	}
+
+	return msg, func() time.Time {
+		fetch()
+
+		return time.Now()
 	}
 }
 

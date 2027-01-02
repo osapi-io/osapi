@@ -365,6 +365,51 @@ func (a *Agent) terminateMessage(
 	return err
 }
 
+// redeliverLater gives msg back to NATS for a delivery after the wait that
+// agent.consumer.back_off gives this delivery, its last entry after the
+// list, or agent.consumer.ack_wait with no back_off, and returns err. The
+// consumer sends a Nak with no delay for an error, which NATS delivers again
+// at once: a short fault of NATS then uses up agent.consumer.max_deliver in
+// milliseconds. The consumer's own Nak after this one does not go out,
+// because the client sends one answer for each message. A setting that does
+// not parse sends no Nak, and goes back joined to err.
+func (a *Agent) redeliverLater(
+	ctx context.Context,
+	msg jetstream.Msg,
+	err error,
+) error {
+	// NATS dates a Nak at now, plus its delay, less the ack wait of the
+	// consumer. It delivers the job again one back_off entry of the delivery,
+	// or one ack wait, after that date. The ack wait is back_off[0] with a
+	// back_off. Thus a Nak with the ack wait as its delay gets the wait of
+	// the delivery, and no more.
+	c := a.appConfig.Agent.Consumer
+	name, ackWait, wait := "agent.consumer.ack_wait", c.AckWait, c.AckWait
+	if n := len(c.BackOff); n > 0 {
+		i := 0
+		if meta, metaErr := msg.Metadata(); metaErr == nil && meta.NumDelivered > 1 {
+			i = int(min(meta.NumDelivered, uint64(n))) - 1
+		}
+		name, ackWait, wait = "agent.consumer.back_off", c.BackOff[0], c.BackOff[i]
+	}
+	delay, parseErr := durationOf(name, ackWait)
+	if parseErr != nil {
+		return errors.Join(err, parseErr)
+	}
+	waited, parseErr := durationOf(name, wait)
+	if parseErr != nil {
+		return errors.Join(err, parseErr)
+	}
+	trace.SpanFromContext(ctx).AddEvent("job.redelivery_delayed",
+		trace.WithAttributes(attribute.Int64("job.delay_ms", waited.Milliseconds())))
+	if nakErr := msg.NakWithDelay(delay); nakErr != nil {
+		a.logger.WarnContext(ctx, "failed to delay the next delivery of the job",
+			slog.String("error", nakErr.Error()))
+	}
+
+	return err
+}
+
 // errGivenBack is the error of a job of _any that the agent gives back. The
 // consumer negatively acknowledges it, so NATS gives it to another agent.
 var errGivenBack = errors.New("gave the job back")
@@ -478,7 +523,7 @@ func (a *Agent) handleJobMessage(
 	if err != nil {
 		// Redelivery can help here: a NATS that does not answer now can
 		// answer at the next delivery.
-		return fmt.Errorf("job not found: %s: %w", jobKey, err)
+		return a.redeliverLater(ctx, msg, fmt.Errorf("job not found: %s: %w", jobKey, err))
 	}
 
 	// Unwrap and verify the signed envelope. Each

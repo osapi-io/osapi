@@ -784,6 +784,8 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			mockMsg.EXPECT().Headers().Return(nil).AnyTimes()
 			mockMsg.EXPECT().InProgress().Return(nil).AnyTimes()
 			mockMsg.EXPECT().TermWithReason(gomock.Any()).Return(nil).AnyTimes()
+			// A job whose data does not read comes again after a wait.
+			mockMsg.EXPECT().NakWithDelay(gomock.Any()).Return(nil).AnyTimes()
 
 			set, cancel := context.WithCancel(context.Background())
 			defer cancel()
