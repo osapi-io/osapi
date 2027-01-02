@@ -45,6 +45,9 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: Install just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      # The release runs the recipes of the commit of osapi-justfiles that the
+      # justfile pins, as CI does, so a later push to its main does not run
+      # with the token of the release.
       - name: Fetch justfiles
         run: just fetch
       - name: Run GoReleaser

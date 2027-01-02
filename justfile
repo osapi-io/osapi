@@ -36,22 +36,27 @@ default:
 
 # Fetch shared justfiles from osapi-justfiles
 #
-# It clones the latest commit of main from github.com. The raw URL of a branch
-# is cached for five minutes, so a run just after a merge got the old modules
-# and said nothing (osapi-io/osapi-justfiles#108). raw.githubusercontent.com
-# also answered 503 for more than a minute on 25 December 2026. A clone has
-# neither problem. The commit goes to .just/remote/VERSION, so a build records
-# what it used.
-fetch:
+# It fetches ref from github.com: by default the commit of osapi-justfiles that
+# this repository pins, which CI, the release and each checkout run. Move the
+# pin to a new commit in its own pull request. just fetch main takes the latest
+# commit of main, to try it. The raw URL of a branch is cached for five minutes, so
+# a run just after a merge got the old modules and said nothing
+# (osapi-io/osapi-justfiles#108). raw.githubusercontent.com also answered 503
+# for more than a minute on 25 December 2026. A fetch has neither problem. The
+# commit goes to .just/remote/VERSION, so a build records what it used.
+fetch ref="80fac14e96698e4de5be953d035c65aa0ff88563":
     #!/usr/bin/env bash
     set -euo pipefail
     src=$(mktemp -d)
     trap 'rm -rf "$src"' EXIT
+    ref={{ quote(ref) }}
+    git -C "$src" init -q
     for try in 1 2 3; do
-        git clone -q --depth 1 https://github.com/osapi-io/osapi-justfiles "$src" && break
+        git -C "$src" fetch -q --depth 1 https://github.com/osapi-io/osapi-justfiles "$ref" && break
         [ "$try" = 3 ] && exit 1
         sleep 10
     done
+    git -C "$src" checkout -q FETCH_HEAD
     sha=$(git -C "$src" rev-parse HEAD)
     mkdir -p .just/remote
     for module in go docusaurus md just react; do
