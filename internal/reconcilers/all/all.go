@@ -24,6 +24,7 @@ package all
 
 import (
 	// Each import registers its reconciler.
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentcache"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/agentconfig"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/agentenroll"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/agentfacts"
@@ -42,6 +43,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/jobcut"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/jobevict"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/keycache"

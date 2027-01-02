@@ -22,10 +22,14 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/storefull"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -39,9 +43,10 @@ import (
 const evictShare = 3
 
 // putJob writes a job's record to the jobs bucket. When the bucket is
-// full, it removes the oldest finished jobs and writes again. When nothing
-// can be removed, the error wraps job.ErrStoreFull, and the log has the
-// cause.
+// full, it asks the job-evict reconciler to remove the oldest finished jobs,
+// waits for it, and writes again. When the bucket is still full, or no
+// controller removed jobs in the timeout of the client, the error wraps
+// job.ErrStoreFull, and the log has the cause.
 func (c *Client) putJob(
 	ctx context.Context,
 	key string,
@@ -54,21 +59,8 @@ func (c *Client) putJob(
 	if c.purger == nil {
 		return 0, c.full(ctx, err)
 	}
-
-	// One write at a time frees room. A write that waited here tries
-	// again first, because the write before it may have freed room.
-	c.evictMu.Lock()
-	defer c.evictMu.Unlock()
-	if rev, err = c.natsClient.KVPut(ctx, c.jobsBucket, key, value); !storefull.Is(err) {
-		return rev, err
-	}
-
-	evicted, evictErr := c.evictFinished(ctx)
-	switch {
-	case evictErr != nil:
-		return 0, c.full(ctx, evictErr)
-	case evicted == 0:
-		return 0, c.full(ctx, fmt.Errorf("no finished job to remove: %w", err))
+	if err := c.awaitRoom(ctx); err != nil {
+		return 0, c.full(ctx, err)
 	}
 
 	rev, err = c.natsClient.KVPut(ctx, c.jobsBucket, key, value)
@@ -77,6 +69,72 @@ func (c *Client) putJob(
 	}
 
 	return rev, err
+}
+
+// awaitRoom makes the marker bus.JobStoreFullKey in the reconcile bucket
+// with a create, and waits until the job-evict reconciler deletes it, for at
+// most the timeout of the client. A marker that is there is a removal that a
+// different write asked for, also on a different controller, so the writes
+// that find the bucket full at once ask for one removal. The watch starts
+// after the create, so its first entry is the marker or its delete.
+func (c *Client) awaitRoom(
+	ctx context.Context,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	_, err := c.natsClient.KVCreate(ctx, c.configBucket, bus.JobStoreFullKey,
+		[]byte(c.jobsBucket))
+	if err != nil && !errors.Is(err, jetstream.ErrKeyExists) {
+		return fmt.Errorf("ask for room: %w", err)
+	}
+	updates, err := c.natsClient.KVWatch(ctx, c.configBucket, bus.JobStoreFullKey)
+	if err != nil {
+		return fmt.Errorf("wait for room: %w", err)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("no controller removed jobs in %s: %w", c.timeout, ctx.Err())
+		case entry, ok := <-updates:
+			if !ok {
+				return errors.New("wait for room: the watch ended")
+			}
+			if entry.Operation() != jetstream.KeyValuePut {
+				return nil
+			}
+		}
+	}
+}
+
+// EvictFull removes the oldest finished jobs when key, the marker of a full
+// job store, is in the reconcile bucket, and then deletes the marker, so
+// each write that waits for it writes again. It returns how many jobs it
+// removed. With no marker, it removes nothing. A removal that fails keeps
+// the marker. The job-evict reconciler calls it, in the controller that
+// holds its lease.
+func (c *Client) EvictFull(
+	ctx context.Context,
+	key string,
+) (int, error) {
+	_, err := c.natsClient.KVGet(ctx, c.configBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read the marker of a full job store: %w", err)
+	}
+	if c.purger == nil {
+		return 0, errors.New("the job client removes no job: it has no purger")
+	}
+	evicted, err := c.evictFinished(ctx)
+	if err != nil {
+		return evicted, err
+	}
+	if err := c.natsClient.KVDelete(ctx, c.configBucket, key); err != nil {
+		return evicted, fmt.Errorf("delete the marker of a full job store: %w", err)
+	}
+
+	return evicted, nil
 }
 
 // full logs a write that the jobs bucket refused, with its cause, and

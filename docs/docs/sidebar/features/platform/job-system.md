@@ -95,13 +95,17 @@ job does not keep the hosts that a broadcast expects.
 ## When the job store is full
 
 `nats.kv.max_bytes` limits the job bucket, 512 MiB by default. When a new job
-does not fit, the controller removes the oldest finished jobs, a third of the
-jobs in the bucket, and stores the new job. It never removes a job that is
+does not fit, the `job-evict` reconciler removes the oldest finished jobs, a
+third of the jobs in the bucket. Only the controller that holds its lease runs
+it. Then the controller stores the new job. One removal serves each write that
+found the bucket full at the same time, also on different controllers. A removal
+is the audit entry `job.evict`. The reconciler never removes a job that is
 submitted or processing. It also keeps a finished job that has a status event
 from within the job timeout of the controller. The status of a job counts only
 the hosts that answered. Thus a host of a broadcast that did not answer yet can
 still read the job. When the bucket has no finished job to remove, the API
-answers 503 with the reason `job_store_full`.
+answers 503 with the reason `job_store_full`. It also answers 503 when no
+controller removes jobs within the job timeout.
 
 `osapi client health status` shows the limit of each bucket. Its `job_store`
 check is an error, and the status is `degraded`, at 80% of the limit. The

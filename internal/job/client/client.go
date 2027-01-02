@@ -28,7 +28,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -78,9 +77,6 @@ type Client struct {
 	// purger removes the messages of finished jobs when the jobs bucket is
 	// full. Nil when nothing frees room, so a full bucket is ErrStoreFull.
 	purger StorePurger
-	// evictMu lets one write at a time free room in a full bucket, so
-	// writes that fail at once do not each remove jobs.
-	evictMu sync.Mutex
 	// index is the index of the jobs of the jobs bucket, which the job
 	// list, the counts, the timeline and the eviction read.
 	index jobIndex
@@ -93,10 +89,6 @@ type Client struct {
 	agentKeyStore AgentKeyStore
 	// auditLog is where a change that no request made is recorded, or nil.
 	auditLog audit.Writer
-	// refusedSeen holds each machine ID whose result this client refused,
-	// so the first refusal of each is on its timeline and in the audit log
-	// once, not on each job.
-	refusedSeen sync.Map
 	// machineID identifies this client's host on payloads it signs, so the
 	// verifier knows which stored key to check them against. Empty on the
 	// controller.

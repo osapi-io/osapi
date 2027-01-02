@@ -137,7 +137,9 @@ var Checks = guide.Checks{
 
 // Buckets are the buckets that a Watch can name.
 func Buckets() []Bucket {
-	return []Bucket{BucketRegistry, BucketEnrollment, BucketState, BucketJobs, BucketCluster}
+	return []Bucket{
+		BucketRegistry, BucketEnrollment, BucketState, BucketJobs, BucketCluster, BucketReconcile,
+	}
 }
 
 // Modes are the values of a definition's mode.

@@ -67,7 +67,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Watch(bucket, pattern)",
-			Does: "Puts each key of the bucket that matches the pattern in the queue: each one at the start, then each one that changes or goes away. The key in the queue is the key of the bucket. A watch that closes starts again. The result of a key ends with the key: a reconcile that ends with no error and finds the key in no watched bucket, after a delete or after its TTL, forgets it and removes its result, so the resync does not run it again. A read that fails keeps the key. A start also runs the key of each stored result, for a key that went while no process ran the reconciler. Buckets() lists the buckets: BucketRegistry, BucketEnrollment, BucketState, BucketJobs and BucketCluster.",
+			Does: "Puts each key of the bucket that matches the pattern in the queue: each one at the start, then each one that changes or goes away. The key in the queue is the key of the bucket. A watch that closes starts again. The result of a key ends with the key: a reconcile that ends with no error and finds the key in no watched bucket, after a delete or after its TTL, forgets it and removes its result, so the resync does not run it again. A read that fails keeps the key. A start also runs the key of each stored result, for a key that went while no process ran the reconciler. Buckets() lists the buckets: BucketRegistry, BucketEnrollment, BucketState, BucketJobs, BucketCluster and BucketReconcile.",
 			When: "For a state in a bucket, such as the registration of each agent (agents.>).",
 		},
 		{

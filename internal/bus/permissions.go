@@ -441,6 +441,16 @@ const (
 // the dead letter stream. Only the controller reads and writes it.
 const DeadLetterPrefix = "deadletters."
 
+// RefusedPrefix is the start of the key of the marker of the first refused
+// result of a machine in the reconcile bucket, before the machine ID and the
+// fingerprint of its admitted key. JobStoreFullKey is the key of the marker
+// that a write of a job makes when the job store is full, which the job-evict
+// reconciler watches. Only the controller reads and writes them.
+const (
+	RefusedPrefix   = "refused."
+	JobStoreFullKey = "job-store-full"
+)
+
 // readKeys lets the role read the keys of bucket under prefix, such as
 // agent-config.>, by a direct get, and nothing else of it.
 func (p perms) readKeys(

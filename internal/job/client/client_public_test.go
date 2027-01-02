@@ -537,6 +537,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 						return strings.Contains(key, ".refused.server1.")
 					}), gomock.Any()).
 					Return(uint64(1), nil)
+				refusalRecorded(s.mockNATSClient)
 			},
 			expectedErr: "response verification failed",
 		},
@@ -668,6 +669,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 						Hostname:  "server1",
 						PublicKey: otherPub,
 					}, nil)
+				refusalRecorded(s.mockNATSClient)
 
 				return s.answerOf(signer, "machine-001")
 			},
@@ -2118,6 +2120,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						Hostname:  "server1",
 						PublicKey: otherPub,
 					}, nil)
+				refusalRecorded(s.mockNATSClient)
 				return s.answerOf(signer, "machine-001")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
@@ -2646,80 +2649,210 @@ func expectStored(
 
 // TestRefused holds that a refusal is the host's row also when its status
 // event cannot be stored, and that an error that is not a refusal is none.
+// refusalRecorded expects the marker of the first refusal of a machine, which
+// a different controller made first.
+func refusalRecorded(
+	m *jobmocks.MockNATSClient,
+) {
+	m.EXPECT().
+		KVCreate(gomock.Any(), gomock.Any(), gomock.Cond(func(key string) bool {
+			return strings.HasPrefix(key, "refused.")
+		}), gomock.Any()).
+		Return(uint64(0), jetstream.ErrKeyExists)
+}
+
 func (s *ClientPublicTestSuite) TestRefused() {
-	c, err := newTrusted(s.mockNATSClient, &client.Options{JobsBucket: "jobs", StreamName: "JOBS"})
-	s.Require().NoError(err)
-
-	s.Run("a status event that cannot be stored", func() {
+	// refusal is a result of m with the admitted key of fingerprint fp.
+	refusal := func(m string, fp string) *client.RefusedError {
+		return &client.RefusedError{MachineID: m, Hostname: "web-01", Fingerprint: "SHA256:" + fp}
+	}
+	// cause is the refusal of the row that checks its error.
+	cause := refusal("m-1", "aa")
+	// marker expects the create of the marker of the first refusal of key.
+	marker := func(key string, err error) any {
+		return s.mockNATSClient.EXPECT().
+			KVCreate(gomock.Any(), "reconcile", key, []byte("web-01")).
+			Return(uint64(1), err)
+	}
+	// timeline expects the refused event on the timeline of machine m.
+	timeline := func(m string, err error) {
 		s.mockNATSClient.EXPECT().
-			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-			Return(uint64(0), errors.New("nats: timeout"))
-		row, ok := client.ExportRefused(s.ctx, c, "j-1",
-			&client.RefusedError{MachineID: "m-1", Hostname: "web-01"})
-		s.Require().True(ok)
-		s.Equal(types.AgentJobStatusRefused, row.Status)
-		s.Equal("web-01", row.Hostname)
-	})
-	s.Run("the first refusal of a machine is on its timeline and in the audit log, once", func() {
-		c, err := newTrusted(s.mockNATSClient, &client.Options{
-			JobsBucket: "jobs", StateBucket: "state", StreamName: "JOBS",
+			KVPut(gomock.Any(), "state", gomock.Cond(func(k any) bool {
+				return strings.HasPrefix(k.(string), "timeline."+m+".refused.")
+			}), gomock.Any()).
+			Return(uint64(1), err)
+	}
+
+	tests := []struct {
+		name string
+		// refusals are the errors of the verify of each result, in order.
+		refusals   []error
+		setupMocks func()
+		auditErr   error
+		// validateFunc gets the rows and whether each is a refusal, and the
+		// audit entries that the refusals wrote.
+		validateFunc func(rows []*job.Response, oks []bool, entries []audit.Entry)
+	}{
+		{
+			name: "a status event that cannot be stored still refuses the row, and the row " +
+				"and the error name the cause",
+			refusals: []error{cause},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(0), errors.New("nats: timeout"))
+				marker("refused.m-1.aa", jetstream.ErrKeyExists)
+			},
+			validateFunc: func(rows []*job.Response, oks []bool, entries []audit.Entry) {
+				s.Equal([]bool{true}, oks)
+				s.Equal(types.AgentJobStatusRefused, rows[0].Status)
+				s.Equal("web-01", rows[0].Hostname)
+				s.Contains(rows[0].Error, "not the key that the controller admitted for web-01")
+				s.ErrorIs(cause, client.ErrResponseSignatureInvalid)
+				s.EqualError(cause, client.ErrResponseSignatureInvalid.Error()+": machine m-1")
+				s.Empty(entries)
+			},
+		},
+		{
+			name: "the first refusal of a machine and its key is on its timeline and in " +
+				"the audit log, once",
+			refusals: []error{
+				refusal("m-1", "aa"), refusal("m-1", "aa"), refusal("m-2", "bb"),
+			},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).Times(3)
+				gomock.InOrder(
+					marker("refused.m-1.aa", nil),
+					marker("refused.m-1.aa", jetstream.ErrKeyExists),
+				)
+				marker("refused.m-2.bb", nil)
+				timeline("m_1", nil)
+				// A timeline that cannot be written still leaves the audit
+				// entry, and deletes the marker, so the next refusal of m-2
+				// writes the event.
+				timeline("m_2", errors.New("nats: timeout"))
+				s.mockNATSClient.EXPECT().KVDelete(gomock.Any(), "reconcile", "refused.m-2.bb").
+					Return(nil)
+			},
+			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
+				s.NotContains(oks, false)
+				s.Require().Len(entries, 2)
+				s.Equal(audit.ActorSystem, entries[0].Actor)
+				s.Equal("agent.refuse", entries[0].Action)
+				s.Equal("m-1", entries[0].Target)
+				s.Contains(entries[0].RequestSummary, "not the key that the controller admitted")
+				s.Equal("m-2", entries[1].Target)
+			},
+		},
+		{
+			name: "a machine with a new admitted key has a new first refusal",
+			refusals: []error{
+				refusal("m-1", "aa"), refusal("m-1", "cc"),
+			},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).Times(2)
+				marker("refused.m-1.aa", nil)
+				marker("refused.m-1.cc", nil)
+				timeline("m_1", nil)
+				timeline("m_1", nil)
+			},
+			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
+				s.NotContains(oks, false)
+				s.Len(entries, 2)
+			},
+		},
+		{
+			name:     "a marker that cannot be written records nothing, so the next refusal tries again",
+			refusals: []error{refusal("m-1", "aa"), refusal("m-1", "aa")},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).Times(2)
+				gomock.InOrder(
+					marker("refused.m-1.aa", errors.New("nats: timeout")),
+					marker("refused.m-1.aa", nil),
+				)
+				timeline("m_1", nil)
+			},
+			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
+				s.NotContains(oks, false)
+				s.Len(entries, 1)
+			},
+		},
+		{
+			name: "an audit entry that cannot be written deletes the marker, so the next " +
+				"refusal writes it again",
+			refusals: []error{refusal("m-1", "aa"), refusal("m-1", "aa")},
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).Times(2)
+				marker("refused.m-1.aa", nil)
+				marker("refused.m-1.aa", nil)
+				timeline("m_1", nil)
+				timeline("m_1", nil)
+				// The second delete fails too: the log has it.
+				gomock.InOrder(
+					s.mockNATSClient.EXPECT().
+						KVDelete(gomock.Any(), "reconcile", "refused.m-1.aa").Return(nil),
+					s.mockNATSClient.EXPECT().
+						KVDelete(gomock.Any(), "reconcile", "refused.m-1.aa").
+						Return(errors.New("nats: timeout")),
+				)
+			},
+			auditErr: errors.New("stream down"),
+			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
+				s.NotContains(oks, false)
+				s.Len(entries, 2)
+			},
+		},
+		{
+			name:     "an error that is not a refusal is no row",
+			refusals: []error{client.ErrResponseNotSigned},
+			validateFunc: func(rows []*job.Response, oks []bool, entries []audit.Entry) {
+				s.Equal([]bool{false}, oks)
+				s.Nil(rows[0])
+				s.Empty(entries)
+			},
+		},
+		{
+			name:     "a refusal that has no admitted hostname is no row",
+			refusals: []error{&client.RefusedError{MachineID: "m-1"}},
+			validateFunc: func(_ []*job.Response, oks []bool, _ []audit.Entry) {
+				s.Equal([]bool{false}, oks)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			c, err := newTrusted(s.mockNATSClient, &client.Options{
+				JobsBucket: "jobs", StateBucket: "state", ConfigBucket: "reconcile",
+				StreamName: "JOBS",
+			})
+			s.Require().NoError(err)
+			var entries []audit.Entry
+			c.SetAudit(auditLog(s.mockCtrl, &entries, tt.auditErr))
+			if tt.setupMocks != nil {
+				tt.setupMocks()
+			}
+
+			var (
+				rows []*job.Response
+				oks  []bool
+			)
+			for _, r := range tt.refusals {
+				row, ok := client.ExportRefused(s.ctx, c, "j-1", r)
+				rows, oks = append(rows, row), append(oks, ok)
+			}
+
+			tt.validateFunc(rows, oks, entries)
 		})
-		s.Require().NoError(err)
-		var entries []audit.Entry
-		c.SetAudit(auditLog(s.mockCtrl, &entries, nil))
-		s.mockNATSClient.EXPECT().
-			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-			Return(uint64(1), nil).Times(3)
-		s.mockNATSClient.EXPECT().
-			KVPut(gomock.Any(), "state", gomock.Cond(func(k any) bool {
-				return strings.HasPrefix(k.(string), "timeline.m_1.refused.")
-			}), gomock.Any()).
-			Return(uint64(1), nil)
-		// A timeline that cannot be written still leaves the audit entry.
-		s.mockNATSClient.EXPECT().
-			KVPut(gomock.Any(), "state", gomock.Cond(func(k any) bool {
-				return strings.HasPrefix(k.(string), "timeline.m_2.refused.")
-			}), gomock.Any()).
-			Return(uint64(0), errors.New("nats: timeout"))
-
-		for _, m := range []string{"m-1", "m-1", "m-2"} {
-			_, ok := client.ExportRefused(s.ctx, c, "j-1",
-				&client.RefusedError{MachineID: m, Hostname: "web-01"})
-			s.True(ok)
-		}
-
-		s.Require().Len(entries, 2)
-		s.Equal(audit.ActorSystem, entries[0].Actor)
-		s.Equal("agent.refuse", entries[0].Action)
-		s.Equal("m-1", entries[0].Target)
-		s.Contains(entries[0].RequestSummary, "not the key that the controller admitted")
-		s.Equal("m-2", entries[1].Target)
-	})
-	s.Run("an audit entry that cannot be written", func() {
-		c, err := newTrusted(
-			s.mockNATSClient,
-			&client.Options{JobsBucket: "jobs", StreamName: "JOBS"},
-		)
-		s.Require().NoError(err)
-		var entries []audit.Entry
-		c.SetAudit(auditLog(s.mockCtrl, &entries, errors.New("stream down")))
-		s.mockNATSClient.EXPECT().
-			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-			Return(uint64(1), nil)
-		_, ok := client.ExportRefused(s.ctx, c, "j-1",
-			&client.RefusedError{MachineID: "m-1", Hostname: "web-01"})
-		s.True(ok)
-		s.Len(entries, 1)
-	})
-	s.Run("an error that is not a refusal", func() {
-		_, ok := client.ExportRefused(s.ctx, c, "j-1", client.ErrResponseNotSigned)
-		s.False(ok)
-	})
-	s.Run("the error says the cause", func() {
-		err := &client.RefusedError{MachineID: "m-1", Hostname: "web-01"}
-		s.ErrorIs(err, client.ErrResponseSignatureInvalid)
-		s.Contains(err.Error(), "machine m-1")
-	})
+	}
 }
 
 // TestAuditRecordsSteps covers the steps that a dispatch gives the audit

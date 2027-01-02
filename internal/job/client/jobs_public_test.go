@@ -1492,6 +1492,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 						return strings.HasPrefix(k.(string), "status."+jobID+".refused.server1.")
 					}), gomock.Any()).
 					Return(uint64(1), nil)
+				refusalRecorded(s.mockNATSClient)
 				// The status reads the events again, with the refusal.
 				refusedEvent(jobID + ".refused.server1.100")
 			},
@@ -1510,6 +1511,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				s.mockNATSClient.EXPECT().
 					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
 					Return(uint64(1), nil)
+				refusalRecorded(s.mockNATSClient)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "jobs", "status."+jobID+".>").
 					Return(nil, errors.New("nats: timeout"))

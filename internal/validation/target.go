@@ -181,9 +181,41 @@ func RegisterTargetValidator(
 	cacheMu.Lock()
 	agentLister = lister
 	generation++
-	cacheExpiry = time.Time{}
+	cachedAgents, cacheExpiry = nil, time.Time{}
 	errExpiry = time.Time{}
 	cacheMu.Unlock()
+}
+
+// AgentCache is the cache of the agent list of this process, for the
+// agent-cache reconciler.
+type AgentCache struct{}
+
+// ForgetAgent drops the cached agent list when the list that the last read
+// gave does not have the registration of machineID: one with hostname, or
+// none when registered is false. A read of the registry that is in progress
+// then fills no cache. A registration that only reports again drops
+// nothing. It reports whether it dropped a live list: a list that no request
+// read, or that a drop or the TTL ended, has nothing to drop.
+func (AgentCache) ForgetAgent(
+	machineID string,
+	hostname string,
+	registered bool,
+) bool {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	if cachedAgents == nil {
+		return false
+	}
+	i := slices.IndexFunc(cachedAgents.list,
+		func(a AgentTarget) bool { return a.MachineID == machineID })
+	if (i >= 0) == registered && (i < 0 || cachedAgents.list[i].Hostname == hostname) {
+		return false
+	}
+	generation++
+	live := time.Now().Before(cacheExpiry)
+	cacheExpiry = time.Time{}
+
+	return live
 }
 
 // lister is the AgentLister that RegisterTargetValidator set, or nil.

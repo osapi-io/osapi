@@ -27,9 +27,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
+
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -120,10 +124,12 @@ func unwrapStoredEnvelope(
 
 // RefusedError is a response whose signature is not the key that the
 // controller admitted for its machine. Hostname is the name recorded at the
-// admission, not the one the response claims.
+// admission, not the one the response claims. Fingerprint is the fingerprint
+// of the admitted key.
 type RefusedError struct {
-	MachineID string
-	Hostname  string
+	MachineID   string
+	Hostname    string
+	Fingerprint string
 }
 
 // Error is the message of the error.
@@ -155,38 +161,61 @@ func (c *Client) refused(
 		c.logger.WarnContext(ctx, "failed to record a refused result",
 			slog.String(keyJobID, jobID), slog.String("error", err.Error()))
 	}
-	if _, seen := c.refusedSeen.LoadOrStore(r.MachineID, struct{}{}); !seen {
-		c.firstRefusal(ctx, r, msg)
-	}
+	c.recordRefusal(ctx, r, msg)
 
 	return &job.Response{
 		JobID: jobID, Status: types.AgentJobStatusRefused, Hostname: r.Hostname, Error: msg,
 	}, true
 }
 
-// firstRefusal records the first result of a machine that this client
-// refused: an event on the agent's timeline, and an entry of the controller
-// in the audit log. No request made it, and the job shows it only as refused.
-func (c *Client) firstRefusal(
+// recordRefusal records the first refusal of the machine of r and its
+// admitted key: the client that makes its marker, refused.<machine>.<key>
+// in the reconcile bucket, writes the event and the entry. Only one create
+// of a key succeeds, so one controller records the refusal, also when each
+// controller refuses a result of the machine. A marker that the client
+// cannot make records nothing. An event or an entry that cannot be written
+// deletes the marker. In each case the next refusal tries again.
+func (c *Client) recordRefusal(
 	ctx context.Context,
 	r *RefusedError,
 	msg string,
 ) {
-	if err := c.WriteAgentTimelineEvent(ctx, r.MachineID, r.Hostname, "refused", msg,
-		job.Actor{Kind: job.ActorSystem, Name: "controller"}); err != nil {
-		c.logger.WarnContext(ctx, "failed to write a timeline event",
-			slog.String(keyEvent, "refused"), slog.String("error", err.Error()))
-	}
-	if c.auditLog == nil {
+	key := bus.RefusedPrefix + sanitizeKeyForNATS(r.MachineID) + "." +
+		sanitizeKeyForNATS(strings.TrimPrefix(r.Fingerprint, "SHA256:"))
+	_, err := c.natsClient.KVCreate(ctx, c.configBucket, key, []byte(r.Hostname))
+	if errors.Is(err, jetstream.ErrKeyExists) {
 		return
 	}
-	if err := c.auditLog.Write(context.WithoutCancel(ctx), audit.Change(
+	if err == nil {
+		err = c.firstRefusal(ctx, r, msg)
+		if err == nil {
+			return
+		}
+		err = errors.Join(err, c.natsClient.KVDelete(ctx, c.configBucket, key))
+	}
+	c.logger.WarnContext(ctx, "failed to record a refused result",
+		slog.String("key", key), slog.String("error", err.Error()))
+}
+
+// firstRefusal writes the first result of a machine and its admitted key
+// that a controller refused: an event on the agent's timeline, and an entry
+// of the controller in the audit log. No request made it, and the job shows
+// it only as refused. It writes the entry also when the event fails.
+func (c *Client) firstRefusal(
+	ctx context.Context,
+	r *RefusedError,
+	msg string,
+) error {
+	err := c.WriteAgentTimelineEvent(ctx, r.MachineID, r.Hostname, "refused", msg,
+		job.Actor{Kind: job.ActorSystem, Name: "controller"})
+	if c.auditLog == nil {
+		return err
+	}
+
+	return errors.Join(err, c.auditLog.Write(context.WithoutCancel(ctx), audit.Change(
 		ctx, audit.ActorSystem, "controller", "agent.refuse", r.MachineID,
 		http.StatusForbidden, msg,
-	)); err != nil {
-		c.logger.WarnContext(ctx, "failed to write an audit entry",
-			slog.String("action", "agent.refuse"), slog.String("error", err.Error()))
-	}
+	)))
 }
 
 // verifyAgentResponse checks a response against the key stored for the agent
@@ -246,7 +275,11 @@ func verifyAgentResponse(
 	}
 
 	if !verified {
-		return nil, &RefusedError{MachineID: envelope.MachineID, Hostname: record.Hostname}
+		return nil, &RefusedError{
+			MachineID:   envelope.MachineID,
+			Hostname:    record.Hostname,
+			Fingerprint: pki.FingerprintOf(record.PublicKey),
+		}
 	}
 
 	var response job.Response

@@ -2112,6 +2112,11 @@ func Packages() []PackageSpec {
 			Kind: "const",
 			Name: "BucketCluster",
 		}, {
+			Decl: "const BucketReconcile Bucket = \"reconcile\"",
+			Doc:  "BucketReconcile is the reconcile bucket, where a process writes a marker that a reconciler of the controller acts on, such as the marker of a full job store.",
+			Kind: "const",
+			Name: "BucketReconcile",
+		}, {
 			Decl: "type Fixed struct {\n\t// JobID is the ID of the job of the fix.\n\tJobID string `json:\"job_id\"`\n\t// Results is the row of each host that the job ran on.\n\tResults []map[string]any `json:\"results\"`\n}",
 			Doc:  "Fixed is the answer of a fix: its job, and the row of each host.",
 			Kind: "type",
