@@ -2666,6 +2666,8 @@ func (s *ClientPublicTestSuite) TestRefused() {
 	refusal := func(m string, fp string) *client.RefusedError {
 		return &client.RefusedError{MachineID: m, Hostname: "web-01", Fingerprint: "SHA256:" + fp}
 	}
+	// cause is the refusal of the row that checks its error.
+	cause := refusal("m-1", "aa")
 	// marker expects the create of the marker of the first refusal of key.
 	marker := func(key string, err error) any {
 		return s.mockNATSClient.EXPECT().
@@ -2692,8 +2694,9 @@ func (s *ClientPublicTestSuite) TestRefused() {
 		validateFunc func(rows []*job.Response, oks []bool, entries []audit.Entry)
 	}{
 		{
-			name:     "a status event that cannot be stored still refuses the row, with its cause",
-			refusals: []error{refusal("m-1", "aa")},
+			name: "a status event that cannot be stored still refuses the row, and the row " +
+				"and the error name the cause",
+			refusals: []error{cause},
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
 					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
@@ -2705,6 +2708,8 @@ func (s *ClientPublicTestSuite) TestRefused() {
 				s.Equal(types.AgentJobStatusRefused, rows[0].Status)
 				s.Equal("web-01", rows[0].Hostname)
 				s.Contains(rows[0].Error, "not the key that the controller admitted for web-01")
+				s.ErrorIs(cause, client.ErrResponseSignatureInvalid)
+				s.EqualError(cause, client.ErrResponseSignatureInvalid.Error()+": machine m-1")
 				s.Empty(entries)
 			},
 		},
@@ -2819,9 +2824,6 @@ func (s *ClientPublicTestSuite) TestRefused() {
 			refusals: []error{&client.RefusedError{MachineID: "m-1"}},
 			validateFunc: func(_ []*job.Response, oks []bool, _ []audit.Entry) {
 				s.Equal([]bool{false}, oks)
-				err := refusal("m-1", "aa")
-				s.ErrorIs(err, client.ErrResponseSignatureInvalid)
-				s.Contains(err.Error(), "machine m-1")
 			},
 		},
 	}
