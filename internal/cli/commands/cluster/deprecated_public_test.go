@@ -33,16 +33,28 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // movePlan is the migration of the deprecated commands on the host where
-// it is pending.
-var movePlan = client.InstallMigration{
-	Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi", State: "pending",
-	Changes: []string{"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"},
-}
+// it is pending, as the API gives it, and moved is the same migration in
+// the shape of the commands.
+var (
+	movePlan = client.InstallMigration{
+		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
+		Doc: "Move the audit log", Stops: []string{"osapi-controller"}, State: "pending",
+		Time: "2026-12-30T10:00:00Z", Build: "v0.7.0", Why: "the install did not run it yet",
+		Changes: []string{"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"},
+	}
+	moved = install.Migration{
+		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
+		Doc: "Move the audit log", Stops: []string{"osapi-controller"}, State: "pending",
+		Time: "2026-12-30T10:00:00Z", Build: "v0.7.0", Why: "the install did not run it yet",
+		Changes: []string{"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"},
+	}
+)
 
 type DeprecatedPublicTestSuite struct {
 	suite.Suite
@@ -111,6 +123,7 @@ func (s *DeprecatedPublicTestSuite) TestMigrationStatus() {
 			Migrations: []client.InstallMigration{movePlan},
 		},
 		{Host: "lab-01", Agent: true, Note: "the agent sends no row of the ledger"},
+		{Host: "192.0.2.12", Address: "192.0.2.12"},
 	}}
 	tests := []struct {
 		name         string
@@ -123,11 +136,14 @@ func (s *DeprecatedPublicTestSuite) TestMigrationStatus() {
 				"command",
 			validateFunc: func(out cluster.MigrationStatusOutput, err error) {
 				s.Require().NoError(err)
-				s.Require().Len(out.Hosts, 2)
+				s.Require().Len(out.Hosts, 3)
 				s.Equal("192.0.2.11", out.Hosts[0].Address)
-				s.Equal([]client.InstallMigration{movePlan}, out.Hosts[0].Migrations)
+				s.Equal([]install.Migration{moved}, out.Hosts[0].Migrations)
 				s.Equal([]string{"lab-01", "lab-01", "the agent sends no row of the ledger"},
 					[]string{out.Hosts[1].Address, out.Hosts[1].Host, out.Hosts[1].Note})
+				s.Equal([]string{"192.0.2.12", "no agent of the host is in the registry"},
+					[]string{out.Hosts[2].Address, out.Hosts[2].Note})
+				s.Empty(out.Hosts[2].Migrations)
 				s.True(s.spanNamed("cluster.migration.status"))
 			},
 		},
@@ -197,7 +213,7 @@ func (s *DeprecatedPublicTestSuite) TestMigrationGet() {
 				s.Require().NoError(err)
 				s.Equal("move-audit-log", out.Name)
 				s.Require().Len(out.Hosts, 1)
-				s.Equal([]client.InstallMigration{movePlan}, out.Hosts[0].Migrations)
+				s.Equal([]install.Migration{moved}, out.Hosts[0].Migrations)
 				s.True(s.spanNamed("cluster.migration.get"))
 			},
 		},

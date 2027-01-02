@@ -26,9 +26,15 @@ import (
 
 	"go.opentelemetry.io/otel"
 
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
+
+// noAgentNote is the note of a host of the spec with no agent, which the
+// API marks with agent false, for the shape of the deprecated commands,
+// which has no such field.
+const noAgentNote = "no agent of the host is in the registry"
 
 // hostsOf is hosts, the hosts of an answer of the API, in the shape of the
 // deprecated commands. An agent that the spec does not name has its
@@ -38,10 +44,20 @@ func hostsOf(
 ) []MigrationHost {
 	out := make([]MigrationHost, 0, len(hosts))
 	for _, h := range hosts {
-		out = append(out, MigrationHost{
-			Address: cmp.Or(h.Address, h.Host), Migrations: h.Migrations, Host: h.Host,
-			Note: h.Note,
-		})
+		row := MigrationHost{
+			Address: cmp.Or(h.Address, h.Host), Migrations: []install.Migration{},
+			Host: h.Host, Note: h.Note,
+		}
+		if !h.Agent {
+			row.Note = cmp.Or(row.Note, noAgentNote)
+		}
+		for _, m := range h.Migrations {
+			row.Migrations = append(row.Migrations, install.Migration{
+				Number: m.Number, Name: m.Name, Module: m.Module, Doc: m.Doc, Stops: m.Stops,
+				State: m.State, Time: m.Time, Build: m.Build, Why: m.Why, Changes: m.Changes,
+			})
+		}
+		out = append(out, row)
 	}
 
 	return out
@@ -61,6 +77,7 @@ func MigrationStatus(
 	if err != nil {
 		return MigrationStatusOutput{}, err
 	}
+	// The tracer sends the spans of the run also after ctx ends.
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.migration.status")
 	defer span.End()
@@ -92,6 +109,7 @@ func MigrationGet(
 	if err != nil {
 		return MigrationGetOutput{}, err
 	}
+	// The tracer sends the spans of the run also after ctx ends.
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := otel.Tracer(tracerName).Start(ctx, "cluster.migration.get")
 	defer span.End()

@@ -21,9 +21,9 @@
 package cluster
 
 import (
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // The addresses of the hosts of the samples.
@@ -233,18 +233,18 @@ var (
 	sampleMigrationStatus = MigrationStatusOutput{Hosts: []MigrationHost{
 		{
 			Address: sampleController, Host: "ops-01",
-			Migrations: []client.InstallMigration{
+			Migrations: []install.Migration{
 				sampleMove("ran", "", "v0.7.0", "2026-12-30T10:00:00Z"),
 			},
 		},
 		{
 			Address: sampleAgent, Host: "web-01",
-			Migrations: []client.InstallMigration{sampleMove("pending", sampleWhy, "", "")},
+			Migrations: []install.Migration{sampleMove("pending", sampleWhy, "", "")},
 		},
 	}}
 	sampleMigrationGet = MigrationGetOutput{Name: "move-audit-log", Hosts: []MigrationHost{{
 		Address: sampleAgent, Host: "web-01",
-		Migrations: []client.InstallMigration{sampleMove("pending", sampleWhy, "", "",
+		Migrations: []install.Migration{sampleMove("pending", sampleWhy, "", "",
 			"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log")},
 	}}}
 )
@@ -260,8 +260,8 @@ func sampleMove(
 	build string,
 	at string,
 	changes ...string,
-) client.InstallMigration {
-	return client.InstallMigration{
+) install.Migration {
+	return install.Migration{
 		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
 		Doc:   "Move the audit log of the controller to its own directory",
 		Stops: []string{"osapi-controller"}, State: state, Why: why, Build: build, Time: at,

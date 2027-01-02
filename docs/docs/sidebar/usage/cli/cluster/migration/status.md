@@ -4,8 +4,10 @@ Deprecated: run osapi client cluster migration list, which this runs.
 
 Deprecated. It goes in v0.6.0: run osapi client cluster migration list. It
 warns, then reads GET /api/cluster/migration, as the new command does, and
-prints the answer in the shape that this command had. It needs no cluster file
-and no SSH, and ignores --file.
+prints the answer in the shape that this command had. It also lists each agent
+that the Cluster spec does not name, with its hostname as the address. A host of
+the spec with no agent has a note. It needs no cluster file and no SSH, and
+ignores --file.
 
 ```bash
 osapi cluster migration status [flags]
@@ -26,8 +28,8 @@ The command prints:
 $ osapi cluster migration status
 [1;38;2;0;213;255mMigrations (2):[0m
   [38;2;10;143;176mADDRESS     [0m[38;2;10;143;176mMIGRATIONS  [0m[38;2;10;143;176mHOST[0m
-  192.0.2.10  v0.7.0      ops-01
-  192.0.2.11              web-01
+  192.0.2.10  5           ops-01
+  192.0.2.11  5           web-01
 ```
 
 With `--json`, the command prints:
@@ -39,14 +41,14 @@ With `--json`, the command prints:
       "address": "192.0.2.10",
       "migrations": [
         {
-          "build": "v0.7.0",
-          "doc": "Move the audit log of the controller to its own directory",
-          "module": "github.com/osapi-io/osapi",
-          "name": "move-audit-log",
           "number": 5,
-          "state": "ran",
+          "name": "move-audit-log",
+          "module": "github.com/osapi-io/osapi",
+          "doc": "Move the audit log of the controller to its own directory",
           "stops": ["osapi-controller"],
-          "time": "2026-12-30T10:00:00Z"
+          "state": "ran",
+          "time": "2026-12-30T10:00:00Z",
+          "build": "v0.7.0"
         }
       ],
       "host": "ops-01"
@@ -55,12 +57,12 @@ With `--json`, the command prints:
       "address": "192.0.2.11",
       "migrations": [
         {
-          "doc": "Move the audit log of the controller to its own directory",
-          "module": "github.com/osapi-io/osapi",
-          "name": "move-audit-log",
           "number": 5,
-          "state": "pending",
+          "name": "move-audit-log",
+          "module": "github.com/osapi-io/osapi",
+          "doc": "Move the audit log of the controller to its own directory",
           "stops": ["osapi-controller"],
+          "state": "pending",
           "why": "the install did not run it yet"
         }
       ],

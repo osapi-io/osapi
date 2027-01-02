@@ -4,8 +4,9 @@ Deprecated: run osapi client cluster migration get, which this runs.
 
 Deprecated. It goes in v0.6.0: run osapi client cluster migration get. It warns,
 then reads GET /api/cluster/migration/&#123;name&#125;, as the new command does,
-and prints the answer in the shape that this command had. It needs no cluster
-file and no SSH, and ignores --file and --allow-unsigned.
+and prints the answer in the shape that this command had. It lists only the
+hosts where the migration did not run. It needs no cluster file and no SSH, and
+ignores --file and --allow-unsigned.
 
 ```bash
 osapi cluster migration get [flags]
@@ -28,8 +29,8 @@ $ osapi cluster migration get --name move-audit-log
   [38;2;10;143;176mName:[0m  move-audit-log
 
 [1;38;2;255;0;255mHosts (1):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mHOST[0m
-  192.0.2.11  web-01
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mMIGRATIONS  [0m[38;2;176;48;176mHOST[0m
+  192.0.2.11  5           web-01
 ```
 
 With `--json`, the command prints:
@@ -42,16 +43,16 @@ With `--json`, the command prints:
       "address": "192.0.2.11",
       "migrations": [
         {
+          "number": 5,
+          "name": "move-audit-log",
+          "module": "github.com/osapi-io/osapi",
+          "doc": "Move the audit log of the controller to its own directory",
+          "stops": ["osapi-controller"],
+          "state": "pending",
+          "why": "the install did not run it yet",
           "changes": [
             "/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"
-          ],
-          "doc": "Move the audit log of the controller to its own directory",
-          "module": "github.com/osapi-io/osapi",
-          "name": "move-audit-log",
-          "number": 5,
-          "state": "pending",
-          "stops": ["osapi-controller"],
-          "why": "the install did not run it yet"
+          ]
         }
       ],
       "host": "web-01"

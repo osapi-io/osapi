@@ -91,8 +91,9 @@ type Deps struct {
 	// Audit keeps the audit entry of a run on this computer, until a run
 	// gives it to the controller of its cluster: Keep, in production.
 	Audit func(ctx context.Context, e audit.Entry) error
-	// Migrations are the migrations of this build, which osapi cluster
-	// migration status reads the state of on each host.
+	// Migrations are the migrations of this build, whose state on a host
+	// the install of apply reads from the ledger of the host when the
+	// install fails, and for the audit entries of a host with no controller.
 	Migrations func() []*migration.Migration
 	// Hostname is the name of this computer, which the entry of a run names.
 	Hostname func() (string, error)

@@ -223,8 +223,10 @@ var Group = command.Register(command.Define(
 		Deprecated("removed in v0.6.0; use osapi client cluster migration list").
 		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\n"+
 			"It warns, then reads GET /api/cluster/migration, as the new command does, and\n"+
-			"prints the answer in the shape that this command had. It needs no cluster file\n"+
-			"and no SSH, and ignores --file.").
+			"prints the answer in the shape that this command had. It also lists each agent\n"+
+			"that the Cluster spec does not name, with its hostname as the address. A host\n"+
+			"of the spec with no agent has a note. It needs no cluster file and no SSH, and\n"+
+			"ignores --file.").
 		Example("").
 		Prints(sampleMigrationStatus).
 		Example("--json").
@@ -237,8 +239,9 @@ var Group = command.Register(command.Define(
 		Deprecated("removed in v0.6.0; use osapi client cluster migration get").
 		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\n"+
 			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
-			"and prints the answer in the shape that this command had. It needs no cluster\n"+
-			"file and no SSH, and ignores --file and --allow-unsigned.").
+			"and prints the answer in the shape that this command had. It lists only the\n"+
+			"hosts where the migration did not run. It needs no cluster file and no SSH, and\n"+
+			"ignores --file and --allow-unsigned.").
 		Example("--name move-audit-log").
 		Prints(sampleMigrationGet).
 		Example("--name move-audit-log --json").

@@ -25,7 +25,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
-	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // ApplyInput is the cluster file of osapi cluster apply.
@@ -385,10 +384,10 @@ type MigrationStatusOutput struct {
 // cluster migration status and get had, with the host and the note of the
 // API after them.
 type MigrationHost struct {
-	Address    string                    `json:"address"`
-	Migrations []client.InstallMigration `json:"migrations"     none:"none"`
-	Host       string                    `json:"host"`
-	Note       string                    `json:"note,omitempty"`
+	Address    string              `json:"address"`
+	Migrations []install.Migration `json:"migrations"     none:"none"`
+	Host       string              `json:"host"`
+	Note       string              `json:"note,omitempty"`
 }
 
 // MigrationGetInput is the input of the deprecated osapi cluster migration
