@@ -58,14 +58,15 @@ var clusterStatusCmd = &cobra.Command{
 }
 
 var clusterResetCmd = &cobra.Command{
-	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi cluster reset --file osapi-cluster.yaml\n\x1b[1;38;2;0;213;255mCluster (2):\x1b[0m\n  \x1b[38;2;10;143;176mADDRESS     \x1b[0m\x1b[38;2;10;143;176mROLES                    \x1b[0m\x1b[38;2;10;143;176mSTATE\x1b[0m\n  192.0.2.11  agent                    removed\n  192.0.2.10  nats, controller, agent  removed\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.11\",\n      \"roles\": [\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    },\n    {\n      \"address\": \"192.0.2.10\",\n      \"roles\": [\n        \"nats\",\n        \"controller\",\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi cluster reset --file osapi-cluster.yaml --yes\n\x1b[1;38;2;0;213;255mCluster (2):\x1b[0m\n  \x1b[38;2;10;143;176mADDRESS     \x1b[0m\x1b[38;2;10;143;176mROLES                    \x1b[0m\x1b[38;2;10;143;176mSTATE\x1b[0m\n  192.0.2.11  agent                    removed\n  192.0.2.10  nats, controller, agent  removed\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.11\",\n      \"roles\": [\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    },\n    {\n      \"address\": \"192.0.2.10\",\n      \"roles\": [\n        \"nats\",\n        \"controller\",\n        \"agent\"\n      ],\n      \"state\": \"removed\"\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
-	Example:     "  osapi cluster reset --file osapi-cluster.yaml",
-	Long:        "Run this on your computer, with the cluster file of osapi cluster\napply. It connects to each host over SSH, as apply does, and runs\nosapi uninstall --purge: the agents first, then the host of the\ncontroller, and that of NATS last. Each host is then new to osapi: its\nunits, its configs and /var/lib/osapi are gone, but not its users and\nits groups. It also removes the drop-ins that apply wrote.\nIt needs no controller. A host with no osapi is skipped. A host with\nremove: true that does not answer is unreachable, with the error, and\nthe run continues. To join an\nagent of the host to a different controller again, delete its\nadmission there.\nBefore it removes a host, it gives the audit entry cluster.reset to the\ncontroller of osapi.yaml beside the cluster file, when it answers. Else\nthe entry stays in osapi-cluster.audit beside the cluster file.\nWhen the reset of a host fails, it gives a second cluster.reset, with\nthe code 500 and the error, in the same way.",
+	Example:     "  osapi cluster reset --file osapi-cluster.yaml --yes",
+	Long:        "Run this on your computer, with the cluster file of osapi cluster\napply. It connects to each host over SSH, as apply does, and runs\nosapi uninstall --purge: the agents first, then the host of the\ncontroller, and that of NATS last. Each host is then new to osapi: its\nunits, its configs and /var/lib/osapi are gone, but not its users and\nits groups. It also removes the drop-ins that apply wrote.\nIt needs no controller. A host with no osapi is skipped. A host with\nremove: true that does not answer is unreachable, with the error, and\nthe run continues. To join an\nagent of the host to a different controller again, delete its\nadmission there.\nBefore it removes a host, it gives the audit entry cluster.reset to the\ncontroller of osapi.yaml beside the cluster file, when it answers. Else\nthe entry stays in osapi-cluster.audit beside the cluster file.\nWhen the reset of a host fails, it gives a second cluster.reset, with\nthe code 500 and the error, in the same way.\nIt needs --yes: no command puts back the audit log, the keys, the\nadmissions and the Cluster spec that it removes.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		file, _ := cmd.Flags().GetString("file")
+		yes, _ := cmd.Flags().GetBool("yes")
 
-		return command.Run(cmd, cluster.Group, "reset", cluster.ResetInput{File: file})
+		return command.Run(cmd, cluster.Group, "reset", cluster.ResetInput{File: file, Yes: yes})
 	},
 	Short: "Remove osapi from each host of a cluster file",
 	Use:   "reset",
@@ -121,6 +122,8 @@ func init() {
 	clusterStatusCmd.Flags().String("interval", "2s", "How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s")
 	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
 	_ = clusterResetCmd.MarkFlagRequired("file")
+	clusterResetCmd.Flags().Bool("yes", false, "Confirm the reset, which removes osapi and all of its state from each host of the file, the audit log and the keys included. Without it, the command changes nothing")
+	_ = clusterResetCmd.MarkFlagRequired("yes")
 	clusterMigrationStatusCmd.Flags().String("file", "", "Ignored: the command reads the API. v0.6.0 removes it with the command")
 	clusterMigrationGetCmd.Flags().String("name", "", "The migration, from osapi dsl migration list")
 	_ = clusterMigrationGetCmd.MarkFlagRequired("name")

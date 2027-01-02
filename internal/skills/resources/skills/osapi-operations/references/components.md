@@ -126,7 +126,7 @@ hosts:
 
 ```sh
 osapi cluster apply --file osapi-cluster.yaml --json
-osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge on each host
+osapi cluster reset --file osapi-cluster.yaml --yes --json   # osapi uninstall --purge on each host
 ```
 
 While apply runs, it shows its phases: `check`, `connect`, `install`, `spec`,
@@ -175,8 +175,8 @@ not answer is `unreachable`, and the run continues.
 
 Apply refuses a host with a key file of an osapi from before the hybrid keys,
 such as `controller.key`, before it changes a host. This build does not read
-such a key. The cluster then needs a new install: run `osapi cluster reset` with
-the file, then `osapi cluster apply`.
+such a key. The cluster then needs a new install: run
+`osapi cluster reset --yes` with the file, then `osapi cluster apply`.
 
 With no `--file`, apply reads `osapi-cluster.yaml` in the directory of the osapi
 config file, which `-f` or `OSAPI_OSAPIFILE` names: `/etc/osapi` by default. A
@@ -204,9 +204,9 @@ stopped continues when you run apply again.
 - NATS and the controller do not move to a different host, also when one host
   has the two. Apply refuses such a file before it changes a host, and names the
   host that has the role. A different host needs a new cluster:
-  `osapi cluster reset` with the old file, then `osapi cluster apply`. When a
-  host of the old file is gone, first put the new host in its place in that
-  file.
+  `osapi cluster reset --yes` with the old file, then `osapi cluster apply`.
+  When a host of the old file is gone, first put the new host in its place in
+  that file.
 - NATS with static users, or with a `resolver_file`, has no credentials that
   apply can copy. Then give `nats` and `controller` to one host.
 

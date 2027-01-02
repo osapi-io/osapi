@@ -45,7 +45,7 @@ import (
 
 // newCluster is how a role gets a different host.
 const newCluster = "NATS and the controller do not move to a different host. A different host " +
-	"needs a new cluster: run osapi cluster reset with the old file, then osapi cluster apply. " +
+	"needs a new cluster: run osapi cluster reset --yes with the old file, then osapi cluster apply. " +
 	"When a host of the old file is gone, first put the new host in its place in that file"
 
 // moved is the refusal of a file that gives the role r, which the host at
@@ -165,7 +165,7 @@ func oldFormat(
 ) error {
 	return fmt.Errorf("the host %s has %s, a key of an older format from before the hybrid "+
 		"keys, and this build does not take it. The cluster needs a new install: run osapi "+
-		"cluster reset with this file, then osapi cluster apply", host, path)
+		"cluster reset --yes with this file, then osapi cluster apply", host, path)
 }
 
 // checkKeys refuses f when a host of shells has a key of an older format, the

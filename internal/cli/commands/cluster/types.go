@@ -135,9 +135,11 @@ type ValidateOutput struct {
 	Fixes map[string]any `json:"fixes,omitempty"`
 }
 
-// ResetInput is the cluster file of osapi cluster reset.
+// ResetInput is the cluster file of osapi cluster reset, and the
+// confirmation of the person.
 type ResetInput struct {
 	File string `json:"file" validate:"required" doc:"The cluster file of osapi cluster apply."`
+	Yes  bool   `json:"yes"  validate:"required" doc:"Confirm the reset, which removes osapi and all of its state from each host of the file, the audit log and the keys included. Without it, the command changes nothing."`
 }
 
 // ResetOutput is what osapi cluster reset did on each host.

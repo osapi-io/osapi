@@ -4432,7 +4432,7 @@ telemetry:
 				)
 				s.ErrorContains(
 					err,
-					"run osapi cluster reset with the old file, then osapi cluster apply",
+					"run osapi cluster reset --yes with the old file, then osapi cluster apply",
 				)
 				s.ErrorContains(err, "osapi client cluster update")
 				s.Empty(hosts["192.0.2.10"].got)
@@ -4541,7 +4541,7 @@ telemetry:
 					"the host 192.0.2.11 has /var/lib/osapi/controller/pki/controller.key, "+
 						"a key of an older format",
 				)
-				s.ErrorContains(err, "run osapi cluster reset with this file")
+				s.ErrorContains(err, "run osapi cluster reset --yes with this file")
 				s.NotContains(err.Error(), "do not move")
 				s.Empty(changes(hosts))
 			},

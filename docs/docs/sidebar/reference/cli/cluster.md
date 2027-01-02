@@ -69,13 +69,14 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 | ----------- | --------------------------------------------- |
 | Method      | reset                                         |
 | Description | Remove osapi from each host of a cluster file |
-| Refuses     | no cluster file                               |
+| Refuses     | no cluster file, no --yes                     |
 
-### Flags (1)
+### Flags (2)
 
-| FLAG   | TYPE   | VALIDATE | HELP                                     |
-| ------ | ------ | -------- | ---------------------------------------- |
-| --file | string | required | The cluster file of osapi cluster apply. |
+| FLAG   | TYPE   | VALIDATE | HELP                                                                                                                                                                  |
+| ------ | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --file | string | required | The cluster file of osapi cluster apply.                                                                                                                              |
+| --yes  | bool   | required | Confirm the reset, which removes osapi and all of its state from each host of the file, the audit log and the keys included. Without it, the command changes nothing. |
 
 ## [osapi cluster migration status](../../usage/cli/cluster/migration/status.md)
 

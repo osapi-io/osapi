@@ -209,10 +209,13 @@ var Group = command.Register(command.Define(
 			"controller of osapi.yaml beside the cluster file, when it answers. Else\n"+
 			"the entry stays in osapi-cluster.audit beside the cluster file.\n"+
 			"When the reset of a host fails, it gives a second cluster.reset, with\n"+
-			"the code 500 and the error, in the same way.").
-		Example("--file osapi-cluster.yaml").
+			"the code 500 and the error, in the same way.\n"+
+			"It needs --yes: no command puts back the audit log, the keys, the\n"+
+			"admissions and the Cluster spec that it removes.").
+		Example("--file osapi-cluster.yaml --yes").
 		Prints(sampleReset).
-		Fails("no cluster file", ResetInput{}).
+		Fails("no cluster file", ResetInput{Yes: true}).
+		Fails("no --yes", ResetInput{File: defaultFile}).
 		Audits(string(types.LocalActionClusterReset)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
