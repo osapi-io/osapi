@@ -45,5 +45,5 @@ func SetPlanBudget(
 // ResetPlanBudget puts back the longest that one request of a plan reads
 // its hosts.
 func ResetPlanBudget() {
-	planBudget = defaultPlanBudget
+	planBudget = planWindow
 }

@@ -63,12 +63,13 @@ var ErrNotPermitted = errors.New("the token does not have cluster:read, which th
 // planLimit is the most reads of a plan that one request sends at a time.
 const planLimit = 16
 
-// defaultPlanBudget is the longest that one request of a plan reads its
-// hosts: the longest call of the API, so the CLI, which waits longer, gets
-// the answer. planBudget is it, which a test sets.
-const defaultPlanBudget = 5 * time.Minute
+// planWindow is the longest that one request of a plan reads its hosts:
+// the longest call of the API, so the CLI, which waits longer, gets the
+// answer. It is a limit of the design, not a setting. planBudget is it,
+// which a test sets.
+const planWindow = 5 * time.Minute
 
-var planBudget = defaultPlanBudget
+var planBudget = planWindow
 
 // The notes of a host with no state or no plan of a migration.
 const (
