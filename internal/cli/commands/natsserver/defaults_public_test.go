@@ -51,6 +51,16 @@ func (s *DefaultsPublicTestSuite) TestDefaults() {
 				s.LessOrEqual(total, int64(2<<30))
 			},
 		},
+		{
+			name: "the jobs stream drops no queued job",
+			validateFunc: func() {
+				d := natsserver.Defaults.Stream
+				// A count limit with discard old drops the job of a host
+				// that did not fetch it yet.
+				s.Zero(d.MaxMsgs)
+				s.Equal("new", d.Discard)
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

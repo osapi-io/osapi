@@ -140,9 +140,10 @@ func Setup(
 	}
 	streamName := job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name)
 
-	discard := jetstream.DiscardOld
-	if cfg.Stream.Discard == "new" {
-		discard = jetstream.DiscardNew
+	// An empty policy is new, as the default is: no queued job is dropped.
+	discard := jetstream.DiscardNew
+	if cfg.Stream.Discard == "old" {
+		discard = jetstream.DiscardOld
 	}
 
 	if err := nc.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{

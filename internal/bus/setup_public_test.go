@@ -88,7 +88,9 @@ func (s *SetupPublicTestSuite) TestSetup() {
 		wantMaxConsumers int
 		// wantMaxAge is the MaxAge of the jobs stream: the TTL of the jobs.
 		wantMaxAge time.Duration
-		wantErr    string
+		// wantDiscard is the discard policy of the jobs stream.
+		wantDiscard jetstream.DiscardPolicy
+		wantErr     string
 	}{
 		{
 			name:        "when each bucket has a name makes each stream and bucket",
@@ -101,6 +103,24 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantObjects:      1,
 			wantMaxConsumers: 25000,
 			wantMaxAge:       time.Hour,
+			wantDiscard:      jetstream.DiscardNew,
+		},
+		{
+			name: "when the discard policy is empty it is new",
+			cfg: func() config.NATS {
+				c := fullNATS()
+				c.Stream.Discard = ""
+				return c
+			},
+			wantStreams: []string{"ns-JOBS", "ns-AUDIT", "ns-JOBS-DLQ"},
+			wantKVs: []string{
+				"ns-job-queue", "ns-agent-registry",
+				"ns-agent-facts", "ns-agent-state", "ns-file-state", "ns-secrets",
+			},
+			wantObjects:      1,
+			wantMaxConsumers: 25000,
+			wantMaxAge:       time.Hour,
+			wantDiscard:      jetstream.DiscardNew,
 		},
 		{
 			name: "when the stream has no max of consumers it has the limit of the server",
@@ -116,6 +136,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			},
 			wantObjects: 1,
 			wantMaxAge:  time.Hour,
+			wantDiscard: jetstream.DiscardNew,
 		},
 		{
 			name: "when only the required buckets have a name makes only those",
@@ -135,6 +156,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantKVs:          []string{"ns-job-queue"},
 			wantMaxConsumers: 25000,
 			wantMaxAge:       time.Hour,
+			wantDiscard:      jetstream.DiscardOld,
 		},
 		{
 			name:       "when the JOBS stream fails returns the error",
@@ -181,6 +203,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			},
 			wantObjects:      1,
 			wantMaxConsumers: 25000,
+			wantDiscard:      jetstream.DiscardNew,
 		},
 		{
 			name: "when the job TTL does not parse returns the error",
@@ -237,6 +260,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			var streams, kvs []string
 			objects, maxConsumers := 0, 0
 			var maxAge time.Duration
+			var discard jetstream.DiscardPolicy
 			js.EXPECT().
 				StreamCreateOrUpdate(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, c jetstream.StreamConfig) error {
@@ -245,7 +269,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 					}
 					streams = append(streams, c.Name)
 					if c.Name == "ns-JOBS" {
-						maxConsumers, maxAge = c.MaxConsumers, c.MaxAge
+						maxConsumers, maxAge, discard = c.MaxConsumers, c.MaxAge, c.Discard
 					}
 					return nil
 				}).
@@ -283,6 +307,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			s.Equal(tc.wantObjects, objects)
 			s.Equal(tc.wantMaxConsumers, maxConsumers)
 			s.Equal(tc.wantMaxAge, maxAge)
+			s.Equal(tc.wantDiscard, discard)
 		})
 	}
 }

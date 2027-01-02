@@ -81,6 +81,12 @@ agents. NATS gives a stream with no limit of its own a limit of 1000 consumers.
 Thus `nats.stream.max_consumers` sets the limit of the jobs stream, 25000 by
 default.
 
+The jobs stream has no limit on the count of its messages. A message stays until
+its job expires, `nats.kv.ttl`, also when its host is offline. With a limit that
+a person sets, the discard policy `new` refuses the next job, and the caller
+gets the error. An empty policy is `new`. The policy `old` removes the oldest
+job, also when its host did not fetch it yet.
+
 Use an external NATS cluster for a fleet of hundreds of hosts, or when the
 stores must continue to operate when a host stops. Set file storage and replicas
 in the section of each store. [Deployment](../operate/plan.md) gives the

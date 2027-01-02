@@ -59,10 +59,13 @@ var Defaults = config.NATS{
 		Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 	},
 	Stream: config.NATSStream{
-		// A message lives as long as its job: nats.kv.ttl.
-		Name: "JOBS", Subjects: "jobs.>", MaxMsgs: 10000,
+		// A message lives as long as its job: nats.kv.ttl. No count limit:
+		// a job that waits for an offline host stays until its age. A limit
+		// that a person sets fails the publish of a new job, and does not
+		// drop a queued one.
+		Name: "JOBS", Subjects: "jobs.>",
 		// Two consumers for each agent of a fleet of 10000, with room.
-		MaxConsumers: 25000, Storage: storageFile, Discard: "old",
+		MaxConsumers: 25000, Storage: storageFile, Discard: "new",
 	},
 	KV: config.NATSKV{
 		Bucket: "job-queue", TTL: "1h", MaxBytes: 536870912, Storage: storageFile,

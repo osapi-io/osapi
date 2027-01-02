@@ -77,11 +77,10 @@ nats:
   stream:
     name: JOBS
     subjects: jobs.>
-    max_msgs: 10000
     max_consumers: 25000
     storage: memory
     replicas: 1
-    discard: old
+    discard: new
 
   kv:
     bucket: job-queue

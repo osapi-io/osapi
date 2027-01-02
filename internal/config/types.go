@@ -346,13 +346,13 @@ type NATSStream struct {
 	Name string `mapstructure:"name" validate:"required,nats_name" doc:"JetStream stream name for job notifications."`
 	// Subjects is the subject filter for the stream.
 	Subjects string `mapstructure:"subjects" validate:"required" doc:"Subject filter for the stream."`
-	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"   doc:"Maximum number of messages retained."`
+	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"   doc:"Maximum number of messages retained." choice:"empty: no count limit, so a queued job stays until nats.kv.ttl"`
 	// MaxConsumers is the most consumers of the stream: two for each agent,
 	// and the two that each agent shares.
 	MaxConsumers int    `mapstructure:"max_consumers" validate:"omitempty,min=1"             doc:"Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default."`
 	Storage      string `mapstructure:"storage"       validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
 	Replicas     int    `mapstructure:"replicas"      validate:"omitempty,min=1,max=5"       doc:"Number of stream replicas (1 for single-node)."                                                                                                                                    choice:"empty is nats.replicas"`
-	Discard      string `mapstructure:"discard"       validate:"omitempty,oneof=old new"     doc:"Discard policy when limits are reached: 'old' or 'new'."` // "old" or "new"
+	Discard      string `mapstructure:"discard"       validate:"omitempty,oneof=old new"     doc:"Discard policy when limits are reached: 'old' or 'new'. Empty is 'new'."` // "old" or "new"
 }
 
 // NATSKV configuration for KeyValue bucket settings.
