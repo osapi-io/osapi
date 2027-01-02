@@ -320,7 +320,7 @@ func (c *Client) ended(
 }
 
 // apply puts entry in the index of gen: a record, or a status event,
-// status.<id>.<event>.<host>.<unix nanoseconds>. A record that goes takes
+// status.<id>.<event>.<machine ID>.<unix nanoseconds>. A record that goes takes
 // its job out of the index. An event that goes changes nothing, as the
 // record of its job goes with it. An event whose time or value does not
 // parse is the error, and changes nothing.

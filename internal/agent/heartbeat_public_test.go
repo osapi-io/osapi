@@ -184,7 +184,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			name:    "when Put fails it keeps no heartbeat time",
 			writes:  1,
 			putErr:  errors.New("put failed"),
-			wantErr: "write the registration agents.test_machine_id: put failed",
+			wantErr: "write the registration agents.test-machine-id: put failed",
 			validateFunc: func([]job.AgentRegistration, time.Time, time.Time) {
 				s.True(s.testAgent.LastHeartbeatTime().IsZero())
 			},
@@ -743,7 +743,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			}
 			var regs []job.AgentRegistration
 			s.mockKV.EXPECT().
-				KVPut(gomock.Any(), "registry", "agents.test_machine_id", gomock.Any()).
+				KVPut(gomock.Any(), "registry", "agents.test-machine-id", gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
 					var reg job.AgentRegistration
 					s.Require().NoError(json.Unmarshal(data, &reg))
@@ -789,7 +789,7 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 			name: "when Delete fails logs warning",
 			setupMock: func() {
 				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "agents.test_machine_id").
+					KVDelete(gomock.Any(), "registry", "agents.test-machine-id").
 					Return(errors.New("delete failed"))
 			},
 			validateFunc: func(deregister assert.PanicTestFunc) {
@@ -800,7 +800,7 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 			name: "when Delete succeeds logs deregistration",
 			setupMock: func() {
 				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "agents.test_machine_id").
+					KVDelete(gomock.Any(), "registry", "agents.test-machine-id").
 					Return(nil)
 			},
 			validateFunc: func(deregister assert.PanicTestFunc) {
@@ -812,7 +812,7 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 			name: "when Delete runs it has a deadline",
 			setupMock: func() {
 				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "agents.test_machine_id").
+					KVDelete(gomock.Any(), "registry", "agents.test-machine-id").
 					DoAndReturn(func(ctx context.Context, _ string, _ string) error {
 						_, ok := ctx.Deadline()
 						s.True(ok)
@@ -915,7 +915,7 @@ func (s *HeartbeatPublicTestSuite) TestHeartbeat() {
 			initialHostname: "web-01",
 			hostnameReply:   "web-01",
 			putErr:          errors.New("no bucket"),
-			wantErr:         "write the registration agents.test_machine_id: no bucket",
+			wantErr:         "write the registration agents.test-machine-id: no bucket",
 			want:            "web-01",
 		},
 	}
@@ -929,7 +929,7 @@ func (s *HeartbeatPublicTestSuite) TestHeartbeat() {
 			s.T().Cleanup(agent.ResetGetAgentHostnameFn)
 			var got job.AgentRegistration
 			mockKV.EXPECT().
-				KVPut(gomock.Any(), "registry", "agents.test_machine_id", gomock.Any()).
+				KVPut(gomock.Any(), "registry", "agents.test-machine-id", gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
 					s.Require().NoError(json.Unmarshal(data, &got))
 

@@ -97,7 +97,7 @@ func (s *HandlerPublicTestSuite) expectNotAnswered(
 	jobKey string,
 ) {
 	s.mockJobClient.EXPECT().
-		HasJobResponse(gomock.Any(), jobKey, gomock.Any()).
+		HasJobResponse(gomock.Any(), jobKey).
 		Return(false, nil)
 }
 
@@ -1472,7 +1472,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "already-answered-job", gomock.Any()).
+					HasJobResponse(gomock.Any(), "already-answered-job").
 					Return(true, nil)
 				// No GetJobData, WriteStatusEvent, or WriteJobResponse call
 				// is expected: the operation must not run a second time.
@@ -1488,7 +1488,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "check-err-job", gomock.Any()).
+					HasJobResponse(gomock.Any(), "check-err-job").
 					Return(false, errors.New("kv unavailable"))
 
 				s.mockJobClient.EXPECT().

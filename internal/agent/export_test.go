@@ -136,13 +136,6 @@ func ExportCreateConsumer(
 	})
 }
 
-// ExportConsumerNamePrefix exposes the private consumerNamePrefix method for testing.
-func ExportConsumerNamePrefix(
-	a *Agent,
-) string {
-	return a.consumerNamePrefix()
-}
-
 // SetDrainStuckAfter sets how long a drain waits before it reports the
 // DrainStuck condition.
 func SetDrainStuckAfter(

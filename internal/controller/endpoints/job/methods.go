@@ -21,6 +21,7 @@
 package job
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -97,8 +98,11 @@ func Get(
 	if out.Result, err = decode(qj.Result); err != nil {
 		return DetailResponse{}, endpoint.Internal("failed to read the result of job "+qj.ID, err)
 	}
-	for _, hostname := range slices.Sorted(maps.Keys(qj.Responses)) {
-		r := qj.Responses[hostname]
+	// The responses and the states are by machine ID: two machines can have
+	// the same hostname. They go in hostname order, then in machine ID order.
+	for _, id := range byHostname(qj.Responses, func(r job.Response) string { return r.Hostname }) {
+		r := qj.Responses[id]
+		hostname := r.Hostname
 		data, err := decode(r.Data)
 		if err != nil {
 			return DetailResponse{}, endpoint.Internal(
@@ -125,10 +129,10 @@ func Get(
 			Error:     te.Error,
 		})
 	}
-	for _, hostname := range slices.Sorted(maps.Keys(qj.AgentStates)) {
-		s := qj.AgentStates[hostname]
+	for _, id := range byHostname(qj.AgentStates, func(s job.AgentState) string { return s.Hostname }) {
+		s := qj.AgentStates[id]
 		out.AgentStates = append(out.AgentStates, AgentState{
-			Hostname: hostname,
+			Hostname: s.Hostname,
 			Status:   s.Status,
 			Duration: s.Duration,
 			Error:    s.Error,
@@ -139,6 +143,17 @@ func Get(
 	}
 
 	return out, nil
+}
+
+// byHostname is the keys of m, the machine IDs, in the order of the hostname
+// that hostname gives for each value, then of the machine ID.
+func byHostname[V any](
+	m map[string]V,
+	hostname func(V) string,
+) []string {
+	return slices.SortedFunc(maps.Keys(m), func(a, b string) int {
+		return cmp.Or(cmp.Compare(hostname(m[a]), hostname(m[b])), cmp.Compare(a, b))
+	})
 }
 
 // hostnames is the hostname of each machine ID that osapi knows, read when n,

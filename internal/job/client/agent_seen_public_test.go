@@ -248,7 +248,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentRegistered() {
 			name:           "when the agent is in the registry returns true",
 			registryBucket: "registry",
 			setup: func() {
-				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m-1").
 					Return(jobmocks.NewMockKeyValueEntry(s.ctrl), nil)
 			},
 			validateFunc: func(got bool, err error) {
@@ -260,7 +260,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentRegistered() {
 			name:           "when the heartbeat expired returns false",
 			registryBucket: "registry",
 			setup: func() {
-				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m-1").
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(got bool, err error) {
@@ -272,7 +272,7 @@ func (s *AgentSeenPublicTestSuite) TestAgentRegistered() {
 			name:           "when the read fails returns the error",
 			registryBucket: "registry",
 			setup: func() {
-				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m_1").
+				s.nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.m-1").
 					Return(nil, errors.New("kv down"))
 			},
 			validateFunc: func(_ bool, err error) {

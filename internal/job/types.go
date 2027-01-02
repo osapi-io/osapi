@@ -194,11 +194,13 @@ type QueuedJob struct {
 	Hostname string `json:"hostname,omitempty"`
 	// UpdatedAt is the timestamp when the job was last updated (optional)
 	UpdatedAt string `json:"updated_at,omitempty"`
-	// AgentStates contains detailed state for each agent that processed this job
+	// AgentStates is the state of each agent that processed this job, by
+	// its machine ID.
 	AgentStates map[string]AgentState `json:"agent_states,omitempty"`
 	// Timeline contains the chronological sequence of events for this job
 	Timeline []TimelineEvent `json:"timeline,omitempty"`
-	// Responses contains the actual response data from each agent
+	// Responses is the response of each agent, by its machine ID. Each
+	// response has the hostname.
 	Responses map[string]Response `json:"responses,omitempty"`
 	// HostsExpected is how many hosts the job expects: the length of the
 	// expected of its definition, or 1 for one host or _any.
@@ -209,6 +211,9 @@ type QueuedJob struct {
 
 // AgentState represents the state of a specific agent processing a job
 type AgentState struct {
+	// Hostname is the hostname of the agent: two machines can have the
+	// same one, so the states are by machine ID.
+	Hostname  string               `json:"hostname,omitempty"`
 	Status    types.AgentJobStatus `json:"status"`
 	Error     string               `json:"error,omitempty"`
 	Duration  string               `json:"duration,omitempty"`

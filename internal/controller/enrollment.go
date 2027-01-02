@@ -383,9 +383,14 @@ func joinAgentUser(
 	if !j.Scoped {
 		perms, _ = bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
 	}
+	// The JWT is named by the machine ID, which the template of a scoped key
+	// puts in the keys and the consumers that the agent can use.
 	// A revocation of the user stays until its last JWT expires, so the
 	// expiry is recorded before the JWT is signed.
 	mint := func(ctx context.Context, userKey string, machineID string, first bool) (string, error) {
+		if err := bus.CheckMachineID(machineID); err != nil {
+			return "", err
+		}
 		if !nkeys.IsValidPublicUserKey(userKey) {
 			return "", fmt.Errorf("%q is not a user public key (U...)", userKey)
 		}
@@ -394,7 +399,7 @@ func joinAgentUser(
 			return "", err
 		}
 
-		return signer.Mint(userKey, machineID, perms, expires)
+		return signer.Mint(userKey, machineID, perms.ForMachine(machineID), expires)
 	}
 
 	return func(ctx context.Context, req pki.JoinRequest) (pki.JoinNATS, error) {

@@ -149,7 +149,8 @@ flowchart LR
 ### How it works
 
 1. The operator runs `osapi client agent drain --hostname web-01`.
-1. The API writes a `drain.<machine ID>` key to the state KV bucket.
+1. The API writes a `drain.<machine ID>` key to the reconcile bucket, which only
+   the controller writes.
 1. The agent finds the drain flag in 10 seconds.
 1. The agent changes to `Draining` and **stops its NATS JetStream
    subscriptions**. Thus it gets no new jobs.
@@ -167,7 +168,7 @@ sequenceDiagram
     participant A as Agent
 
     O->>C: osapi client agent drain --hostname web-01
-    C->>N: write drain.<machine ID> in agent-state, and a drain event
+    C->>N: write drain.<machine ID> in reconcile, and a drain event
     A->>N: read the drain flag, each 10 seconds
     A->>A: stop taking jobs, finish the running ones
     A->>N: timeline event cordoned

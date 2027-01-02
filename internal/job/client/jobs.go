@@ -191,15 +191,15 @@ func (c *Client) CreateJob(
 	}, nil
 }
 
-// expect lists the agents that a job to target expects, and gives their
-// hostnames. For a broadcast or a label target, it also adds them to data,
-// the definition of the job, as expected. When the agents do not list, data
-// has no expected, and the log says so.
+// expect lists the agents that a job to target expects. For a broadcast or
+// a label target, it also adds their hostnames to data, the definition of
+// the job, as expected. When the agents do not list, data has no expected,
+// and the log says so.
 func (c *Client) expect(
 	ctx context.Context,
 	data map[string]interface{},
 	target string,
-) []string {
+) []job.AgentInfo {
 	agents, err := c.ListAgents(ctx)
 	if err != nil {
 		c.logger.WarnContext(
@@ -209,12 +209,16 @@ func (c *Client) expect(
 
 		return nil
 	}
-	hosts := job.ExpectedAgentHostnames(agents, target)
+	expected := job.ExpectedAgents(agents, target)
 	if job.IsBroadcastTarget(target) {
+		hosts := make([]string, 0, len(expected))
+		for _, a := range expected {
+			hosts = append(hosts, a.Hostname)
+		}
 		data[keyExpected] = hosts
 	}
 
-	return hosts
+	return expected
 }
 
 // queueSummary is the count of the jobs of each status, from the index of
@@ -505,6 +509,7 @@ func (c *Client) computeStatusFromEvents(
 	agentStartTimes := make(map[string]time.Time)
 	agentEndTimes := make(map[string]time.Time)
 	agentErrors := make(map[string]string)
+	agentHostnames := make(map[string]string)
 	var latestEvent time.Time
 	var latestError string
 	var timeline []job.TimelineEvent
@@ -522,6 +527,12 @@ func (c *Client) computeStatusFromEvents(
 		}
 
 		hostname := getStringField(event, keyHostname)
+		// The key is status.<job>.<event>.<machine ID>.<time>: two machines
+		// can have the same hostname, so each agent is its machine ID.
+		agent := hostname
+		if parts := strings.Split(key, "."); len(parts) == 5 {
+			agent = parts[3]
+		}
 		eventType := types.AgentJobStatus(getStringField(event, keyEvent))
 		timestamp := getStringField(event, keyTimestamp)
 
@@ -556,7 +567,7 @@ func (c *Client) computeStatusFromEvents(
 			if data, ok := event[keyData].(map[string]interface{}); ok {
 				if errMsg, ok := data["error"].(string); ok {
 					timelineEvent.Error = errMsg
-					agentErrors[hostname] = errMsg
+					agentErrors[agent] = errMsg
 					latestError = errMsg
 				}
 			}
@@ -568,7 +579,7 @@ func (c *Client) computeStatusFromEvents(
 			if data, ok := event[keyData].(map[string]interface{}); ok {
 				if errMsg, ok := data["error"].(string); ok {
 					timelineEvent.Error = errMsg
-					agentErrors[hostname] = errMsg
+					agentErrors[agent] = errMsg
 					latestError = errMsg
 				}
 			}
@@ -587,15 +598,16 @@ func (c *Client) computeStatusFromEvents(
 
 		// Track agent state. Only upgrade to higher-priority events.
 		if hostname != "" && hostname != apiHost {
-			cur, exists := agentStates[hostname]
+			agentHostnames[agent] = hostname
+			cur, exists := agentStates[agent]
 			if !exists || job.StatusPriority[eventType] > job.StatusPriority[cur] {
-				agentStates[hostname] = eventType
+				agentStates[agent] = eventType
 			}
 
 			// Track first start time for duration calculation
 			if eventType == types.AgentJobStatusStarted {
-				if _, exists := agentStartTimes[hostname]; !exists {
-					agentStartTimes[hostname] = t
+				if _, exists := agentStartTimes[agent]; !exists {
+					agentStartTimes[agent] = t
 				}
 			}
 
@@ -603,7 +615,7 @@ func (c *Client) computeStatusFromEvents(
 			if eventType == types.AgentJobStatusCompleted ||
 				eventType == types.AgentJobStatusFailed ||
 				eventType == types.AgentJobStatusNotFound {
-				agentEndTimes[hostname] = t
+				agentEndTimes[agent] = t
 				result.Hostname = hostname
 			}
 		}
@@ -622,28 +634,29 @@ func (c *Client) computeStatusFromEvents(
 	result.Timeline = timeline
 
 	// Build agent states with detailed information
-	for hostname, state := range agentStates {
+	for agent, state := range agentStates {
 		agentState := job.AgentState{
-			Status: state,
+			Hostname: agentHostnames[agent],
+			Status:   state,
 		}
 
 		// Add error if agent failed
-		if errorMsg, hasError := agentErrors[hostname]; hasError {
+		if errorMsg, hasError := agentErrors[agent]; hasError {
 			agentState.Error = errorMsg
 		}
 
 		// Calculate duration from first start to last end
-		if startTime, hasStart := agentStartTimes[hostname]; hasStart {
+		if startTime, hasStart := agentStartTimes[agent]; hasStart {
 			agentState.StartTime = startTime
 
-			if endTime, hasEnd := agentEndTimes[hostname]; hasEnd {
+			if endTime, hasEnd := agentEndTimes[agent]; hasEnd {
 				agentState.EndTime = endTime
 				duration := endTime.Sub(startTime)
 				agentState.Duration = duration.String()
 			}
 		}
 
-		result.AgentStates[hostname] = agentState
+		result.AgentStates[agent] = agentState
 	}
 
 	result.Status = jobStatusOf(agentStates)
@@ -835,8 +848,8 @@ func jobStatusOf(
 }
 
 // getJobResponses is the final response of each host of a job on subject, by
-// the hostname of the machine that signed it: the hostname in the key of a
-// response is not signed. A host writes more than one response for a change
+// the machine ID that signed it: two machines can have the same hostname, and
+// each response has the hostname as a field. A host writes more than one response for a change
 // that went pending: the pending one, then the final one after the confirm
 // of the controller or after the rollback of the rescue. The final response
 // keeps the steps of the pending one, with a step for the confirm or the
@@ -855,7 +868,7 @@ func (c *Client) getJobResponses(
 		at       int64
 		response job.Response
 	}
-	byHost := make(map[string][]keyed)
+	byMachine := make(map[string][]keyed)
 	var refusals []*RefusedError
 
 	for _, key := range keys {
@@ -873,7 +886,7 @@ func (c *Client) getJobResponses(
 			continue
 		}
 
-		// The key is responses.{job-id}.{hostname}.{unix nanoseconds}.
+		// The key is responses.{job-id}.{machine-id}.{unix nanoseconds}.
 		// A response whose key has no time is not reported.
 		var at int64
 		if keyParts := strings.Split(key, "."); len(keyParts) >= 4 {
@@ -884,11 +897,11 @@ func (c *Client) getJobResponses(
 				continue
 			}
 		}
-		byHost[response.Hostname] = append(byHost[response.Hostname], keyed{at, *response})
+		byMachine[response.MachineID] = append(byMachine[response.MachineID], keyed{at, *response})
 	}
 
-	responses := make(map[string]job.Response, len(byHost))
-	for hostname, list := range byHost {
+	responses := make(map[string]job.Response, len(byMachine))
+	for machineID, list := range byMachine {
 		slices.SortStableFunc(list, func(a, b keyed) int { return cmp.Compare(a.at, b.at) })
 		final := list[len(list)-1].response
 		for i := len(list) - 2; i >= 0; i-- {
@@ -898,7 +911,7 @@ func (c *Client) getJobResponses(
 				break
 			}
 		}
-		responses[hostname] = final
+		responses[machineID] = final
 	}
 
 	return responses, refusals
@@ -915,7 +928,7 @@ func (c *Client) refuseOnce(
 	recorded := map[string]bool{}
 	for _, r := range refusals {
 		prefix := fmt.Sprintf("status.%s.%s.%s.",
-			jobID, types.AgentJobStatusRefused, sanitizeKeyForNATS(r.Hostname))
+			jobID, types.AgentJobStatusRefused, sanitizeKeyForNATS(r.MachineID))
 		if recorded[prefix] ||
 			slices.ContainsFunc(
 				statusKeys,

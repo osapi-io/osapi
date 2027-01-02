@@ -66,6 +66,33 @@ A shared user does not let one agent answer for another. The controller admits
 each agent by its own key, and checks the signature of each answer
 ([Agent identity](agent-identity.md)).
 
+## What an agent can write
+
+Each key that an agent writes has its machine ID, `<M>`:
+
+| Bucket     | Keys                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| jobs       | `status.<job>.<event>.<M>.<t>`, `responses.<job>.<M>.<t>`, `pending.<job>.<M>`, `cut.<job>.<M>` |
+| registry   | `agents.<M>`                                                                                    |
+| facts      | `facts.<M>`                                                                                     |
+| state      | `seen.<M>`, `timeline.<M>.<event>.<t>`                                                          |
+| file state | `<M>.<hash of the path>`                                                                        |
+
+Its own job consumers are `jobs-agent_query_<M>` and `jobs-agent_modify_<M>`.
+The agent role names these keys and consumers with `{{name()}}`. The role also
+names the shared consumers of `_any`. Thus in operator mode and with auth
+callout, an agent cannot write the keys of another host, delete its jobs or use
+its consumer. Each KV bucket that an agent writes takes no rollup, so a rollup
+on a key of the agent cannot remove the keys of other hosts. The controller
+refuses to give a NATS user to a machine ID with a character that is not a
+letter, a digit, a dash or an underscore.
+
+The drain flag of a host is `drain.<M>` in the reconcile bucket, which only the
+controller writes. The agent reads its own.
+
+A user that the agents share, such as a static user or a password, can write the
+keys of each machine: the server cannot tell one agent from another.
+
 ## How a revocation cuts an agent from NATS
 
 In operator mode, the NATS server checks the JWT of an agent, not its admission.

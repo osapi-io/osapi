@@ -31,7 +31,9 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Role is an osapi process, as NATS sees it: what it publishes and what it
@@ -64,6 +66,87 @@ var Roles = []Role{RoleController, RoleAgent, RoleSetup, RoleJoin}
 // NATS server puts the ID in place of it for a user of a scoped signing
 // key, and ForUser does for each other user.
 const UserTemplate = "{{subject()}}"
+
+// MachineTemplate is the machine ID of an agent in the permissions of the
+// agent role: the token of each key that the agent writes and of each job
+// consumer that is its own. The NATS server puts the name of the JWT in
+// place of it for a user of a scoped signing key, which osapi names by the
+// machine ID. ForMachine does it for each other user of one agent. A user
+// that the agents share has ForAnyMachine.
+const MachineTemplate = "{{name()}}"
+
+// ErrMachineID is a machine ID that a permission cannot name: it is empty,
+// or has a character that is not a letter, a digit, a dash or an underscore.
+var ErrMachineID = errors.New(
+	"the machine ID is empty, or has a character that is not a letter, a digit, a dash or an underscore",
+)
+
+// notMachineID is each character that a machine ID in a permission cannot
+// have: a dot, a wildcard or a space would name more than its own keys.
+var notMachineID = pattern.New(`[^a-zA-Z0-9_-]`)
+
+// CheckMachineID refuses a machine ID that is not one token of letters,
+// digits, dashes and underscores, as the join request gives it. Such a
+// machine ID cannot be a wildcard or more than one token in the permissions
+// of its agent.
+func CheckMachineID(
+	id string,
+) error {
+	if id == "" || notMachineID.MatchString(id) {
+		return fmt.Errorf("%w: %q", ErrMachineID, id)
+	}
+
+	return nil
+}
+
+// ForMachine is p for the agent with the machine ID id, with id in place of
+// MachineTemplate. The caller checks id with CheckMachineID.
+func (p Permissions) ForMachine(
+	id string,
+) Permissions {
+	return p.fill(func(s string) string { return strings.ReplaceAll(s, MachineTemplate, id) })
+}
+
+// ForAnyMachine is p for a user that the agents share, such as a static user:
+// each token that has MachineTemplate is *, which a shared user needs,
+// because the server cannot tell one agent from another.
+func (p Permissions) ForAnyMachine() Permissions {
+	return p.fill(func(s string) string {
+		tokens := strings.Split(s, ".")
+		for i, t := range tokens {
+			if strings.Contains(t, MachineTemplate) {
+				tokens[i] = "*"
+			}
+		}
+
+		return strings.Join(tokens, ".")
+	})
+}
+
+// fill is p with f of each subject, each once, in order.
+func (p Permissions) fill(
+	f func(string) string,
+) Permissions {
+	each := func(subjects []string) []string {
+		if len(subjects) == 0 {
+			return subjects
+		}
+		seen := make(map[string]bool, len(subjects))
+		out := make([]string, 0, len(subjects))
+		for _, s := range subjects {
+			if s = f(s); !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+		sort.Strings(out)
+
+		return out
+	}
+	p.Publish, p.Subscribe = each(p.Publish), each(p.Subscribe)
+
+	return p
+}
 
 // ownInbox are the roles whose users each subscribe only to their own
 // inbox, Inbox(role) and the ID of the user.
@@ -141,9 +224,21 @@ func RolePermissions(
 	}
 	switch role {
 	case RoleAgent:
+		// The agent reads each of its buckets, and writes only the keys of
+		// its own machine: its results, registration, facts, timeline and
+		// files. Thus one agent cannot write the keys of another host.
 		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState} {
-			p.kv(b)
+			p.consume(kvStream(b))
 		}
+		m := MachineTemplate
+		p.writeKeys(n.jobs, "status.*.*."+m+".*", "responses.*."+m+".*", "pending.*."+m,
+			"cut.*."+m)
+		p.writeKeys(n.registry, "agents."+m)
+		p.writeKeys(n.facts, "facts."+m)
+		p.writeKeys(n.state, "seen."+m, "timeline."+m+".>")
+		p.writeKeys(n.fileState, m+".*")
+		// It reads its drain flag, which only the controller writes.
+		p.readKeys(n.reconcile, DrainPrefix+m)
 		p.readObjects(n.objects)
 		// The agent reads its signed config, the approval list of the
 		// extensions, whose denied side it follows, and the build keys and
@@ -153,7 +248,9 @@ func RolePermissions(
 		p.readKeys(n.reconcile, ExtensionApprovalsKey)
 		p.readKeys(n.reconcile, BuildKeysKey)
 		p.readKeys(n.reconcile, BuildSignaturePrefix+">")
-		p.consume(n.stream)
+		// It uses its own job consumers, and the two that each agent shares
+		// for the jobs to any agent, and no other consumer of the stream.
+		p.consumeOwn(n.stream, AgentConsumers(m)...)
 		p.pub[subject(namespace, pki.EnrollRequestSuffix)] = true
 		p.pub[subject(namespace, pki.RenewRequestSuffix)] = true
 		p.pub[subject(namespace, pki.RotateRequestSuffix)] = true
@@ -399,6 +496,73 @@ func (p perms) consume(
 	}
 }
 
+// consumeOwn lets the role read stream through the consumers named
+// consumers: make, read, update and delete each one, take its messages and
+// ack them. It cannot list the consumers or use another one.
+func (p perms) consumeOwn(
+	stream string,
+	consumers ...string,
+) {
+	if stream == "" {
+		return
+	}
+	p.pub["$JS.API.STREAM.INFO."+stream] = true
+	for _, c := range consumers {
+		for _, s := range []string{
+			"$JS.API.CONSUMER.CREATE." + stream + "." + c,
+			"$JS.API.CONSUMER.CREATE." + stream + "." + c + ".>",
+			"$JS.API.CONSUMER.DURABLE.CREATE." + stream + "." + c,
+			"$JS.API.CONSUMER.INFO." + stream + "." + c,
+			"$JS.API.CONSUMER.DELETE." + stream + "." + c,
+			"$JS.API.CONSUMER.MSG.NEXT." + stream + "." + c,
+			"$JS.ACK." + stream + "." + c + ".>",
+		} {
+			p.pub[s] = true
+		}
+	}
+}
+
+// AgentConsumers are the names of the job consumers of the agent with the
+// machine ID machineID: its own for the reads and the changes, and the two
+// that each agent shares for the jobs to any agent.
+func AgentConsumers(
+	machineID string,
+) []string {
+	out := make([]string, 0, 4)
+	for _, kind := range []types.JobType{types.JobTypeQuery, types.JobTypeModify} {
+		out = append(out, ConsumerName(kind, machineID), ConsumerName(kind, AnyConsumer))
+	}
+
+	return out
+}
+
+// ConsumerName is the name of the job consumer of kind for id: the machine
+// ID of an agent, or AnyConsumer for the one that each agent shares. A name
+// has no setting, so the agent role of NATS can name each one.
+func ConsumerName(
+	kind types.JobType,
+	id string,
+) string {
+	return "jobs-agent_" + string(kind) + "_" + id
+}
+
+// AnyConsumer ends the name of the job consumer that each agent shares for
+// the jobs to any agent.
+const AnyConsumer = "any"
+
+// writeKeys lets the role write only the keys of bucket that match keys.
+func (p perms) writeKeys(
+	bucket string,
+	keys ...string,
+) {
+	if bucket == "" {
+		return
+	}
+	for _, k := range keys {
+		p.pub["$KV."+bucket+"."+k] = true
+	}
+}
+
 // kv lets the role read and write bucket.
 func (p perms) kv(
 	bucket string,
@@ -435,6 +599,11 @@ const (
 	BuildKeysKey         = "build-keys"
 	BuildSignaturePrefix = "build-signature."
 )
+
+// DrainPrefix is the start of the key of the drain flag of an agent in the
+// reconcile bucket, before its machine ID. Only the controller writes it, and
+// the agent reads its own.
+const DrainPrefix = "drain."
 
 // DeadLetterPrefix is the start of the key of the record of the job of a dead
 // letter in the reconcile bucket, before the sequence of the dead letter in
@@ -561,7 +730,8 @@ func serverPermissions(
 	if err != nil {
 		return nil, err
 	}
-	p = p.ForUser(id)
+	// A user of the server's config is shared by each agent that has it.
+	p = p.ForUser(id).ForAnyMachine()
 	out := &natsserver.Permissions{
 		Publish:   &natsserver.SubjectPermission{Allow: p.Publish},
 		Subscribe: &natsserver.SubjectPermission{Allow: p.Subscribe},

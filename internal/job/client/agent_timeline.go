@@ -57,7 +57,7 @@ func (c *Client) WriteAgentTimelineEvent(
 	now := time.Now()
 	key := fmt.Sprintf(
 		"timeline.%s.%s.%d",
-		job.SanitizeHostname(machineID),
+		sanitizeKeyForNATS(machineID),
 		event,
 		now.UnixNano(),
 	)
@@ -102,7 +102,7 @@ func (c *Client) agentTimeline(
 	// Ask the server for this agent's timeline keys only: the bucket holds
 	// each agent's drain, config, seen and timeline keys, and the timeline
 	// keys are never removed.
-	filter := "timeline." + job.SanitizeHostname(machineID) + ".>"
+	filter := "timeline." + sanitizeKeyForNATS(machineID) + ".>"
 
 	keys, err := c.natsClient.KVKeys(ctx, c.stateBucket, filter)
 	if err != nil {

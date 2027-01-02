@@ -238,15 +238,15 @@ func agentCanReceiveJobs(
 	}
 }
 
-// ExpectedAgentHostnames returns the hostnames of agents expected to respond
-// to a broadcast target. Uses the same filtering logic as CountExpectedAgents.
-func ExpectedAgentHostnames(
+// ExpectedAgents returns the agents expected to respond to a broadcast
+// target. Uses the same filtering logic as CountExpectedAgents.
+func ExpectedAgents(
 	agents []AgentInfo,
 	target string,
-) []string {
+) []AgentInfo {
 	routingType, key, value := ParseTarget(target)
 
-	var hostnames []string
+	var expected []AgentInfo
 
 	for i := range agents {
 		if !agentCanReceiveJobs(agents[i].State) {
@@ -255,17 +255,17 @@ func ExpectedAgentHostnames(
 
 		switch routingType {
 		case BroadcastHost:
-			hostnames = append(hostnames, agents[i].Hostname)
+			expected = append(expected, agents[i])
 		case routeLabel:
 			if agentVal, ok := agents[i].Labels[key]; ok {
 				if agentVal == value || strings.HasPrefix(agentVal, value+".") {
-					hostnames = append(hostnames, agents[i].Hostname)
+					expected = append(expected, agents[i])
 				}
 			}
 		}
 	}
 
-	return hostnames
+	return expected
 }
 
 // Recipients are the agents that a job to target can reach: each agent

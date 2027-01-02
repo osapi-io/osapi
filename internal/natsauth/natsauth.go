@@ -238,10 +238,12 @@ func Password(
 	return r, nil
 }
 
-// serverPermissions is p in the config of a NATS server.
+// serverPermissions is p in the config of a NATS server, for a user that the
+// agents of a role share.
 func serverPermissions(
 	p bus.Permissions,
 ) string {
+	p = p.ForAnyMachine()
 	list := func(subjects []string) string {
 		q := make([]string, 0, len(subjects))
 		for _, s := range subjects {
@@ -550,7 +552,10 @@ func signOperator(
 	// controller does not get.
 	signer := natsjwt.NewSigner(account, acctPub)
 	for _, role := range staticRoles {
-		creds, err := newCreds(signer, "osapi-"+string(role), perms[role], time.Time{})
+		// A static user is shared, so it has each machine.
+		creds, err := newCreds(
+			signer, "osapi-"+string(role), perms[role].ForAnyMachine(), time.Time{},
+		)
 		if err != nil {
 			return Signed{}, err
 		}
@@ -767,7 +772,7 @@ func Current(
 	}
 	for _, role := range staticRoles {
 		path := filepath.Join(dir, string(role)+".creds")
-		if !credsCurrent(fs, path, ac.Subject, perms[role]) {
+		if !credsCurrent(fs, path, ac.Subject, perms[role].ForAnyMachine()) {
 			return false
 		}
 	}

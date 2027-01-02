@@ -26,6 +26,7 @@
 package dispatch
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -185,10 +186,15 @@ func Run[Out any](
 			return out, endpoint.Internal("the job could not be sent", err)
 		}
 		answer.JobID = jobID
-		// The hosts answer in the order of a map, so the rows go in
-		// hostname order: the same broadcast gives the same answer.
-		for _, host := range slices.Sorted(maps.Keys(responses)) {
-			answer.Results = append(answer.Results, rows(m, host, responses[host])...)
+		// The hosts answer in the order of a map, by machine ID, so the rows
+		// go in hostname order, then in machine ID order for two machines
+		// with the same hostname: the same broadcast gives the same answer.
+		for _, id := range slices.SortedFunc(maps.Keys(responses), func(a, b string) int {
+			return cmp.Or(cmp.Compare(responses[a].Hostname, responses[b].Hostname), cmp.Compare(a, b))
+		}) {
+			answer.Results = append(
+				answer.Results,
+				rows(m, responses[id].Hostname, responses[id])...)
 		}
 	default:
 		send := d.JobClient.Query

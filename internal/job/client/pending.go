@@ -42,7 +42,7 @@ import (
 )
 
 // PendingMarkers is the pattern of the marker of each pending change in the
-// jobs bucket, pending.<job>.<host>, which the agent writes beside each
+// jobs bucket, pending.<job>.<machine ID>, which the agent writes beside each
 // pending result, and which the pending-confirm reconciler watches.
 const PendingMarkers = pendingPrefix + ">"
 
@@ -93,7 +93,7 @@ func sendConfirm(
 }
 
 // SettlePending settles the pending change of the marker key,
-// pending.<job>.<host>. A change with a pending result gets its confirm, one
+// pending.<job>.<machine ID>. A change with a pending result gets its confirm, one
 // time for each pending result, and the marker records the result that it
 // tried. A change whose final result is a rollback has its audit entry. The
 // marker is deleted only at the final result, ok or rolled back: a confirm

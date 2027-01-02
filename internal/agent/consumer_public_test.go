@@ -105,40 +105,6 @@ func (s *ConsumerPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 }
 
-func (s *ConsumerPublicTestSuite) TestConsumerNamePrefix() {
-	tests := []struct {
-		name         string
-		consumerName string
-		validateFunc func(result string)
-	}{
-		{
-			name:         "when consumer name is configured returns name with underscore",
-			consumerName: "my-consumer",
-			validateFunc: func(result string) {
-				s.Equal("my-consumer_", result)
-			},
-		},
-		{
-			name:         "when consumer name is empty returns empty string",
-			consumerName: "",
-			validateFunc: func(result string) {
-				s.Equal("", result)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			cfg := agent.GetAgentAppConfig(s.testAgent)
-			cfg.Agent.Consumer.Name = tt.consumerName
-			agent.SetAgentAppConfig(s.testAgent, cfg)
-
-			result := agent.ExportConsumerNamePrefix(s.testAgent)
-			tt.validateFunc(result)
-		})
-	}
-}
-
 func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 	createFailed := errors.New("consumer creation failed")
 
@@ -167,8 +133,11 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 				// Each agent shares the consumer of _any, so its name has no
 				// machine ID. The agent's own has only the machine ID.
 				s.Equal(map[string][]string{
-					"query_any":        {"jobs.query._any"},
-					"query_test_agent": {"jobs.query._all", "jobs.query.host.test_agent"},
+					"jobs-agent_query_any": {"jobs.query._any"},
+					"jobs-agent_query_test-agent": {
+						"jobs.query._all",
+						"jobs.query.host.test_agent",
+					},
 				}, created)
 				s.Equal(2, consumes)
 			},
@@ -180,8 +149,11 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			create:    func(int) error { return nil },
 			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Equal(map[string][]string{
-					"modify_any":        {"jobs.modify._any"},
-					"modify_test_agent": {"jobs.modify._all", "jobs.modify.host.test_agent"},
+					"jobs-agent_modify_any": {"jobs.modify._any"},
+					"jobs-agent_modify_test-agent": {
+						"jobs.modify._all",
+						"jobs.modify.host.test_agent",
+					},
 				}, created)
 				s.Equal(2, consumes)
 			},
@@ -193,7 +165,10 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			create:    func(int) error { return nil },
 			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Len(created, 2)
-				s.Equal([]string{"jobs.query._all", "jobs.query.host."}, created["query_"])
+				s.Equal(
+					[]string{"jobs.query._all", "jobs.query.host."},
+					created["jobs-agent_query_"],
+				)
 				s.Equal(2, consumes)
 			},
 		},
@@ -211,7 +186,7 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 					"jobs.query.label.group.web",
 					"jobs.query.label.group.web.dev",
 					"jobs.query.label.group.web.dev.us-east",
-				}, created["query_test_agent"])
+				}, created["jobs-agent_query_test-agent"])
 				s.Equal(2, consumes)
 			},
 		},
@@ -228,7 +203,7 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 					"jobs.modify.label.a.web",
 					"jobs.modify.label.a.web.dev",
 					"jobs.modify.label.b.web-dev",
-				}, created["modify_test_agent"])
+				}, created["jobs-agent_modify_test-agent"])
 				s.Equal(2, consumes)
 			},
 		},
@@ -365,8 +340,8 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 				}).
 				AnyTimes()
 			jobClient.EXPECT().
-				HasJobResponse(gomock.Any(), gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, key string, _ string) (bool, error) {
+				HasJobResponse(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, key string) (bool, error) {
 					kind, _, _ := strings.Cut(key, "-")
 					mu.Lock()
 					running[kind]++
@@ -669,7 +644,7 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			msgSubject: "jobs.query.host.test-agent",
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "test-job-key", gomock.Any()).
+					HasJobResponse(gomock.Any(), "test-job-key").
 					Return(false, nil)
 
 				// Mock successful job data retrieval and processing
@@ -712,7 +687,7 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			msgSubject: "jobs.query.host.test-agent",
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "failed-job-key", gomock.Any()).
+					HasJobResponse(gomock.Any(), "failed-job-key").
 					Return(false, nil)
 
 				// Mock job data retrieval failure
@@ -731,7 +706,7 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			msgSubject: "invalid.subject",
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "test-job-key", gomock.Any()).
+					HasJobResponse(gomock.Any(), "test-job-key").
 					Return(false, nil)
 				// No further mocks needed: an unparsable subject is
 				// terminated (msg.TermWithReason, stubbed below) rather
@@ -752,8 +727,8 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 			setCancelled: true,
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
-					HasJobResponse(gomock.Any(), "job-1", gomock.Any()).
-					DoAndReturn(func(ctx context.Context, _, _ string) (bool, error) {
+					HasJobResponse(gomock.Any(), "job-1").
+					DoAndReturn(func(ctx context.Context, _ string) (bool, error) {
 						s.NoError(ctx.Err())
 						return false, nil
 					})

@@ -395,7 +395,6 @@ type JobClient interface {
 	HasJobResponse(
 		ctx context.Context,
 		jobID string,
-		hostname string,
 	) (bool, error)
 	WriteStatusEvent(
 		ctx context.Context,

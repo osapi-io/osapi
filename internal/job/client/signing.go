@@ -156,15 +156,16 @@ func (c *Client) refused(
 		return nil, false
 	}
 	msg := "the controller refused the result: its signature is not the key that the controller admitted for " + r.Hostname
-	if err := c.WriteStatusEvent(ctx, jobID, types.AgentJobStatusRefused, r.Hostname,
-		map[string]interface{}{"error": msg}); err != nil {
+	if err := c.writeStatusEvent(ctx, jobID, types.AgentJobStatusRefused, r.MachineID,
+		r.Hostname, map[string]interface{}{"error": msg}); err != nil {
 		c.logger.WarnContext(ctx, "failed to record a refused result",
 			slog.String(keyJobID, jobID), slog.String("error", err.Error()))
 	}
 	c.recordRefusal(ctx, r, msg)
 
 	return &job.Response{
-		JobID: jobID, Status: types.AgentJobStatusRefused, Hostname: r.Hostname, Error: msg,
+		JobID: jobID, Status: types.AgentJobStatusRefused, Hostname: r.Hostname,
+		MachineID: r.MachineID, Error: msg,
 	}, true
 }
 
@@ -352,7 +353,7 @@ func (c *Client) followRename(
 		return
 	}
 	entry, err := c.natsClient.KVGet(ctx, c.registryBucket,
-		"agents."+job.SanitizeHostname(r.MachineID))
+		"agents."+sanitizeKeyForNATS(r.MachineID))
 	if err != nil {
 		c.logger.WarnContext(ctx, "read the registration of a renamed host",
 			slog.String("machine_id", r.MachineID),

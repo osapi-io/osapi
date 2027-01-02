@@ -381,7 +381,8 @@ func (f *agentFacts) machineID() string {
 func factsKey(
 	machineID string,
 ) string {
-	return "facts." + job.SanitizeHostname(machineID)
+	// The agent role of NATS names the key with the machine ID as it is.
+	return "facts." + machineID
 }
 
 // factsFromGohai is the facts entry of gohai's facts. A collector that

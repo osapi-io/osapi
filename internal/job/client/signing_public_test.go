@@ -753,7 +753,7 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			s.Require().NoError(err)
 			e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 			e.EXPECT().Value().Return(data).AnyTimes()
-			nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine_001").Return(e, nil)
+			nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-001").Return(e, nil)
 		}
 	}
 	completed := &job.Response{
@@ -801,7 +801,7 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			req:  &job.Request{Operation: update},
 			resp: completed,
 			registry: func(nc *jobmocks.MockNATSClient) {
-				nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine_001").
+				nc.EXPECT().KVGet(gomock.Any(), "registry", "agents.machine-001").
 					Return(nil, errors.New("kv error"))
 			},
 		},

@@ -358,7 +358,8 @@ func FactsKV(
 }
 
 // StateKV builds a jetstream.KeyValueConfig from state config values.
-// The state bucket has no TTL so drain flags and timeline events persist indefinitely.
+// The state bucket has no TTL so the seen records and timeline events persist
+// indefinitely.
 func StateKV(
 	namespace string,
 	stateCfg config.NATSState,

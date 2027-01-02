@@ -65,11 +65,11 @@ func recordCollect(
 	responses map[string]*job.Response,
 ) {
 	timedOut := 0
-	for hostname, r := range responses {
+	for _, r := range responses {
 		if r.Status == types.AgentJobStatusTimeout {
 			timedOut++
 			span.AddEvent("job.timeout", trace.WithAttributes(
-				attribute.String("osapi.agent.hostname", hostname),
+				attribute.String("osapi.agent.hostname", r.Hostname),
 			))
 		}
 	}

@@ -84,10 +84,12 @@ func (s *AgentPublicTestSuite) TearDownSubTest() {
 
 func (s *AgentPublicTestSuite) TestWriteStatusEvent() {
 	tests := []struct {
-		name         string
-		jobID        string
-		event        types.AgentJobStatus
-		hostname     string
+		name     string
+		jobID    string
+		event    types.AgentJobStatus
+		hostname string
+		// machineID is the machine of the client, or empty for the default.
+		machineID    string
 		data         map[string]interface{}
 		kvError      error
 		setupMocks   func()
@@ -181,10 +183,57 @@ func (s *AgentPublicTestSuite) TestWriteStatusEvent() {
 				s.Contains(err.Error(), "failed to marshal status event")
 			},
 		},
+		{
+			name:      "the key has the machine ID m1 and the event has the hostname",
+			jobID:     "j1",
+			event:     "started",
+			hostname:  "web-01",
+			machineID: "m1",
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+						return strings.HasPrefix(key, "status.j1.started.m1.")
+					}), gomock.Cond(func(value []byte) bool {
+						var event map[string]any
+						s.Require().NoError(json.Unmarshal(value, &event))
+
+						return event["hostname"] == "web-01"
+					})).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "a host with the same hostname and the machine ID m2 writes its own key",
+			jobID:     "j1",
+			event:     "started",
+			hostname:  "web-01",
+			machineID: "m2",
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+						return strings.HasPrefix(key, "status.j1.started.m2.")
+					}), gomock.Cond(func(value []byte) bool {
+						var event map[string]any
+						s.Require().NoError(json.Unmarshal(value, &event))
+
+						return event["hostname"] == "web-01"
+					})).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			if tt.machineID != "" {
+				s.jobsClient.SetMachineID(tt.machineID)
+			}
 			tt.setupMocks()
 
 			tt.validateFunc(
@@ -214,12 +263,12 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 		validateFunc func(error)
 	}{
 		{
-			name:         "when the change is pending, the agent writes its marker after the result",
+			name:         "when the change is pending, the agent writes its marker after the result, by its machine ID",
 			jobID:        "job-pending",
 			hostname:     "agent.host-name@domain.com",
 			responseData: []byte(`{"changed": true}`),
 			status:       "pending",
-			wantMarker:   "pending.job-pending.agent_host-name_domain_com",
+			wantMarker:   "pending.job-pending.m1",
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -234,7 +283,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 			responseData: []byte(`{"changed": true}`),
 			status:       "pending",
 			errorMsg:     "pending: the rescue rolls the change back at 2026-12-11T10:01:30Z unless the controller confirms it",
-			wantMarker:   "pending.job-late.agent-1",
+			wantMarker:   "pending.job-late.m1",
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -245,7 +294,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 			hostname:     "agent-1",
 			responseData: []byte(`{"changed": true}`),
 			status:       "pending",
-			wantMarker:   "pending.job-pending.agent-1",
+			wantMarker:   "pending.job-pending.m1",
 			markerErr:    errors.New("storage failure"),
 			validateFunc: func(err error) {
 				s.EqualError(
@@ -374,10 +423,12 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			// The key has the machine ID of the agent, not its hostname.
+			s.jobsClient.SetMachineID("m1")
 			var stored job.Response
 			result := s.mockNATSClient.EXPECT().
 				KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
-					return strings.HasPrefix(key, "responses."+tt.jobID+".")
+					return strings.HasPrefix(key, "responses."+tt.jobID+".m1.")
 				}), gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, value []byte) (uint64, error) {
 					// The agent stores its response signed.
@@ -642,19 +693,19 @@ func (s *AgentPublicTestSuite) TestHasJobResponse() {
 	tests := []struct {
 		name         string
 		jobID        string
-		hostname     string
+		machineID    string
 		setupMocks   func()
 		validateFunc func(bool, error)
 	}{
 		{
-			name:     "when a response exists for this agent",
-			jobID:    "job-1",
-			hostname: "agent-1",
+			name:      "when a response exists for the machine of this agent",
+			jobID:     "job-1",
+			machineID: "m1",
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs", "responses.job-1.agent-1.>").
+					KVKeys(gomock.Any(), "jobs", "responses.job-1.m1.>").
 					Return([]string{
-						"responses.job-1.agent-1.1700000000000000000",
+						"responses.job-1.m1.1700000000000000000",
 					}, nil)
 			},
 			validateFunc: func(got bool, err error) {
@@ -663,12 +714,12 @@ func (s *AgentPublicTestSuite) TestHasJobResponse() {
 			},
 		},
 		{
-			name:     "when no response exists for this agent",
-			jobID:    "job-2",
-			hostname: "agent-1",
+			name:      "when no response exists for this agent",
+			jobID:     "job-2",
+			machineID: "m1",
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs", "responses.job-2.agent-1.>").
+					KVKeys(gomock.Any(), "jobs", "responses.job-2.m1.>").
 					Return([]string{}, nil)
 			},
 			validateFunc: func(got bool, err error) {
@@ -677,12 +728,12 @@ func (s *AgentPublicTestSuite) TestHasJobResponse() {
 			},
 		},
 		{
-			name:     "when the hostname needs sanitizing for the key filter",
-			jobID:    "job-3",
-			hostname: "agent.one",
+			name:      "when the machine ID needs sanitizing for the key filter",
+			jobID:     "job-3",
+			machineID: "m.one",
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs", "responses.job-3.agent_one.>").
+					KVKeys(gomock.Any(), "jobs", "responses.job-3.m_one.>").
 					Return([]string{}, nil)
 			},
 			validateFunc: func(got bool, err error) {
@@ -691,12 +742,12 @@ func (s *AgentPublicTestSuite) TestHasJobResponse() {
 			},
 		},
 		{
-			name:     "when the KV listing fails",
-			jobID:    "job-4",
-			hostname: "agent-1",
+			name:      "when the KV listing fails",
+			jobID:     "job-4",
+			machineID: "m1",
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs", "responses.job-4.agent-1.>").
+					KVKeys(gomock.Any(), "jobs", "responses.job-4.m1.>").
 					Return(nil, errors.New("kv unavailable"))
 			},
 			validateFunc: func(got bool, err error) {
@@ -711,7 +762,8 @@ func (s *AgentPublicTestSuite) TestHasJobResponse() {
 		s.Run(tt.name, func() {
 			tt.setupMocks()
 
-			got, err := s.jobsClient.HasJobResponse(s.ctx, tt.jobID, tt.hostname)
+			s.jobsClient.SetMachineID(tt.machineID)
+			got, err := s.jobsClient.HasJobResponse(s.ctx, tt.jobID)
 			tt.validateFunc(got, err)
 		})
 	}
@@ -1059,6 +1111,10 @@ func (s *AgentPublicTestSuite) newClientWithAllKVs(
 		FactsBucket:    factsBucket,
 		StateBucket:    stateBucket,
 	}
+	if stateBucket != "" {
+		// The drain flags are in the reconcile bucket, beside the state.
+		opts.ConfigBucket = "reconcile"
+	}
 	c, err := newTrusted(s.mockNATSClient, opts)
 	s.Require().NoError(err)
 	return c
@@ -1267,7 +1323,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 					Return(entry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(drainEntry(s.mockCtrl), nil)
 
 				return s.newClientWithAllKVs("registry", "", "state")
@@ -1290,7 +1346,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 					Return(entry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, errors.New("nats: timeout"))
 
 				return s.newClientWithAllKVs("registry", "", "state")
@@ -1605,6 +1661,11 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 				KVGet(gomock.Any(), "config", "agent-config.machine-001").
 				Return(config, configErr).
 				AnyTimes()
+			// The drain flag is in the same bucket.
+			s.mockNC.EXPECT().
+				KVGet(gomock.Any(), "config", "drain.machine-001").
+				Return(nil, jetstream.ErrKeyNotFound).
+				AnyTimes()
 
 			if !tt.noStore {
 				store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
@@ -1648,7 +1709,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					Return(entry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1674,7 +1735,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1701,7 +1762,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1749,7 +1810,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 
 				// overlayDrainState in ListAgents
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				// GetAgentTimeline for hostname fallback
 				s.mockNATSClient.EXPECT().
@@ -1781,7 +1842,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					Return(entry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 
 				return s.newClientWithAllKVs("registry", "", "state")
@@ -1835,7 +1896,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 
 				// overlayDrainState: no drain flag
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				// GetAgentTimeline: returns one key
 				s.mockNATSClient.EXPECT().
@@ -1864,7 +1925,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1885,7 +1946,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					Return(entry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(drainEntry(s.mockCtrl), nil)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1915,7 +1976,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					Return(factsEntry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -1961,7 +2022,7 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 
 				// overlayDrainState in ListAgents.
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				// GetAgentTimeline for hostname fallback.
 				s.mockNATSClient.EXPECT().
@@ -2137,7 +2198,7 @@ func (s *AgentPublicTestSuite) TestMergeFacts() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -2165,7 +2226,7 @@ func (s *AgentPublicTestSuite) TestMergeFacts() {
 					Return(nil, jetstream.ErrKeyNotFound)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -2195,7 +2256,7 @@ func (s *AgentPublicTestSuite) TestMergeFacts() {
 					Return(factsEntry, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
@@ -2319,8 +2380,9 @@ func envelope(
 }
 
 // agentSigned is the response resp, as the agent writes it at key,
-// responses.<job>.<host>.<time>: signed, from m-<hostname>. The job and the
-// hostname are the ones of the key, unless resp names its own. A watch has
+// responses.<job>.<host>.<time>: signed, from m-<hostname>, or from the
+// machine_id that resp names. The job and the hostname are the ones of the
+// key, unless resp names its own. A watch has
 // no host in its pattern, responses.<job>.>, so there a response with no
 // hostname is from the machine m-.
 func agentSigned(
@@ -2340,8 +2402,12 @@ func agentSigned(
 	if name, ok := r["hostname"].(string); ok {
 		hostname = name
 	}
+	machineID := "m-" + hostname
+	if id, ok := r["machine_id"].(string); ok {
+		machineID = id
+	}
 
-	return envelope(testAgentPriv, "m-"+hostname, resp)
+	return envelope(testAgentPriv, machineID, resp)
 }
 
 // controllerSigned is the job record as the controller writes it.

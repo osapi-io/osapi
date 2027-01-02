@@ -402,18 +402,18 @@ func (mr *MockJobClientMockRecorder) GetQueueSummary(ctx any) *gomock.Call {
 }
 
 // HasJobResponse mocks base method.
-func (m *MockJobClient) HasJobResponse(ctx context.Context, jobID, hostname string) (bool, error) {
+func (m *MockJobClient) HasJobResponse(ctx context.Context, jobID string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "HasJobResponse", ctx, jobID, hostname)
+	ret := m.ctrl.Call(m, "HasJobResponse", ctx, jobID)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // HasJobResponse indicates an expected call of HasJobResponse.
-func (mr *MockJobClientMockRecorder) HasJobResponse(ctx, jobID, hostname any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) HasJobResponse(ctx, jobID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasJobResponse", reflect.TypeOf((*MockJobClient)(nil).HasJobResponse), ctx, jobID, hostname)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasJobResponse", reflect.TypeOf((*MockJobClient)(nil).HasJobResponse), ctx, jobID)
 }
 
 // ListAgents mocks base method.

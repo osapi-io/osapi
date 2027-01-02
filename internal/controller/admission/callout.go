@@ -148,7 +148,14 @@ func (w *Watcher) callout(
 		if err != nil {
 			return natscallout.Decision{}, audit.ActorAgent, o.Nkey, err
 		}
-		d := natscallout.Decision{Name: "agent:" + machineID, Permissions: r.Agent.ForUser(o.Nkey)}
+		if err := bus.CheckMachineID(machineID); err != nil {
+			return natscallout.Decision{}, audit.ActorAgent, machineID,
+				fmt.Errorf("%w: %w", natscallout.ErrRefused, err)
+		}
+		d := natscallout.Decision{
+			Name:        "agent:" + machineID,
+			Permissions: r.Agent.ForUser(o.Nkey).ForMachine(machineID),
+		}
 		d.Expires = nowFn().Add(r.AgentTTL)
 
 		return d, audit.ActorAgent, machineID, nil

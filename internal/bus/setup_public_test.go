@@ -26,10 +26,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -76,10 +78,12 @@ func (s *SetupPublicTestSuite) TestSetup() {
 	fail := errors.New("boom")
 
 	tests := []struct {
-		name        string
-		cfg         func() config.NATS
-		failStream  string
-		failKV      string
+		name       string
+		cfg        func() config.NATS
+		failStream string
+		failKV     string
+		// failInfo is the stream whose read fails.
+		failInfo    string
 		failObjects bool
 		wantStreams []string
 		wantKVs     []string
@@ -171,6 +175,18 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantErr: "create KV bucket ns-agent-facts: boom",
 		},
 		{
+			name:     "when a KV stream does not read returns the error",
+			cfg:      fullNATS,
+			failInfo: "KV_ns-agent-facts",
+			wantErr:  "read stream KV_ns-agent-facts: boom",
+		},
+		{
+			name:       "when the rollup of a KV stream is not turned off returns the error",
+			cfg:        fullNATS,
+			failStream: "KV_ns-agent-facts",
+			wantErr:    "turn off the rollup of stream KV_ns-agent-facts: boom",
+		},
+		{
 			name:       "when the audit stream fails returns the error",
 			cfg:        fullNATS,
 			failStream: "ns-AUDIT",
@@ -257,7 +273,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			ctrl := gomock.NewController(s.T())
 			js := mocks.NewMockJetStream(ctrl)
 
-			var streams, kvs []string
+			var streams, kvs, rollups []string
 			objects, maxConsumers := 0, 0
 			var maxAge time.Duration
 			var discard jetstream.DiscardPolicy
@@ -266,6 +282,12 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				DoAndReturn(func(_ context.Context, c jetstream.StreamConfig) error {
 					if c.Name == tc.failStream {
 						return fail
+					}
+					if strings.HasPrefix(c.Name, "KV_") {
+						s.False(c.AllowRollup)
+						rollups = append(rollups, strings.TrimPrefix(c.Name, "KV_"))
+
+						return nil
 					}
 					streams = append(streams, c.Name)
 					if c.Name == "ns-JOBS" {
@@ -282,6 +304,18 @@ func (s *SetupPublicTestSuite) TestSetup() {
 					}
 					kvs = append(kvs, c.Bucket)
 					return nil
+				}).
+				AnyTimes()
+			// A KV stream takes a rollup until Setup turns it off.
+			js.EXPECT().
+				StreamInfo(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, name string) (*jetstream.StreamInfo, error) {
+					if name == tc.failInfo {
+						return nil, fail
+					}
+					return &jetstream.StreamInfo{
+						Config: jetstream.StreamConfig{Name: name, AllowRollup: true},
+					}, nil
 				}).
 				AnyTimes()
 			js.EXPECT().
@@ -304,6 +338,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			s.Require().NoError(err)
 			s.Equal(tc.wantStreams, streams)
 			s.Equal(tc.wantKVs, kvs)
+			s.Equal(tc.wantKVs, rollups)
 			s.Equal(tc.wantObjects, objects)
 			s.Equal(tc.wantMaxConsumers, maxConsumers)
 			s.Equal(tc.wantMaxAge, maxAge)
@@ -348,21 +383,74 @@ func (s *SetupPublicTestSuite) TestTelemetry() {
 }
 
 func (s *SetupPublicTestSuite) TestPrepare() {
+	agent, err := bus.RolePermissions(bus.RoleAgent, "test", fullNATS())
+	s.Require().NoError(err)
+	agent = agent.ForUser("agent").ForMachine("m1")
+
 	tests := []struct {
-		name         string
-		serve        bool
-		validateFunc func(err error)
+		name  string
+		serve bool
+		// validateFunc gets the error of Prepare, and the URL of the server.
+		validateFunc func(err error, url string)
 	}{
 		{
 			name:  "when the server runs, it makes the streams and buckets",
 			serve: true,
-			validateFunc: func(err error) {
+			validateFunc: func(err error, _ string) {
 				s.NoError(err)
 			},
 		},
 		{
+			name:  "when an agent sends a rollup on its own keys, the keys of the other hosts stay",
+			serve: true,
+			validateFunc: func(err error, url string) {
+				s.Require().NoError(err)
+				ctx := context.Background()
+				// The key of another host, and a key of m1, in each bucket
+				// that the agent writes.
+				keys := []struct{ bucket, other, own string }{
+					{"test-job-queue", "jobs.j1", "pending.j9.m1"},
+					{"test-agent-registry", "agents.m2", "agents.m1"},
+					{"test-agent-facts", "facts.m2", "facts.m1"},
+					{"test-agent-state", "seen.m2", "seen.m1"},
+					{"test-file-state", "m2.f1", "m1.f1"},
+				}
+				admin, err := nats.Connect(url, nats.UserInfo("admin", "a"))
+				s.Require().NoError(err)
+				defer admin.Close()
+				ajs, err := jetstream.New(admin)
+				s.Require().NoError(err)
+				for _, k := range keys {
+					kv, err := ajs.KeyValue(ctx, k.bucket)
+					s.Require().NoError(err)
+					_, err = kv.Put(ctx, k.other, []byte("x"))
+					s.Require().NoError(err)
+				}
+
+				nc, err := nats.Connect(url, nats.UserInfo("agent", "b"),
+					nats.CustomInboxPrefix(bus.Inbox(bus.RoleAgent)+"agent"))
+				s.Require().NoError(err)
+				defer nc.Close()
+				js, err := jetstream.New(nc)
+				s.Require().NoError(err)
+				for _, k := range keys {
+					m := nats.NewMsg("$KV." + k.bucket + "." + k.own)
+					m.Header.Set(jetstream.MsgRollup, jetstream.MsgRollupAll)
+					_, err := js.PublishMsg(ctx, m)
+					s.Error(err)
+				}
+
+				for _, k := range keys {
+					kv, err := ajs.KeyValue(ctx, k.bucket)
+					s.Require().NoError(err)
+					_, err = kv.Get(ctx, k.other)
+					s.NoError(err)
+				}
+			},
+		},
+		{
 			name: "when nothing listens, it returns the error",
-			validateFunc: func(err error) {
+			validateFunc: func(err error, _ string) {
 				s.ErrorContains(err, "connect to NATS: ")
 			},
 		},
@@ -379,6 +467,13 @@ func (s *SetupPublicTestSuite) TestPrepare() {
 					Port:      port,
 					JetStream: true,
 					StoreDir:  s.T().TempDir(),
+					Users: []*natsserver.User{
+						{Username: "admin", Password: "a"},
+						{Username: "agent", Password: "b", Permissions: &natsserver.Permissions{
+							Publish:   &natsserver.SubjectPermission{Allow: agent.Publish},
+							Subscribe: &natsserver.SubjectPermission{Allow: agent.Subscribe},
+						}},
+					},
 				})
 				s.Require().NoError(err)
 				ns.Start()
@@ -386,11 +481,16 @@ func (s *SetupPublicTestSuite) TestPrepare() {
 				s.Require().True(ns.ReadyForConnections(5 * time.Second))
 			}
 
+			url := fmt.Sprintf("nats://127.0.0.1:%d", port)
 			tt.validateFunc(bus.Prepare(context.Background(), slog.Default(), &natsclient.Options{
-				URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
-				Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+				URLs: []string{url},
+				Auth: natsclient.AuthOptions{
+					AuthType: natsclient.UserPassAuth,
+					Username: "admin",
+					Password: "a",
+				},
 				Name: "test",
-			}, "test", fullNATS()))
+			}, "test", fullNATS()), url)
 		})
 	}
 }

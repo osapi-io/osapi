@@ -16,7 +16,6 @@ agent:
     auth:
       type: none
   consumer:
-    name: jobs-agent
     max_deliver: 5
     ack_wait: 2m
     max_ack_pending: 1000

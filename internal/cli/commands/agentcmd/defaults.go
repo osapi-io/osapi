@@ -33,7 +33,6 @@ var Defaults = config.AgentConfig{
 		TLS:        config.ClientTLS{Enabled: true},
 	},
 	Consumer: config.AgentConsumer{
-		Name:              "jobs-agent",
 		MaxDeliver:        5,
 		AckWait:           "2m",
 		MaxAckPending:     1000,

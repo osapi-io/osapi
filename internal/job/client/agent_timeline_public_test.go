@@ -102,7 +102,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 						key string,
 						data []byte,
 					) (uint64, error) {
-						s.Contains(key, "timeline.machine_001.drain.")
+						s.Contains(key, "timeline.machine-001.drain.")
 
 						var te job.TimelineEvent
 						err := json.Unmarshal(data, &te)
@@ -215,10 +215,10 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return([]string{
-						"timeline.machine_001.drain.1000000000",
-						"timeline.machine_001.undrain.2000000000",
+						"timeline.machine-001.drain.1000000000",
+						"timeline.machine-001.undrain.2000000000",
 					}, nil)
 
 				drainEvent, err := json.Marshal(job.TimelineEvent{
@@ -231,7 +231,7 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.drain.1000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.drain.1000000000").
 					Return(entry1, nil)
 
 				undrainEvent, err := json.Marshal(job.TimelineEvent{
@@ -244,7 +244,7 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 				entry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry2.EXPECT().Value().Return(undrainEvent)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.undrain.2000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.undrain.2000000000").
 					Return(entry2, nil)
 			},
 			expectedCount: 2,
@@ -260,7 +260,7 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return([]string{}, nil)
 			},
 			expectedCount: 0,
@@ -271,7 +271,7 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return(nil, errors.New("nats: connection closed"))
 			},
 			expectError: true,
@@ -292,10 +292,10 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return([]string{
-						"timeline.machine_001.drain.1000000000",
-						"timeline.machine_001.undrain.2000000000",
+						"timeline.machine-001.drain.1000000000",
+						"timeline.machine-001.undrain.2000000000",
 					}, nil)
 
 				drainEvent, err := json.Marshal(job.TimelineEvent{
@@ -308,11 +308,11 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.drain.1000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.drain.1000000000").
 					Return(entry1, nil)
 
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.undrain.2000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.undrain.2000000000").
 					Return(nil, errors.New("key not found"))
 			},
 			expectedCount: 1,
@@ -326,10 +326,10 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return([]string{
-						"timeline.machine_001.drain.1000000000",
-						"timeline.machine_001.undrain.2000000000",
+						"timeline.machine-001.drain.1000000000",
+						"timeline.machine-001.undrain.2000000000",
 					}, nil)
 
 				drainEvent, err := json.Marshal(job.TimelineEvent{
@@ -342,13 +342,13 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.drain.1000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.drain.1000000000").
 					Return(entry1, nil)
 
 				entry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry2.EXPECT().Value().Return([]byte("invalid json"))
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.undrain.2000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.undrain.2000000000").
 					Return(entry2, nil)
 			},
 			expectedCount: 1,
@@ -362,9 +362,9 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "state", "timeline.machine_001.>").
+					KVKeys(gomock.Any(), "state", "timeline.machine-001.>").
 					Return([]string{
-						"timeline.machine_001.drain.1000000000",
+						"timeline.machine-001.drain.1000000000",
 					}, nil)
 
 				drainEvent, err := json.Marshal(job.TimelineEvent{
@@ -377,7 +377,7 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "timeline.machine_001.drain.1000000000").
+					KVGet(gomock.Any(), "state", "timeline.machine-001.drain.1000000000").
 					Return(entry1, nil)
 			},
 			expectedCount: 1,

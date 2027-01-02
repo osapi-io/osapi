@@ -181,18 +181,33 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			namespace: "osapi",
 			validateFunc: func(p bus.Permissions, err error) {
 				s.Require().NoError(err)
+				own := p.ForMachine("m1").Publish
 				s.Empty(refused(
-					p.Publish,
+					own,
 					"$JS.API.INFO",
-					"$JS.API.CONSUMER.DURABLE.CREATE.osapi-JOBS.agent-m1",
-					"$JS.API.CONSUMER.CREATE.osapi-JOBS.agent-m1.osapi.jobs.query.host.m1",
-					"$JS.API.CONSUMER.MSG.NEXT.osapi-JOBS.agent-m1",
-					"$JS.ACK.osapi-JOBS.agent-m1.1.2.3.4.5",
+					"$JS.API.STREAM.INFO.osapi-JOBS",
+					"$JS.API.CONSUMER.DURABLE.CREATE.osapi-JOBS.jobs-agent_query_m1",
+					"$JS.API.CONSUMER.CREATE.osapi-JOBS.jobs-agent_query_m1",
+					"$JS.API.CONSUMER.CREATE.osapi-JOBS.jobs-agent_query_any.osapi.jobs.query._any",
+					"$JS.API.CONSUMER.INFO.osapi-JOBS.jobs-agent_modify_m1",
+					"$JS.API.CONSUMER.DELETE.osapi-JOBS.jobs-agent_modify_any",
+					"$JS.API.CONSUMER.MSG.NEXT.osapi-JOBS.jobs-agent_query_m1",
+					"$JS.ACK.osapi-JOBS.jobs-agent_query_m1.1.2.3.4.5",
+					"$JS.ACK.osapi-JOBS.jobs-agent_modify_any.1.2.3.4.5",
 					"$KV.osapi-agent-registry.agents.m1",
-					"$KV.osapi-job-queue.status.j1",
+					"$KV.osapi-agent-facts.facts.m1",
+					"$KV.osapi-job-queue.status.j1.started.m1.1797798665123456789",
+					"$KV.osapi-job-queue.responses.j1.m1.1797798665123456789",
+					"$KV.osapi-job-queue.pending.j1.m1",
+					"$KV.osapi-job-queue.cut.j1.m1",
+					"$KV.osapi-agent-state.seen.m1",
+					"$KV.osapi-agent-state.timeline.m1.started.1797798665123456789",
+					"$KV.osapi-file-state.m1.9b74",
 					"$JS.API.DIRECT.GET.KV_osapi-file-state.x",
+					"$JS.API.CONSUMER.CREATE.KV_osapi-job-queue.x.y",
 					"$JS.API.STREAM.INFO.OBJ_osapi-file-objects",
 					"$JS.API.STREAM.INFO.KV_osapi-reconcile",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.drain.m1",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.agent-config.m1",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.extension-approvals",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.build-keys",
@@ -201,6 +216,46 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"osapi.join.renew",
 					"osapi.join.rotate",
 				))
+				// The agent writes no key and uses no consumer of another
+				// host, and cannot drain a host.
+				s.Empty(granted(
+					own,
+					"$KV.osapi-agent-registry.agents.m2",
+					"$KV.osapi-agent-facts.facts.m2",
+					"$KV.osapi-job-queue.jobs.j1",
+					"$KV.osapi-job-queue.status.j1.completed.m2.1797798665123456789",
+					"$KV.osapi-job-queue.responses.j1.m2.1797798665123456789",
+					"$KV.osapi-job-queue.pending.j1.m2",
+					"$KV.osapi-job-queue.cut.j1.m2",
+					"$KV.osapi-agent-state.seen.m2",
+					"$KV.osapi-agent-state.timeline.m2.admitted.1797798665123456789",
+					"$KV.osapi-agent-state.drain.m1",
+					"$KV.osapi-agent-state.component.controller.hub.started.1797798665123456789",
+					"$KV.osapi-file-state.m2.9b74",
+					"$KV.osapi-reconcile.drain.m1",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.drain.m2",
+					"$JS.API.CONSUMER.DELETE.osapi-JOBS.jobs-agent_query_m2",
+					"$JS.API.CONSUMER.CREATE.osapi-JOBS.jobs-agent_query_m2",
+					"$JS.API.CONSUMER.MSG.NEXT.osapi-JOBS.jobs-agent_modify_m2",
+					"$JS.ACK.osapi-JOBS.jobs-agent_query_m2.1.2.3.4.5",
+					"$JS.API.CONSUMER.LIST.osapi-JOBS",
+					"$JS.API.CONSUMER.NAMES.osapi-JOBS",
+					"$JS.API.DIRECT.GET.osapi-JOBS.x",
+				))
+				// A user that the agents share writes the keys of each
+				// machine, as the server cannot tell them apart.
+				shared := p.ForAnyMachine().Publish
+				s.Empty(refused(
+					shared,
+					"$KV.osapi-agent-registry.agents.m2",
+					"$KV.osapi-job-queue.status.j1.completed.m2.1797798665123456789",
+					"$JS.API.CONSUMER.MSG.NEXT.osapi-JOBS.jobs-agent_modify_m2",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.drain.m2",
+				))
+				s.Empty(granted(shared, "$KV.osapi-reconcile.drain.m1"))
+				for _, subj := range append(p.ForMachine("m1").Publish, shared...) {
+					s.NotContains(subj, bus.MachineTemplate)
+				}
 				s.Empty(granted(
 					p.Publish,
 					"$JS.API.STREAM.UPDATE.KV_osapi-file-state",
@@ -225,11 +280,13 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 				))
 				// Each agent reads only its own inbox.
 				s.Contains(p.Subscribe, "_INBOX_agent_{{subject()}}.>")
-				own := p.ForUser("UA1")
-				s.Empty(refused(own.Subscribe, "_INBOX_agent_UA1.abc", "osapi.enroll.response.m1"))
+				inbox := p.ForUser("UA1")
+				s.Empty(
+					refused(inbox.Subscribe, "_INBOX_agent_UA1.abc", "osapi.enroll.response.m1"),
+				)
 				s.Empty(
 					granted(
-						own.Subscribe,
+						inbox.Subscribe,
 						"_INBOX.abc",
 						"_INBOX_agent_UB2.abc",
 						"_INBOX_join_UA1.abc",
@@ -355,7 +412,8 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			role: bus.RoleAgent,
 			validateFunc: func(p bus.Permissions, err error) {
 				s.Require().NoError(err)
-				s.Empty(refused(p.Publish, "enroll.request", "$KV.agent-registry.agents.m1"))
+				s.Empty(refused(p.ForMachine("m1").Publish, "enroll.request",
+					"$KV.agent-registry.agents.m1"))
 			},
 		},
 		{
@@ -389,6 +447,44 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			tt.validateFunc(bus.RolePermissions(tt.role, tt.namespace, cfg))
 		})
 	}
+}
+
+func (s *PermissionsPublicTestSuite) TestCheckMachineID() {
+	tests := []struct {
+		name    string
+		id      string
+		wantErr bool
+	}{
+		{
+			name: "the machine ID of /etc/machine-id is one token",
+			id:   "eccbc87e4b5ce2fe28308fd9f2a7baf3",
+		},
+		{name: "an empty machine ID is refused", id: "", wantErr: true},
+		{name: "a wildcard is refused", id: "*", wantErr: true},
+		{name: "a tail wildcard is refused", id: ">", wantErr: true},
+		{name: "more than one token is refused", id: "m1.x", wantErr: true},
+		{name: "the dashes of a product UUID are one token", id: "4c4c4544-0042"},
+		{name: "a space is refused", id: "m1 m2", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := bus.CheckMachineID(tc.id)
+			if tc.wantErr {
+				s.ErrorIs(err, bus.ErrMachineID)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
+}
+
+func (s *PermissionsPublicTestSuite) TestForMachine() {
+	// A list that is empty stays empty.
+	p := bus.Permissions{Publish: []string{"$KV.b.agents." + bus.MachineTemplate}}.ForMachine("m1")
+	s.Equal([]string{"$KV.b.agents.m1"}, p.Publish)
+	s.Empty(p.Subscribe)
 }
 
 // Two public nkeys of users.

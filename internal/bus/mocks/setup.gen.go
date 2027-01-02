@@ -82,3 +82,18 @@ func (mr *MockJetStreamMockRecorder) StreamCreateOrUpdate(ctx, config any) *gomo
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamCreateOrUpdate", reflect.TypeOf((*MockJetStream)(nil).StreamCreateOrUpdate), ctx, config)
 }
+
+// StreamInfo mocks base method.
+func (m *MockJetStream) StreamInfo(ctx context.Context, name string) (*jetstream.StreamInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StreamInfo", ctx, name)
+	ret0, _ := ret[0].(*jetstream.StreamInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StreamInfo indicates an expected call of StreamInfo.
+func (mr *MockJetStreamMockRecorder) StreamInfo(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamInfo", reflect.TypeOf((*MockJetStream)(nil).StreamInfo), ctx, name)
+}

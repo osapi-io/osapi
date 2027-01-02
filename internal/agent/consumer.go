@@ -35,6 +35,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -73,9 +74,10 @@ func (a *Agent) jobConsumers(
 	if kind == types.JobTypeModify {
 		subjectPrefix = job.JobsModifyPrefix
 	}
-	// A consumer name has only letters, digits and underscores.
+	// A routing name has only letters, digits and underscores. The name of
+	// the agent's own consumer has its machine ID, as the agent role of NATS
+	// names each consumer that the agent can use (bus.AgentConsumers).
 	id := job.SanitizeHostname(machineID)
-	name := a.consumerNamePrefix() + string(kind) + "_"
 
 	filters := []string{subjectPrefix + "._all", subjectPrefix + ".host." + id}
 	labels := a.appConfig.Agent.Labels
@@ -89,11 +91,11 @@ func (a *Agent) jobConsumers(
 
 	return []consumerSpec{
 		{
-			name:       name + "any",
+			name:       bus.ConsumerName(kind, bus.AnyConsumer),
 			filters:    []string{subjectPrefix + "._any"},
 			maxWaiting: a.appConfig.Agent.Consumer.MaxWaiting,
 		},
-		{name: name + id, filters: filters},
+		{name: bus.ConsumerName(kind, machineID), filters: filters},
 	}
 }
 
@@ -387,17 +389,6 @@ func (a *Agent) handleJobMessageJS(
 	msg jetstream.Msg,
 ) error {
 	return a.handleJobMessage(context.WithoutCancel(ctx), msg)
-}
-
-// consumerNamePrefix returns the configured consumer name followed by an
-// underscore separator. When no consumer name is configured, an empty string
-// is returned so existing consumer names are unchanged.
-func (a *Agent) consumerNamePrefix() string {
-	if name := a.appConfig.Agent.Consumer.Name; name != "" {
-		return name + "_"
-	}
-
-	return ""
 }
 
 // durationOf is s, the Go duration of the setting name, or 0 when s is

@@ -55,7 +55,6 @@ func Start(
 		slog.String("agent.nats.auth.type", a.NATS.Auth.Type),
 		slog.String("agent.hostname", a.Hostname),
 		slog.Int("agent.max_jobs", a.MaxJobs),
-		slog.String("agent.consumer.name", a.Consumer.Name),
 	)
 	config.WarnUnknown(d.Logger, d.ConfigFile)
 

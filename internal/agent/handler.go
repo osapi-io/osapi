@@ -400,11 +400,11 @@ func (a *Agent) handleJobMessage(
 	// run the operation again. The response and terminal status are
 	// already recorded. Checked before touching the job data itself, since
 	// a message that gets this far has already run to completion once.
-	// The check is scoped to this agent's hostname, so broadcast jobs
+	// The check is scoped to this agent's machine ID, so broadcast jobs
 	// (where every targeted agent answers independently) are unaffected.
 	// A failed check fails open: proceed with execution rather than risk
 	// silently dropping a job this agent has not actually answered.
-	if answered, err := a.jobClient.HasJobResponse(ctx, jobKey, a.currentHostname()); err != nil {
+	if answered, err := a.jobClient.HasJobResponse(ctx, jobKey); err != nil {
 		a.logger.Warn(
 			"failed to check for existing job response; proceeding with execution",
 			slog.String("job_id", jobKey),

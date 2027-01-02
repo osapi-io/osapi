@@ -336,7 +336,8 @@ func (a *Agent) pkiFingerprint() string {
 func registryKey(
 	machineID string,
 ) string {
-	return "agents." + job.SanitizeHostname(machineID)
+	// The agent role of NATS names the key with the machine ID as it is.
+	return "agents." + machineID
 }
 
 // writeSeen records when the agent last reported, at most once each

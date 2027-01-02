@@ -86,8 +86,31 @@ func Telemetry(
 // one.
 type JetStream interface {
 	StreamCreateOrUpdate(ctx context.Context, config jetstream.StreamConfig) error
+	StreamInfo(ctx context.Context, name string) (*jetstream.StreamInfo, error)
 	KVCreateOrUpdate(ctx context.Context, config jetstream.KeyValueConfig) error
 	ObjectStoreCreateOrUpdate(ctx context.Context, config jetstream.ObjectStoreConfig) error
+}
+
+// noRollup turns off the rollup of the stream name.
+func noRollup(
+	ctx context.Context,
+	nc JetStream,
+	name string,
+) error {
+	info, err := nc.StreamInfo(ctx, name)
+	if err != nil {
+		return fmt.Errorf("read stream %s: %w", name, err)
+	}
+	if !info.Config.AllowRollup {
+		return nil
+	}
+	c := info.Config
+	c.AllowRollup = false
+	if err := nc.StreamCreateOrUpdate(ctx, c); err != nil {
+		return fmt.Errorf("turn off the rollup of stream %s: %w", name, err)
+	}
+
+	return nil
 }
 
 // duration parses the duration of the config key name. An empty value is
@@ -184,6 +207,13 @@ func Setup(
 	for _, kv := range kvs {
 		if err := nc.KVCreateOrUpdate(ctx, kv); err != nil {
 			return fmt.Errorf("create KV bucket %s: %w", kv.Bucket, err)
+		}
+		// A KV bucket takes a rollup, which removes each key of the bucket,
+		// and each update of the bucket turns it on again. An agent can write
+		// its own keys, so a rollup on one of them would remove the keys of
+		// each host. osapi purges no key.
+		if err := noRollup(ctx, nc, "KV_"+kv.Bucket); err != nil {
+			return err
 		}
 	}
 

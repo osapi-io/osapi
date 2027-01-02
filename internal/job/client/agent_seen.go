@@ -28,8 +28,6 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
-
-	"github.com/osapi-io/osapi/internal/job"
 )
 
 // seenKVPrefix is the key prefix of each agent's last-seen time in the
@@ -115,7 +113,7 @@ func (c *Client) AgentRegistered(
 	if c.registryBucket == "" {
 		return false, fmt.Errorf("agent registry not configured")
 	}
-	_, err := c.natsClient.KVGet(ctx, c.registryBucket, "agents."+job.SanitizeHostname(machineID))
+	_, err := c.natsClient.KVGet(ctx, c.registryBucket, "agents."+sanitizeKeyForNATS(machineID))
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return false, nil
 	}

@@ -67,6 +67,14 @@ func (s *StorePublicTestSuite) tokens(
 func (s *StorePublicTestSuite) joinWithUserKey(
 	user nkeys.KeyPair,
 ) {
+	s.joinAs(user, "m-1")
+}
+
+// joinAs joins the machine machineID over NATS with the user key of user.
+func (s *StorePublicTestSuite) joinAs(
+	user nkeys.KeyPair,
+	machineID string,
+) {
 	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
@@ -74,7 +82,7 @@ func (s *StorePublicTestSuite) joinWithUserKey(
 	s.Require().NoError(err)
 	r := pki.JoinRequest{
 		Token:         "osapi_jt_t1.secret",
-		MachineID:     "m-1",
+		MachineID:     machineID,
 		Hostname:      "web-01",
 		PublicKey:     pub,
 		EncryptionKey: testEncryptionKey,
@@ -111,8 +119,9 @@ func (s *StorePublicTestSuite) TestCallout() {
 		Publish:   []string{"osapi.join.request"},
 		Subscribe: []string{bus.Inbox(bus.RoleJoin) + bus.UserTemplate + ".>"},
 	}
+	// The keys of each agent name its machine.
 	agent := bus.Permissions{
-		Publish:   []string{"osapi.jobs.>"},
+		Publish:   []string{"$KV.r.agents." + bus.MachineTemplate, "osapi.jobs.>"},
 		Subscribe: []string{bus.Inbox(bus.RoleAgent) + bus.UserTemplate + ".>"},
 	}
 	user, err := nkeys.CreateUser()
@@ -126,7 +135,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 		Subscribe: []string{"_INBOX_join_t1.>"},
 	}
 	agentUser := bus.Permissions{
-		Publish:   agent.Publish,
+		Publish:   []string{"$KV.r.agents.m-1", "osapi.jobs.>"},
 		Subscribe: []string{"_INBOX_agent_" + userKey + ".>"},
 	}
 	roles := func(expires time.Time, ttl time.Duration) admission.CalloutRoles {
@@ -211,6 +220,15 @@ func (s *StorePublicTestSuite) TestCallout() {
 				Expires:     s.at.Add(time.Hour),
 			},
 			actor: audit.ActorAgent,
+		},
+		{
+			name:    "a machine ID that is not one token is refused: its keys would be of other hosts",
+			setup:   func() { s.joinAs(user, "m.1") },
+			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
+			wantErr: "the machine ID is empty",
+			refused: true,
+			actor:   audit.ActorAgent,
 		},
 		{
 			name:    "a nonce that another key signed is refused",

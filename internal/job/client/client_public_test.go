@@ -55,8 +55,8 @@ func registrationJSON(
 	hostname string,
 ) []byte {
 	return []byte(fmt.Sprintf(
-		`{"hostname":%q,"registered_at":"2026-01-01T00:00:00Z"}`,
-		hostname,
+		`{"hostname":%q,"machine_id":"m-%s","registered_at":"2026-01-01T00:00:00Z"}`,
+		hostname, hostname,
 	))
 }
 
@@ -534,7 +534,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 				// The refusal is the host's status event.
 				s.mockNATSClient.EXPECT().
 					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
-						return strings.Contains(key, ".refused.server1.")
+						return strings.Contains(key, ".refused.m-server1.")
 					}), gomock.Any()).
 					Return(uint64(1), nil)
 				refusalRecorded(s.mockNATSClient)
@@ -947,6 +947,50 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			expectedErr: "wait for broadcast responses: context canceled",
 		},
 		{
+			name: "when two machines have the same hostname each is a row, and the collect waits for both",
+			setupMocks: func() *client.Client {
+				// The test key store gives the machines m-web-01 and web-01
+				// the hostname web-01.
+				ids := []string{"m-web-01", "web-01"}
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents." + ids[0], "agents." + ids[1]}, nil)
+				for _, id := range ids {
+					entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+					entry.EXPECT().
+						Value().
+						Return([]byte(`{"hostname":"web-01","machine_id":"` + id +
+							`","registered_at":"2026-01-01T00:00:00Z"}`))
+					s.mockNATSClient.EXPECT().
+						KVGet(gomock.Any(), "registry", "agents."+id).
+						Return(entry, nil)
+				}
+				c := s.newClientWithRegistry()
+				setupPublishAndCollectMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					&publishAndCollectMockOpts{
+						responseEntries: []string{
+							`{"status":"completed","hostname":"web-01"}`,
+							`{"status":"completed","hostname":"web-01","machine_id":"web-01"}`,
+						},
+					},
+				)
+
+				return c
+			},
+			validateFunc: func(_ string, results map[string]*job.Response) {
+				s.Len(results, 2)
+				for _, id := range []string{"m-web-01", "web-01"} {
+					s.Require().Contains(results, id)
+					s.Equal(types.AgentJobStatusCompleted, results[id].Status)
+					s.Equal("web-01", results[id].Hostname)
+				}
+			},
+		},
+		{
 			name: "when the registry has two agents, the definition expects them",
 			setupMocks: func() *client.Client {
 				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1", "server2"})
@@ -1019,8 +1063,8 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Contains(results, "server1")
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
+				s.Contains(results, "m-server1")
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
 			},
 		},
 		{
@@ -1055,8 +1099,8 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Equal(types.AgentJobStatusFailed, results["server1"].Status)
-				s.Equal("provider error", results["server1"].Error)
+				s.Equal(types.AgentJobStatusFailed, results["m-server1"].Status)
+				s.Equal("provider error", results["m-server1"].Error)
 			},
 		},
 		{
@@ -1082,7 +1126,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Equal(types.AgentJobStatusSkipped, results["server1"].Status)
+				s.Equal(types.AgentJobStatusSkipped, results["m-server1"].Status)
 			},
 		},
 		{
@@ -1124,11 +1168,11 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 2)
-				s.Contains(results, "server1")
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
-				s.Contains(results, "server2")
-				s.Equal(types.AgentJobStatusFailed, results["server2"].Status)
-				s.Equal("provider error", results["server2"].Error)
+				s.Contains(results, "m-server1")
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
+				s.Contains(results, "m-server2")
+				s.Equal(types.AgentJobStatusFailed, results["m-server2"].Status)
+				s.Equal("provider error", results["m-server2"].Error)
 			},
 		},
 		{
@@ -1194,9 +1238,9 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			},
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.Len(results, 2)
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
-				s.Equal(types.AgentJobStatusCompleted, results["server2"].Status)
-				s.Equal(jobID, results["server2"].JobID)
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
+				s.Equal(types.AgentJobStatusCompleted, results["m-server2"].Status)
+				s.Equal(jobID, results["m-server2"].JobID)
 			},
 		},
 		{
@@ -1246,7 +1290,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 2)
-				s.Equal(types.AgentJobStatusTimeout, results["server2"].Status)
+				s.Equal(types.AgentJobStatusTimeout, results["m-server2"].Status)
 			},
 		},
 		{
@@ -1281,8 +1325,8 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 3)
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
-				s.Equal(types.AgentJobStatusTimeout, results["server2"].Status)
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
+				s.Equal(types.AgentJobStatusTimeout, results["m-server2"].Status)
 			},
 		},
 		{
@@ -1379,7 +1423,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			},
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
-				s.Contains(results, "unknown")
+				s.Equal("unknown", results["m-"].Hostname)
 			},
 		},
 		{
@@ -1413,14 +1457,14 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 2)
-				s.Contains(results, "server1")
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
-				s.Contains(results, "server2")
+				s.Contains(results, "m-server1")
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
+				s.Contains(results, "m-server2")
 				// An agent that never answered is a timeout, not a failure:
 				// nobody knows whether the operation ran.
-				s.Equal(types.AgentJobStatusTimeout, results["server2"].Status)
-				s.Equal(job.ErrorCodeTimeout, results["server2"].ErrorCode)
-				s.Equal("timeout: agent did not respond", results["server2"].Error)
+				s.Equal(types.AgentJobStatusTimeout, results["m-server2"].Status)
+				s.Equal(job.ErrorCodeTimeout, results["m-server2"].ErrorCode)
+				s.Equal("timeout: agent did not respond", results["m-server2"].Error)
 			},
 		},
 		{
@@ -1480,8 +1524,9 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 				s.NotEmpty(jobID)
 				s.Len(results, 2)
 				for _, host := range []string{"server1", "server2"} {
-					s.Require().Contains(results, host)
-					s.Equal(types.AgentJobStatusTimeout, results[host].Status)
+					s.Require().Contains(results, "m-"+host)
+					s.Equal(types.AgentJobStatusTimeout, results["m-"+host].Status)
+					s.Equal(host, results["m-"+host].Hostname)
 				}
 			},
 		},
@@ -1904,8 +1949,8 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Contains(results, "server1")
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
+				s.Contains(results, "m-server1")
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
 			},
 		},
 		{
@@ -1940,8 +1985,8 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Equal(types.AgentJobStatusFailed, results["server1"].Status)
-				s.Equal("permission denied", results["server1"].Error)
+				s.Equal(types.AgentJobStatusFailed, results["m-server1"].Status)
+				s.Equal("permission denied", results["m-server1"].Error)
 			},
 		},
 		{
@@ -1967,7 +2012,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 1)
-				s.Equal(types.AgentJobStatusSkipped, results["server1"].Status)
+				s.Equal(types.AgentJobStatusSkipped, results["m-server1"].Status)
 			},
 		},
 		{
@@ -2009,11 +2054,11 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			validateFunc: func(jobID string, results map[string]*job.Response) {
 				s.NotEmpty(jobID)
 				s.Len(results, 2)
-				s.Contains(results, "server1")
-				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
-				s.Contains(results, "server2")
-				s.Equal(types.AgentJobStatusFailed, results["server2"].Status)
-				s.Equal("permission denied", results["server2"].Error)
+				s.Contains(results, "m-server1")
+				s.Equal(types.AgentJobStatusCompleted, results["m-server1"].Status)
+				s.Contains(results, "m-server2")
+				s.Equal(types.AgentJobStatusFailed, results["m-server2"].Status)
+				s.Equal("permission denied", results["m-server2"].Error)
 			},
 		},
 		{
@@ -2093,18 +2138,19 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, pub := newSigner(s.mockCtrl)
 				store.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
+					LookupAgentKey(gomock.Any(), "m-server1").
 					Return(&client.AgentKey{
-						MachineID: "machine-001",
+						MachineID: "m-server1",
 						Hostname:  "server1",
 						PublicKey: pub,
-					}, nil)
+					}, nil).
+					AnyTimes()
 
-				return s.answerOf(signer, "machine-001")
+				return s.answerOf(signer, "m-server1")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
 				s.Len(responses, 1)
-				s.Equal(types.AgentJobStatusCompleted, responses["server1"].Status)
+				s.Equal(types.AgentJobStatusCompleted, responses["m-server1"].Status)
 			},
 		},
 		{
@@ -2114,20 +2160,21 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 				otherPub, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				store.EXPECT().
-					LookupAgentKey(gomock.Any(), "machine-001").
+					LookupAgentKey(gomock.Any(), "m-server1").
 					Return(&client.AgentKey{
-						MachineID: "machine-001",
+						MachineID: "m-server1",
 						Hostname:  "server1",
 						PublicKey: otherPub,
-					}, nil)
+					}, nil).
+					AnyTimes()
 				refusalRecorded(s.mockNATSClient)
-				return s.answerOf(signer, "machine-001")
+				return s.answerOf(signer, "m-server1")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
-				s.Require().Contains(responses, "server1")
-				s.Equal(types.AgentJobStatusRefused, responses["server1"].Status,
+				s.Require().Contains(responses, "m-server1")
+				s.Equal(types.AgentJobStatusRefused, responses["m-server1"].Status,
 					"not completed, and not a timeout later")
-				s.Contains(responses["server1"].Error, "refused the result")
+				s.Contains(responses["m-server1"].Error, "refused the result")
 			},
 		},
 		{
@@ -2142,16 +2189,21 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						MachineID: "machine-evil",
 						Hostname:  "evil-01",
 						PublicKey: pub,
-					}, nil)
+					}, nil).
+					AnyTimes()
 
 				return s.answerOf(signer, "machine-evil")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
 				// It cannot answer for server1: server1 never answered, so
 				// its row is a timeout.
-				s.Require().Contains(responses, "server1")
-				s.Equal(types.AgentJobStatusTimeout, responses["server1"].Status)
-				s.Contains(responses, "evil-01", "its answer is under its own name")
+				s.Require().Contains(responses, "m-server1")
+				s.Equal(types.AgentJobStatusTimeout, responses["m-server1"].Status)
+				s.Equal(
+					"evil-01",
+					responses["machine-evil"].Hostname,
+					"its answer is under its own name",
+				)
 			},
 		},
 	}
@@ -2728,11 +2780,11 @@ func (s *ClientPublicTestSuite) TestRefused() {
 					marker("refused.m-1.aa", jetstream.ErrKeyExists),
 				)
 				marker("refused.m-2.bb", nil)
-				timeline("m_1", nil)
+				timeline("m-1", nil)
 				// A timeline that cannot be written still leaves the audit
 				// entry, and deletes the marker, so the next refusal of m-2
 				// writes the event.
-				timeline("m_2", errors.New("nats: timeout"))
+				timeline("m-2", errors.New("nats: timeout"))
 				s.mockNATSClient.EXPECT().KVDelete(gomock.Any(), "reconcile", "refused.m-2.bb").
 					Return(nil)
 			},
@@ -2757,8 +2809,8 @@ func (s *ClientPublicTestSuite) TestRefused() {
 					Return(uint64(1), nil).Times(2)
 				marker("refused.m-1.aa", nil)
 				marker("refused.m-1.cc", nil)
-				timeline("m_1", nil)
-				timeline("m_1", nil)
+				timeline("m-1", nil)
+				timeline("m-1", nil)
 			},
 			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
 				s.NotContains(oks, false)
@@ -2776,7 +2828,7 @@ func (s *ClientPublicTestSuite) TestRefused() {
 					marker("refused.m-1.aa", errors.New("nats: timeout")),
 					marker("refused.m-1.aa", nil),
 				)
-				timeline("m_1", nil)
+				timeline("m-1", nil)
 			},
 			validateFunc: func(_ []*job.Response, oks []bool, entries []audit.Entry) {
 				s.NotContains(oks, false)
@@ -2793,8 +2845,8 @@ func (s *ClientPublicTestSuite) TestRefused() {
 					Return(uint64(1), nil).Times(2)
 				marker("refused.m-1.aa", nil)
 				marker("refused.m-1.aa", nil)
-				timeline("m_1", nil)
-				timeline("m_1", nil)
+				timeline("m-1", nil)
+				timeline("m-1", nil)
 				// The second delete fails too: the log has it.
 				gomock.InOrder(
 					s.mockNATSClient.EXPECT().

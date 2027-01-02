@@ -111,7 +111,7 @@ func (s *FactsPublicTestSuite) expectFacts(
 	want map[string]any,
 ) {
 	s.mockFactsKV.EXPECT().
-		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
 			var reg types.Facts
 			s.NoError(json.Unmarshal(data, &reg))
@@ -204,7 +204,7 @@ func (s *FactsPublicTestSuite) expectCgroupFacts(
 	systemd int,
 ) {
 	s.mockFactsKV.EXPECT().
-		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
 			var reg types.Facts
 			s.NoError(json.Unmarshal(data, &reg))
@@ -231,7 +231,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			name: "when Put succeeds writes facts",
 			setupMock: func() {
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
@@ -279,10 +279,10 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			name: "when Put fails it is the error",
 			setupMock: func() {
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(0), errors.New("put failed"))
 			},
-			wantErr: "write the facts facts.test_machine_id: put failed",
+			wantErr: "write the facts facts.test-machine-id: put failed",
 		},
 		{
 			name: "when marshal fails it is the error",
@@ -313,7 +313,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				).
 					Return(nil)
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 		},
@@ -324,7 +324,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					return nil, errors.New("refused")
 				})
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 		},
@@ -341,7 +341,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					},
 				)
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 		},
@@ -509,7 +509,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					}, nil
 				})
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
@@ -523,7 +523,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					return &gohai.Facts{}, nil
 				})
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
@@ -588,7 +588,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						gohai.WithCollectors("cgroup"), gohai.WithSources(src))
 				})
 				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
@@ -696,7 +696,7 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 		{
 			name:     "when the write fails, it is the error, with the interval",
 			interval: "10m", putErr: errors.New("put failed"), want: 10 * time.Minute,
-			wantErr: "write the facts facts.test_machine_id: put failed",
+			wantErr: "write the facts facts.test-machine-id: put failed",
 		},
 	}
 
@@ -705,7 +705,7 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 			a := s.newAgent(config.AgentFacts{Interval: tt.interval}, nil)
 			agent.SetAgentMachineID(a, "test-machine-id")
 			s.mockFactsKV.EXPECT().
-				KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+				KVPut(gomock.Any(), "facts", "facts.test-machine-id", gomock.Any()).
 				Return(uint64(1), tt.putErr)
 			if tt.config != "" {
 				agent.SetAppFs(a, memfs.New())

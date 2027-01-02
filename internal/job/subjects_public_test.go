@@ -739,7 +739,7 @@ func (suite *SubjectsPublicTestSuite) TestRecipients() {
 	}
 }
 
-func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
+func (suite *SubjectsPublicTestSuite) TestExpectedAgents() {
 	agents := []job.AgentInfo{
 		{Hostname: "web-01", Labels: map[string]string{"group": "web.dev.us-east"}},
 		{Hostname: "web-02", Labels: map[string]string{"group": "web.dev.us-west"}},
@@ -862,7 +862,10 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 
 	for _, tt := range tests {
 		suite.Run(tt.name, func() {
-			got := job.ExpectedAgentHostnames(tt.agents, tt.target)
+			var got []string
+			for _, a := range job.ExpectedAgents(tt.agents, tt.target) {
+				got = append(got, a.Hostname)
+			}
 			tt.validateFunc(got)
 		})
 	}

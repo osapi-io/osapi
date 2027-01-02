@@ -48,14 +48,14 @@ import (
 // HasJobResponse reports whether this agent has already written a response
 // for the given job. A redelivered message must not re-execute an operation
 // this agent has already answered, so the handler checks this before running
-// the operation. The check is scoped to hostname so broadcast jobs, where
-// every targeted agent responds independently, remain unaffected.
+// the operation. The check is scoped to the machine ID of the client, so
+// broadcast jobs, where every targeted agent responds independently, remain
+// unaffected, also for two hosts with the same hostname.
 func (c *Client) HasJobResponse(
 	ctx context.Context,
 	jobID string,
-	hostname string,
 ) (bool, error) {
-	filter := fmt.Sprintf("responses.%s.%s.>", jobID, sanitizeKeyForNATS(hostname))
+	filter := fmt.Sprintf("responses.%s.%s.>", jobID, sanitizeKeyForNATS(c.machineID))
 	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket, filter)
 	if err != nil {
 		return false, fmt.Errorf("failed to check for existing job response: %w", err)
@@ -63,12 +63,28 @@ func (c *Client) HasJobResponse(
 	return len(keys) > 0, nil
 }
 
-// WriteStatusEvent writes an append-only status event for a job.
-// This eliminates race conditions by never updating existing keys.
+// WriteStatusEvent writes an append-only status event for a job, of the
+// host of the client: its key has the machine ID of the client, and the
+// event has hostname. This eliminates race conditions by never updating
+// existing keys.
 func (c *Client) WriteStatusEvent(
 	ctx context.Context,
 	jobID string,
 	event types.AgentJobStatus,
+	hostname string,
+	data map[string]interface{},
+) error {
+	return c.writeStatusEvent(ctx, jobID, event, c.machineID, hostname, data)
+}
+
+// writeStatusEvent writes the status event of the host with machineID and
+// hostname, status.<job>.<event>.<machine ID>.<unix nanoseconds>. An agent
+// can write only the keys of its own machine ID.
+func (c *Client) writeStatusEvent(
+	ctx context.Context,
+	jobID string,
+	event types.AgentJobStatus,
+	machineID string,
 	hostname string,
 	data map[string]interface{},
 ) error {
@@ -77,7 +93,7 @@ func (c *Client) WriteStatusEvent(
 
 	// Create unique key with nanosecond timestamp to ensure uniqueness
 	statusKey := fmt.Sprintf("status.%s.%s.%s.%d",
-		jobID, event, sanitizeKeyForNATS(hostname), now.UnixNano())
+		jobID, event, sanitizeKeyForNATS(machineID), now.UnixNano())
 
 	// Build event data
 	eventData := map[string]interface{}{
@@ -128,9 +144,10 @@ func (c *Client) WriteJobResponse(
 	steps []types.Step,
 	truncated bool,
 ) error {
-	// Create response key with timestamp to ensure uniqueness
+	// The key has the machine ID of the client, the only one that its agent
+	// can write, and a timestamp to ensure uniqueness.
 	responseKey := fmt.Sprintf("responses.%s.%s.%d",
-		jobID, sanitizeKeyForNATS(hostname), time.Now().UnixNano())
+		jobID, sanitizeKeyForNATS(c.machineID), time.Now().UnixNano())
 
 	// Build response structure
 	response := job.Response{
@@ -166,7 +183,7 @@ func (c *Client) WriteJobResponse(
 	// marker that does not write fails the result, so the agent writes the
 	// two again.
 	if status == types.AgentJobStatusPending {
-		marker := pendingPrefix + jobID + "." + sanitizeKeyForNATS(hostname)
+		marker := pendingPrefix + jobID + "." + sanitizeKeyForNATS(c.machineID)
 		if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, marker, []byte("{}")); err != nil {
 			return fmt.Errorf("failed to store the marker of the pending change: %w", err)
 		}
@@ -448,12 +465,12 @@ func (c *Client) withTimeline(
 // overlayDrainState sets the agent's state by job.EffectiveState, from the
 // state the agent reported at its last heartbeat and its drain flag. A
 // drain the agent has not applied yet is Draining. Drain flags are stored
-// in the agent-state KV bucket (no TTL).
+// in the reconcile bucket (no TTL), which only the controller writes.
 func (c *Client) overlayDrainState(
 	ctx context.Context,
 	info *job.AgentInfo,
 ) {
-	if c.stateBucket == "" {
+	if c.configBucket == "" {
 		return
 	}
 

@@ -375,9 +375,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 						},
 					},
 				}
+				// The states are by machine ID: m-9 sorts last, but its
+				// hostname sorts first.
 				qj.AgentStates = map[string]job.AgentState{
-					"web-01": {Status: "completed", Duration: "1.2s"},
-					"web-02": {Status: "failed", Error: "boom"},
+					"m-9": {Hostname: "web-01", Status: "completed", Duration: "1.2s"},
+					"m-2": {Hostname: "web-02", Status: "failed", Error: "boom"},
 				}
 				qj.Timeline = []job.TimelineEvent{
 					{Timestamp: when, Event: "submitted", Hostname: "_all", Message: "sent"},

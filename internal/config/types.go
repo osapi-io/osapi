@@ -766,8 +766,6 @@ type CORS struct {
 
 // AgentConsumer configuration for the agent's JetStream consumer settings.
 type AgentConsumer struct {
-	// Name is the durable consumer name.
-	Name string `mapstructure:"name" doc:"Durable consumer name." validate:"omitempty,nats_name"`
 	// MaxDeliver is the maximum number of redelivery attempts before sending to DLQ.
 	MaxDeliver int `mapstructure:"max_deliver" doc:"Maximum redelivery attempts before sending to DLQ."`
 	// AckWait is the time to wait for an ACK before redelivering.

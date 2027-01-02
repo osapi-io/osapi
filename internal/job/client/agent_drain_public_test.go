@@ -56,9 +56,9 @@ func (s *AgentDrainPublicTestSuite) TearDownTest() {
 
 func (s *AgentDrainPublicTestSuite) newClientWithState() *client.Client {
 	opts := &client.Options{
-		Timeout:     30 * time.Second,
-		JobsBucket:  "jobs",
-		StateBucket: "state",
+		Timeout:      30 * time.Second,
+		JobsBucket:   "jobs",
+		ConfigBucket: "reconcile",
 	}
 	c, err := newTrusted(s.mockNATSClient, opts)
 	s.Require().NoError(err)
@@ -93,7 +93,7 @@ func (s *AgentDrainPublicTestSuite) TestCheckDrainFlag() {
 				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry.EXPECT().Value().Return([]byte("upgrade"))
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.server1").
+					KVGet(gomock.Any(), "reconcile", "drain.server1").
 					Return(entry, nil)
 			},
 			validateFunc: func(got string, err error) {
@@ -107,7 +107,7 @@ func (s *AgentDrainPublicTestSuite) TestCheckDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.server1").
+					KVGet(gomock.Any(), "reconcile", "drain.server1").
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(got string, err error) {
@@ -121,7 +121,7 @@ func (s *AgentDrainPublicTestSuite) TestCheckDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.server1").
+					KVGet(gomock.Any(), "reconcile", "drain.server1").
 					Return(nil, errors.New("nats: timeout"))
 			},
 			validateFunc: func(got string, err error) {
@@ -130,7 +130,7 @@ func (s *AgentDrainPublicTestSuite) TestCheckDrainFlag() {
 			},
 		},
 		{
-			name:     "when there is no state bucket returns false",
+			name:     "when there is no reconcile bucket returns false",
 			hostname: "server1",
 			useState: false,
 			validateFunc: func(got string, err error) {
@@ -171,7 +171,7 @@ func (s *AgentDrainPublicTestSuite) TestSetDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVPut(gomock.Any(), "state", "drain.server1", []byte("1")).
+					KVPut(gomock.Any(), "reconcile", "drain.server1", []byte("1")).
 					Return(uint64(1), nil)
 			},
 			validateFunc: func(err error) {
@@ -184,7 +184,7 @@ func (s *AgentDrainPublicTestSuite) TestSetDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVPut(gomock.Any(), "state", "drain.server1", []byte("1")).
+					KVPut(gomock.Any(), "reconcile", "drain.server1", []byte("1")).
 					Return(uint64(0), errors.New("kv connection failed"))
 			},
 			validateFunc: func(err error) {
@@ -193,12 +193,12 @@ func (s *AgentDrainPublicTestSuite) TestSetDrainFlag() {
 			},
 		},
 		{
-			name:     "when there is no state bucket returns error",
+			name:     "when there is no reconcile bucket returns error",
 			hostname: "server1",
 			useState: false,
 			validateFunc: func(err error) {
 				s.Error(err)
-				s.Contains(err.Error(), "agent state bucket not configured")
+				s.Contains(err.Error(), "reconcile bucket not configured")
 			},
 		},
 	}
@@ -234,7 +234,7 @@ func (s *AgentDrainPublicTestSuite) TestDeleteDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVDelete(gomock.Any(), "state", "drain.server1").
+					KVDelete(gomock.Any(), "reconcile", "drain.server1").
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -247,7 +247,7 @@ func (s *AgentDrainPublicTestSuite) TestDeleteDrainFlag() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVDelete(gomock.Any(), "state", "drain.server1").
+					KVDelete(gomock.Any(), "reconcile", "drain.server1").
 					Return(errors.New("kv connection failed"))
 			},
 			validateFunc: func(err error) {
@@ -256,12 +256,12 @@ func (s *AgentDrainPublicTestSuite) TestDeleteDrainFlag() {
 			},
 		},
 		{
-			name:     "when there is no state bucket returns error",
+			name:     "when there is no reconcile bucket returns error",
 			hostname: "server1",
 			useState: false,
 			validateFunc: func(err error) {
 				s.Error(err)
-				s.Contains(err.Error(), "agent state bucket not configured")
+				s.Contains(err.Error(), "reconcile bucket not configured")
 			},
 		},
 	}
@@ -293,7 +293,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 	// exists makes the create find a flag.
 	exists := func() *gomock.Call {
 		return s.mockNATSClient.EXPECT().
-			KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+			KVCreate(gomock.Any(), "reconcile", "drain.m1", []byte("upgrade")).
 			Return(uint64(0), jetstream.ErrKeyExists)
 	}
 	tests := []struct {
@@ -307,7 +307,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+					KVCreate(gomock.Any(), "reconcile", "drain.m1", []byte("upgrade")).
 					Return(uint64(1), nil)
 			},
 			validateFunc: func(ours bool, err error) {
@@ -321,7 +321,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			setupMocks: func() {
 				exists()
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("1"), nil)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry("1"), nil)
 			},
 			validateFunc: func(ours bool, err error) {
 				s.NoError(err)
@@ -334,7 +334,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			setupMocks: func() {
 				exists()
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("upgrade"), nil)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry("upgrade"), nil)
 			},
 			validateFunc: func(ours bool, err error) {
 				s.NoError(err)
@@ -348,7 +348,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 				gomock.InOrder(
 					exists(),
 					s.mockNATSClient.EXPECT().
-						KVGet(gomock.Any(), "state", "drain.m1").Return(entry(""), nil),
+						KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry(""), nil),
 				)
 			},
 			validateFunc: func(ours bool, err error) {
@@ -363,10 +363,10 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 				gomock.InOrder(
 					exists(),
 					s.mockNATSClient.EXPECT().
-						KVGet(gomock.Any(), "state", "drain.m1").
+						KVGet(gomock.Any(), "reconcile", "drain.m1").
 						Return(nil, jetstream.ErrKeyNotFound),
 					s.mockNATSClient.EXPECT().
-						KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+						KVCreate(gomock.Any(), "reconcile", "drain.m1", []byte("upgrade")).
 						Return(uint64(2), nil),
 				)
 			},
@@ -381,7 +381,8 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			setupMocks: func() {
 				exists()
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, errors.New("nats down"))
+					KVGet(gomock.Any(), "reconcile", "drain.m1").
+					Return(nil, errors.New("nats down"))
 			},
 			validateFunc: func(ours bool, err error) {
 				s.EqualError(err, "read the drain flag of m1: nats down")
@@ -393,7 +394,7 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVCreate(gomock.Any(), "state", "drain.m1", []byte("upgrade")).
+					KVCreate(gomock.Any(), "reconcile", "drain.m1", []byte("upgrade")).
 					Return(uint64(0), errors.New("kv connection failed"))
 			},
 			validateFunc: func(ours bool, err error) {
@@ -402,9 +403,9 @@ func (s *AgentDrainPublicTestSuite) TestCordon() {
 			},
 		},
 		{
-			name: "when there is no state bucket, it is the error",
+			name: "when there is no reconcile bucket, it is the error",
 			validateFunc: func(_ bool, err error) {
-				s.EqualError(err, "agent state bucket not configured")
+				s.EqualError(err, "reconcile bucket not configured")
 			},
 		},
 	}
@@ -440,8 +441,10 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("upgrade"), nil)
-				s.mockNATSClient.EXPECT().KVDelete(gomock.Any(), "state", "drain.m1").Return(nil)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry("upgrade"), nil)
+				s.mockNATSClient.EXPECT().
+					KVDelete(gomock.Any(), "reconcile", "drain.m1").
+					Return(nil)
 			},
 			validateFunc: func(took bool, err error) {
 				s.NoError(err)
@@ -453,7 +456,7 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("1"), nil)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry("1"), nil)
 			},
 			validateFunc: func(took bool, err error) {
 				s.NoError(err)
@@ -465,7 +468,8 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, jetstream.ErrKeyNotFound)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").
+					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(took bool, err error) {
 				s.NoError(err)
@@ -477,7 +481,8 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(nil, errors.New("nats down"))
+					KVGet(gomock.Any(), "reconcile", "drain.m1").
+					Return(nil, errors.New("nats down"))
 			},
 			validateFunc: func(took bool, err error) {
 				s.EqualError(err, "uncordon m1: nats down")
@@ -489,9 +494,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			useState: true,
 			setupMocks: func() {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.m1").Return(entry("upgrade"), nil)
+					KVGet(gomock.Any(), "reconcile", "drain.m1").Return(entry("upgrade"), nil)
 				s.mockNATSClient.EXPECT().
-					KVDelete(gomock.Any(), "state", "drain.m1").Return(errors.New("nats down"))
+					KVDelete(gomock.Any(), "reconcile", "drain.m1").Return(errors.New("nats down"))
 			},
 			validateFunc: func(took bool, err error) {
 				s.EqualError(err, "uncordon m1: nats down")
@@ -499,9 +504,9 @@ func (s *AgentDrainPublicTestSuite) TestUncordon() {
 			},
 		},
 		{
-			name: "when there is no state bucket, it is the error",
+			name: "when there is no reconcile bucket, it is the error",
 			validateFunc: func(_ bool, err error) {
-				s.EqualError(err, "agent state bucket not configured")
+				s.EqualError(err, "reconcile bucket not configured")
 			},
 		},
 	}
@@ -533,7 +538,7 @@ func (s *AgentDrainPublicTestSuite) TestOverlayDrainState() {
 				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry.EXPECT().Value().Return([]byte("1"))
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(entry, nil)
 			},
 			validateFunc: func(got types.AgentState) {
@@ -545,7 +550,7 @@ func (s *AgentDrainPublicTestSuite) TestOverlayDrainState() {
 			useState: true,
 			setupMocks: func(_ *jobmocks.MockNATSClient) {
 				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "state", "drain.abc123").
+					KVGet(gomock.Any(), "reconcile", "drain.abc123").
 					Return(nil, errors.New("key not found"))
 			},
 			validateFunc: func(got types.AgentState) {
@@ -553,7 +558,7 @@ func (s *AgentDrainPublicTestSuite) TestOverlayDrainState() {
 			},
 		},
 		{
-			name:     "when there is no state bucket keeps original state",
+			name:     "when there is no reconcile bucket keeps original state",
 			useState: false,
 			validateFunc: func(got types.AgentState) {
 				s.Empty(got)
@@ -581,6 +586,7 @@ func (s *AgentDrainPublicTestSuite) TestOverlayDrainState() {
 					tt.setupMocks(s.mockNATSClient)
 				}
 				opts.StateBucket = "state"
+				opts.ConfigBucket = "reconcile"
 				// GetAgent also calls GetAgentTimeline which uses stateKV
 				s.mockNATSClient.EXPECT().
 					KVKeys(gomock.Any(), "state", "timeline.abc123.>").

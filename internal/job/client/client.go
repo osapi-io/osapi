@@ -557,14 +557,15 @@ func (c *Client) publish(
 // timeout acts as a safety net if an agent doesn't respond: each expected agent
 // that did not answer gets a timeout response, and a job that nobody answered,
 // with no expected agent, gets one for target.
-// Returns the job ID, collected responses keyed by hostname, and any error.
+// Returns the job ID, the collected responses by the machine ID of each
+// agent, and any error. Each response has the hostname.
 func (c *Client) publishAndCollect(
 	ctx context.Context,
 	subject string,
 	target string,
 	req *job.Request,
 ) (string, map[string]*job.Response, error) {
-	jobID, expectedHostnames, err := c.publishBroadcast(ctx, subject, target, req)
+	jobID, expected, err := c.publishBroadcast(ctx, subject, target, req)
 	if err != nil {
 		return "", nil, err
 	}
@@ -604,15 +605,17 @@ func (c *Client) publishAndCollect(
 			}
 
 			// Inject timeout entries for agents that didn't respond.
-			for _, hostname := range expectedHostnames {
-				if _, ok := responses[hostname]; !ok {
-					responses[hostname] = timedOut(jobID, hostname)
+			for _, a := range expected {
+				if _, ok := responses[a.MachineID]; !ok {
+					r := timedOut(jobID, a.Hostname)
+					r.MachineID = a.MachineID
+					responses[a.MachineID] = r
 				}
 			}
 			if len(responses) == 0 {
 				responses[target] = timedOut(jobID, target)
 			}
-			recordCollect(colSpan, len(expectedHostnames), responses)
+			recordCollect(colSpan, len(expected), responses)
 
 			return jobID, responses, nil
 		case entry, ok := <-updates:
@@ -638,16 +641,16 @@ func (c *Client) publishAndCollect(
 				// A refusal is the host's answer: it is a row, not a
 				// timeout later.
 				if row, ok := c.refused(ctx, jobID, verifyErr); ok {
-					responses[row.Hostname] = row
+					responses[row.MachineID] = row
 				}
 
 				continue
 			}
 
-			hostname := response.Hostname
-			if hostname == "" {
-				hostname = "unknown"
+			if response.Hostname == "" {
+				response.Hostname = "unknown"
 			}
+			hostname := response.Hostname
 
 			c.logger.InfoContext(
 				ctx, "received broadcast response",
@@ -658,7 +661,9 @@ func (c *Client) publishAndCollect(
 			c.followRename(ctx, req, response)
 			c.recordMigrations(ctx, req, response)
 
-			responses[hostname] = response
+			// Two machines can have the same hostname, so the key is the
+			// machine ID.
+			responses[response.MachineID] = response
 			audit.RecordSteps(ctx, jobID, hostname, response.Steps)
 
 			// Return early when each expected agent has responded. A
@@ -666,8 +671,8 @@ func (c *Client) publishAndCollect(
 			// snapshot, or an "unknown" or refused row, is a response
 			// too, and counting it would return before an expected agent
 			// answered and drop that agent's timeout row.
-			if len(expectedHostnames) > 0 && allAnswered(expectedHostnames, responses) {
-				recordCollect(colSpan, len(expectedHostnames), responses)
+			if len(expected) > 0 && allAnswered(expected, responses) {
+				recordCollect(colSpan, len(expected), responses)
 
 				return jobID, responses, nil
 			}
@@ -683,7 +688,7 @@ func (c *Client) publishBroadcast(
 	subject string,
 	target string,
 	req *job.Request,
-) (string, []string, error) {
+) (string, []job.AgentInfo, error) {
 	req.Timestamp = time.Now()
 
 	jobID := req.JobID
@@ -717,11 +722,11 @@ func (c *Client) publishBroadcast(
 	// Re-listing mid-collect would trade that for a broadcast whose expected
 	// set changes while it is being satisfied. When the agents do not list,
 	// the collect waits for the full timeout.
-	expectedHostnames := c.expect(pubCtx, jobData, target)
+	expected := c.expect(pubCtx, jobData, target)
 	c.logger.DebugContext(
 		ctx, "broadcast expected agent count",
 		slog.String(keyTarget, target),
-		slog.Int("expected_count", len(expectedHostnames)),
+		slog.Int("expected_count", len(expected)),
 	)
 
 	jobJSON, _ := json.Marshal(jobData)
@@ -764,7 +769,7 @@ func (c *Client) publishBroadcast(
 		c.jobsCreated.Add(ctx, 1)
 	}
 
-	return jobID, expectedHostnames, nil
+	return jobID, expected, nil
 }
 
 // timedOut is the response of a host that did not answer the job in time. It
@@ -783,14 +788,14 @@ func timedOut(
 	}
 }
 
-// allAnswered reports whether responses holds a row for each expected
-// hostname.
+// allAnswered reports whether responses holds a row for the machine ID of
+// each expected agent.
 func allAnswered(
-	expected []string,
+	expected []job.AgentInfo,
 	responses map[string]*job.Response,
 ) bool {
-	for _, hostname := range expected {
-		if _, ok := responses[hostname]; !ok {
+	for _, a := range expected {
+		if _, ok := responses[a.MachineID]; !ok {
 			return false
 		}
 	}

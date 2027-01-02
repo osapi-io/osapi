@@ -261,7 +261,10 @@ Your server needs:
   namespace, and the flags of `nsc add user`. The inbox of an agent and of a
   join user has `{{subject()}}`, the ID of the user. A scoped signing key puts
   in the public key of the user. For another user, put in its username or its
-  public key.
+  public key. Each key and job consumer of an agent has `{{name()}}`, its
+  machine ID. A scoped signing key puts in the name of the JWT, which osapi sets
+  to the machine ID. Thus an agent writes only the keys of its own host. For a
+  user that more than one agent shares, put `*` in place of the token.
 - **The streams and buckets of osapi.** `osapi nats setup` makes them, or
   changes them to match the config. Run it one time, and again after an upgrade
   that changes a stream or a bucket. On a cluster, set `nats.replicas` first,

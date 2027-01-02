@@ -337,6 +337,11 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 				_, err = mint(ctx, oldPub, "m-2")
 				s.Require().NoError(err)
 				s.Equal("0", expiry(oldPub))
+
+				// A machine ID that is not one token gets no NATS user: its
+				// permissions would name the keys of other hosts.
+				_, err = mint(ctx, pub, "m.>")
+				s.ErrorIs(err, bus.ErrMachineID)
 			},
 		},
 	}

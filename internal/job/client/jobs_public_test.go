@@ -202,6 +202,47 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			expectedStatus: "submitted",
 		},
 		{
+			name:  "two machines with the same hostname have a state each",
+			jobID: "job-2m",
+			setupMocks: func() {
+				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				mockEntry.EXPECT().
+					Value().
+					Return([]byte(`{"id":"job-2m","subject":"jobs.query._all",` +
+						`"operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-2m").
+					Return(mockEntry, nil)
+				keys := []string{"status.job-2m.completed.m-a.1", "status.job-2m.completed.m-b.2"}
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "status.job-2m.>").
+					Return(keys, nil)
+				for _, key := range keys {
+					event := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+					event.EXPECT().
+						Value().
+						Return([]byte(`{"event":"completed","hostname":"web-01",` +
+							`"timestamp":"` + now + `"}`)).
+						AnyTimes()
+					s.mockNATSClient.EXPECT().
+						KVGet(gomock.Any(), "jobs", key).
+						Return(event, nil).
+						AnyTimes()
+				}
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "responses.job-2m.>").
+					Return([]string{}, nil)
+			},
+			expectedStatus: "completed",
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Len(qj.AgentStates, 2)
+				for _, id := range []string{"m-a", "m-b"} {
+					s.Equal("web-01", qj.AgentStates[id].Hostname)
+					s.Equal(types.AgentJobStatusCompleted, qj.AgentStates[id].Status)
+				}
+			},
+		},
+		{
 			name:        "job not found",
 			jobID:       "nonexistent",
 			expectedErr: "job nonexistent: not found",
@@ -1166,7 +1207,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				r := qj.Responses["agent1"]
+				r := qj.Responses["m-agent1"]
 				s.Equal(types.AgentJobStatusCompleted, r.Status)
 				s.Equal(
 					"(netconfig update (changed), pending confirm (changed))",
@@ -1189,7 +1230,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				r := qj.Responses["agent1"]
+				r := qj.Responses["m-agent1"]
 				s.Equal(types.AgentJobStatusCompleted, r.Status)
 				s.Equal("pending confirm", types.FormatSteps(r.Steps))
 			},
@@ -1209,7 +1250,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				r := qj.Responses["agent1"]
+				r := qj.Responses["m-agent1"]
 				s.Equal(types.AgentJobStatusFailed, r.Status)
 				s.Len(r.Steps, 2)
 				s.Equal("rollback", r.Steps[1].Method)
@@ -1230,7 +1271,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				r := qj.Responses["agent1"]
+				r := qj.Responses["m-agent1"]
 				s.Equal(types.AgentJobStatusPending, r.Status)
 				s.Equal("netconfig update (changed)", types.FormatSteps(r.Steps))
 			},
@@ -1250,7 +1291,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				s.Equal("dns update (failed)", types.FormatSteps(qj.Responses["agent1"].Steps))
+				s.Equal("dns update (failed)", types.FormatSteps(qj.Responses["m-agent1"].Steps))
 			},
 		},
 		{
@@ -1278,7 +1319,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["m-agent1"].Status)
 			},
 		},
 		{
@@ -1297,7 +1338,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 			validateFunc: func(qj *job.QueuedJob) {
-				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["m-agent1"].Status)
 			},
 		},
 		{
@@ -1314,8 +1355,8 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 2,
 			validateFunc: func(qj *job.QueuedJob) {
-				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
-				s.Equal(types.AgentJobStatusFailed, qj.Responses["agent2"].Status)
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["m-agent1"].Status)
+				s.Equal(types.AgentJobStatusFailed, qj.Responses["m-agent2"].Status)
 			},
 		},
 	}
@@ -1446,7 +1487,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			validateFunc: func(qj *job.QueuedJob) {
 				s.Require().NotNil(qj)
 				s.Len(qj.Responses, 1)
-				resp, ok := qj.Responses["server1"]
+				resp, ok := qj.Responses["machine-001"]
 				s.True(ok)
 				s.Equal("completed", string(resp.Status))
 			},
@@ -1489,17 +1530,21 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				forgedResponse(store, responseKey)
 				s.mockNATSClient.EXPECT().
 					KVPut(gomock.Any(), "jobs", gomock.Cond(func(k any) bool {
-						return strings.HasPrefix(k.(string), "status."+jobID+".refused.server1.")
+						return strings.HasPrefix(
+							k.(string),
+							"status."+jobID+".refused.machine-001.",
+						)
 					}), gomock.Any()).
 					Return(uint64(1), nil)
 				refusalRecorded(s.mockNATSClient)
 				// The status reads the events again, with the refusal.
-				refusedEvent(jobID + ".refused.server1.100")
+				refusedEvent(jobID + ".refused.machine-001.100")
 			},
 			validateFunc: func(qj *job.QueuedJob) {
 				s.Require().NotNil(qj)
 				s.Len(qj.Responses, 0)
-				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["server1"].Status)
+				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["machine-001"].Status)
+				s.Equal("server1", qj.AgentStates["machine-001"].Hostname)
 			},
 		},
 		{
@@ -1533,11 +1578,12 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 					KVKeys(gomock.Any(), "jobs", "responses."+jobID+".>").
 					Return([]string{responseKey}, nil)
 				forgedResponse(store, responseKey)
-				refusedEvent(jobID + ".refused.server1.100")
+				refusedEvent(jobID + ".refused.machine-001.100")
 			},
 			validateFunc: func(qj *job.QueuedJob) {
 				s.Require().NotNil(qj)
-				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["server1"].Status)
+				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["machine-001"].Status)
+				s.Equal("server1", qj.AgentStates["machine-001"].Hostname)
 			},
 		},
 	}

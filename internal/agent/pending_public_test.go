@@ -440,7 +440,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			done = make(chan struct{})
 			agent.SetAgentProcessorFn(s.agent, "test", tc.processor)
 			s.jobs.EXPECT().
-				HasJobResponse(gomock.Any(), pendingJobID, gomock.Any()).
+				HasJobResponse(gomock.Any(), pendingJobID).
 				Return(false, nil)
 			s.jobs.EXPECT().GetJobData(gomock.Any(), "jobs."+pendingJobID).Return(signedJob(`{
 				"id": "`+pendingJobID+`", "subject": "jobs.modify.host.test-agent", "operation": {"type": "test.do", "data": {}}}`), nil)

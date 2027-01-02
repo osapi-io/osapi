@@ -28,10 +28,10 @@ var sampleGet = GetOutput{
 	Namespace: "osapi",
 	Publish: []string{
 		"$JS.API.INFO",
-		"$KV.osapi-agent-registry.>",
+		"$KV.osapi-agent-registry.agents.{{name()}}",
 		"osapi.enroll.request",
 	},
 	Subscribe: []string{"_INBOX_agent_{{subject()}}.>", "osapi.enroll.response.>"},
-	NSC: `--allow-pub "$JS.API.INFO,$KV.osapi-agent-registry.>,osapi.enroll.request" ` +
+	NSC: `--allow-pub "$JS.API.INFO,$KV.osapi-agent-registry.agents.{{name()}},osapi.enroll.request" ` +
 		`--allow-sub "_INBOX_agent_{{subject()}}.>,osapi.enroll.response.>"`,
 }

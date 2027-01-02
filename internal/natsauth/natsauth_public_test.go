@@ -25,13 +25,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/nats-io/jwt/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
 	"github.com/stretchr/testify/suite"
 
@@ -150,6 +153,89 @@ func (s *NatsAuthPublicTestSuite) TestOperator() {
 	s.True(strings.Contains(r.Server, "resolver_preload"))
 }
 
+// TestAgentScope connects to a NATS server of an operator setup as the JWT
+// of one agent that the scoped key signed, and publishes to the keys of its
+// own machine and of another. The server fills in the machine ID from the
+// name of the JWT, so it refuses each key of the other machine.
+func (s *NatsAuthPublicTestSuite) TestAgentScope() {
+	cfg := config.NATS{
+		Stream:   config.NATSStream{Name: "JOBS", Subjects: "jobs.>"},
+		KV:       config.NATSKV{Bucket: "job-queue"},
+		Registry: config.NATSRegistry{Bucket: "agent-registry"},
+		State:    config.NATSState{Bucket: "agent-state"},
+	}
+	_, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", cfg)
+	s.Require().NoError(err)
+	opts, err := natsserver.ProcessConfigFile(filepath.Join(s.dir, "resolver.conf"))
+	s.Require().NoError(err)
+	opts.Host, opts.Port, opts.NoLog, opts.NoSigs = "127.0.0.1", -1, true, true
+	srv, err := natsserver.NewServer(opts)
+	s.Require().NoError(err)
+	go srv.Start()
+	s.Require().True(srv.ReadyForConnections(5 * time.Second))
+	defer srv.Shutdown()
+
+	signer, err := natsjwt.Load(filepath.Join(s.dir, "agent-signing.nk"), "")
+	s.Require().NoError(err)
+	seed, user, err := natsjwt.NewUser()
+	s.Require().NoError(err)
+	token, err := signer.Mint(user, "m1", bus.Permissions{}, time.Time{})
+	s.Require().NoError(err)
+	creds, err := natsjwt.Creds(token, seed)
+	s.Require().NoError(err)
+	path := filepath.Join(s.dir, "m1.creds")
+	s.Require().NoError(os.WriteFile(path, creds, 0o600))
+
+	var mu sync.Mutex
+	var violations []string
+	nc, err := nats.Connect(srv.ClientURL(), nats.UserCredentials(path),
+		nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			violations = append(violations, err.Error())
+		}))
+	s.Require().NoError(err)
+	defer nc.Close()
+
+	own := []string{
+		"$KV.osapi-agent-registry.agents.m1",
+		"$KV.osapi-job-queue.status.j1.completed.m1.1797798665123456789",
+		"$KV.osapi-agent-state.timeline.m1.started.1797798665123456789",
+		"$JS.API.CONSUMER.MSG.NEXT.osapi-JOBS.jobs-agent_query_m1",
+	}
+	other := []string{
+		"$KV.osapi-agent-registry.agents.m2",
+		"$KV.osapi-job-queue.status.j1.completed.m2.1797798665123456789",
+		"$KV.osapi-job-queue.jobs.j1",
+		"$KV.osapi-agent-state.drain.m2",
+		"$KV.osapi-agent-state.timeline.m2.admitted.1797798665123456789",
+		"$JS.API.CONSUMER.DELETE.osapi-JOBS.jobs-agent_query_m2",
+	}
+	for _, subj := range append(own, other...) {
+		s.Require().NoError(nc.Publish(subj, []byte("x")))
+		s.Require().NoError(nc.Flush())
+	}
+	s.Eventually(func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+
+		return len(violations) >= len(other)
+	}, 5*time.Second, 10*time.Millisecond)
+
+	mu.Lock()
+	defer mu.Unlock()
+	s.Len(violations, len(other))
+	var missing []string
+	for _, subj := range other {
+		if !slices.ContainsFunc(violations, func(v string) bool {
+			return strings.Contains(v, `"`+subj+`"`)
+		}) {
+			missing = append(missing, subj)
+		}
+	}
+	s.Empty(missing)
+}
+
 // seeds is each key file of an operator setup in dir.
 func (s *NatsAuthPublicTestSuite) seeds() map[string]string {
 	out := map[string]string{}
@@ -245,6 +331,8 @@ func (s *NatsAuthPublicTestSuite) creds(
 	s.Require().NoError(err)
 	p, err := bus.RolePermissions(role, "osapi", s.cfg)
 	s.Require().NoError(err)
+	// A static user is shared by each agent that has it.
+	p = p.ForAnyMachine()
 	seed, user, err := natsjwt.NewUser()
 	s.Require().NoError(err)
 	token, err := natsjwt.NewSigner(key, account).Mint(user, "osapi-"+string(role), p, time.Time{})

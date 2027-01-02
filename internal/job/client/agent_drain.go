@@ -28,6 +28,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 )
 
@@ -40,12 +41,12 @@ func (c *Client) CheckDrainFlag(
 	ctx context.Context,
 	machineID string,
 ) (string, error) {
-	if c.stateBucket == "" {
+	if c.configBucket == "" {
 		return "", nil
 	}
 
-	key := "drain." + machineID
-	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+	key := bus.DrainPrefix + machineID
+	entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return "", nil
 	}
@@ -56,7 +57,8 @@ func (c *Client) CheckDrainFlag(
 	return string(entry.Value()), nil
 }
 
-// SetDrainFlag writes the drain flag for an agent in the state KV bucket.
+// SetDrainFlag writes the drain flag for an agent in the reconcile bucket,
+// which only the controller writes.
 // The agent-config reconciler of the agent finds the flag and stops the
 // intake of jobs.
 // Callers pass a machine ID (hex string, no sanitization needed).
@@ -64,12 +66,12 @@ func (c *Client) SetDrainFlag(
 	ctx context.Context,
 	machineID string,
 ) error {
-	if c.stateBucket == "" {
-		return fmt.Errorf("agent state bucket not configured")
+	if c.configBucket == "" {
+		return fmt.Errorf("reconcile bucket not configured")
 	}
 
-	key := "drain." + machineID
-	_, err := c.natsClient.KVPut(ctx, c.stateBucket, key, []byte("1"))
+	key := bus.DrainPrefix + machineID
+	_, err := c.natsClient.KVPut(ctx, c.configBucket, key, []byte("1"))
 	if err != nil {
 		return fmt.Errorf("set drain flag: %w", err)
 	}
@@ -83,7 +85,8 @@ func (c *Client) SetDrainFlag(
 	return nil
 }
 
-// DeleteDrainFlag removes the drain flag for an agent from the state KV bucket.
+// DeleteDrainFlag removes the drain flag for an agent from the reconcile
+// bucket.
 // The agent-config reconciler of the agent finds that it is gone and starts
 // the intake of jobs again.
 // Callers pass a machine ID (hex string, no sanitization needed).
@@ -91,12 +94,12 @@ func (c *Client) DeleteDrainFlag(
 	ctx context.Context,
 	machineID string,
 ) error {
-	if c.stateBucket == "" {
-		return fmt.Errorf("agent state bucket not configured")
+	if c.configBucket == "" {
+		return fmt.Errorf("reconcile bucket not configured")
 	}
 
-	key := "drain." + machineID
-	err := c.natsClient.KVDelete(ctx, c.stateBucket, key)
+	key := bus.DrainPrefix + machineID
+	err := c.natsClient.KVDelete(ctx, c.configBucket, key)
 	if err != nil {
 		return fmt.Errorf("delete drain flag: %w", err)
 	}
@@ -119,12 +122,12 @@ func (c *Client) Cordon(
 	ctx context.Context,
 	machineID string,
 ) (bool, error) {
-	if c.stateBucket == "" {
-		return false, fmt.Errorf("agent state bucket not configured")
+	if c.configBucket == "" {
+		return false, fmt.Errorf("reconcile bucket not configured")
 	}
-	key := "drain." + machineID
+	key := bus.DrainPrefix + machineID
 	for {
-		_, err := c.natsClient.KVCreate(ctx, c.stateBucket, key, []byte(job.CordonFlag))
+		_, err := c.natsClient.KVCreate(ctx, c.configBucket, key, []byte(job.CordonFlag))
 		if err == nil {
 			return true, nil
 		}
@@ -133,7 +136,7 @@ func (c *Client) Cordon(
 		}
 		// Read the key, not CheckDrainFlag: a flag with an empty value is
 		// there, and is not a cordon, so it does not loop.
-		entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+		entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
 		if errors.Is(err, jetstream.ErrKeyNotFound) {
 			// The flag went between the create and the read: write it again.
 			continue
@@ -152,11 +155,11 @@ func (c *Client) Uncordon(
 	ctx context.Context,
 	machineID string,
 ) (bool, error) {
-	if c.stateBucket == "" {
-		return false, fmt.Errorf("agent state bucket not configured")
+	if c.configBucket == "" {
+		return false, fmt.Errorf("reconcile bucket not configured")
 	}
-	key := "drain." + machineID
-	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, key)
+	key := bus.DrainPrefix + machineID
+	entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
 		return false, nil
 	}
@@ -169,7 +172,7 @@ func (c *Client) Uncordon(
 	// shortcut: a drain that a person asks for between the read and the
 	// delete goes too, as the delete takes no revision; add one to KVDelete
 	// when a person drains hosts during upgrades.
-	if err := c.natsClient.KVDelete(ctx, c.stateBucket, key); err != nil {
+	if err := c.natsClient.KVDelete(ctx, c.configBucket, key); err != nil {
 		return false, fmt.Errorf("uncordon %s: %w", machineID, err)
 	}
 
