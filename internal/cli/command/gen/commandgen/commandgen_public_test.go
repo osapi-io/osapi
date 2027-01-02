@@ -81,6 +81,12 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 			lacks: []string{`"sha256"`, "Sha256:"},
 		},
 		{
+			name: "when a local method is deprecated, its command has the message of cobra",
+			group: command.Define("zzold", "Old", command.Method[accentIn, node]("get").
+				Deprecated("removed in v0.6.0; use osapi zznew get")),
+			want: []string{`Deprecated: "removed in v0.6.0; use osapi zznew get"`},
+		},
+		{
 			name:  "when a field name starts with a multibyte letter, its local keeps the letter",
 			group: command.Define("zzaccent", "Accent", command.Method[accentIn, node]("get")),
 			want:  []string{"ñame, _ :="},

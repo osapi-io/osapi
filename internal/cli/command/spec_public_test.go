@@ -95,6 +95,7 @@ var notDSL = map[string]bool{
 	"SubPath":                      true,
 	"CommandShort":                 true,
 	"CommandLong":                  true,
+	"CommandDeprecated":            true,
 	"Examples":                     true,
 	"PageNotes":                    true,
 	"PageResult":                   true,

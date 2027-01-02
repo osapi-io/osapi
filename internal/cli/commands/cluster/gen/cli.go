@@ -76,9 +76,10 @@ var clusterMigrationStatusCmd = &cobra.Command{
 		command.Result: "The command prints:\n\n```ansi\n$ osapi cluster migration status\n\x1b[1;38;2;0;213;255mMigrations (2):\x1b[0m\n  \x1b[38;2;10;143;176mADDRESS     \x1b[0m\x1b[38;2;10;143;176mMIGRATIONS  \x1b[0m\x1b[38;2;10;143;176mHOST\x1b[0m\n  192.0.2.10  v0.7.0      ops-01\n  192.0.2.11              web-01\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.10\",\n      \"migrations\": [\n        {\n          \"build\": \"v0.7.0\",\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"ran\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"time\": \"2026-12-30T10:00:00Z\"\n        }\n      ],\n      \"host\": \"ops-01\"\n    },\n    {\n      \"address\": \"192.0.2.11\",\n      \"migrations\": [\n        {\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"pending\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"why\": \"the install did not run it yet\"\n        }\n      ],\n      \"host\": \"web-01\"\n    }\n  ]\n}\n```",
 		command.SubKey: "migration",
 	},
-	Args:    cobra.NoArgs,
-	Example: "  osapi cluster migration status\n  osapi cluster migration status --json",
-	Long:    "Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It needs no cluster file\nand no SSH, and ignores --file.",
+	Args:       cobra.NoArgs,
+	Deprecated: "removed in v0.6.0; use osapi client cluster migration list",
+	Example:    "  osapi cluster migration status\n  osapi cluster migration status --json",
+	Long:       "Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It needs no cluster file\nand no SSH, and ignores --file.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		file, _ := cmd.Flags().GetString("file")
 
@@ -93,9 +94,10 @@ var clusterMigrationGetCmd = &cobra.Command{
 		command.Result: "The command prints:\n\n```ansi\n$ osapi cluster migration get --name move-audit-log\n\x1b[1;38;2;0;213;255mMigration:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m  move-audit-log\n\n\x1b[1;38;2;255;0;255mHosts (1):\x1b[0m\n  \x1b[38;2;176;48;176mADDRESS     \x1b[0m\x1b[38;2;176;48;176mHOST\x1b[0m\n  192.0.2.11  web-01\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"move-audit-log\",\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.11\",\n      \"migrations\": [\n        {\n          \"changes\": [\n            \"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log\"\n          ],\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"pending\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"why\": \"the install did not run it yet\"\n        }\n      ],\n      \"host\": \"web-01\"\n    }\n  ]\n}\n```",
 		command.SubKey: "migration",
 	},
-	Args:    cobra.NoArgs,
-	Example: "  osapi cluster migration get --name move-audit-log\n  osapi cluster migration get --name move-audit-log --json",
-	Long:    "Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It needs no cluster\nfile and no SSH, and ignores --file and --allow-unsigned.",
+	Args:       cobra.NoArgs,
+	Deprecated: "removed in v0.6.0; use osapi client cluster migration get",
+	Example:    "  osapi cluster migration get --name move-audit-log\n  osapi cluster migration get --name move-audit-log --json",
+	Long:       "Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It needs no cluster\nfile and no SSH, and ignores --file and --allow-unsigned.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		file, _ := cmd.Flags().GetString("file")

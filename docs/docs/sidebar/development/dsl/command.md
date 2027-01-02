@@ -176,6 +176,15 @@ Sets the rest of the command's help, in sentences.
 
 Use: When a person needs more than the one line, such as what the command reads.
 
+### `.Deprecated("removed in v0.6.0; use osapi ...")`
+
+Marks the command as a form of a release that the next minor release removes.
+Cobra prints the message as the warning of each run and hides the command in the
+help. The facts of the release read the release that the message names.
+
+Use: When a change removes or renames a command that a release has: the old form
+keeps working for one minor release.
+
 ### `.Example("--flag value", "doc")`
 
 Adds an example of the command: the flags after osapi &lt;group&gt;

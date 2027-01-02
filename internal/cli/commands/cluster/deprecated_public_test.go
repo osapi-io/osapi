@@ -21,10 +21,8 @@
 package cluster_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -51,9 +49,6 @@ type DeprecatedPublicTestSuite struct {
 
 	previous trace.TracerProvider
 	recorder *tracetest.SpanRecorder
-	// logs has the warnings of the sub-test.
-	logs   bytes.Buffer
-	logger *slog.Logger
 }
 
 func TestDeprecatedPublicTestSuite(t *testing.T) {
@@ -63,14 +58,10 @@ func TestDeprecatedPublicTestSuite(t *testing.T) {
 func (s *DeprecatedPublicTestSuite) SetupSubTest() {
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
-	s.logs.Reset()
-	s.logger = slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&s.logs, nil)))
 }
 
 func (s *DeprecatedPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
-	slog.SetDefault(s.logger)
 }
 
 // deps are the Deps of a controller that answers with answer, or with the
@@ -128,8 +119,8 @@ func (s *DeprecatedPublicTestSuite) TestMigrationStatus() {
 		validateFunc func(cluster.MigrationStatusOutput, error)
 	}{
 		{
-			name: "when the controller answers, it warns and gives each host in the shape " +
-				"of the command",
+			name: "when the controller answers, it gives each host in the shape of the " +
+				"command",
 			validateFunc: func(out cluster.MigrationStatusOutput, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(out.Hosts, 2)
@@ -137,8 +128,6 @@ func (s *DeprecatedPublicTestSuite) TestMigrationStatus() {
 				s.Equal([]client.InstallMigration{movePlan}, out.Hosts[0].Migrations)
 				s.Equal([]string{"lab-01", "lab-01", "the agent sends no row of the ledger"},
 					[]string{out.Hosts[1].Address, out.Hosts[1].Host, out.Hosts[1].Note})
-				s.Contains(s.logs.String(), "osapi cluster migration status is deprecated, and "+
-					"goes in v0.6.0: run osapi client cluster migration list")
 				s.True(s.spanNamed("cluster.migration.status"))
 			},
 		},
@@ -202,15 +191,13 @@ func (s *DeprecatedPublicTestSuite) TestMigrationGet() {
 		validateFunc func(cluster.MigrationGetOutput, error)
 	}{
 		{
-			name: "when the controller answers, it warns and gives the plan in the shape of " +
-				"the command",
+			name: "when the controller answers, it gives the plan in the shape of the " +
+				"command",
 			validateFunc: func(out cluster.MigrationGetOutput, err error) {
 				s.Require().NoError(err)
 				s.Equal("move-audit-log", out.Name)
 				s.Require().Len(out.Hosts, 1)
 				s.Equal([]client.InstallMigration{movePlan}, out.Hosts[0].Migrations)
-				s.Contains(s.logs.String(), "osapi cluster migration get is deprecated, and "+
-					"goes in v0.6.0: run osapi client cluster migration get")
 				s.True(s.spanNamed("cluster.migration.get"))
 			},
 		},

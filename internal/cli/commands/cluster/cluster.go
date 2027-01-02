@@ -220,6 +220,7 @@ var Group = command.Register(command.Define(
 	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
 		Sub("migration").
 		Short("Deprecated: run osapi client cluster migration list, which this runs").
+		Deprecated("removed in v0.6.0; use osapi client cluster migration list").
 		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\n"+
 			"It warns, then reads GET /api/cluster/migration, as the new command does, and\n"+
 			"prints the answer in the shape that this command had. It needs no cluster file\n"+
@@ -233,6 +234,7 @@ var Group = command.Register(command.Define(
 	command.Method[MigrationGetInput, MigrationGetOutput]("get").
 		Sub("migration").
 		Short("Deprecated: run osapi client cluster migration get, which this runs").
+		Deprecated("removed in v0.6.0; use osapi client cluster migration get").
 		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\n"+
 			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
 			"and prints the answer in the shape that this command had. It needs no cluster\n"+

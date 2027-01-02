@@ -388,6 +388,7 @@ type LocalMethod struct {
 	Out reflect.Type
 
 	sub, short, long string
+	deprecated       string
 	says             string
 	process          bool
 	unprinted        bool
@@ -465,6 +466,24 @@ func (m *LocalMethod) Short(
 	m.short = text
 
 	return m
+}
+
+// Deprecated marks the command as a form of a release that the next minor
+// release removes. Cobra prints msg as the warning of each run and hides the
+// command in the help, and the facts of the release read the release that
+// msg names, such as "removed in v0.6.0; use osapi client cluster migration
+// list".
+func (m *LocalMethod) Deprecated(
+	msg string,
+) *LocalMethod {
+	m.deprecated = msg
+
+	return m
+}
+
+// CommandDeprecated is the message Deprecated set, or "".
+func (m *LocalMethod) CommandDeprecated() string {
+	return m.deprecated
 }
 
 // Long sets the rest of the command's help.

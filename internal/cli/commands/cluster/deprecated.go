@@ -23,30 +23,12 @@ package cluster
 import (
 	"cmp"
 	"context"
-	"fmt"
-	"log/slog"
 
 	"go.opentelemetry.io/otel"
 
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
-
-// goneIn is the release in which the deprecated forms of osapi cluster
-// migration go: a released form keeps working, with a warning, for one
-// minor release.
-const goneIn = "v0.6.0"
-
-// deprecated warns that osapi cluster migration verb goes in goneIn, and
-// names the command that replaces it.
-func deprecated(
-	ctx context.Context,
-	verb string,
-	next string,
-) {
-	slog.WarnContext(ctx, fmt.Sprintf("osapi cluster migration %s is deprecated, and goes in %s: "+
-		"run osapi client cluster migration %s", verb, goneIn, next))
-}
 
 // hostsOf is hosts, the hosts of an answer of the API, in the shape of the
 // deprecated commands. An agent that the spec does not name has its
@@ -66,15 +48,15 @@ func hostsOf(
 }
 
 // MigrationStatus is the deprecated form of osapi client cluster migration
-// list, which goes in goneIn. It warns, reads GET /api/cluster/migration
-// through the controller of the config of the CLI, and gives the answer in
-// the shape that the command had.
+// list, which goes in v0.6.0: cobra prints the warning of its Deprecated
+// message. It reads GET /api/cluster/migration through the controller of
+// the config of the CLI, and gives the answer in the shape that the command
+// had.
 func MigrationStatus(
 	ctx context.Context,
 	d Deps,
 	_ MigrationStatusInput,
 ) (out MigrationStatusOutput, err error) {
-	deprecated(ctx, "status", "list")
 	stop, err := d.Tracer(ctx, tracerName)
 	if err != nil {
 		return MigrationStatusOutput{}, err
@@ -97,15 +79,15 @@ func MigrationStatus(
 }
 
 // MigrationGet is the deprecated form of osapi client cluster migration
-// get, which goes in goneIn. It warns, reads GET
-// /api/cluster/migration/{name} through the controller of the config of the
-// CLI, and gives the answer in the shape that the command had.
+// get, which goes in v0.6.0: cobra prints the warning of its Deprecated
+// message. It reads GET /api/cluster/migration/{name} through the
+// controller of the config of the CLI, and gives the answer in the shape
+// that the command had.
 func MigrationGet(
 	ctx context.Context,
 	d Deps,
 	in MigrationGetInput,
 ) (out MigrationGetOutput, err error) {
-	deprecated(ctx, "get", "get")
 	stop, err := d.Tracer(ctx, tracerName)
 	if err != nil {
 		return MigrationGetOutput{}, err
