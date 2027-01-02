@@ -83,6 +83,11 @@ The decisions of the organization are ADRs in
 of an area before you change or review it. An accepted ADR is settled. If you do
 not agree with it, write a note that proposes a new ADR.
 
+Build each concept one way everywhere. A change deletes what it makes
+unnecessary, in the same change.
+[Design](https://github.com/osapi-io/specs/blob/main/CONSTITUTION.md#design) in
+the constitution has the rules.
+
 ## Track work in issues
 
 Work that you agree to do later is an issue in the repository where the change
