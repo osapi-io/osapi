@@ -78,6 +78,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/sinkdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
+	"github.com/osapi-io/osapi/internal/cli/commands/snapshot"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	"github.com/osapi-io/osapi/internal/cli/commands/vaultdsl"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
@@ -127,6 +128,21 @@ func init() {
 			Dev:       skills.Dev(),
 			FS:        appFs,
 			Version:   displayVersion,
+		}
+	})
+	command.Provide(snapshot.Group, func() snapshot.Deps {
+		return snapshot.Deps{
+			Config: appConfig,
+			FS:     appFs,
+			Dial: func(
+				ctx context.Context,
+				conn config.NATSConnection,
+			) (snapshot.JetStream, func(), error) {
+				return snapshot.Dial(ctx, logger, conn)
+			},
+			Version: releaseVersion,
+			Tracer:  startTracer,
+			Audit:   localAudit,
 		}
 	})
 	command.Provide(natsserver.Group, natsDeps)

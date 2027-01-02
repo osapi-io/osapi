@@ -127,10 +127,14 @@ not list with its reason.
 
 - A command goes where it runs and what it touches. Its first word is one of
   `command.RootGroups`, each with its purpose: `controller`, `agent` or `nats`
-  for the process or the files of that component on this host, `config` for the
-  config that each component reads, `dsl` for the definitions of osapi, and
-  `skill` for the skills in the binary. A local command calls no API, so it is
-  never under `client`. Only `install`, `uninstall`, `version` and `xbuild` are
+  for the process or the files of that component on this host, `pki` for the
+  keys and the TLS certificates of osapi on this host, `config` for the config
+  that each component reads, `skill` for the skills in the binary, `sdk` for the
+  Go SDK in the binary, `cluster` for the hosts of a cluster file over SSH,
+  `snapshot` for a copy of the stores of osapi in NATS, `dsl` for the
+  definitions of osapi, `extension` for an extension module of osapi, and
+  `client` for a call to the API. A local command calls no API, so it is never
+  under `client`. Only `install`, `uninstall`, `version` and `xbuild` are
   commands of the root. `osapi dsl command spec get` has the rules under
   "Root(word) and RootGroups", and `osapi dsl command validate` refuses a group
   that breaks them, under the rule `root`. A new word under `osapi` is a

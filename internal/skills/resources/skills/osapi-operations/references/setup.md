@@ -45,6 +45,16 @@ osapi pki key create --name vault:default --json       # the key of a vault, bef
 osapi pki key rotate --name vault:default --json
 ```
 
+## A snapshot of the stores
+
+```sh
+sudo osapi -f /etc/osapi/controller.yaml snapshot save --file osapi.snapshot --json     # on a host of the controller
+sudo osapi -f /etc/osapi/controller.yaml snapshot restore --file osapi.snapshot --json  # start osapi first
+```
+
+A snapshot has no key file: keep those of NATS and of the controller, or each
+agent must join again. A restore refuses a newer release.
+
 ## The config
 
 ```sh
