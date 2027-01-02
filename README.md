@@ -31,8 +31,11 @@ names each host, its roles, its labels and its config. `osapi cluster apply`
 installs osapi on the hosts, and reconcilers keep each host at the state of the
 file.
 
-Each change to a host is a typed operation that osapi checks, confines and
-audits. A person, a script or an AI agent uses the same API. No model runs in
+Each change that a request makes to a host is a typed operation that osapi
+checks, confines and audits. A local command that installs, maintains or removes
+osapi itself, such as `osapi install` or `osapi cluster apply`, is the
+exception. Its work runs as root, outside the root broker, on the host or over
+SSH. A person, a script or an AI agent uses the same API. No model runs in
 osapi, and the same input always does the same thing.
 
 ## ✨ Features
@@ -55,9 +58,9 @@ osapi, and the same input always does the same thing.
 - 🔐 The agent is confined. It runs as the `osapi` user with no capability, in
   its own SELinux domain or AppArmor profile. A root broker runs only what each
   behavior declares, for the behaviors that the admin enabled.
-- 🔍 osapi audits each change. An audit sink sends each entry of the audit log to
-  syslog or OTLP. Each operation has OpenTelemetry spans. A secret never goes to
-  a log or a trace.
+- 🔍 osapi audits each change that a request makes. An audit sink sends each
+  entry of the audit log to syslog or OTLP. Each operation has OpenTelemetry
+  spans. A secret never goes to a log or a trace.
 - 🛡️ FIPS 140-3 and signed builds. Each release binary starts in FIPS 140-3
   mode. A host accepts an update only when it is a release whose attestation
   verifies, or a binary that the controller signed.
