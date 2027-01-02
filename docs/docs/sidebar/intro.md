@@ -9,24 +9,28 @@ title: Home
   <img className="logo-dark" src="img/logo-dark.svg" alt="osapi" width="236" />
 </div>
 
-# Give your agent a fleet, not a shell
+# A control plane for a Linux fleet
 
-osapi manages Linux hosts through typed operations, not through a login. Each
-operation is a **behavior**: one thing on a host, defined one time, with a fixed
-input and output. osapi checks each change before it puts the change on the
-queue. A second run changes nothing, and osapi records each change. Most
-behaviors run on each Linux family. Some run only on one family, such as the
-netplan writes on Debian. The
+You declare the state of your hosts, and osapi keeps them there. A cluster file
+names each host, its roles, its labels and its config.
+[`osapi cluster apply`](usage/cli/cluster/apply.md) installs osapi on the hosts,
+and reconcilers keep each host at the state of the file.
+
+Each change to a host is a **behavior**: one typed operation, defined one time,
+with a fixed input and output. osapi checks each change before it puts the
+change on the queue. A second run changes nothing. The agent runs confined, and
+the audit log records each change.
+
+Most behaviors run on each Linux family. Some run only on one family, such as
+the netplan writes on Debian. The
 [reference page](reference/behaviors/behaviors.mdx) of each behavior gives its
 platforms.
 
-An agent uses osapi through the skills that `osapi skill install` installs. The
-agent does not guess commands. It asks osapi which behaviors exist, and what
-each one accepts. A person uses the same CLI.
+A person, a script or an AI agent uses the same API. An AI agent uses osapi
+through the skills that `osapi skill install` installs. The agent does not guess
+commands. It asks osapi which behaviors exist, and what each one accepts.
 
-osapi starts with behaviors on hosts. Next come workflows, behaviors that run on
-one system, and scheduled automation. [Core concepts](concepts.md) tells what
-each part is, and what comes next.
+[Core concepts](concepts.md) tells what each part is, and what comes next.
 
 ## Install
 
@@ -174,41 +178,53 @@ how to see the fleet, change it, and find a problem.
 
 ## Alternatives
 
+- [Ansible][], [Salt][] and [Puppet][] give desired state over SSH or with their
+  own agents.
+- Container orchestrators manage containers, not the OS of the host.
 - [Cockpit][] and [webmin][] give a person a web console for one server.
-- [Ansible][] pushes configuration to hosts over SSH, from playbooks.
 
 ### Why osapi
 
-- **Built for an agent.** The agent asks osapi which behaviors exist and what
-  each one accepts. It does not read a web page or guess a module. Each answer
-  is typed JSON, with a result for each host.
-- **The agent can build a behavior.** In a checkout of osapi, the
-  `build-a-behavior` skill writes a new behavior. A behavior is one directory.
-  osapi generates its API, CLI command, permission, docs and tests.
+- **Desired state for the OS.** A cluster file declares the hosts, and
+  reconcilers keep each host at that state. A `rollout` block changes the hosts
+  in batches, with an approval gate between them.
+- **No SSH for operations.** `osapi cluster apply` uses SSH to install and
+  update osapi on the hosts. An agent on each host connects out to the message
+  bus. A request becomes a job. A slow host does not block the others.
+- **Typed and checked.** Each behavior has a fixed input and output. osapi
+  checks each request before it queues it. Each answer is typed JSON, with a
+  result for each host.
+- **Safe to run again.** Each write reports `changed`. A second run reports
+  `changed: false`. Each host reports `ok`, `failed` or `skipped`.
+- **Confined.** The agent runs as the `osapi` user, with no capability, in its
+  own SELinux domain or AppArmor profile. A root broker runs only what each
+  behavior declares.
+- **A record of each change.** osapi keeps each job, an audit log and
+  OpenTelemetry traces. An audit sink sends each entry to syslog or OTLP. A
+  secret input never goes to the log or a trace.
+- **Extensible.** Your own behaviors, endpoints, reconcilers, audit sinks,
+  vaults and migrations compile into one binary with `osapi xbuild`.
+- **Built for an AI agent too.** The agent asks osapi which behaviors exist and
+  what each one accepts. It does not read a web page or guess a module. In a
+  checkout of osapi, the `build-a-behavior` skill writes a new behavior.
 - **Each behavior is shared.** When a behavior merges, each osapi user gets it:
   in the API, the CLI and the docs. The agent finds it with
   `osapi dsl behavior get`.
-- **A fleet without SSH.** An agent on each host connects out to the message
-  bus. A request becomes a job. A slow host does not block the others.
-- **Safe to run again.** Each write reports `changed`. A second run reports
-  `changed: false`. Each host reports `ok`, `failed` or `skipped`.
 - **One host or many, through one API.** A web console manages one server. osapi
   gives the same API, CLI, SDK and dashboard for one host or the fleet.
-- **A record of each change.** osapi keeps each job, an audit log and
-  OpenTelemetry traces. A secret input never goes to the log or a trace.
-- **Workflows are next.** A workflow will be ordered behavior calls in a file,
-  checked before it runs, and later on a schedule. Refer to
-  [Core concepts](concepts.md).
 
 ### When to use the others
 
 osapi has fewer behaviors than Ansible has modules. If you need a module that
-osapi does not have yet, use Ansible for that task, or build the behavior. Use
-Cockpit or webmin when one person manages one server through a browser.
+osapi does not have yet, use Ansible for that task, or build the behavior. Use a
+container orchestrator to run containers across the hosts. Use Cockpit or webmin
+when one person manages one server through a browser.
 
 <!-- prettier-ignore-start -->
 [Ansible]: https://www.ansible.com/
 [Cockpit]: https://cockpit-project.org/
+[Puppet]: https://www.puppet.com/
+[Salt]: https://saltproject.io/
 [webmin]: https://webmin.com/
 [releases]: https://github.com/osapi-io/osapi/releases
 <!-- prettier-ignore-end -->

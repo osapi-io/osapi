@@ -3,14 +3,13 @@ openapi: 3.0.0
 info:
   title: osapi
   description: |
-    Typed, repeatable operations for Linux hosts. Give your
-    agent a fleet, not a shell.
+    A control plane for a Linux fleet.
 
-    osapi lets an AI agent manage Linux hosts through typed
-    operations, not through a login. Each operation is a behavior: one thing
-    on a host, defined one time, with a fixed input and output. osapi checks
-    each request before it queues it. A second run changes nothing. Each
-    change is recorded.
+    You declare the state of your hosts, and osapi keeps them there. Each
+    change to a host is a behavior: one typed operation, with a fixed input
+    and output. osapi checks each request before it queues it. A second run
+    changes nothing. The audit log records each change. A person, a script
+    or an AI agent uses this API.
   version: 1.0.0
   contact:
     url: https://github.com/osapi-io/osapi
