@@ -29,6 +29,14 @@ controller:
 The UI uses the same host and port as the REST API (`controller.api.port`). Thus
 you need no more network configuration.
 
+Each answer of the controller has the header
+`Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and the
+header `X-Content-Type-Options: nosniff`. This includes the answers of the UI
+and of the API. Thus the UI loads its scripts, its styles and its calls only
+from the controller. A page of a different origin cannot show the UI in a frame.
+A browser reads each answer only as its `Content-Type`. A proxy in front of the
+controller must keep the two headers.
+
 ## Authentication and authorization
 
 The UI uses the same JWT authentication as the rest of osapi.

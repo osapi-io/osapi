@@ -26,6 +26,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -33,6 +34,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -44,6 +46,7 @@ import (
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
+	"github.com/osapi-io/osapi/internal/controller/api/ui"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -685,6 +688,77 @@ func (s *ServerPublicTestSuite) TestErrorBody() {
 			s.JSONEq(tc.wantBody, rec.Body.String())
 		})
 	}
+}
+
+// TestSecureHeaders holds each answer of the controller, of the UI and of
+// the API, to its Content-Security-Policy and nosniff.
+func (s *ServerPublicTestSuite) TestSecureHeaders() {
+	dist := fstest.MapFS{
+		"index.html":      {Data: []byte("<html>app</html>")},
+		"assets/index.js": {Data: []byte("console.log('app')")},
+	}
+	tests := []struct {
+		name     string
+		distFS   fs.FS
+		path     string
+		wantCode int
+	}{
+		{
+			name:     "when the UI serves an asset",
+			distFS:   dist,
+			path:     "/assets/index.js",
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "when the UI serves its index",
+			distFS:   dist,
+			path:     "/",
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "when the UI serves a client route",
+			distFS:   dist,
+			path:     "/plans/new",
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "when the build has no UI",
+			distFS:   fstest.MapFS{},
+			path:     "/",
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "when the API answers",
+			distFS:   dist,
+			path:     "/api/thing",
+			wantCode: http.StatusOK,
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			srv := api.New(context.Background(), config.Config{}, slog.Default())
+			srv.Echo.GET("/api/thing", func(c *echo.Context) error {
+				return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
+			})
+			ui.Register(srv.Echo, tc.distFS)
+			rec := httptest.NewRecorder()
+			srv.Echo.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+
+			s.Equal(tc.wantCode, rec.Code)
+			s.locked(rec)
+		})
+	}
+}
+
+// locked checks that an answer loads scripts and styles only from the
+// controller, cannot be in a frame of another origin, and keeps its content
+// type.
+func (s *ServerPublicTestSuite) locked(
+	rec *httptest.ResponseRecorder,
+) {
+	s.Equal("default-src 'self'; frame-ancestors 'none'",
+		rec.Header().Get("Content-Security-Policy"))
+	s.Equal("nosniff", rec.Header().Get("X-Content-Type-Options"))
 }
 
 func TestServerPublicTestSuite(t *testing.T) {

@@ -90,6 +90,7 @@ func New(
 
 	e.Use(echootel.NewMiddlewareWithConfig(otelConfig))
 	e.Use(traceResponse)
+	e.Use(secureHeaders)
 	e.Use(respspan.Middleware)
 	e.Use(httplog.New(s.logger))
 	e.Use(middleware.Recover())
@@ -255,6 +256,26 @@ func untraced(
 	}
 
 	return !strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/api/health")
+}
+
+// csp is the Content-Security-Policy of each answer of the controller: the
+// scripts, styles and calls of the UI come only from the controller, and no
+// page of another origin can put the UI in a frame.
+const csp = "default-src 'self'; frame-ancestors 'none'"
+
+// secureHeaders puts csp and X-Content-Type-Options: nosniff on each answer
+// of the controller, of the UI and of the API. nosniff stops a browser from
+// reading an answer as a type other than its Content-Type.
+func secureHeaders(
+	next echo.HandlerFunc,
+) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		h := c.Response().Header()
+		h.Set("Content-Security-Policy", csp)
+		h.Set("X-Content-Type-Options", "nosniff")
+
+		return next(c)
+	}
 }
 
 // traceResponse puts the trace of the request in the traceresponse header of
