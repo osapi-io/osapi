@@ -22,8 +22,8 @@ package audit
 
 import (
 	"context"
-	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -151,27 +151,72 @@ func RecordStep(
 	sink.steps[hostname] = append(sink.steps[hostname], step)
 }
 
-// StepsFrom returns the steps of each host that answered the job of a
-// request, sorted by hostname, or nil when no host made a call.
+// MaxHostSteps is the most hosts whose steps an entry keeps, the failed
+// first. The entry names the job, and the job keeps the steps of each host,
+// so the entry of a broadcast to many hosts stays within a NATS message.
+const MaxHostSteps = 20
+
+// The results of a host in the counts of an entry.
+const (
+	HostChanged   = "changed"
+	HostUnchanged = "unchanged"
+	HostFailed    = "failed"
+)
+
+// StepsFrom returns the steps of at most MaxHostSteps hosts that answered
+// the job of a request, the failed first, then by hostname, and the count
+// of each host by result. Both are nil when no host made a call.
 func StepsFrom(
 	ctx context.Context,
-) []HostSteps {
+) ([]HostSteps, map[string]int) {
 	sink, ok := ctx.Value(jobIDSinkKey{}).(*jobIDSink)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
 
 	if len(sink.steps) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	out := make([]HostSteps, 0, len(sink.steps))
-	for _, hostname := range slices.Sorted(maps.Keys(sink.steps)) {
-		out = append(out, HostSteps{Hostname: hostname, Steps: sink.steps[hostname]})
+	counts := make(map[string]int, 3)
+	hosts := make([]HostSteps, 0, len(sink.steps))
+	for hostname, steps := range sink.steps {
+		counts[hostResult(steps)]++
+		hosts = append(hosts, HostSteps{Hostname: hostname, Steps: steps})
+	}
+	slices.SortFunc(hosts, func(a, b HostSteps) int {
+		af, bf := hostResult(a.Steps) == HostFailed, hostResult(b.Steps) == HostFailed
+		if af != bf {
+			if af {
+				return -1
+			}
+
+			return 1
+		}
+
+		return strings.Compare(a.Hostname, b.Hostname)
+	})
+
+	return hosts[:min(len(hosts), MaxHostSteps)], counts
+}
+
+// hostResult is the result of the steps of one host: failed when a step
+// failed, changed when a step changed the host, else unchanged.
+func hostResult(
+	steps []types.Step,
+) string {
+	result := HostUnchanged
+	for _, st := range steps {
+		if st.Error != "" {
+			return HostFailed
+		}
+		if st.Changed != nil && *st.Changed {
+			result = HostChanged
+		}
 	}
 
-	return out
+	return result
 }

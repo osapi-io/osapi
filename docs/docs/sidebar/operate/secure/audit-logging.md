@@ -34,8 +34,13 @@ each `store_timeout`. While an entry waits, the controller refuses each write
 with `503 Service Unavailable` and the error
 `the audit log is not available: the controller makes no change until it stores the entries that wait`.
 The handler of a refused write does not run, so the controller makes no change
-that has no entry. A read gets its answer at once: its entry goes through a
-queue of 1024 entries, and a full queue drops it after 1 second.
+that has no entry. The stream can refuse an entry for good, such as an entry
+that is larger than a NATS message. The controller does not keep such an entry,
+because each retry gets the same answer. It logs the entry with
+`audit entry of a write not stored`, counts it in `osapi_audit_dropped_total`,
+and does not refuse the writes that follow. A read gets its answer at once: its
+entry goes through a queue of 1024 entries, and a full queue drops it after 1
+second.
 
 The controller sets the condition `AuditBehind` while an entry of a write waits,
 or while the last write to the stream failed. `osapi client health status` and
@@ -63,7 +68,8 @@ Each audit entry contains:
 | `trace_id`        | OpenTelemetry trace ID (when tracing is enabled)           |
 | `job_id`          | The job the request created, when it created one           |
 | `request_summary` | What the request asked for, redacted (see below)           |
-| `steps`           | The step tree of the job, for each host                    |
+| `steps`           | The step tree of the job, for at most 20 hosts             |
+| `hosts`           | The count of the hosts of the job, by result               |
 | `chain`           | The steps of each host on one line                         |
 
 ### What the request asked for
@@ -112,9 +118,13 @@ Chain:      web-01: managedfile update (changed)
 The job client gives the steps to the entry when it collects the response of a
 host. The entry records the steps also when a step failed, and the job failed on
 the host. A broadcast records the steps of each host that answered before the
-request returned. A host that answers after the request returned, such as after
-a timeout, is not in the entry. Its steps are in the job. A method that calls no
-other behavior has no `steps` and no `chain`.
+request returned. An entry keeps the steps of 20 hosts at most: the hosts that
+failed first, then by hostname. `hosts` counts each host that answered with
+steps, by result: `changed`, `unchanged` or `failed`. Thus the entry of a
+broadcast to many hosts stays in one NATS message, and the job has the steps of
+each host. A host that answers after the request returned, such as after a
+timeout, is not in the entry. Its steps are in the job. A method that calls no
+other behavior has no `steps`, no `chain` and no `hosts`.
 
 A request with no job that writes a key that a host applies has one step: the
 write, with the version that it gave the key. `osapi client agent config update`

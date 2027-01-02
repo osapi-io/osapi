@@ -195,7 +195,9 @@ have `target_host`, and a result of a reconciler whose key ends in one has
 Each entry has `what`: what it did, in words, such as
 `Paused reconciler cluster`, `Admitted machine <id>` or `Wrote a secret`. Each
 job has `operation.words`, such as `pending · list` for `behavior.pending.list`.
-`audit list` and `job list` print them.
+`audit list` and `job list` print them. The entry of a job has the steps of 20
+hosts at most, the failed first, and `hosts`, the count of each host by result:
+`changed`, `unchanged` or `failed`. `job get` has the steps of each host.
 
 `cluster apply` and `cluster reset` write `cluster.apply` and `cluster.reset`,
 of the actor `local`, with the user and the machine. Each migration that the

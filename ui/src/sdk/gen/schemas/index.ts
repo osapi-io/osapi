@@ -25,6 +25,7 @@ export * from './agentState';
 export * from './agentStats';
 export * from './attention';
 export * from './auditEntry';
+export * from './auditEntryHosts';
 export * from './auditEntryResponse';
 export * from './auditEntryStepsItem';
 export * from './auditLocalEntry';

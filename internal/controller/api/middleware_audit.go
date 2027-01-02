@@ -23,6 +23,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -253,11 +254,17 @@ func (w *auditWriter) write(
 
 // save writes the entry of a write and waits for the store. An entry that
 // the store does not take is kept, and tried again until the store takes it.
-// After close, nothing tries it again, so it is logged.
+// An entry that the store refuses for good, and one after close, is logged.
 func (w *auditWriter) save(
 	entry audit.Entry,
 ) {
-	if w.write(w.ctx, entry) == nil {
+	err := w.write(w.ctx, entry)
+	if err == nil {
+		return
+	}
+	if errors.Is(err, audit.ErrPermanent) {
+		w.refusedForGood(entry)
+
 		return
 	}
 	w.mu.RLock()
@@ -289,6 +296,16 @@ func (w *auditWriter) lost(
 		slog.String("path", entry.Path),
 		slog.Int("code", entry.ResponseCode),
 	)
+}
+
+// refusedForGood logs and counts the entry of a write that the store
+// refuses for good. It is not kept: a retry gets the same answer, and a
+// kept entry would refuse each write.
+func (w *auditWriter) refusedForGood(
+	entry audit.Entry,
+) {
+	w.metrics.dropped.Add(w.ctx, 1)
+	w.lost(entry)
 }
 
 // available is true when no entry of a write waits for the store.
@@ -323,7 +340,8 @@ func (w *auditWriter) retry() {
 }
 
 // flush writes the kept entries, oldest first, and is true when none is
-// left. It stops at the first entry that the store does not take. Only
+// left. It stops at the first entry that the store does not take, and drops
+// an entry that the store refuses for good. Only
 // retry and close call it, one after the other, so the entry that it
 // removes is the one that it wrote.
 func (w *auditWriter) flush() bool {
@@ -336,7 +354,9 @@ func (w *auditWriter) flush() bool {
 		}
 		entry := w.kept[0]
 		w.keptMu.Unlock()
-		if w.write(w.ctx, entry) != nil {
+		if err := w.write(w.ctx, entry); errors.Is(err, audit.ErrPermanent) {
+			w.refusedForGood(entry)
+		} else if err != nil {
 			return false
 		}
 		w.keptMu.Lock()
@@ -571,10 +591,11 @@ func record(
 		ResponseCode: responseCode,
 		DurationMs:   time.Since(start).Milliseconds(),
 		JobID:        jobIDOf(c.Request()),
-		Steps:        stepsOf(c.Request()),
 
 		RequestSummary: summary,
 	}
+
+	entry.Steps, entry.Hosts = stepsOf(c.Request())
 
 	spanCtx := spanContextOf(c.Request())
 	if spanCtx.HasTraceID() {
@@ -694,10 +715,11 @@ func jobIDOf(
 	return audit.JobIDFrom(r.Context())
 }
 
-// stepsOf are the steps of each host that answered the job of r.
+// stepsOf are the steps of the hosts that answered the job of r, and the
+// count of the hosts by result.
 func stepsOf(
 	r *http.Request,
-) []audit.HostSteps {
+) ([]audit.HostSteps, map[string]int) {
 	return audit.StepsFrom(r.Context())
 }
 

@@ -76,6 +76,7 @@ var (
 			}},
 		}},
 		Chain: []string{"web-01: managedfile update (changed)"},
+		Hosts: map[string]int{auditstore.HostChanged: 1},
 	}
 
 	sampleChanged = true

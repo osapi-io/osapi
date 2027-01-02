@@ -23,6 +23,7 @@ package audit_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -388,15 +389,19 @@ func (s *SummaryPublicTestSuite) TestJobIDSink() {
 // TestStepsSink covers the channel by which an entry learns the chain of the
 // job of its request.
 func (s *SummaryPublicTestSuite) TestStepsSink() {
+	yes := true
 	update := []types.Step{{Behavior: "managedfile", Method: "update"}}
+	changed := []types.Step{{Behavior: "managedfile", Method: "update", Changed: &yes}}
 	failed := []types.Step{{Behavior: "managedfile", Method: "update", Error: "denied"}}
 	configSet := types.Step{Behavior: "agent", Method: "config.set", Target: "version 7"}
 
 	tests := []struct {
-		name   string
-		ctx    func() context.Context
-		record func(context.Context)
-		want   []audit.HostSteps
+		name       string
+		ctx        func() context.Context
+		record     func(context.Context)
+		want       []audit.HostSteps
+		wantHosts  map[string]int
+		validateFn func([]audit.HostSteps)
 	}{
 		{
 			name:   "a context with no sink records nothing and does not panic",
@@ -404,16 +409,41 @@ func (s *SummaryPublicTestSuite) TestStepsSink() {
 			record: func(ctx context.Context) { audit.RecordSteps(ctx, "job-1", "web-01", update) },
 		},
 		{
-			name: "the steps of each host, sorted by hostname, also when one failed",
+			name: "the steps of each host, the failed first, then by hostname",
 			ctx:  func() context.Context { return audit.WithJobIDSink(context.Background()) },
 			record: func(ctx context.Context) {
 				audit.RecordJobID(ctx, "job-1")
+				audit.RecordSteps(ctx, "job-1", "web-03", changed)
 				audit.RecordSteps(ctx, "job-1", "web-02", failed)
 				audit.RecordSteps(ctx, "job-1", "web-01", update)
 			},
 			want: []audit.HostSteps{
-				{Hostname: "web-01", Steps: update},
 				{Hostname: "web-02", Steps: failed},
+				{Hostname: "web-01", Steps: update},
+				{Hostname: "web-03", Steps: changed},
+			},
+			wantHosts: map[string]int{"changed": 1, "unchanged": 1, "failed": 1},
+		},
+		{
+			name: "a broadcast keeps the steps of MaxHostSteps hosts, the failed first, and counts each",
+			ctx:  func() context.Context { return audit.WithJobIDSink(context.Background()) },
+			record: func(ctx context.Context) {
+				audit.RecordJobID(ctx, "job-1")
+				for i := range 3000 {
+					steps := update
+					if i%1000 == 999 {
+						steps = failed
+					}
+					audit.RecordSteps(ctx, "job-1", fmt.Sprintf("web-%04d", i), steps)
+				}
+			},
+			wantHosts: map[string]int{"unchanged": 2997, "failed": 3},
+			validateFn: func(got []audit.HostSteps) {
+				s.Len(got, audit.MaxHostSteps)
+				s.Equal(
+					[]string{"web-0999", "web-1999", "web-2999", "web-0000"},
+					[]string{got[0].Hostname, got[1].Hostname, got[2].Hostname, got[3].Hostname},
+				)
 			},
 		},
 		{
@@ -445,7 +475,8 @@ func (s *SummaryPublicTestSuite) TestStepsSink() {
 			record: func(ctx context.Context) {
 				audit.RecordStep(ctx, "web-01", configSet)
 			},
-			want: []audit.HostSteps{{Hostname: "web-01", Steps: []types.Step{configSet}}},
+			want:      []audit.HostSteps{{Hostname: "web-01", Steps: []types.Step{configSet}}},
+			wantHosts: map[string]int{"unchanged": 1},
 		},
 		{
 			name:   "a step with no sink records nothing",
@@ -466,7 +497,14 @@ func (s *SummaryPublicTestSuite) TestStepsSink() {
 		s.Run(tt.name, func() {
 			ctx := tt.ctx()
 			tt.record(ctx)
-			s.Equal(tt.want, audit.StepsFrom(ctx))
+			got, hosts := audit.StepsFrom(ctx)
+			s.Equal(tt.wantHosts, hosts)
+			if tt.validateFn != nil {
+				tt.validateFn(got)
+
+				return
+			}
+			s.Equal(tt.want, got)
 		})
 	}
 }

@@ -72,6 +72,7 @@ var (
 			Hostname: "web-01",
 			Steps:    []types.Step{{Behavior: "managedfile", Method: "update", Error: "denied"}},
 		}},
+		Hosts: map[string]int{"failed": 1, "unchanged": 2999},
 	}
 	bare = auditstore.Entry{
 		ID: entryID, Timestamp: when, User: "ops@example.com", Roles: []types.Role{types.RoleRead},
@@ -171,6 +172,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 						},
 					}},
 					Chain: []string{"web-01: managedfile update (failed)"},
+					Hosts: map[string]int{"failed": 1, "unchanged": 2999},
 				}, got.Items[0])
 				s.Empty(got.Items[1].Steps)
 				s.Empty(got.Items[1].Chain)

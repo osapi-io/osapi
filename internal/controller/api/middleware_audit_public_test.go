@@ -337,7 +337,7 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			},
 		},
 		{
-			name:        "a request whose job made calls records the steps of each host",
+			name:        "a request whose job made calls records the steps of each host, the failed first, with the counts",
 			path:        "/api/node/_all/sysctl/net.ipv4.ip_forward",
 			method:      http.MethodPost,
 			body:        `{"value":"1"}`,
@@ -352,16 +352,17 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			validateFunc: func(entry audit.Entry) {
 				s.Equal([]audit.HostSteps{
 					{
-						Hostname: "web-01",
-						Steps:    []types.Step{{Behavior: "managedfile", Method: "update"}},
-					},
-					{
 						Hostname: "web-02",
 						Steps: []types.Step{
 							{Behavior: "managedfile", Method: "update", Error: "denied"},
 						},
 					},
+					{
+						Hostname: "web-01",
+						Steps:    []types.Step{{Behavior: "managedfile", Method: "update"}},
+					},
 				}, entry.Steps)
+				s.Equal(map[string]int{"unchanged": 1, "failed": 1}, entry.Hosts)
 			},
 		},
 		{
@@ -988,6 +989,34 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 				got := w.Conditions(context.Background())
 				s.Require().Len(got, 1)
 				s.Contains(got[0].Reason, "entries of writes that wait for the audit log: 3")
+			},
+		},
+		{
+			name: "an entry that the store refuses for good is logged, and no write waits",
+			write: func(context.Context, int) error {
+				return fmt.Errorf("publish audit entry: %w", audit.ErrPermanent)
+			},
+			validateFunc: func(w *api.AuditWriter, log string) {
+				s.True(w.Available())
+				s.Contains(log, "audit entry of a write not stored")
+				got := w.Conditions(context.Background())
+				s.Require().Len(got, 1)
+				s.True(got[0].Status)
+				s.Contains(got[0].Reason, "refuses the entry for good")
+				s.NotContains(got[0].Reason, "wait")
+			},
+		},
+		{
+			name: "a kept entry that the store then refuses for good is dropped",
+			write: func(_ context.Context, n int) error {
+				if n == 1 {
+					return down
+				}
+
+				return audit.ErrPermanent
+			},
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.Eventually(w.Available, 2*time.Second, 10*time.Millisecond)
 			},
 		},
 		{

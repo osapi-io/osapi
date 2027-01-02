@@ -25,6 +25,11 @@ components:
           description: 'The hostname of the machine that the entry names by its machine ID: the user of an agent, else the target. Absent when it names no machine that osapi knows.'
           example: web-01
           type: string
+        hosts:
+          additionalProperties:
+            type: integer
+          description: 'The count of the hosts that answered the job with calls, by result: changed, unchanged or failed, also of the hosts that steps leaves out.'
+          type: object
         id:
           description: Unique identifier for the audit entry.
           example: 550e8400-e29b-41d4-a716-446655440000
@@ -70,7 +75,7 @@ components:
           example: 192.0.2.100
           type: string
         steps:
-          description: The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call.
+          description: The calls of other behaviors that the method of the job made, for at most 20 hosts that answered before the request returned, the failed first. The job has the calls of each host. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call.
           items:
             properties:
               hostname:

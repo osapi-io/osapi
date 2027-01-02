@@ -2881,12 +2881,13 @@ func (s *ClientPublicTestSuite) TestAuditRecordsSteps() {
 		)
 
 		s.Error(err)
+		steps, _ := audit.StepsFrom(ctx)
 		s.Equal([]audit.HostSteps{{
 			Hostname: "server1",
 			Steps: []types.Step{
 				{Behavior: "managedfile", Method: "update", Error: "denied", DurationMS: 3},
 			},
-		}}, audit.StepsFrom(ctx))
+		}}, steps)
 	})
 
 	s.Run("a broadcast records the steps of each host that made a call", func() {
@@ -2906,12 +2907,13 @@ func (s *ClientPublicTestSuite) TestAuditRecordsSteps() {
 		)
 
 		s.NoError(err)
+		steps, _ := audit.StepsFrom(ctx)
 		s.Equal([]audit.HostSteps{{
 			Hostname: "server1",
 			Steps: []types.Step{
 				{Behavior: "managedfile", Method: "update", DurationMS: 3},
 			},
-		}}, audit.StepsFrom(ctx))
+		}}, steps)
 	})
 }
 

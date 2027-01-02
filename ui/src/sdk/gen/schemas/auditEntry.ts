@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { AuditEntryHosts } from './auditEntryHosts';
 import type { AuditEntryStepsItem } from './auditEntryStepsItem';
 
 export interface AuditEntry {
@@ -17,6 +18,8 @@ export interface AuditEntry {
   duration_ms: number;
   /** The hostname of the machine that the entry names by its machine ID: the user of an agent, else the target. Absent when it names no machine that osapi knows. */
   hostname?: string;
+  /** The count of the hosts that answered the job with calls, by result: changed, unchanged or failed, also of the hosts that steps leaves out. */
+  hosts?: AuditEntryHosts;
   /** Unique identifier for the audit entry. */
   id: string;
   /** The job this request created, absent when it created none. Joins the entry to that job's own status timeline. */
@@ -37,7 +40,7 @@ export interface AuditEntry {
   roles: string[];
   /** Client IP address. */
   source_ip: string;
-  /** The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call. */
+  /** The calls of other behaviors that the method of the job made, for at most 20 hosts that answered before the request returned, the failed first. The job has the calls of each host. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call. */
   steps?: AuditEntryStepsItem[];
   /** What the action was on, such as a machine ID or a join token's ID. */
   target?: string;

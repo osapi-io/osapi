@@ -99,6 +99,15 @@ func (s *StreamStore) Write(
 
 	subject := s.subject + "." + entry.ID
 	if err := s.nc.Publish(ctx, subject, data); err != nil {
+		if errors.Is(err, nats.ErrMaxPayload) {
+			return fmt.Errorf(
+				"publish audit entry of %d bytes: %w: %w",
+				len(data),
+				ErrPermanent,
+				err,
+			)
+		}
+
 		return fmt.Errorf("publish audit entry: %w", err)
 	}
 

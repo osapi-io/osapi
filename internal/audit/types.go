@@ -67,11 +67,15 @@ type Entry struct {
 	// none. It is what joins an audit entry to the job's own status timeline.
 	JobID string `json:"job_id,omitempty"`
 	// Steps are the calls of other behaviors that the job's method made, for
-	// each host that answered before the request returned, also when one
-	// failed. For a request with no job, they are its write of a key that a
-	// host applies, such as the config of an agent, with the version of the
-	// key. Empty when no host made a call.
+	// at most MaxHostSteps hosts that answered before the request returned,
+	// the failed first. For a request with no job, they are its write of a
+	// key that a host applies, such as the config of an agent, with the
+	// version of the key. Empty when no host made a call.
 	Steps []HostSteps `json:"steps,omitempty"`
+	// Hosts is the count of the hosts of Steps by result: changed,
+	// unchanged or failed, also of the hosts that Steps leaves out. The job
+	// keeps the steps of each host.
+	Hosts map[string]int `json:"hosts,omitempty"`
 	// RequestSummary is what the request asked for, with sensitive values
 	// replaced. Recorded for methods that change something, because "who ran
 	// command/shell against which host" without the command is not an answer.

@@ -1497,7 +1497,7 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 			},
 		})
 		s.Require().NoError(err)
-		steps := audit.StepsFrom(sink)
+		steps, _ := audit.StepsFrom(sink)
 		s.Require().Len(steps, 1)
 		s.Equal("server1", steps[0].Hostname)
 		s.Equal("agent config.set version 3 (changed)", types.FormatSteps(steps[0].Steps))
@@ -1633,7 +1633,7 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		sink := audit.WithJobIDSink(ctx)
 		_, err := agent.SetConfig(sink, s.deps(), agent.ConfigSetInput{Hostname: "server1"})
 		s.ErrorIs(err, errBoom)
-		steps := audit.StepsFrom(sink)
+		steps, _ := audit.StepsFrom(sink)
 		s.Require().Len(steps, 1)
 		s.Equal("agent config.set (failed)", types.FormatSteps(steps[0].Steps))
 	})

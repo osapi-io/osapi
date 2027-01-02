@@ -30,6 +30,11 @@ import (
 // which is how every other layer here reports a thing that is not there.
 var ErrNotFound = errors.New("audit entry not found")
 
+// ErrPermanent is a write that the store refuses for good, such as an entry
+// larger than a NATS message: each retry gets the same answer, so a writer
+// does not keep the entry to try it again.
+var ErrPermanent = errors.New("the audit log refuses the entry for good")
+
 // Store defines the interface for audit log persistence.
 type Store interface {
 	// Write persists an audit entry.

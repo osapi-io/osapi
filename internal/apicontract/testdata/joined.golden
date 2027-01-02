@@ -285,6 +285,7 @@ schema AuditEntry.actor = string
 schema AuditEntry.chain = [string]
 schema AuditEntry.duration_ms! = integer/int64
 schema AuditEntry.hostname = string
+schema AuditEntry.hosts = map[integer]
 schema AuditEntry.id! = string/uuid
 schema AuditEntry.job_id = string
 schema AuditEntry.method! = string

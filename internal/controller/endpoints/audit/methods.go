@@ -331,6 +331,7 @@ func toEntry(
 		TraceID:        e.TraceID,
 		JobID:          e.JobID,
 		RequestSummary: e.RequestSummary,
+		Hosts:          e.Hosts,
 	}
 	for _, h := range e.Steps {
 		out.Steps = append(out.Steps, HostSteps{Hostname: h.Hostname, Steps: h.Steps})

@@ -150,6 +150,20 @@ func (s *StreamStorePublicTestSuite) TestWrite() {
 			validateFunc: func(err error) {
 				s.Error(err)
 				s.Contains(err.Error(), "publish audit entry")
+				s.NotErrorIs(err, audit.ErrPermanent)
+			},
+		},
+		{
+			name:  "an entry larger than a NATS message is refused for good",
+			entry: s.newEntry("entry-4"),
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					Publish(gomock.Any(), "audit.log.entry-4", gomock.Any()).
+					Return(fmt.Errorf("failed to publish message: %w", nats.ErrMaxPayload))
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, audit.ErrPermanent)
+				s.ErrorIs(err, nats.ErrMaxPayload)
 			},
 		},
 		{

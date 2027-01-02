@@ -87,7 +87,10 @@ With `--json`, the API's response:
           ]
         }
       ],
-      "chain": ["web-01: managedfile update (changed)"]
+      "chain": ["web-01: managedfile update (changed)"],
+      "hosts": {
+        "changed": 1
+      }
     },
     {
       "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",

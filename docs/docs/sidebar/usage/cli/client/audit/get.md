@@ -41,6 +41,7 @@ $ osapi client audit get --id 550e8400-e29b-41d4-a716-446655440000
   [38;2;10;143;176mTrace ID:[0m   26e448c9dbe1c4a8d216a98c675079c9
   [38;2;10;143;176mJob ID:[0m     7c9e6679-7425-40de-944b-e07fc1f90ae7
   [38;2;10;143;176mChain:[0m      web-01: managedfile update (changed)
+  [38;2;10;143;176mHosts:[0m      changed:1
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -78,7 +79,10 @@ With `--json`, the API's response:
         ]
       }
     ],
-    "chain": ["web-01: managedfile update (changed)"]
+    "chain": ["web-01: managedfile update (changed)"],
+    "hosts": {
+      "changed": 1
+    }
   }
 }
 ```
