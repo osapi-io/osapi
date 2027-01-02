@@ -84,6 +84,45 @@ an agent on one Linux host, each as a service with its own user.
 Each agent has an identity. The controller signs each job, and an agent signs
 each answer. Refer to [Agent identity](architecture/agent-identity.md).
 
+## Cluster file and Cluster spec
+
+A cluster file names each host of the fleet, its roles, its labels and its
+config. `osapi cluster apply` runs on your computer. It installs osapi on each
+host over SSH, then writes the Cluster spec to the controller. The Cluster spec
+is the desired state that the controller keeps. A second run of the same file
+and build changes nothing.
+
+```bash
+osapi cluster validate --file osapi-cluster.yaml   # check the file
+osapi cluster apply --file osapi-cluster.yaml      # install, write the spec, wait
+osapi cluster status                               # each host of the spec, and its rollout
+```
+
+Refer to [`osapi cluster apply`](usage/cli/cluster/apply.md) for the keys of the
+file, and to [Run the fleet](operate/fleet.md) for rollouts and upgrades.
+
+## Reconciler
+
+A reconciler is a loop that compares a desired state with the observed state,
+and fixes each difference. The `cluster` reconciler makes each host of the
+Cluster spec run the components, the version and the enabled list that the spec
+gives it. It checks each host again each hour. Other reconcilers write the
+heartbeat of each process. They also keep the keys of the agents, the key of the
+controller and the certificate of the NATS server.
+
+A reconciler runs in the controller, in each agent or in the NATS server. A
+reconciler of the controller changes a host with a behavior job, through
+`reconciler.Fix`. The `cluster` reconciler uses the behavior `install`.
+
+```bash
+osapi dsl reconciler list        # each reconciler in this build
+osapi client reconciler list     # where each one runs, and its last error
+```
+
+Refer to [`osapi client reconciler list`](usage/cli/client/reconciler/list.md)
+and [the Reconcilers page](architecture/ui.md#reconcilers-reconcilers) of the
+UI. [Building a reconciler](development/reconcilers.md) tells how to write one.
+
 ## Skill
 
 A skill tells an agent how to use osapi. `osapi skill install` installs four
@@ -100,14 +139,16 @@ Refer to [Working with an agent](agents.md).
 
 ## Least privilege
 
-The agent never runs as root. Each behavior declares the calls and the steps
-that need root. A root broker on the host runs them, and only for the behaviors
-that an admin enabled there. The agent cannot change that list.
+The agent never runs as root. It runs as the `osapi` user, with no capability,
+in its own SELinux domain or AppArmor profile. Each behavior declares the calls
+and the steps that need root. A root broker on the host runs them, and only for
+the behaviors that an admin enabled there. The agent cannot change that list on
+its own.
 
-Parts of this are built. Command exec and docker exec run as root, through the
-broker, only on a host whose enabled list names `command`. The other parts are
-in
-[the plan](https://github.com/osapi-io/specs/blob/main/components/osapi/least-privilege.md).
+A local command that installs, maintains or removes osapi itself, such as
+`osapi install` or `osapi cluster apply`, is the exception. Its work runs as
+root, outside the root broker, on the host or over SSH. Refer to
+[Least privilege](operate/secure/least-privilege.md).
 
 ## Not built yet: workflows
 
@@ -121,6 +162,8 @@ that reads it, but only on the hosts where the parameter changed.
 
 Refer to
 [the workflows design](https://github.com/osapi-io/specs/blob/main/components/osapi/workflows.md).
+[osapi-orchestrator#151](https://github.com/osapi-io/osapi-orchestrator/issues/151)
+decides where the runner lives.
 
 ## Not built yet: behaviors on one system
 
@@ -133,3 +176,18 @@ then configure each one.
 
 A workflow file can declare a schedule, for example a cron expression. osapi
 then runs the workflow at those times.
+
+## Not built yet: several controllers
+
+Today `osapi cluster apply` installs one controller and one NATS server. The
+plan of high availability adds a NATS that you run, then several controllers on
+a NATS cluster. Each controller then answers the API and does a share of the
+reconcile work. Refer to
+[the high availability design](https://github.com/osapi-io/specs/blob/main/components/osapi/high-availability.md)
+and [osapi#2298](https://github.com/osapi-io/osapi/issues/2298).
+
+## Not built yet: host pools
+
+A pool of the cluster file selects hosts by label. A host of a pool joins at its
+first boot with no SSH, and the reconcilers give it the spec of its pool. Refer
+to [osapi#2518](https://github.com/osapi-io/osapi/issues/2518).

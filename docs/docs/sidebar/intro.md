@@ -16,10 +16,14 @@ names each host, its roles, its labels and its config.
 [`osapi cluster apply`](usage/cli/cluster/apply.md) installs osapi on the hosts,
 and reconcilers keep each host at the state of the file.
 
-Each change to a host is a **behavior**: one typed operation, defined one time,
-with a fixed input and output. osapi checks each change before it puts the
-change on the queue. A second run changes nothing. The agent runs confined, and
-the audit log records each change.
+Each change that a request makes to a host is a **behavior**: one typed
+operation, defined one time, with a fixed input and output. osapi checks each
+change before it puts the change on the queue. A second run changes nothing. The
+agent runs confined, and the audit log records each change.
+
+A local command that installs, maintains or removes osapi itself, such as
+`osapi install` or `osapi cluster apply`, is the exception. Its work runs as
+root, outside the root broker, on the host or over SSH.
 
 Most behaviors run on each Linux family. Some run only on one family, such as
 the netplan writes on Debian. The
