@@ -215,4 +215,33 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Reset),
+	command.SubDoc("migration",
+		"Deprecated: osapi client cluster migration reads the migrations. These go in v0.6.0"),
+	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
+		Sub("migration").
+		Short("Deprecated: run osapi client cluster migration list, which this runs").
+		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\n"+
+			"It warns, then reads GET /api/cluster/migration, as the new command does, and\n"+
+			"prints the answer in the shape that this command had. It needs no cluster file\n"+
+			"and no SSH, and ignores --file.").
+		Example("").
+		Prints(sampleMigrationStatus).
+		Example("--json").
+		NoCheck("it is the deprecated form of osapi client cluster migration list, which the "+
+			"integration suite checks").
+		Handle(MigrationStatus),
+	command.Method[MigrationGetInput, MigrationGetOutput]("get").
+		Sub("migration").
+		Short("Deprecated: run osapi client cluster migration get, which this runs").
+		Long("Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\n"+
+			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
+			"and prints the answer in the shape that this command had. It needs no cluster\n"+
+			"file and no SSH, and ignores --file and --allow-unsigned.").
+		Example("--name move-audit-log").
+		Prints(sampleMigrationGet).
+		Example("--name move-audit-log --json").
+		Fails("no name", MigrationGetInput{}).
+		NoCheck("it is the deprecated form of osapi client cluster migration get, which the "+
+			"Go tests of the endpoint check").
+		Handle(MigrationGet),
 ))

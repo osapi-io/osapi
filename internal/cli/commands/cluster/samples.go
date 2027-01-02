@@ -23,6 +23,7 @@ package cluster
 import (
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // The addresses of the hosts of the samples.
@@ -223,4 +224,47 @@ var sampleReset = ResetOutput{
 			Roles: []Role{RoleNATS, RoleController, RoleAgent},
 		},
 	},
+}
+
+// The samples of the deprecated osapi cluster migration commands: the state
+// of one migration on two hosts, and its plan on the host where it is
+// pending.
+var (
+	sampleMigrationStatus = MigrationStatusOutput{Hosts: []MigrationHost{
+		{
+			Address: sampleController, Host: "ops-01",
+			Migrations: []client.InstallMigration{
+				sampleMove("ran", "", "v0.7.0", "2026-12-30T10:00:00Z"),
+			},
+		},
+		{
+			Address: sampleAgent, Host: "web-01",
+			Migrations: []client.InstallMigration{sampleMove("pending", sampleWhy, "", "")},
+		},
+	}}
+	sampleMigrationGet = MigrationGetOutput{Name: "move-audit-log", Hosts: []MigrationHost{{
+		Address: sampleAgent, Host: "web-01",
+		Migrations: []client.InstallMigration{sampleMove("pending", sampleWhy, "", "",
+			"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log")},
+	}}}
+)
+
+// sampleWhy is why the migration of the samples did not run.
+const sampleWhy = "the install did not run it yet"
+
+// sampleMove is the migration of the samples in state, with why it did not
+// run, the build and the time of its run, and what it changes.
+func sampleMove(
+	state string,
+	why string,
+	build string,
+	at string,
+	changes ...string,
+) client.InstallMigration {
+	return client.InstallMigration{
+		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
+		Doc:   "Move the audit log of the controller to its own directory",
+		Stops: []string{"osapi-controller"}, State: state, Why: why, Build: build, Time: at,
+		Changes: changes,
+	}
 }

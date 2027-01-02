@@ -161,11 +161,16 @@ osapi cluster apply --dry-run --json            # what the upgrade changes on ea
 
 A `failed` migration has the error in `why`, and each one after it waits for it.
 The next `osapi install` continues from it. `get` needs `install:read` and
-`cluster:read`. A host whose build does not have the migration has a `note`:
-`osapi cluster apply --dry-run` plans the new build. A unit does not start while
-a migration that names it is pending. Through the controller, the old broker
-refuses an upgrade whose pending migration stops the agent, the broker or NATS:
-run `sudo osapi install` with the new binary on the host.
+`cluster:read`.
+[`osapi cluster migration status`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/status)
+and
+[`get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/get)
+are deprecated forms of them, which go in v0.6.0. A host whose build does not
+have the migration has a `note`: `osapi cluster apply --dry-run` plans the new
+build. A unit does not start while a migration that names it is pending. Through
+the controller, the old broker refuses an upgrade whose pending migration stops
+the agent, the broker or NATS: run `sudo osapi install` with the new binary on
+the host.
 [The migrations of a release](https://osapi-io.github.io/osapi/sidebar/operate/fleet#the-migrations-of-a-release)
 has the details. The pages of
 [`osapi dsl migration list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/migration/list),

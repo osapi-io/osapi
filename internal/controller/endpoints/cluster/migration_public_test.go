@@ -207,6 +207,34 @@ func (s *MigrationPublicTestSuite) TestMigrations() {
 			},
 		},
 		{
+			name: "when the token has a label scope and two agents claim one hostname, the " +
+				"list has only the agent with the label",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", MachineID: pendingID},
+					{Hostname: "web-01", MachineID: strayID},
+				}, nil)
+				s.targets = []validation.AgentTarget{
+					{
+						MachineID: pendingID, Hostname: "web-01", State: types.AgentReady,
+						Verified: true, Labels: map[string]string{"group": "web"},
+					},
+					{
+						MachineID: strayID, Hostname: "web-01", State: types.AgentReady,
+						Verified: true, Labels: map[string]string{"group": "db"},
+					},
+				}
+			},
+			ctx:  authtoken.WithTargets(context.Background(), []string{"group:web"}),
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Items, 1)
+				s.Equal(pendingID, out.Items[0].MachineID)
+			},
+		},
+		{
 			name: "when the spec does not name an agent, the agents come by hostname, then " +
 				"by machine ID",
 			setup: func() {
@@ -412,6 +440,17 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				s.Require().NoError(err)
 				s.Require().Len(out.Hosts, 1)
 				s.Equal("the job could not be sent", out.Hosts[0].Note)
+				var causes []string
+				for _, sp := range s.recorder.Ended() {
+					for _, e := range sp.Events() {
+						for _, a := range e.Attributes {
+							if a.Key == "exception.message" {
+								causes = append(causes, a.Value.AsString())
+							}
+						}
+					}
+				}
+				s.Contains(causes, "boom")
 			},
 		},
 		{

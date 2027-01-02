@@ -71,6 +71,42 @@ var clusterResetCmd = &cobra.Command{
 	Use:   "reset",
 }
 
+var clusterMigrationStatusCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Result: "The command prints:\n\n```ansi\n$ osapi cluster migration status\n\x1b[1;38;2;0;213;255mMigrations (2):\x1b[0m\n  \x1b[38;2;10;143;176mADDRESS     \x1b[0m\x1b[38;2;10;143;176mMIGRATIONS  \x1b[0m\x1b[38;2;10;143;176mHOST\x1b[0m\n  192.0.2.10  v0.7.0      ops-01\n  192.0.2.11              web-01\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.10\",\n      \"migrations\": [\n        {\n          \"build\": \"v0.7.0\",\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"ran\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"time\": \"2026-12-30T10:00:00Z\"\n        }\n      ],\n      \"host\": \"ops-01\"\n    },\n    {\n      \"address\": \"192.0.2.11\",\n      \"migrations\": [\n        {\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"pending\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"why\": \"the install did not run it yet\"\n        }\n      ],\n      \"host\": \"web-01\"\n    }\n  ]\n}\n```",
+		command.SubKey: "migration",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi cluster migration status\n  osapi cluster migration status --json",
+	Long:    "Deprecated. It goes in v0.6.0: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It needs no cluster file\nand no SSH, and ignores --file.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		file, _ := cmd.Flags().GetString("file")
+
+		return command.Run(cmd, cluster.Group, "migration status", cluster.MigrationStatusInput{File: file})
+	},
+	Short: "Deprecated: run osapi client cluster migration list, which this runs",
+	Use:   "status",
+}
+
+var clusterMigrationGetCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Result: "The command prints:\n\n```ansi\n$ osapi cluster migration get --name move-audit-log\n\x1b[1;38;2;0;213;255mMigration:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m  move-audit-log\n\n\x1b[1;38;2;255;0;255mHosts (1):\x1b[0m\n  \x1b[38;2;176;48;176mADDRESS     \x1b[0m\x1b[38;2;176;48;176mHOST\x1b[0m\n  192.0.2.11  web-01\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"move-audit-log\",\n  \"hosts\": [\n    {\n      \"address\": \"192.0.2.11\",\n      \"migrations\": [\n        {\n          \"changes\": [\n            \"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log\"\n          ],\n          \"doc\": \"Move the audit log of the controller to its own directory\",\n          \"module\": \"github.com/osapi-io/osapi\",\n          \"name\": \"move-audit-log\",\n          \"number\": 5,\n          \"state\": \"pending\",\n          \"stops\": [\n            \"osapi-controller\"\n          ],\n          \"why\": \"the install did not run it yet\"\n        }\n      ],\n      \"host\": \"web-01\"\n    }\n  ]\n}\n```",
+		command.SubKey: "migration",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi cluster migration get --name move-audit-log\n  osapi cluster migration get --name move-audit-log --json",
+	Long:    "Deprecated. It goes in v0.6.0: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It needs no cluster\nfile and no SSH, and ignores --file and --allow-unsigned.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		name, _ := cmd.Flags().GetString("name")
+		file, _ := cmd.Flags().GetString("file")
+		allowUnsigned, _ := cmd.Flags().GetBool("allow-unsigned")
+
+		return command.Run(cmd, cluster.Group, "migration get", cluster.MigrationGetInput{Name: name, File: file, AllowUnsigned: allowUnsigned})
+	},
+	Short: "Deprecated: run osapi client cluster migration get, which this runs",
+	Use:   "get",
+}
+
 func init() {
 	clusterApplyCmd.Flags().String("file", "", "The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; binaries, a path for each platform of another OS or CPU; and rollout, which changes the hosts with only the role agent in batches, with max_failures, the failed hosts that it allows, and batches, each with a size, a count such as 1 or a percent such as 25%, and the gates that open it, such as kind: approval. The last item repeats until each host has a batch")
 	clusterApplyCmd.Flags().Bool("wait", false, "After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout")
@@ -83,5 +119,10 @@ func init() {
 	clusterStatusCmd.Flags().String("interval", "2s", "How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s")
 	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
 	_ = clusterResetCmd.MarkFlagRequired("file")
-	command.AddCommands(cluster.Group, clusterApplyCmd, clusterValidateCmd, clusterStatusCmd, clusterResetCmd)
+	clusterMigrationStatusCmd.Flags().String("file", "", "Ignored: the command reads the API. It goes with the command in v0.6.0")
+	clusterMigrationGetCmd.Flags().String("name", "", "The migration, from osapi dsl migration list")
+	_ = clusterMigrationGetCmd.MarkFlagRequired("name")
+	clusterMigrationGetCmd.Flags().String("file", "", "Ignored: the command reads the API. It goes with the command in v0.6.0")
+	clusterMigrationGetCmd.Flags().Bool("allow-unsigned", false, "Ignored: the agent plans with its own build. It goes with the command in v0.6.0")
+	command.AddCommands(cluster.Group, clusterApplyCmd, clusterValidateCmd, clusterStatusCmd, clusterResetCmd, clusterMigrationStatusCmd, clusterMigrationGetCmd)
 }

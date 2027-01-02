@@ -25,6 +25,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // ApplyInput is the cluster file of osapi cluster apply.
@@ -365,4 +366,43 @@ type host struct {
 	// pin is the fingerprint of the certificate of the API, which
 	// controllerClient reads, or "" for an http URL.
 	pin string
+}
+
+// MigrationStatusInput is the input of the deprecated osapi cluster
+// migration status, which goes in v0.6.0.
+type MigrationStatusInput struct {
+	File string `json:"file" validate:"omitempty" doc:"Ignored: the command reads the API. It goes with the command in v0.6.0."`
+}
+
+// MigrationStatusOutput is the answer of GET /api/cluster/migration, in the
+// shape that osapi cluster migration status had.
+type MigrationStatusOutput struct {
+	_     struct{}        `title:"Migrations"`
+	Hosts []MigrationHost `                   json:"hosts"`
+}
+
+// MigrationHost is one host and its migrations, in the shape that osapi
+// cluster migration status and get had, with the host and the note of the
+// API after them.
+type MigrationHost struct {
+	Address    string                    `json:"address"`
+	Migrations []client.InstallMigration `json:"migrations"     none:"none"`
+	Host       string                    `json:"host"`
+	Note       string                    `json:"note,omitempty"`
+}
+
+// MigrationGetInput is the input of the deprecated osapi cluster migration
+// get, which goes in v0.6.0.
+type MigrationGetInput struct {
+	Name          string `json:"name"           validate:"required"  doc:"The migration, from osapi dsl migration list"`
+	File          string `json:"file"           validate:"omitempty" doc:"Ignored: the command reads the API. It goes with the command in v0.6.0."`
+	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Ignored: the agent plans with its own build. It goes with the command in v0.6.0."`
+}
+
+// MigrationGetOutput is the answer of GET /api/cluster/migration/{name}, in
+// the shape that osapi cluster migration get had.
+type MigrationGetOutput struct {
+	_     struct{}        `title:"Migration"`
+	Name  string          `                  json:"name"`
+	Hosts []MigrationHost `                  json:"hosts"`
 }

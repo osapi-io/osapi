@@ -76,3 +76,32 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 | FLAG   | TYPE   | VALIDATE | HELP                                     |
 | ------ | ------ | -------- | ---------------------------------------- |
 | --file | string | required | The cluster file of osapi cluster apply. |
+
+## [osapi cluster migration status](../../usage/cli/cluster/migration/status.md)
+
+|             |                                                                      |
+| ----------- | -------------------------------------------------------------------- |
+| Method      | migration status                                                     |
+| Description | Deprecated: run osapi client cluster migration list, which this runs |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE  | HELP                                                                    |
+| ------ | ------ | --------- | ----------------------------------------------------------------------- |
+| --file | string | omitempty | Ignored: the command reads the API. It goes with the command in v0.6.0. |
+
+## [osapi cluster migration get](../../usage/cli/cluster/migration/get.md)
+
+|             |                                                                     |
+| ----------- | ------------------------------------------------------------------- |
+| Method      | migration get                                                       |
+| Description | Deprecated: run osapi client cluster migration get, which this runs |
+| Refuses     | no name                                                             |
+
+### Flags (3)
+
+| FLAG             | TYPE   | VALIDATE  | HELP                                                                             |
+| ---------------- | ------ | --------- | -------------------------------------------------------------------------------- |
+| --name           | string | required  | The migration, from osapi dsl migration list                                     |
+| --file           | string | omitempty | Ignored: the command reads the API. It goes with the command in v0.6.0.          |
+| --allow-unsigned | bool   | omitempty | Ignored: the agent plans with its own build. It goes with the command in v0.6.0. |

@@ -1,0 +1,88 @@
+# Status
+
+Deprecated: run osapi client cluster migration list, which this runs.
+
+Deprecated. It goes in v0.6.0: run osapi client cluster migration list. It
+warns, then reads GET /api/cluster/migration, as the new command does, and
+prints the answer in the shape that this command had. It needs no cluster file
+and no SSH, and ignores --file.
+
+```bash
+osapi cluster migration status [flags]
+```
+
+## Examples
+
+```bash
+osapi cluster migration status
+osapi cluster migration status --json
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi cluster migration status
+[1;38;2;0;213;255mMigrations (2):[0m
+  [38;2;10;143;176mADDRESS     [0m[38;2;10;143;176mMIGRATIONS  [0m[38;2;10;143;176mHOST[0m
+  192.0.2.10  v0.7.0      ops-01
+  192.0.2.11              web-01
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "migrations": [
+        {
+          "build": "v0.7.0",
+          "doc": "Move the audit log of the controller to its own directory",
+          "module": "github.com/osapi-io/osapi",
+          "name": "move-audit-log",
+          "number": 5,
+          "state": "ran",
+          "stops": ["osapi-controller"],
+          "time": "2026-12-30T10:00:00Z"
+        }
+      ],
+      "host": "ops-01"
+    },
+    {
+      "address": "192.0.2.11",
+      "migrations": [
+        {
+          "doc": "Move the audit log of the controller to its own directory",
+          "module": "github.com/osapi-io/osapi",
+          "name": "move-audit-log",
+          "number": 5,
+          "state": "pending",
+          "stops": ["osapi-controller"],
+          "why": "the install did not run it yet"
+        }
+      ],
+      "host": "web-01"
+    }
+  ]
+}
+```
+
+## Flags
+
+| Flag     | Description                                                            | Default |
+| -------- | ---------------------------------------------------------------------- | ------- |
+| `--file` | Ignored: the command reads the API. It goes with the command in v0.6.0 |         |
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](../../output.md) tells how the result is printed, and what `--json`
+gives.

@@ -180,6 +180,10 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   the upgrade of the host. To preview a build that the fleet does not run yet,
   use `osapi cluster apply --dry-run`, which plans it over SSH. The Migrations
   tab of the rollout page of the UI shows the same two reads.
+- `osapi cluster migration status` and `osapi cluster migration get` are the
+  deprecated forms of the two commands, and go in v0.6.0. Each warns, then reads
+  the same route and prints the answer in the shape that it had. They need no
+  cluster file and no SSH, and ignore `--file` and `--allow-unsigned`.
 - Before a migration moves a state, the install stops each active unit that the
   migration names. A unit does not start while a migration that names it is
   pending: the component exits with an error that names the migration.

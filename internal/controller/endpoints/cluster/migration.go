@@ -50,8 +50,8 @@ var ErrNoMigration = errors.New("no migration of the build of the controller has
 // get, which it sends to the agent of each host. The plan also names the
 // hosts of the spec, so the token needs clusterRead too.
 var (
-	installRead = types.NewPermission(install.Behavior.Name(), types.VerbRead)
-	clusterRead = types.NewPermission("cluster", types.VerbRead)
+	installRead = types.PermInstallRead
+	clusterRead = types.PermClusterRead
 )
 
 // ErrNotPermitted is a token with no cluster:read, which the plan of a
@@ -113,18 +113,20 @@ func fleet(
 		}
 		named[h.MachineID] = true
 		row := MigrationHost{Host: h.Address, Address: h.Address, MachineID: h.MachineID}
-		hostname := ""
+		// A scope reads the labels of the agent of the row by its machine ID:
+		// two agents can claim one hostname.
+		id := ""
 		a := byID[h.MachineID]
 		if a != nil {
-			hostname = a.Hostname
+			id = a.MachineID
 			row.Host, row.Agent = a.Hostname, true
 		}
-		if authtoken.Sees(ctx, hostname) {
+		if authtoken.Sees(ctx, id) {
 			out = append(out, fleetHost{row: row, agent: a})
 		}
 	}
 	for i := range agents {
-		if !named[agents[i].MachineID] && authtoken.Sees(ctx, agents[i].Hostname) {
+		if !named[agents[i].MachineID] && authtoken.Sees(ctx, agents[i].MachineID) {
 			out = append(out, fleetHost{
 				row: MigrationHost{
 					Host: agents[i].Hostname, MachineID: agents[i].MachineID, Agent: true,
@@ -279,6 +281,9 @@ func planOn(
 		err = errors.New(*answer.Results[0].Error)
 	}
 	if err != nil {
+		// The note is what the caller may see. The span keeps the cause of a job
+		// that could not be sent, which the note does not give.
+		span.RecordError(cmp.Or(errors.Unwrap(err), err))
 		row.Note = opspan.Status(span, err).Error()
 
 		return
