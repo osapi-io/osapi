@@ -8,7 +8,7 @@ import type { LocalAction } from './localAction';
 
 export interface AuditLocalEntry {
   action: LocalAction;
-  /** The ID of the entry, which the run made. An ID that the audit log has is not written again. */
+  /** The ID of the entry, which the run made. The log keeps the entry under an ID that the controller makes from it and the subject of the token, and does not write that ID again. */
   id: string;
   /**
      * The result of the run: 200, or 500 for a run that failed.
@@ -26,10 +26,10 @@ export interface AuditLocalEntry {
      * @maxLength 256
      */
   target: string;
-  /** When the run made the change. */
+  /** When the run made the change. The entry has it as occurred_at, and its timestamp is when the controller wrote it. */
   timestamp: string;
   /**
-     * The user of the operating system that ran the command.
+     * The user of the operating system that ran the command. The entry has it as run_user, and its user is the subject of the token.
      * @maxLength 256
      */
   user: string;

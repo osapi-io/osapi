@@ -44,6 +44,10 @@ type AuditEntry struct {
 	// HTTP method.
 	Method string `json:"method"`
 
+	// When a run of osapi cluster made the change, as the run gave it. The
+	// timestamp is then when the controller wrote the entry.
+	OccurredAt time.Time `json:"occurred_at,omitzero"`
+
 	// OpenAPI operation ID.
 	OperationID string `json:"operation_id,omitempty"`
 
@@ -63,6 +67,10 @@ type AuditEntry struct {
 
 	// Roles from the JWT token.
 	Roles []string `json:"roles"`
+
+	// The user of the operating system of a run of osapi cluster that gave the
+	// entry, whose user is then the subject of the token of the run.
+	RunUser string `json:"run_user,omitempty"`
 
 	// Client IP address.
 	SourceIP string `json:"source_ip"`

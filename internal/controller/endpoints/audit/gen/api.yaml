@@ -45,6 +45,10 @@ components:
           description: HTTP method.
           example: GET
           type: string
+        occurred_at:
+          description: When a run of osapi cluster made the change, as the run gave it. The timestamp is then when the controller wrote the entry.
+          format: date-time
+          type: string
         operation_id:
           description: OpenAPI operation ID.
           example: GetNodeHostname
@@ -70,6 +74,9 @@ components:
           items:
             type: string
           type: array
+        run_user:
+          description: The user of the operating system of a run of osapi cluster that gave the entry, whose user is then the subject of the token of the run.
+          type: string
         source_ip:
           description: Client IP address.
           example: 192.0.2.100
@@ -142,7 +149,7 @@ components:
         action:
           $ref: '#/components/schemas/LocalAction'
         id:
-          description: The ID of the entry, which the run made. An ID that the audit log has is not written again.
+          description: The ID of the entry, which the run made. The log keeps the entry under an ID that the controller makes from it and the subject of the token, and does not write that ID again.
           format: uuid
           type: string
           x-oapi-codegen-extra-tags:
@@ -167,13 +174,13 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required,max=256
         timestamp:
-          description: When the run made the change.
+          description: When the run made the change. The entry has it as occurred_at, and its timestamp is when the controller wrote it.
           format: date-time
           type: string
           x-oapi-codegen-extra-tags:
             validate: required
         user:
-          description: The user of the operating system that ran the command.
+          description: The user of the operating system that ran the command. The entry has it as run_user, and its user is the subject of the token.
           maxLength: 256
           type: string
           x-oapi-codegen-extra-tags:

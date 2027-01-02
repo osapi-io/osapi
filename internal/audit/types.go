@@ -36,6 +36,13 @@ type Entry struct {
 	// User is who did it: the authenticated subject (from JWT sub claim) of
 	// a request, or the name of the actor of another kind.
 	User string `json:"user"`
+	// RunUser is the user of the operating system of a run of osapi cluster
+	// that gave the entry through the API. User is then the subject of the
+	// token of the run.
+	RunUser string `json:"run_user,omitempty"`
+	// OccurredAt is when a run of osapi cluster made the change, as the run
+	// gave it. Timestamp is then when the controller wrote the entry.
+	OccurredAt time.Time `json:"occurred_at,omitzero"`
 	// Actor is the kind of who did it: empty for a request through the API,
 	// or system, join-token or local (osapi-io/osapi#1425).
 	Actor Actor `json:"actor,omitempty"`

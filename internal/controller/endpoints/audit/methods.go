@@ -27,7 +27,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -231,9 +233,12 @@ func Sinks(
 }
 
 // Local writes the entry of a change that osapi cluster made on the
-// computer that ran it, as the run kept it: of the actor local, with its
-// ID, in the trace of the request. An ID that the log has is not written
-// again, so a run that sends an entry two times writes it one time.
+// computer that ran it: of the actor local, in the trace of the request.
+// The server sets who and when: the user is the subject of the token, the
+// time is the time of the write, and the ID is LocalID of the subject and
+// the ID of the run. The user and the time that the run gives are run_user
+// and occurred_at. An ID that the log has is not written again, so a run
+// that sends an entry two times writes it one time.
 func Local(
 	ctx context.Context,
 	d Deps,
@@ -243,7 +248,9 @@ func Local(
 		return struct{}{}, notConfigured()
 	}
 	e := in.Body
-	_, err := d.Store.Get(ctx, e.ID)
+	subject := authtoken.SubjectFrom(ctx)
+	id := LocalID(subject, e.ID)
+	_, err := d.Store.Get(ctx, id)
 	switch {
 	case err == nil:
 		return struct{}{}, nil
@@ -251,9 +258,11 @@ func Local(
 		return struct{}{}, endpoint.Internal("failed to read the audit log", err)
 	}
 	entry := auditstore.Entry{
-		ID:             e.ID,
-		Timestamp:      e.Timestamp,
-		User:           e.User,
+		ID:             id,
+		Timestamp:      time.Now().UTC(),
+		User:           subject,
+		RunUser:        e.User,
+		OccurredAt:     e.Timestamp,
 		Actor:          auditstore.ActorLocal,
 		Action:         string(e.Action),
 		Target:         e.Target,
@@ -268,6 +277,16 @@ func Local(
 	}
 
 	return struct{}{}, nil
+}
+
+// LocalID is the ID of the entry that Local writes for the run ID id, sent
+// with a token of subject. A caller can repeat only the IDs of its own
+// subject, so it cannot take the ID of the entry of another caller first.
+func LocalID(
+	subject string,
+	id string,
+) string {
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("osapi:audit/local/"+subject+"/"+id)).String()
 }
 
 func notConfigured() error {
@@ -332,6 +351,8 @@ func toEntry(
 		JobID:          e.JobID,
 		RequestSummary: e.RequestSummary,
 		Hosts:          e.Hosts,
+		RunUser:        e.RunUser,
+		OccurredAt:     e.OccurredAt,
 	}
 	for _, h := range e.Steps {
 		out.Steps = append(out.Steps, HostSteps{Hostname: h.Hostname, Steps: h.Steps})

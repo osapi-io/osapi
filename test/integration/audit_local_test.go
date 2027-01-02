@@ -30,12 +30,14 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // TestAuditLocal gives the controller the entry of a run of osapi cluster,
 // as a run does at its end, over raw HTTP: the route has no command. The
-// entry is in the log with the actor local, and a second send of its ID
+// entry is in the log with the actor local, the subject of the token as its
+// user and the user of the run as run_user, and a second send of its ID
 // writes nothing.
 func (s *AuthorizationSuite) TestAuditLocal() {
 	id := uuid.NewString()
@@ -69,10 +71,14 @@ func (s *AuthorizationSuite) TestAuditLocal() {
 			wantCode: http.StatusNoContent,
 		},
 		{
-			name:   "the log has the entry of the actor local",
-			method: http.MethodGet, path: "/api/audit/" + id, token: admin,
+			name:   "the log has the entry of the actor local, with the user of the token",
+			method: http.MethodGet, path: "/api/audit/" + audit.LocalID("audit-local@test", id),
+			token:    admin,
 			wantCode: http.StatusOK,
-			want:     []string{`"actor":"local"`, `"action":"cluster.apply"`, `"user":"ops"`},
+			want: []string{
+				`"actor":"local"`, `"action":"cluster.apply"`,
+				`"user":"audit-local@test"`, `"run_user":"ops"`, `"occurred_at":`,
+			},
 		},
 		{
 			name:   "an admin gives the entry of a migration that the install of a host ran",

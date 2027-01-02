@@ -26,6 +26,8 @@ export interface AuditEntry {
   job_id?: string;
   /** HTTP method. */
   method: string;
+  /** When a run of osapi cluster made the change, as the run gave it. The timestamp is then when the controller wrote the entry. */
+  occurred_at?: string;
   /** OpenAPI operation ID. */
   operation_id?: string;
   /** Request URL path. */
@@ -38,6 +40,8 @@ export interface AuditEntry {
   result: string;
   /** Roles from the JWT token. */
   roles: string[];
+  /** The user of the operating system of a run of osapi cluster that gave the entry, whose user is then the subject of the token of the run. */
+  run_user?: string;
   /** Client IP address. */
   source_ip: string;
   /** The calls of other behaviors that the method of the job made, for at most 20 hosts that answered before the request returned, the failed first. The job has the calls of each host. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call. */

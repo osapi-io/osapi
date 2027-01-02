@@ -201,12 +201,15 @@ hosts at most, the failed first, and `hosts`, the count of each host by result:
 `changed`, `unchanged` or `failed`. `job get` has the steps of each host.
 
 `cluster apply` and `cluster reset` write `cluster.apply` and `cluster.reset`,
-of the actor `local`, with the user and the machine. Each migration that the
-install of a host with no controller ran writes `install.migrate`, with its name
-as the target. The install of the host of the controller writes the entry of its
-own migrations. An entry waits in `osapi-cluster.audit` until the controller
-answers. `uninstall` writes `osapi.uninstall` first. A reset or an uninstall
-that fails writes a second entry, with 500 and the error.
+of the actor `local`, with the machine. The controller sets `user` to the
+subject of the token of the run and `timestamp` to the time of the write:
+`run_user` and `occurred_at` are the user and the time of the run. Each
+migration that the install of a host with no controller ran writes
+`install.migrate`, with its name as the target. The install of the host of the
+controller writes the entry of its own migrations. An entry waits in
+`osapi-cluster.audit` until the controller answers. `uninstall` writes
+`osapi.uninstall` first. A reset or an uninstall that fails writes a second
+entry, with 500 and the error.
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter

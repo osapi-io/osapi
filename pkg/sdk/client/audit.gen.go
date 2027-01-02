@@ -138,8 +138,9 @@ type AuditLocalInput struct {
 	// of a migration that the install of a host ran.
 	Action types.LocalAction `json:"action"`
 
-	// The ID of the entry, which the run made. An ID that the audit log has is not
-	// written again.
+	// The ID of the entry, which the run made. The log keeps the entry under an ID
+	// that the controller makes from it and the subject of the token, and does not
+	// write that ID again.
 	ID string `json:"id"`
 
 	// The result of the run: 200, or 500 for a run that failed.
@@ -152,10 +153,12 @@ type AuditLocalInput struct {
 	// The URL of the cluster.
 	Target string `json:"target"`
 
-	// When the run made the change.
+	// When the run made the change. The entry has it as occurred_at, and its
+	// timestamp is when the controller wrote it.
 	Timestamp time.Time `json:"timestamp"`
 
-	// The user of the operating system that ran the command.
+	// The user of the operating system that ran the command. The entry has it as
+	// run_user, and its user is the subject of the token.
 	User string `json:"user"`
 }
 

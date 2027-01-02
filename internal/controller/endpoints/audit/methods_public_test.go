@@ -32,6 +32,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel/attribute"
@@ -790,6 +791,7 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 		Target: "https://controller.example.com:8080", ResponseCode: http.StatusOK,
 		Summary: "machine=laptop version=v1.0.0 hosts=controller.example.com",
 	}}
+	id := audit.LocalID("admin@example.com", entryID)
 	tests := []struct {
 		name    string
 		noStore bool
@@ -799,16 +801,25 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 		validateFunc func(error)
 	}{
 		{
-			name: "when the log has no entry of the ID, it writes the entry of the actor local",
+			name: "the server sets the user, the time and the ID, and the run's go in their own fields",
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
-				s.store.EXPECT().Write(gomock.Any(), auditstore.Entry{
-					ID: entryID, Timestamp: when, User: "ops", Actor: auditstore.ActorLocal,
-					Action: "cluster.apply", Target: "https://controller.example.com:8080",
-					ResponseCode: http.StatusOK,
-					RequestSummary: "machine=laptop version=v1.0.0 " +
-						"hosts=controller.example.com",
-				}).Return(nil)
+				before := time.Now()
+				s.store.EXPECT().Get(gomock.Any(), id).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, e auditstore.Entry) error {
+						s.WithinRange(e.Timestamp, before, time.Now())
+						e.Timestamp = time.Time{}
+						s.Equal(auditstore.Entry{
+							ID: id, User: "admin@example.com", RunUser: "ops", OccurredAt: when,
+							Actor:  auditstore.ActorLocal,
+							Action: "cluster.apply", Target: "https://controller.example.com:8080",
+							ResponseCode: http.StatusOK,
+							RequestSummary: "machine=laptop version=v1.0.0 " +
+								"hosts=controller.example.com",
+						}, e)
+
+						return nil
+					})
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
@@ -818,7 +829,7 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 			name:  "when the request has a trace, the entry has its trace ID",
 			trace: true,
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Get(gomock.Any(), id).Return(nil, auditstore.ErrNotFound)
 				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, e auditstore.Entry) error {
 						s.Equal("4bf92f3577b34da6a3ce929d0e0e4736", e.TraceID)
@@ -834,8 +845,8 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 			name: "when the log has the entry, it writes nothing",
 			setup: func() {
 				s.store.EXPECT().
-					Get(gomock.Any(), entryID).
-					Return(&auditstore.Entry{ID: entryID}, nil)
+					Get(gomock.Any(), id).
+					Return(&auditstore.Entry{ID: id}, nil)
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
@@ -844,7 +855,7 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 		{
 			name: "when the log does not read, it is an internal error",
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, errors.New("timeout"))
+				s.store.EXPECT().Get(gomock.Any(), id).Return(nil, errors.New("timeout"))
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "failed to read the audit log")
@@ -853,7 +864,7 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 		{
 			name: "when the write fails, it is an internal error",
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Get(gomock.Any(), id).Return(nil, auditstore.ErrNotFound)
 				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errors.New("timeout"))
 			},
 			validateFunc: func(err error) {
@@ -872,7 +883,7 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			ctx := context.Background()
+			ctx := authtoken.WithSubject(context.Background(), "admin@example.com")
 			if tc.trace {
 				tid, err := trace.TraceIDFromHex("4bf92f3577b34da6a3ce929d0e0e4736")
 				s.Require().NoError(err)
@@ -887,6 +898,38 @@ func (s *MethodsPublicTestSuite) TestLocal() {
 			}
 			_, err := audit.Local(ctx, s.deps(!tc.noStore), in)
 			tc.validateFunc(err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestLocalID() {
+	tests := []struct {
+		name  string
+		a, b  [2]string
+		equal bool
+	}{
+		{
+			name:  "a second send of a run ID with the same subject is the same ID",
+			a:     [2]string{"admin@example.com", entryID},
+			b:     [2]string{"admin@example.com", entryID},
+			equal: true,
+		},
+		{
+			name: "the run ID of another subject is another ID",
+			a:    [2]string{"admin@example.com", entryID},
+			b:    [2]string{"other@example.com", entryID},
+		},
+		{
+			name: "another run ID of the same subject is another ID",
+			a:    [2]string{"admin@example.com", entryID},
+			b:    [2]string{"admin@example.com", "7c9e6679-7425-40de-944b-e07fc1f90ae7"},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			a, b := audit.LocalID(tc.a[0], tc.a[1]), audit.LocalID(tc.b[0], tc.b[1])
+			s.Require().NoError(uuid.Validate(a))
+			s.Equal(tc.equal, a == b)
 		})
 	}
 }
@@ -916,7 +959,8 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			body:   local,
 			token:  token("audit:write"),
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Get(gomock.Any(), audit.LocalID("test", entryID)).
+					Return(nil, auditstore.ErrNotFound)
 				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
 			},
 			wantCode: http.StatusNoContent,
@@ -928,7 +972,8 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			body:   strings.Replace(local, "cluster.apply", "install.migrate", 1),
 			token:  token("audit:write"),
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Get(gomock.Any(), audit.LocalID("test", entryID)).
+					Return(nil, auditstore.ErrNotFound)
 				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
 			},
 			wantCode: http.StatusNoContent,
