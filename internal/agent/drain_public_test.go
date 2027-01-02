@@ -363,6 +363,42 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			},
 		},
 		{
+			name: "when a claimed job becomes a job of the system, " +
+				"the cordon does not wait for it",
+			initialState: types.AgentReady,
+			setupMock: func() {
+				s.noLifecycle()
+				s.release = agent.HoldConsumers(s.testAgent)
+				s.Require().True(agent.ExportClaim(s.testAgent, "job-sys"))
+				s.mockJobClient.EXPECT().
+					CheckDrainFlag(gomock.Any(), "test-machine-id").
+					Return("upgrade", nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordon",
+						gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "test-agent", "cordoned",
+						"All jobs completed", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, string, string, job.Actor) error {
+						close(s.cordoned)
+
+						return nil
+					})
+			},
+			validateFunc: func(state types.AgentState) {
+				s.Equal(types.AgentDraining, state)
+				// The cordon counts the claimed job as a job of a user.
+				time.Sleep(200 * time.Millisecond)
+				agent.ExportTrack(s.testAgent, "job-sys", "behavior.install.update", true)
+				s.Require().
+					Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
+						2*time.Second, 10*time.Millisecond)
+				<-s.cordoned
+				agent.ExportUntrack(s.testAgent, "job-sys")
+			},
+		},
+		{
 			name:         "when the cordon ends, the agent takes each job again",
 			initialState: types.AgentCordoned,
 			setupMock: func() {

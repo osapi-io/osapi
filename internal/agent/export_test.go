@@ -1630,6 +1630,15 @@ func SetBinarySum(
 	a.binarySum = sum
 }
 
+// ExportClaim records that a takes the job id, and tells whether a did not
+// run it already.
+func ExportClaim(
+	a *Agent,
+	id string,
+) bool {
+	return a.claim(id)
+}
+
 // ExportTrack records that a runs the job id of operation, a job of the
 // system or not.
 func ExportTrack(

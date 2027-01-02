@@ -298,6 +298,9 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	// givenBack has the spans of the row of a job of _any that the agent
 	// gives back.
 	givenBack := tracetest.NewSpanRecorder()
+	// running has the spans of the row of a second delivery of a job that
+	// runs.
+	running := tracetest.NewSpanRecorder()
 	// state sets the state of the agent for the row, and puts it back after.
 	state := func(st types.AgentState) {
 		agent.SetAgentState(s.testAgent, st)
@@ -1528,6 +1531,53 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
+			},
+		},
+		{
+			// NATS gives a job again while it runs when the keepalive of the
+			// run did not reach NATS in time. The agent does not run it a
+			// second time, and does not ack it: the run answers it.
+			name: "when the job runs already on this agent, it does not run a second time",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				m := agentmocks.NewMockMsg(ctrl)
+				m.EXPECT().Subject().Return("jobs.modify.host.test-agent").AnyTimes()
+				m.EXPECT().Data().Return([]byte("running-job")).AnyTimes()
+				m.EXPECT().
+					Metadata().
+					Return(&jetstream.MsgMetadata{NumDelivered: 2}, nil).
+					AnyTimes()
+				// No Ack, Term or plain Nak: a Nak with a wait keeps the
+				// message for the run.
+				m.EXPECT().NakWithDelay(gomock.Any()).Return(nil)
+
+				return m
+			},
+			setupMocks: func() {
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(running)),
+				)
+				s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
+				s.Require().True(agent.ExportClaim(s.testAgent, "running-job"))
+				agent.ExportTrack(s.testAgent, "running-job", "command.exec.do", false)
+				s.T().Cleanup(func() { agent.ExportUntrack(s.testAgent, "running-job") })
+				// No HasJobResponse, GetJobData, WriteStatusEvent or
+				// WriteJobResponse call is expected.
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the job runs already on this agent")
+				s.False(agent.ExportClaim(s.testAgent, "running-job"))
+				spans := running.Ended()
+				s.Require().Len(spans, 1)
+				s.Equal(codes.Unset, spans[0].Status().Code)
+				events := make([]string, 0, len(spans[0].Events()))
+				for _, e := range spans[0].Events() {
+					events = append(events, e.Name)
+				}
+				s.Equal(
+					[]string{"job.redelivered", "job.already_running", "job.redelivery_delayed"},
+					events,
+				)
 			},
 		},
 		{

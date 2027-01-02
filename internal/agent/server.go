@@ -258,8 +258,28 @@ type runningJob struct {
 	system    bool
 }
 
+// claim records that the agent takes the job id, before it reads the job,
+// and tells whether the agent did not run it already. A second delivery of a
+// job that the agent runs gets false. track then names the job.
+func (a *Agent) claim(
+	id string,
+) bool {
+	a.runningMu.Lock()
+	defer a.runningMu.Unlock()
+	if _, ok := a.running[id]; ok {
+		return false
+	}
+	if a.running == nil {
+		a.running = map[string]runningJob{}
+	}
+	a.running[id] = runningJob{}
+
+	return true
+}
+
 // track records that the agent runs the job id, of operation, a job of the
-// system or not.
+// system or not, and signals a cordon that waits: a claimed job counted as a
+// job of a user until track named it.
 func (a *Agent) track(
 	id string,
 	operation string,
@@ -271,6 +291,10 @@ func (a *Agent) track(
 		a.running = map[string]runningJob{}
 	}
 	a.running[id] = runningJob{operation: operation, system: system}
+	select {
+	case a.endedLocked() <- struct{}{}:
+	default:
+	}
 }
 
 // untrack records that the job id ended, and signals a cordon that waits.
@@ -321,6 +345,9 @@ func (a *Agent) cut(
 	a.runningMu.Lock()
 	jobs := maps.Clone(a.running)
 	a.runningMu.Unlock()
+	// A job that the agent claimed and did not start has no operation: the
+	// stop does not cut it, and NATS gives it again.
+	maps.DeleteFunc(jobs, func(_ string, j runningJob) bool { return j.operation == "" })
 	for _, id := range slices.Sorted(maps.Keys(jobs)) {
 		a.logger.Warn("the agent stops before the job ends",
 			slog.String("job_id", id), slog.String("operation", jobs[id].operation))

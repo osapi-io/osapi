@@ -1101,7 +1101,9 @@ func (s *AgentPublicTestSuite) TestStop() {
 		ends time.Duration
 		// untracked is a consumer that runs past the stop with no job, such
 		// as one that did not start yet.
-		untracked    bool
+		untracked bool
+		// claimed is a job that the agent claimed and did not start.
+		claimed      bool
 		setup        func(m registryMocks)
 		validateFunc func(events []string)
 	}{
@@ -1118,6 +1120,20 @@ func (s *AgentPublicTestSuite) TestStop() {
 				"and the stop does not wait for it, so NATS gives it to the next start",
 			shutdown: "50ms",
 			ends:     time.Second,
+			setup: func(m registryMocks) {
+				m.jobClient.EXPECT().
+					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
+					Return(nil)
+			},
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered"}, events)
+			},
+		},
+		{
+			name:     "when a stop cuts, it cuts the job that started, not the claim",
+			shutdown: "50ms",
+			ends:     time.Second,
+			claimed:  true,
 			setup: func(m registryMocks) {
 				m.jobClient.EXPECT().
 					WriteCut(gomock.Any(), "job-1", "test-machine-id", "behavior.package.update").
@@ -1159,6 +1175,16 @@ func (s *AgentPublicTestSuite) TestStop() {
 			shutdown:  "50ms",
 			ends:      150 * time.Millisecond,
 			untracked: true,
+			validateFunc: func(events []string) {
+				s.Equal([]string{"deregistered", "job ended"}, events)
+			},
+		},
+		{
+			name:      "when only a claim runs at agent.shutdown_timeout, the stop cuts nothing and waits",
+			shutdown:  "50ms",
+			ends:      150 * time.Millisecond,
+			untracked: true,
+			claimed:   true,
 			validateFunc: func(events []string) {
 				s.Equal([]string{"deregistered", "job ended"}, events)
 			},
@@ -1223,6 +1249,9 @@ func (s *AgentPublicTestSuite) TestStop() {
 			if !tc.untracked {
 				agent.ExportTrack(a, "job-1", "behavior.package.update", false)
 			}
+			if tc.claimed {
+				s.Require().True(agent.ExportClaim(a, "job-claimed"))
+			}
 			time.AfterFunc(tc.ends, end)
 
 			stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
@@ -1232,6 +1261,46 @@ func (s *AgentPublicTestSuite) TestStop() {
 			mu.Lock()
 			defer mu.Unlock()
 			tc.validateFunc(events)
+		})
+	}
+}
+
+// TestClaim is the record of a job that the agent takes: a second delivery
+// of a job that runs gets no claim.
+func (s *AgentPublicTestSuite) TestClaim() {
+	tests := []struct {
+		name         string
+		validateFunc func(a *agent.Agent)
+	}{
+		{
+			name: "when the agent does not run the job, it claims it",
+			validateFunc: func(a *agent.Agent) {
+				s.True(agent.ExportClaim(a, "job-1"))
+			},
+		},
+		{
+			name: "when the agent claimed the job, a second claim fails",
+			validateFunc: func(a *agent.Agent) {
+				s.Require().True(agent.ExportClaim(a, "job-1"))
+				s.False(agent.ExportClaim(a, "job-1"))
+				s.True(agent.ExportClaim(a, "job-2"))
+			},
+		},
+		{
+			name: "when the job runs, a second claim fails until the job ends",
+			validateFunc: func(a *agent.Agent) {
+				s.Require().True(agent.ExportClaim(a, "job-1"))
+				agent.ExportTrack(a, "job-1", "behavior.package.update", false)
+				s.False(agent.ExportClaim(a, "job-1"))
+				agent.ExportUntrack(a, "job-1")
+				s.True(agent.ExportClaim(a, "job-1"))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(s.buildAgent())
 		})
 	}
 }

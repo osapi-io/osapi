@@ -414,6 +414,10 @@ func (a *Agent) redeliverLater(
 // consumer negatively acknowledges it, so NATS gives it to another agent.
 var errGivenBack = errors.New("gave the job back")
 
+// errRunning is the error of a second delivery of a job that the agent
+// still runs.
+var errRunning = errors.New("the job runs already on this agent")
+
 // errCordoned is the error of a job that the agent skips because the Cluster
 // reconciler cordoned it for its upgrade.
 var errCordoned = errors.New("the host is cordoned for its upgrade: " +
@@ -463,8 +467,9 @@ func (a *Agent) handleJobMessage(
 	defer span.End()
 	span.SetAttributes(a.identityAttrs()...)
 	defer func() {
-		// A job given back is not a failure: another agent runs it.
-		if !errors.Is(err, errGivenBack) {
+		// A job given back is not a failure: another agent runs it. A second
+		// delivery of a job that runs is not a failure: the run answers it.
+		if !errors.Is(err, errGivenBack) && !errors.Is(err, errRunning) {
 			err = opspan.Status(span, err)
 		}
 	}()
@@ -478,6 +483,20 @@ func (a *Agent) handleJobMessage(
 			a.jobsRedelivered.Add(ctx, 1)
 		}
 	}
+
+	// A second delivery of a job that the agent still runs, which NATS sends
+	// when the keepalive of the run does not reach it in time, such as across
+	// a restart of NATS, does not run the job again. Its Nak with a wait keeps
+	// the message as InProgress does, and does not ack it: the keepalive of
+	// the run holds it, and the run acks it at its end.
+	if !a.claim(jobKey) {
+		a.logger.InfoContext(ctx, "the job runs already, and does not run a second time",
+			slog.String("job_id", jobKey))
+		span.AddEvent("job.already_running")
+
+		return a.redeliverLater(ctx, msg, errRunning)
+	}
+	defer a.untrack(jobKey)
 
 	// A redelivered message for a job this agent already answered must not
 	// run the operation again. The response and terminal status are
@@ -736,7 +755,6 @@ func (a *Agent) handleJobMessage(
 	// No API token made a job of the system. A cordon waits for each other
 	// job, but not for one that it skips.
 	a.track(jobKey, operationType, jobRequest.RequestedBy == "" || skip)
-	defer a.untrack(jobKey)
 
 	// Create job response using cached hostname resolved at startup.
 	hostname := a.currentHostname()
