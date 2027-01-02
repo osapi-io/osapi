@@ -1,13 +1,16 @@
 # Status
 
-Show the state of each migration of this build on each host, by module.
+Deprecated: run osapi client cluster migration list, which this runs.
 
-Run this on your computer, with the cluster file of osapi cluster apply. It
-connects to each host over SSH, as apply does, and reads the ledger of the
-migrations of the host, /var/lib/osapi/migrations.json. Each migration of this
-build has its state on the host: ran, pending, or failed with the error. A
-pending migration after a failed one waits for it. It changes no host. osapi
-cluster migration get shows what one pending migration changes.
+Deprecated, and v0.6.0 removes it: run osapi client cluster migration list. It
+warns, then reads GET /api/cluster/migration, as the new command does, and
+prints the answer in the shape that this command had. With agent:read, it also
+lists each agent that the Cluster spec does not name, with its hostname as the
+address. A host of the spec with no agent has a note, except for a token with a
+scope, which sees only the agents of its scope. It needs no cluster file and no
+SSH, and ignores --file. It needs the controller of the CLI config and a token
+with cluster:read. The migrations are those of the build of the controller, not
+of this CLI: osapi cluster apply --dry-run plans a newer build over SSH.
 
 ```bash
 osapi cluster migration status [flags]
@@ -16,8 +19,8 @@ osapi cluster migration status [flags]
 ## Examples
 
 ```bash
-osapi cluster migration status --file osapi-cluster.yaml
-osapi cluster migration status --file osapi-cluster.yaml --json
+osapi cluster migration status
+osapi cluster migration status --json
 ```
 
 ## Result
@@ -25,11 +28,11 @@ osapi cluster migration status --file osapi-cluster.yaml --json
 The command prints:
 
 ```ansi
-$ osapi cluster migration status --file osapi-cluster.yaml
+$ osapi cluster migration status
 [1;38;2;0;213;255mMigrations (2):[0m
-  [38;2;10;143;176mADDRESS     [0m[38;2;10;143;176mMIGRATIONS[0m
-  192.0.2.10  5
-  192.0.2.11  5
+  [38;2;10;143;176mADDRESS     [0m[38;2;10;143;176mMIGRATIONS  [0m[38;2;10;143;176mHOST[0m
+  192.0.2.10  5           ops-01
+  192.0.2.11  5           web-01
 ```
 
 With `--json`, the command prints:
@@ -50,7 +53,8 @@ With `--json`, the command prints:
           "time": "2026-12-30T10:00:00Z",
           "build": "v0.7.0"
         }
-      ]
+      ],
+      "host": "ops-01"
     },
     {
       "address": "192.0.2.11",
@@ -64,7 +68,8 @@ With `--json`, the command prints:
           "state": "pending",
           "why": "the install did not run it yet"
         }
-      ]
+      ],
+      "host": "web-01"
     }
   ]
 }
@@ -72,9 +77,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                            | Default |
-| -------- | ------------------------------------------------------------------------------------------------------ | ------- |
-| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file |         |
+| Flag     | Description                                                            | Default |
+| -------- | ---------------------------------------------------------------------- | ------- |
+| `--file` | Ignored: the command reads the API. v0.6.0 removes it with the command |         |
 
 ## Global flags
 

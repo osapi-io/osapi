@@ -20,7 +20,10 @@
 
 package cluster
 
-import "github.com/osapi-io/osapi/internal/clusterspec"
+import (
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // GetInput is get's input, which has none: a controller has one spec.
 type GetInput struct{}
@@ -77,4 +80,44 @@ type DenyGateRequest struct {
 // read.
 type ResumeInput struct {
 	Revision int `json:"revision" in:"path" validate:"required,min=1" doc:"The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409." example:"7"`
+}
+
+// MigrationsInput is the input of migrations, which has none: the
+// controller has one build.
+type MigrationsInput struct{}
+
+// MigrationInput names the migration whose plan to read.
+type MigrationInput struct {
+	Name string `json:"name" in:"path" validate:"required,min=1,max=255" doc:"The name of the migration, as osapi dsl migration list gives it, such as move-audit-log." example:"move-audit-log"`
+}
+
+// MigrationList is the state of each migration of the build of the
+// controller on each host.
+type MigrationList struct {
+	_ struct{} `schema:"ClusterMigrationList"`
+
+	Items      []MigrationHost `json:"items"       doc:"Each host that stays in the Cluster spec, in its order, then each other agent of the registry." table:"sections" empty:"A host appears here when the Cluster spec names it or its agent connects."`
+	TotalItems int             `json:"total_items" doc:"The number of hosts."`
+}
+
+// MigrationPlan is what one migration changes on each host where it is
+// pending.
+type MigrationPlan struct {
+	_ struct{} `schema:"ClusterMigrationPlan" title:"Migration"`
+
+	Name  string          `json:"name"  doc:"The name of the migration."                                                                                                          example:"move-audit-log"`
+	Hosts []MigrationHost `json:"hosts" doc:"Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads."                          table:"sections" empty:"The migration ran on each host."`
+}
+
+// MigrationHost is one host and its migrations: in the state of each, or in
+// the plan of one.
+type MigrationHost struct {
+	_ struct{} `schema:"ClusterMigrationHost"`
+
+	Host       string              `json:"host"              doc:"The hostname of the agent of the host, or the address of a host of the spec with no agent."                                                            example:"web-01"`
+	Address    string              `json:"address,omitempty" doc:"The address of the host in the Cluster spec. Absent for an agent that the spec does not name."                                                         example:"192.0.2.11"`
+	MachineID  string              `json:"machine_id"        doc:"The machine ID of the host."                                                                                                                           example:"d530664edc1c431eb5ef1e9dfd6617a5"`
+	Agent      bool                `json:"agent"             doc:"Whether the registry has an agent of the host. A host with no agent has no state and no plan."`
+	Note       string              `json:"note,omitempty"    doc:"Why the host has no state or no plan of a migration: its agent sends no row of the ledger, its build does not have the migration, or the read failed."`
+	Migrations []install.Migration `json:"migrations"        doc:"Each migration of the build of the controller, by module and by number, with its state on the host; or the migration of a plan, with what it changes."`
 }

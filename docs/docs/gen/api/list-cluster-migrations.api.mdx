@@ -1,0 +1,59 @@
+---
+id: list-cluster-migrations
+title: "List the state of each migration on each host"
+description: "Returns the state of each migration of the build of the controller on each host, by module and by number: ran, pending, or failed with the error. The state comes from the ledger that the agent of the host sends with its registration. The list has each host that stays in the Cluster spec, in its order, then each other agent of the registry, by hostname. A host with no agent in the registry has agent false and no state. An agent that sends no row of the ledger has a note. A token with a scope sees only the agents of its scope. An agent that the spec does not name shows only to a token with agent:read. It sends no job."
+sidebar_label: "List the state of each migration on each host"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the state of each migration on each host"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/cluster/migration"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the state of each migration of the build of the controller on each host, by module and by number: ran, pending, or failed with the error. The state comes from the ledger that the agent of the host sends with its registration. The list has each host that stays in the Cluster spec, in its order, then each other agent of the registry, by hostname. A host with no agent in the registry has agent false and no state. An agent that sends no row of the ledger has a note. A token with a scope sees only the agents of its scope. An agent that the spec does not name shows only to a token with agent:read. It sends no job.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-cluster-migrations.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-cluster-migrations.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -22,12 +22,10 @@ package cluster
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -42,10 +40,6 @@ import (
 // a host: only root can write it, so no user changes the copy after its
 // check.
 const planDir, planCopy = install.PlanDir, install.PlanCopy
-
-// errNoMigration is a name that no migration of this build has.
-var errNoMigration = errors.New("no migration of this build has the name: " +
-	"osapi dsl migration list has each one")
 
 // hostPlan is what the install of this build would do on a host, from the
 // install --dry-run of a copy of this build.
@@ -239,51 +233,6 @@ func shellsOf(
 	return shells, closeAll, nil
 }
 
-// load is the cluster file of path, or of the directory of the config file.
-func load(
-	ctx context.Context,
-	d Deps,
-	path string,
-) (File, error) {
-	return Load(ctx, d.FS, cmp.Or(path, filepath.Join(filepath.Dir(d.File()), defaultFile)))
-}
-
-// MigrationStatus is the state of each migration of this build on each host
-// of the cluster file that stays, from the ledger of the host, by module.
-func MigrationStatus(
-	ctx context.Context,
-	d Deps,
-	in MigrationStatusInput,
-) (MigrationStatusOutput, error) {
-	f, err := load(ctx, d, in.File)
-	if err != nil {
-		return MigrationStatusOutput{}, err
-	}
-	shells, closeAll, err := shellsOf(ctx, d, f)
-	defer closeAll()
-	if err != nil {
-		return MigrationStatusOutput{}, err
-	}
-	out := MigrationStatusOutput{Hosts: []MigrationHost{}}
-	for _, h := range f.ordered() {
-		sh, ok := shells[h.Address]
-		if !ok {
-			continue
-		}
-		l, err := ledgerOf(ctx, sh, h.Address)
-		if err != nil {
-			return out, err
-		}
-		host := MigrationHost{Address: h.Address, Migrations: []install.Migration{}}
-		for _, s := range migration.StatusOf(d.Migrations(), l) {
-			host.Migrations = append(host.Migrations, install.MigrationOf(s))
-		}
-		out.Hosts = append(out.Hosts, host)
-	}
-
-	return out, nil
-}
-
 // ledgerOf is the ledger of the migrations of host, through sh. A host with
 // no ledger, or an empty one, ran no migration.
 func ledgerOf(
@@ -304,65 +253,6 @@ func ledgerOf(
 	}
 
 	return l, nil
-}
-
-// MigrationGet is what the migration of in changes on each host of the
-// cluster file where it is pending, from the install --dry-run of a copy of
-// this build on the host.
-func MigrationGet(
-	ctx context.Context,
-	d Deps,
-	in MigrationGetInput,
-) (MigrationGetOutput, error) {
-	if _, ok := lookup(d.Migrations(), in.Name); !ok {
-		return MigrationGetOutput{}, fmt.Errorf("%w: %s", errNoMigration, in.Name)
-	}
-	f, err := load(ctx, d, in.File)
-	if err != nil {
-		return MigrationGetOutput{}, err
-	}
-	shells, closeAll, err := shellsOf(ctx, d, f)
-	defer closeAll()
-	if err != nil {
-		return MigrationGetOutput{}, err
-	}
-	st := newStore(d, f)
-	st.unsigned = in.AllowUnsigned
-	out := MigrationGetOutput{Name: in.Name, Hosts: []MigrationHost{}}
-	for _, h := range f.ordered() {
-		sh, ok := shells[h.Address]
-		if !ok {
-			continue
-		}
-		args, stdin := planArgs(f, h)
-		p, err := planOn(ctx, st, sh, h.Address, args, stdin)
-		if err != nil {
-			return out, err
-		}
-		host := MigrationHost{Address: h.Address, Migrations: []install.Migration{}}
-		for _, m := range p.Migrations {
-			if m.Name == in.Name && m.State != string(migration.StateRan) {
-				host.Migrations = append(host.Migrations, m)
-			}
-		}
-		out.Hosts = append(out.Hosts, host)
-	}
-
-	return out, nil
-}
-
-// lookup is the migration name of ms.
-func lookup(
-	ms []*migration.Migration,
-	name string,
-) (*migration.Migration, bool) {
-	for _, m := range ms {
-		if m.Name == name {
-			return m, true
-		}
-	}
-
-	return nil, false
 }
 
 // dryRun is the plan of the install of this build on each host of f that

@@ -64,6 +64,20 @@ func Routes(
 			Permission:  "cluster:write",
 			Handler:     server.Serve(s, endpoint.Lookup("cluster"), "resume", cluster.Resume, decodeResume),
 		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/api/cluster/migration",
+			OperationID: "ListClusterMigrations",
+			Permission:  "cluster:read",
+			Handler:     server.Serve(s, endpoint.Lookup("cluster"), "migrations", cluster.Migrations, decodeMigrations),
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/api/cluster/migration/:name",
+			OperationID: "GetClusterMigration",
+			Permission:  "install:read",
+			Handler:     server.Serve(s, endpoint.Lookup("cluster"), "migration", cluster.Migration, decodeMigration),
+		},
 	}
 }
 

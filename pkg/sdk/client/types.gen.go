@@ -197,6 +197,43 @@ const (
 	ErrorResponseReasonServerError         ErrorResponseReason = "server_error"
 )
 
+// InstallMigration is the InstallMigration of the spec.
+type InstallMigration struct {
+	// The version of the build that ran it, or failed.
+	Build string `json:"build,omitempty"`
+
+	// What a pending migration would change on the host, from its plan, or what
+	// the run changed, each as path: what.
+	Changes []string `json:"changes,omitempty"`
+
+	// What the migration does.
+	Doc string `json:"doc"`
+
+	// The Go module of the migration: osapi, or the module of an extension.
+	Module string `json:"module"`
+
+	// The name of the migration, such as move-audit-log, or acme.move-store of an
+	// extension.
+	Name string `json:"name"`
+
+	// The order of the migration in its module.
+	Number int `json:"number"`
+
+	// ran, pending or failed.
+	State string `json:"state"`
+
+	// The units whose state the migration moves: a unit does not start while the
+	// migration is pending.
+	Stops []string `json:"stops,omitempty"`
+
+	// When the run of the ledger ran it, or failed, in RFC 3339.
+	Time string `json:"time,omitempty"`
+
+	// Why the migration did not run: the error of its last run, the error of its
+	// plan, or the migration that failed before it.
+	Why string `json:"why,omitempty"`
+}
+
 // NATSConnection is the NATSConnection of the spec.
 type NATSConnection struct {
 	// The IP address and the port of that server.

@@ -4994,6 +4994,134 @@ telemetry:
 			},
 		},
 		{
+			name: "when the cluster splits NATS and the controller, each host of a dry run " +
+				"plans with its flags",
+			dryRun:   true,
+			unsigned: true,
+			file: strings.Replace(splitFile, "{address: 192.0.2.12, roles: [agent]}",
+				"{address: 192.0.2.12, roles: [agent], privileged: [sysctl]}", 1),
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: planned(false)},
+				"192.0.2.11": {answers: planned(false)},
+				"192.0.2.12": {answers: planned(false)},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				dry := "sudo -n /run/osapi-plan/osapi install --json --dry-run "
+				s.Contains(strings.Join(hosts["192.0.2.10"].got, "\n"), dry+"--nats --nats-url ")
+				s.Contains(strings.Join(hosts["192.0.2.11"].got, "\n"),
+					dry+"--controller --url https://ops.example.com --nats-url ")
+				s.Contains(slices.Collect(maps.Values(hosts["192.0.2.11"].stdin)), "{}")
+				s.Contains(strings.Join(hosts["192.0.2.12"].got, "\n"),
+					dry+"--agent --privileged install,sysctl")
+			},
+		},
+		{
+			name:   "when the private key of a dry run cannot be read, it is the error",
+			dryRun: true,
+			file:   strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key")
+			},
+		},
+		{
+			name:   "when sudo of a host of a dry run asks for a password, it is the error",
+			dryRun: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"sudo -n true": {Code: 1, Stderr: []byte("sudo: a password is required")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "sudo -n true exited 1")
+			},
+		},
+		{
+			name: "when the release binary of a host of a dry run does not match its checksum, " +
+				"it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux s390x\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10, linux/s390x: ")
+			},
+		},
+		{
+			name:     "when uname -sm does not answer in a dry run, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(true), fail: map[string]error{"uname -sm": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:     "when sha256sum /usr/local/bin/osapi does not answer in a dry run, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"sha256sum /usr/local/bin/osapi": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:     "when umask 077 does not answer in a dry run, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(true), fail: map[string]error{"umask 077": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:     "when sha256sum /run/osapi-plan/osapi does not answer in a dry run, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"sha256sum /run/osapi-plan/osapi": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:     "when /run/osapi-plan/osapi install does not answer in a dry run, it is the error",
+			dryRun:   true,
+			unsigned: true,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: planned(
+					true,
+				),
+				fail: map[string]error{"/run/osapi-plan/osapi install": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the ledger of a host with no controller is not JSON before its " +
+				"install, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"migrations.json": {Stdout: []byte("not json")},
+			}}},
+			edit: func(d *cluster.Deps) { d.Migrations = twoMigrations },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.11, the ledger of the migrations: ")
+			},
+		},
+		{
 			name:   "when a dry run cannot reach a host, it is the error",
 			dryRun: true,
 			edit: func(d *cluster.Deps) {

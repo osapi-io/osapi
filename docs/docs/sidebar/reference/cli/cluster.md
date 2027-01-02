@@ -79,29 +79,29 @@ Install osapi on the hosts of a cluster file over SSH, and show their state.
 
 ## [osapi cluster migration status](../../usage/cli/cluster/migration/status.md)
 
-|             |                                                                        |
-| ----------- | ---------------------------------------------------------------------- |
-| Method      | migration status                                                       |
-| Description | Show the state of each migration of this build on each host, by module |
+|             |                                                                      |
+| ----------- | -------------------------------------------------------------------- |
+| Method      | migration status                                                     |
+| Description | Deprecated: run osapi client cluster migration list, which this runs |
 
 ### Flags (1)
 
-| FLAG   | TYPE   | VALIDATE  | HELP                                                                                                    |
-| ------ | ------ | --------- | ------------------------------------------------------------------------------------------------------- |
-| --file | string | omitempty | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file. |
+| FLAG   | TYPE   | VALIDATE  | HELP                                                                    |
+| ------ | ------ | --------- | ----------------------------------------------------------------------- |
+| --file | string | omitempty | Ignored: the command reads the API. v0.6.0 removes it with the command. |
 
 ## [osapi cluster migration get](../../usage/cli/cluster/migration/get.md)
 
-|             |                                                                                |
-| ----------- | ------------------------------------------------------------------------------ |
-| Method      | migration get                                                                  |
-| Description | Show what one migration of this build changes on each host where it is pending |
-| Refuses     | no name                                                                        |
+|             |                                                                     |
+| ----------- | ------------------------------------------------------------------- |
+| Method      | migration get                                                       |
+| Description | Deprecated: run osapi client cluster migration get, which this runs |
+| Refuses     | no name                                                             |
 
 ### Flags (3)
 
-| FLAG             | TYPE   | VALIDATE  | HELP                                                                                                          |
-| ---------------- | ------ | --------- | ------------------------------------------------------------------------------------------------------------- |
-| --name           | string | required  | The migration, from osapi dsl migration list                                                                  |
-| --file           | string | omitempty | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file.       |
-| --allow-unsigned | bool   | omitempty | Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build. |
+| FLAG             | TYPE   | VALIDATE  | HELP                                                                             |
+| ---------------- | ------ | --------- | -------------------------------------------------------------------------------- |
+| --name           | string | required  | The migration, from osapi dsl migration list                                     |
+| --file           | string | omitempty | Ignored: the command reads the API. v0.6.0 removes it with the command.          |
+| --allow-unsigned | bool   | omitempty | Ignored: the agent plans with its own build. v0.6.0 removes it with the command. |

@@ -216,35 +216,43 @@ var Group = command.Register(command.Define(
 			"suite does not have").
 		Handle(Reset),
 	command.SubDoc("migration",
-		"Show the state of each migration of this build on each host of a cluster file"),
+		"Deprecated: osapi client cluster migration reads the migrations. v0.6.0 removes these"),
 	command.Method[MigrationStatusInput, MigrationStatusOutput]("status").
 		Sub("migration").
-		Short("Show the state of each migration of this build on each host, by module").
-		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
-			"It connects to each host over SSH, as apply does, and reads the ledger of\n"+
-			"the migrations of the host, /var/lib/osapi/migrations.json. Each migration\n"+
-			"of this build has its state on the host: ran, pending, or failed with the\n"+
-			"error. A pending migration after a failed one waits for it. It changes no\n"+
-			"host. osapi cluster migration get shows what one pending migration changes.").
-		Example("--file osapi-cluster.yaml").
+		Short("Deprecated: run osapi client cluster migration list, which this runs").
+		Deprecated("removed in v0.6.0; use osapi client cluster migration list").
+		Long("Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\n"+
+			"It warns, then reads GET /api/cluster/migration, as the new command does, and\n"+
+			"prints the answer in the shape that this command had. With agent:read, it also\n"+
+			"lists each agent that the Cluster spec does not name, with its hostname as the\n"+
+			"address. A host of the spec with no agent has a note, except for a token with a\n"+
+			"scope, which sees only the agents of its scope. It needs no cluster file and no\n"+
+			"SSH, and ignores --file. It needs the controller of the CLI config and a token\n"+
+			"with cluster:read. The migrations are those of the build of the controller, not\n"+
+			"of this CLI: osapi cluster apply --dry-run plans a newer build over SSH.").
+		Example("").
 		Prints(sampleMigrationStatus).
-		Example("--file osapi-cluster.yaml --json").
-		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
-			"suite does not have").
+		Example("--json").
+		NoCheck("it is the deprecated form of osapi client cluster migration list, which the "+
+			"integration suite checks").
 		Handle(MigrationStatus),
 	command.Method[MigrationGetInput, MigrationGetOutput]("get").
 		Sub("migration").
-		Short("Show what one migration of this build changes on each host where it is pending").
-		Long("Run this on your computer, with the cluster file of osapi cluster apply.\n"+
-			"It writes a copy of this build, which only root can write, to\n"+
-			"/run/osapi-plan on each host, after the check of a build that apply does,\n"+
-			"runs its install --dry-run, and removes the copy. Thus the plan comes from\n"+
-			"this build, which has the new migrations. It changes no host.").
-		Example("--file osapi-cluster.yaml --name move-audit-log").
+		Short("Deprecated: run osapi client cluster migration get, which this runs").
+		Deprecated("removed in v0.6.0; use osapi client cluster migration get").
+		Long("Deprecated, and v0.6.0 removes it: run osapi client cluster migration get.\n"+
+			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
+			"and prints the answer in the shape that this command had. It lists only the\n"+
+			"hosts where the migration did not run. It needs no cluster file and no SSH, and\n"+
+			"ignores --file and --allow-unsigned. It needs the controller of the CLI config\n"+
+			"and a token with install:read and cluster:read. A migration that only this CLI\n"+
+			"has, and not the build of the controller, is a 404: osapi cluster apply\n"+
+			"--dry-run plans a newer build over SSH.").
+		Example("--name move-audit-log").
 		Prints(sampleMigrationGet).
-		Example("--file osapi-cluster.yaml --name move-audit-log --json").
+		Example("--name move-audit-log --json").
 		Fails("no name", MigrationGetInput{}).
-		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
-			"suite does not have").
+		NoCheck("it is the deprecated form of osapi client cluster migration get, which the "+
+			"Go tests of the endpoint check").
 		Handle(MigrationGet),
 ))

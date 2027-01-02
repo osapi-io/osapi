@@ -331,6 +331,9 @@ func Commands(
 		if long := m.CommandLong(); long != "" {
 			dict[jen.Id("Long")] = jen.Lit(long)
 		}
+		if lm, ok := m.(*command.LocalMethod); ok && lm.CommandDeprecated() != "" {
+			dict[jen.Id("Deprecated")] = jen.Lit(lm.CommandDeprecated())
+		}
 		if len(examples) > 0 {
 			dict[jen.Id("Example")] = jen.Lit(strings.Join(examples, sep))
 		}

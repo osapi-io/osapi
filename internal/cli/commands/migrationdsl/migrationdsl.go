@@ -40,7 +40,7 @@ var Group = command.Register(command.Define(
 		"the services. These commands read the migrations in the binary: those of\n"+
 		"osapi and those of each extension. Thus they need no config file and no\n"+
 		"host. osapi install --dry-run shows the state of each one on this host,\n"+
-		"and osapi cluster migration status on each host of a cluster."),
+		"and osapi client cluster migration list on each host of the fleet."),
 	command.Uses[Deps](),
 	command.SubDoc(
 		"spec",

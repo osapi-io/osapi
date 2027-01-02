@@ -159,6 +159,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindRefine,
+			Name: `.Deprecated("removed in v0.6.0; use osapi ...")`,
+			Does: "Marks the command as a form of a release that the next minor release removes. Cobra prints the message as the warning of each run and hides the command in the help. The facts of the release read the release that the message names.",
+			When: "When a change removes or renames a command that a release has: the old form keeps working for one minor release.",
+		},
+		{
+			Kind: KindRefine,
 			Name: `.Example("--flag value", "doc")`,
 			Does: "Adds an example of the command: the flags after osapi <group> <method>, and, when given, what it shows, as a # line above it. The help and the CLI page show each one.",
 			When: "At least one for each method with input: the call a person makes most.",

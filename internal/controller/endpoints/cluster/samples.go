@@ -23,6 +23,7 @@ package cluster
 import (
 	"time"
 
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 )
 
@@ -104,3 +105,48 @@ var sampleAt = time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
 
 // sampleGate is the ID of the gate of the examples and the samples.
 const sampleGate = "7-2"
+
+// The samples of the migrations: the state of one migration on two hosts,
+// and its plan on the host where it is pending.
+var (
+	samplePending    = sampleMove("pending", "the install did not run it yet", "", "")
+	sampleWeb        = sampleHost("web-01", sampleSpec.Hosts[1], samplePending)
+	sampleMigrations = MigrationList{TotalItems: 2, Items: []MigrationHost{
+		sampleHost("ops-01", sampleSpec.Hosts[0],
+			sampleMove("ran", "", "v0.7.0", "2026-12-30T10:00:00Z")),
+		sampleWeb,
+	}}
+	sampleMigrationPlan = MigrationPlan{Name: samplePending.Name, Hosts: []MigrationHost{
+		sampleHost(sampleWeb.Host, sampleSpec.Hosts[1], sampleMove("pending", samplePending.Why,
+			"", "", "/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log")),
+	}}
+)
+
+// sampleMove is the migration of the samples in state, with why it did not
+// run, the build and the time of its run, and what it changes.
+func sampleMove(
+	state string,
+	why string,
+	build string,
+	at string,
+	changes ...string,
+) install.Migration {
+	return install.Migration{
+		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
+		Doc:   "Move the audit log of the controller to its own directory",
+		Stops: []string{"osapi-controller"}, State: state, Why: why, Build: build, Time: at,
+		Changes: changes,
+	}
+}
+
+// sampleHost is the host h of the spec of the samples, whose agent is
+// hostname, with ms.
+func sampleHost(
+	hostname string,
+	h clusterspec.Host,
+	ms ...install.Migration,
+) MigrationHost {
+	return MigrationHost{
+		Host: hostname, Address: h.Address, MachineID: h.MachineID, Agent: true, Migrations: ms,
+	}
+}

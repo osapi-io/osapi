@@ -161,6 +161,7 @@ command.LocalGroup.Name string	identity	a name that the registry, the route or t
 command.LocalGroup.SubDoc(segment string)	identity	a name that the registry, the route or the command path holds
 command.LocalGroup.SubDocs map[string]string	identity	Sub segments; the subdoc rule checks each
 command.LocalMethod.Audits(actions []string)	checked	audit actions; Run fails a handler that records one that the method does not declare
+command.LocalMethod.Deprecated(msg string)	free text	a message that cobra prints as the warning, and that names the release that removes the form
 command.LocalMethod.Example(doc []string)	free text	prose for a page or a message
 command.LocalMethod.Example(flags string)	checked	the flags of an example; validate checks each against the command
 command.LocalMethod.Fails(doc string)	free text	prose for a page or a message

@@ -33,3 +33,17 @@ func SetNow(
 func ResetNow() {
 	now = time.Now
 }
+
+// SetPlanBudget replaces the longest that one request of a plan reads its
+// hosts with d.
+func SetPlanBudget(
+	d time.Duration,
+) {
+	planBudget = d
+}
+
+// ResetPlanBudget puts back the longest that one request of a plan reads
+// its hosts.
+func ResetPlanBudget() {
+	planBudget = planWindow
+}

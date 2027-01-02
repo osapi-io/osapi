@@ -162,6 +162,7 @@ func (s *LocalPublicTestSuite) TestDefine() {
 	m := command.Method[greetIn, greetOut]("get").
 		Short("Greet someone").
 		Long("It greets.").
+		Deprecated("removed in v0.6.0; use osapi zzparent hello").
 		Example("--name ann", "Greet Ann").
 		Sub("hello").
 		Fails("no name", greetIn{}).
@@ -198,6 +199,7 @@ func (s *LocalPublicTestSuite) TestDefine() {
 	s.Nil(g.Method("nosuch"))
 
 	s.Equal("hello get", m.MethodName())
+	s.Equal("removed in v0.6.0; use osapi zzparent hello", m.CommandDeprecated())
 	s.Equal("get", m.CommandName())
 	s.Equal(reflect.TypeFor[greetIn](), m.Input())
 	s.Equal("hello", m.SubPath())

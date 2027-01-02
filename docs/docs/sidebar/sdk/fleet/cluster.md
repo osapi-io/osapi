@@ -11,15 +11,17 @@ which the Cluster reconciler makes true on each host.
 
 ## Methods
 
-| Method                                   | Returns                           | Permission      | Description                             |
-| ---------------------------------------- | --------------------------------- | --------------- | --------------------------------------- |
-| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`        | `cluster:read`  | Get the Cluster spec.                   |
-| [`Delete(ctx, revision)`](#delete)       | `error`                           | `cluster:write` | Delete the Cluster spec.                |
-| [`Rollout(ctx)`](#rollout)               | `*Response[ClusterRolloutStatus]` | `cluster:read`  | Get the rollout of the Cluster spec.    |
-| [`Approve(ctx, id)`](#approve)           | `error`                           | `cluster:write` | Approve a gate of the rollout.          |
-| [`Deny(ctx, input)`](#deny)              | `error`                           | `cluster:write` | Deny a gate of the rollout.             |
-| [`Resume(ctx, revision)`](#resume)       | `error`                           | `cluster:write` | Resume the rollout of the Cluster spec. |
-| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]`  | `cluster:write` | Write the Cluster spec.                 |
+| Method                                   | Returns                           | Permission      | Description                                                      |
+| ---------------------------------------- | --------------------------------- | --------------- | ---------------------------------------------------------------- |
+| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`        | `cluster:read`  | Get the Cluster spec.                                            |
+| [`Delete(ctx, revision)`](#delete)       | `error`                           | `cluster:write` | Delete the Cluster spec.                                         |
+| [`Migrations(ctx)`](#migrations)         | `*Response[ClusterMigrationList]` | `cluster:read`  | List the state of each migration on each host.                   |
+| [`Migration(ctx, name)`](#migration)     | `*Response[ClusterMigrationPlan]` | `install:read`  | Get what one migration changes on each host where it is pending. |
+| [`Rollout(ctx)`](#rollout)               | `*Response[ClusterRolloutStatus]` | `cluster:read`  | Get the rollout of the Cluster spec.                             |
+| [`Approve(ctx, id)`](#approve)           | `error`                           | `cluster:write` | Approve a gate of the rollout.                                   |
+| [`Deny(ctx, input)`](#deny)              | `error`                           | `cluster:write` | Deny a gate of the rollout.                                      |
+| [`Resume(ctx, revision)`](#resume)       | `error`                           | `cluster:write` | Resume the rollout of the Cluster spec.                          |
+| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]`  | `cluster:write` | Write the Cluster spec.                                          |
 
 ### Get
 
@@ -70,6 +72,72 @@ Delete the Cluster spec, `go run cluster.go delete`:
 
 ```go
 err := c.Cluster.Delete(ctx, 3)
+```
+
+### Migrations
+
+```go
+func (s *ClusterService) Migrations(
+	ctx context.Context,
+) (*Response[ClusterMigrationList], error)
+```
+
+List the state of each migration on each host.
+
+Returns the state of each migration of the build of the controller on each host,
+by module and by number: ran, pending, or failed with the error. The state comes
+from the ledger that the agent of the host sends with its registration. The list
+has each host that stays in the Cluster spec, in its order, then each other
+agent of the registry, by hostname. A host with no agent in the registry has
+agent false and no state. An agent that sends no row of the ledger has a note. A
+token with a scope sees only the agents of its scope. An agent that the spec
+does not name shows only to a token with agent:read. It sends no job.
+
+It sends `GET /api/cluster/migration`, and needs the permission `cluster:read`.
+
+The examples of the method's definition:
+
+List the state of each migration on each host, `go run cluster.go migrations`:
+
+```go
+resp, err := c.Cluster.Migrations(ctx)
+```
+
+### Migration
+
+```go
+func (s *ClusterService) Migration(
+	ctx context.Context,
+	name string,
+) (*Response[ClusterMigrationPlan], error)
+```
+
+Get what one migration changes on each host where it is pending.
+
+Returns what the migration of the name changes on each host where it did not
+run, from the ledger that the agent of the host sends. To the agent of each such
+host, it sends install get, the read of the plan of the install, which reads the
+plan of the migration with the build of the agent. A host whose build does not
+have the migration has a note: osapi cluster apply --dry-run plans the new build
+over SSH. A host of the Cluster spec with no agent in the registry has agent
+false. It needs install:read, the permission of install get, and cluster:read,
+because it names the hosts of the spec. It reads at most 16 hosts at a time, for
+at most 5 minutes: a host that it did not read in time has a note. A token with
+a scope sees only the agents of its scope. An agent that the spec does not name
+shows only to a token with agent:read. An agent that is pending, or whose
+registration does not verify, gets no job. A name that no migration of the build
+of the controller has is a 404.
+
+It sends `GET /api/cluster/migration/{name}`, and needs the permission
+`install:read`.
+
+The examples of the method's definition:
+
+Get what one migration changes on each host where it is pending,
+`go run cluster.go migration`:
+
+```go
+resp, err := c.Cluster.Migration(ctx, "move-audit-log")
 ```
 
 ### Rollout
@@ -327,6 +395,31 @@ A `string`, one of `waiting`, `pending`, `running`, `done`.
 | `Step`       | `HostStep`               |                                                                                                                                                                                                                            |
 | `To`         | `string`                 | The version of osapi of the spec that the upgrade installs.                                                                                                                                                                |
 
+### ClusterMigrationHost
+
+| Field        | Type                 | Description                                                                                                                                           |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Address`    | `string`             | The address of the host in the Cluster spec. Absent for an agent that the spec does not name.                                                         |
+| `Agent`      | `bool`               | Whether the registry has an agent of the host. A host with no agent has no state and no plan.                                                         |
+| `Host`       | `string`             | The hostname of the agent of the host, or the address of a host of the spec with no agent.                                                            |
+| `MachineID`  | `string`             | The machine ID of the host.                                                                                                                           |
+| `Migrations` | `[]InstallMigration` | Each migration of the build of the controller, by module and by number, with its state on the host; or the migration of a plan, with what it changes. |
+| `Note`       | `string`             | Why the host has no state or no plan of a migration: its agent sends no row of the ledger, its build does not have the migration, or the read failed. |
+
+### ClusterMigrationList
+
+| Field        | Type                     | Description                                                                                    |
+| ------------ | ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `Items`      | `[]ClusterMigrationHost` | Each host that stays in the Cluster spec, in its order, then each other agent of the registry. |
+| `TotalItems` | `int`                    | The number of hosts.                                                                           |
+
+### ClusterMigrationPlan
+
+| Field   | Type                     | Description                                                                                                                         |
+| ------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Hosts` | `[]ClusterMigrationHost` | Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads. |
+| `Name`  | `string`                 | The name of the migration.                                                                                                          |
+
 ### ClusterRollout
 
 | Field         | Type             | Description                                                                                                                         |
@@ -384,6 +477,21 @@ A `string`, one of `waiting`, `running`, `done`, `failed`, `held`.
 ### HostStep
 
 A `string`, one of `quiet`, `sent`, `restart`.
+
+### InstallMigration
+
+| Field     | Type       | Description                                                                                                              |
+| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Build`   | `string`   | The version of the build that ran it, or failed.                                                                         |
+| `Changes` | `[]string` | What a pending migration would change on the host, from its plan, or what the run changed, each as path: what.           |
+| `Doc`     | `string`   | What the migration does.                                                                                                 |
+| `Module`  | `string`   | The Go module of the migration: osapi, or the module of an extension.                                                    |
+| `Name`    | `string`   | The name of the migration, such as move-audit-log, or acme.move-store of an extension.                                   |
+| `Number`  | `int`      | The order of the migration in its module.                                                                                |
+| `State`   | `string`   | ran, pending or failed.                                                                                                  |
+| `Stops`   | `[]string` | The units whose state the migration moves: a unit does not start while the migration is pending.                         |
+| `Time`    | `string`   | When the run of the ledger ran it, or failed, in RFC 3339.                                                               |
+| `Why`     | `string`   | Why the migration did not run: the error of its last run, the error of its plan, or the migration that failed before it. |
 
 ### Platform
 

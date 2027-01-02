@@ -1,12 +1,15 @@
 # Get
 
-Show what one migration of this build changes on each host where it is pending.
+Deprecated: run osapi client cluster migration get, which this runs.
 
-Run this on your computer, with the cluster file of osapi cluster apply. It
-writes a copy of this build, which only root can write, to /run/osapi-plan on
-each host, after the check of a build that apply does, runs its install
---dry-run, and removes the copy. Thus the plan comes from this build, which has
-the new migrations. It changes no host.
+Deprecated, and v0.6.0 removes it: run osapi client cluster migration get. It
+warns, then reads GET /api/cluster/migration/&#123;name&#125;, as the new
+command does, and prints the answer in the shape that this command had. It lists
+only the hosts where the migration did not run. It needs no cluster file and no
+SSH, and ignores --file and --allow-unsigned. It needs the controller of the CLI
+config and a token with install:read and cluster:read. A migration that only
+this CLI has, and not the build of the controller, is a 404: osapi cluster apply
+--dry-run plans a newer build over SSH.
 
 ```bash
 osapi cluster migration get [flags]
@@ -15,8 +18,8 @@ osapi cluster migration get [flags]
 ## Examples
 
 ```bash
-osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log
-osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log --json
+osapi cluster migration get --name move-audit-log
+osapi cluster migration get --name move-audit-log --json
 ```
 
 ## Result
@@ -24,14 +27,13 @@ osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log --js
 The command prints:
 
 ```ansi
-$ osapi cluster migration get --file osapi-cluster.yaml --name move-audit-log
+$ osapi cluster migration get --name move-audit-log
 [1;38;2;0;213;255mMigration:[0m
   [38;2;10;143;176mName:[0m  move-audit-log
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mMIGRATIONS[0m
-  192.0.2.10  none
-  192.0.2.11  5
+[1;38;2;255;0;255mHosts (1):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mMIGRATIONS  [0m[38;2;176;48;176mHOST[0m
+  192.0.2.11  5           web-01
 ```
 
 With `--json`, the command prints:
@@ -40,10 +42,6 @@ With `--json`, the command prints:
 {
   "name": "move-audit-log",
   "hosts": [
-    {
-      "address": "192.0.2.10",
-      "migrations": []
-    },
     {
       "address": "192.0.2.11",
       "migrations": [
@@ -59,7 +57,8 @@ With `--json`, the command prints:
             "/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"
           ]
         }
-      ]
+      ],
+      "host": "web-01"
     }
   ]
 }
@@ -67,11 +66,11 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag               | Description                                                                                                  | Default |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ | ------- |
-| `--allow-unsigned` | Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build |         |
-| `--file`           | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file       |         |
-| `--name`           | The migration, from osapi dsl migration list (required)                                                      |         |
+| Flag               | Description                                                                     | Default |
+| ------------------ | ------------------------------------------------------------------------------- | ------- |
+| `--allow-unsigned` | Ignored: the agent plans with its own build. v0.6.0 removes it with the command |         |
+| `--file`           | Ignored: the command reads the API. v0.6.0 removes it with the command          |         |
+| `--name`           | The migration, from osapi dsl migration list (required)                         |         |
 
 ## Global flags
 

@@ -226,43 +226,45 @@ var sampleReset = ResetOutput{
 	},
 }
 
-// The migration of the samples, and its module.
-const (
-	sampleMigration = "move-audit-log"
-	sampleModule    = "github.com/osapi-io/osapi"
+// The samples of the deprecated osapi cluster migration commands: the state
+// of one migration on two hosts, and its plan on the host where it is
+// pending.
+var (
+	sampleMigrationStatus = MigrationStatusOutput{Hosts: []MigrationHost{
+		{
+			Address: sampleController, Host: "ops-01",
+			Migrations: []install.Migration{
+				sampleMove("ran", "", "v0.7.0", "2026-12-30T10:00:00Z"),
+			},
+		},
+		{
+			Address: sampleAgent, Host: "web-01",
+			Migrations: []install.Migration{sampleMove("pending", sampleWhy, "", "")},
+		},
+	}}
+	sampleMigrationGet = MigrationGetOutput{Name: "move-audit-log", Hosts: []MigrationHost{{
+		Address: sampleAgent, Host: "web-01",
+		Migrations: []install.Migration{sampleMove("pending", sampleWhy, "", "",
+			"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log")},
+	}}}
 )
 
-// sampleMoved is a migration that ran on a host.
-var sampleMoved = install.Migration{
-	Number: 5, Name: sampleMigration, Module: sampleModule,
-	Doc: "Move the audit log of the controller to its own directory", State: "ran",
-	Stops: []string{"osapi-controller"}, Time: "2026-12-30T10:00:00Z", Build: "v0.7.0",
+// sampleWhy is why the migration of the samples did not run.
+const sampleWhy = "the install did not run it yet"
+
+// sampleMove is the migration of the samples in state, with why it did not
+// run, the build and the time of its run, and what it changes.
+func sampleMove(
+	state string,
+	why string,
+	build string,
+	at string,
+	changes ...string,
+) install.Migration {
+	return install.Migration{
+		Number: 5, Name: "move-audit-log", Module: "github.com/osapi-io/osapi",
+		Doc:   "Move the audit log of the controller to its own directory",
+		Stops: []string{"osapi-controller"}, State: state, Why: why, Build: build, Time: at,
+		Changes: changes,
+	}
 }
-
-// samplePending is the migration of sampleMoved on a host that did not run
-// it yet.
-var samplePending = install.Migration{
-	Number: 5, Name: sampleMigration, Module: sampleModule,
-	Doc: "Move the audit log of the controller to its own directory", State: "pending",
-	Stops: []string{"osapi-controller"}, Why: "the install did not run it yet",
-	Changes: []string{"/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log"},
-}
-
-// sampleMigrationStatus is the state of the migration on two hosts.
-var sampleMigrationStatus = MigrationStatusOutput{Hosts: []MigrationHost{
-	{Address: sampleController, Migrations: []install.Migration{sampleMoved}},
-	{Address: sampleAgent, Migrations: []install.Migration{
-		{
-			Number: 5, Name: sampleMigration, Module: sampleModule,
-			Doc: samplePending.Doc, State: "pending", Stops: samplePending.Stops,
-			Why: "the install did not run it yet",
-		},
-	}},
-}}
-
-// sampleMigrationGet is what the migration changes on the host where it is
-// pending.
-var sampleMigrationGet = MigrationGetOutput{Name: sampleMigration, Hosts: []MigrationHost{
-	{Address: sampleController, Migrations: []install.Migration{}},
-	{Address: sampleAgent, Migrations: []install.Migration{samplePending}},
-}}

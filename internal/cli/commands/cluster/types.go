@@ -367,34 +367,39 @@ type host struct {
 	pin string
 }
 
-// MigrationStatusInput is the cluster file of osapi cluster migration
-// status.
+// MigrationStatusInput is the input of the deprecated osapi cluster
+// migration status, which v0.6.0 removes.
 type MigrationStatusInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
+	File string `json:"file" validate:"omitempty" doc:"Ignored: the command reads the API. v0.6.0 removes it with the command."`
 }
 
-// MigrationStatusOutput is the state of each migration of this build on
-// each host of the cluster file.
+// MigrationStatusOutput is the answer of GET /api/cluster/migration, in the
+// shape that osapi cluster migration status had.
 type MigrationStatusOutput struct {
 	_     struct{}        `title:"Migrations"`
 	Hosts []MigrationHost `                   json:"hosts"`
 }
 
-// MigrationHost is the migrations of this build on one host.
+// MigrationHost is one host and its migrations, in the shape that osapi
+// cluster migration status and get had, with the host and the note of the
+// API after them.
 type MigrationHost struct {
 	Address    string              `json:"address"`
-	Migrations []install.Migration `json:"migrations" none:"none"`
+	Migrations []install.Migration `json:"migrations"     none:"none"`
+	Host       string              `json:"host"`
+	Note       string              `json:"note,omitempty"`
 }
 
-// MigrationGetInput names a migration of this build, and the cluster file.
+// MigrationGetInput is the input of the deprecated osapi cluster migration
+// get, which v0.6.0 removes.
 type MigrationGetInput struct {
 	Name          string `json:"name"           validate:"required"  doc:"The migration, from osapi dsl migration list"`
-	File          string `json:"file"           validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file."`
-	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Run the plan of a build with no signature of the fleet on a host that has another osapi: a development build."`
+	File          string `json:"file"           validate:"omitempty" doc:"Ignored: the command reads the API. v0.6.0 removes it with the command."`
+	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty" doc:"Ignored: the agent plans with its own build. v0.6.0 removes it with the command."`
 }
 
-// MigrationGetOutput is what one migration changes on each host where it is
-// pending.
+// MigrationGetOutput is the answer of GET /api/cluster/migration/{name}, in
+// the shape that osapi cluster migration get had.
 type MigrationGetOutput struct {
 	_     struct{}        `title:"Migration"`
 	Name  string          `                  json:"name"`

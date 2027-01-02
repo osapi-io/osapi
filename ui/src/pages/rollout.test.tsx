@@ -75,9 +75,35 @@ const denyClusterGate = mock(
     data: undefined,
   }),
 );
+const migrations = {
+  items: [
+    {
+      host: "web-01",
+      address: "192.0.2.11",
+      machine_id: "d530664edc1c431eb5ef1e9dfd6617a5",
+      agent: true,
+      migrations: [
+        {
+          number: 5,
+          name: "move-audit-log",
+          module: "github.com/osapi-io/osapi",
+          doc: "Move the audit log",
+          state: "failed",
+          why: "the files differ",
+        },
+      ],
+    },
+  ],
+  total_items: 1,
+};
+let listAnswer: { status: number; data: unknown } = {
+  status: 200,
+  data: migrations,
+};
 void mock.module(path, () => ({
   ...real,
   getClusterRollout: async () => ({ status: 200, data: rollout }),
+  listClusterMigrations: async () => listAnswer,
   approveClusterGate,
   denyClusterGate,
   resumeClusterRollout,
@@ -238,6 +264,40 @@ describe("RolloutPage", () => {
     renderPage();
     await screen.findByText("Batch 2 waits for an approval");
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+  });
+
+  test("the Migrations tab shows the state of each migration on each host", async () => {
+    allowed = ["GetClusterRollout", "ListClusterMigrations"];
+    renderPage();
+    fireEvent.click(await screen.findByRole("tab", { name: /^Migrations/ }));
+    expect(await screen.findByText(/the files differ/)).toBeDefined();
+  });
+
+  test("a list of the migrations that fails shows its error in the tab, with Retry", async () => {
+    allowed = ["GetClusterRollout", "ListClusterMigrations"];
+    listAnswer = {
+      status: 503,
+      data: { error: "The config names no bucket for the spec." },
+    };
+    renderPage();
+    fireEvent.click(await screen.findByRole("tab", { name: /^Migrations/ }));
+    expect(
+      await screen.findByText("The config names no bucket for the spec."),
+    ).toBeDefined();
+    // Retry reads the list again, and the table replaces the error.
+    listAnswer = { status: 200, data: migrations };
+    fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
+    expect(await screen.findByText(/the files differ/)).toBeDefined();
+    expect(
+      screen.queryByText("The config names no bucket for the spec."),
+    ).toBeNull();
+  });
+
+  test("a role that cannot list the migrations has no Migrations tab", async () => {
+    allowed = ["GetClusterRollout"];
+    renderPage();
+    await screen.findByText("Revision 7");
+    expect(screen.queryByRole("tab", { name: /^Migrations/ })).toBeNull();
   });
 
   test("a spec with no plan says so", async () => {
