@@ -28,6 +28,7 @@ package sink
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -76,13 +77,19 @@ type Env struct {
 	Secret func(ctx context.Context, ref string) ([]byte, error)
 }
 
+// ErrRefused is a batch that the receiver refuses for good, such as with an
+// HTTP 400 or 413: a retry gets the same answer. The controller records the
+// batch as a dead letter and sends the next one.
+var ErrRefused = errors.New("the receiver refuses the batch for good")
+
 // Sender is one open sink.
 type Sender struct {
 	// Destination is where the sink sends, for a person: a URL with no
 	// user and no query, or an address. It has no secret.
 	Destination string
 	// Send sends one batch, oldest first. An error is a batch that the
-	// receiver did not take: the controller tries it again.
+	// receiver did not take: the controller tries it again, after a wait
+	// that doubles. An error that wraps ErrRefused is a dead letter.
 	Send func(ctx context.Context, batch []Entry) error
 }
 

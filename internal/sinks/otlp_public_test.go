@@ -23,6 +23,7 @@ package sinks_test
 import (
 	"context"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -86,6 +87,8 @@ type otlpReceiver struct {
 	fail    bool
 	// redirect answers each export over HTTP with a redirect.
 	redirect bool
+	// code, when it is set, answers each export over HTTP with it.
+	code int
 }
 
 // newOTLPReceiver starts an otlpReceiver of gRPC, or of HTTP, and stops it
@@ -131,6 +134,11 @@ func (o *otlpReceiver) serveHTTP(
 	if o.redirect {
 		w.Header().Set("Location", "/elsewhere")
 		w.WriteHeader(http.StatusTemporaryRedirect)
+
+		return
+	}
+	if o.code != 0 {
+		w.WriteHeader(o.code)
 
 		return
 	}
@@ -206,11 +214,15 @@ func (s *OTLPPublicTestSuite) TestSend() {
 		grpc     bool
 		fail     bool
 		redirect bool
-		spec     func(spec *config.AuditSink)
-		entries  []string
-		wantErr  string
-		wantCode codes.Code
-		validate func(o *otlpReceiver)
+		// code is the answer of the receiver over HTTP.
+		code int
+		// wantRefused is an error that refuses the batch for good.
+		wantRefused bool
+		spec        func(spec *config.AuditSink)
+		entries     []string
+		wantErr     string
+		wantCode    codes.Code
+		validate    func(o *otlpReceiver)
 	}{
 		{
 			name: "when the receiver takes a batch over HTTP each entry is one log record",
@@ -229,6 +241,12 @@ func (s *OTLPPublicTestSuite) TestSend() {
 			name:    "when the receiver refuses a batch over HTTP the error has the status and no query",
 			fail:    true,
 			wantErr: "the receiver answered 503 Service Unavailable",
+		},
+		{
+			name:        "when the receiver answers 400 over HTTP the batch is refused for good",
+			code:        http.StatusBadRequest,
+			wantErr:     "the receiver answered 400 Bad Request",
+			wantRefused: true,
 		},
 		{
 			name:     "when the receiver answers with a redirect the post does not follow it",
@@ -279,6 +297,7 @@ func (s *OTLPPublicTestSuite) TestSend() {
 		s.Run(tt.name, func() {
 			o := newOTLPReceiver(s.T(), tt.grpc, tt.fail)
 			o.redirect = tt.redirect
+			o.code = tt.code
 			spec := o.spec("otel")
 			if tt.spec != nil {
 				tt.spec(&spec)
@@ -304,6 +323,7 @@ func (s *OTLPPublicTestSuite) TestSend() {
 				s.Contains(err.Error(), tt.wantErr)
 				s.NotContains(err.Error(), "tenant")
 				s.NotContains(err.Error(), otlpToken)
+				s.Equal(tt.wantRefused, errors.Is(err, sink.ErrRefused))
 			}
 			if tt.wantCode != codes.OK {
 				s.Equal(tt.wantCode, grpcstatus.Code(err))

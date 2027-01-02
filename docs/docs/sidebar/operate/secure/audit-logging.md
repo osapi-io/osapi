@@ -420,6 +420,14 @@ that did not get it. A delivery that fails is tried again after
 `controller.audit.retry_min`, then after twice as long each time, up to
 `controller.audit.retry_max`.
 
+A batch that the receiver refuses for good is a dead letter: an answer of 4xx
+other than 408 and 429, such as 400 or 413, because each retry gets the same
+answer. The controller logs it, writes `audit_sink.dead_letter` with the first
+and the last `seq` of the batch and the error, and sends the next batch. The
+stream keeps the entries, so an export gives them again. A batch of only dead
+letters writes no entry, so a sink that refuses each batch does not fill the
+log.
+
 The controller sets the condition `AuditSinkBehind` while a sink has
 `controller.audit.behind` entries or more to send. Its reason names each such
 sink.
@@ -446,9 +454,10 @@ entry that the stream removed before the sink got it:
 
 The header `X-Osapi-Signature` has `sha256=`, then the HMAC-SHA256 of the body
 with the secret, in hex. Check it before you trust the body. An answer of 2xx
-takes the batch. Any other answer, also a redirect, fails the delivery. The
-controller reads the secret from its vault for each batch, so a new value of the
-secret takes effect at the next batch.
+takes the batch. A 4xx other than 408 and 429 refuses it for good. Any other
+answer, also a redirect, fails the try. The controller reads the secret from its
+vault for each batch, so a new value of the secret takes effect at the next
+batch.
 
 A syslog sink sends each entry as one RFC 5424 message, with its length before
 it (octet counting, RFC 6587). The facility is `log audit` and the severity is
@@ -539,13 +548,13 @@ finds a sink that stopped.
 
 Each try of a delivery is a span, `audit.sink.deliver`, with the sink, its type,
 the number of entries, the first and the last `seq`, the attempt, and
-`osapi.audit.sink.result`, `delivered` or `failed`. A batch that the filter
-leaves empty sends nothing and has no span. No span attribute and no metric
-label has a secret, the query of a URL or the content of an entry, and a test
-checks it. A delivery writes no audit entry: it changes no state of osapi, and
-each entry of a delivery would be a new entry to deliver. The make and the
+`osapi.audit.sink.result`, `delivered`, `failed` or `refused`. A batch that the
+filter leaves empty sends nothing and has no span. No span attribute and no
+metric label has a secret, the query of a URL or the content of an entry, and a
+test checks it. A delivery writes no audit entry: it changes no state of osapi,
+and each entry of a delivery would be a new entry to deliver. The make and the
 delete of the consumer of a sink write `audit_sink.create` and
-`audit_sink.delete`.
+`audit_sink.delete`, and a dead letter writes `audit_sink.dead_letter`.
 
 ## Retention
 

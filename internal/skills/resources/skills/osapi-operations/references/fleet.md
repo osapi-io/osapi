@@ -231,7 +231,9 @@ required, its default and its doc. These read the binary, with no controller.
 reconciler of each sink. `reconciler get --name audit-sink-<name> --json` gives
 the loop of a sink, with its last error and its retries. A sink with
 `controller.audit.behind` entries or more to send sets the condition
-`AuditSinkBehind` of the controller.
+`AuditSinkBehind` of the controller. A batch that a sink refuses for good, a 4xx
+other than 408 and 429, is a dead letter: `audit_sink.dead_letter` names its
+first and last `seq`, and the sink gets the next batch.
 
 ## The timeline
 

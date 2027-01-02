@@ -35,6 +35,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -71,10 +72,12 @@ const consumerPrefix = "sink-"
 // it takes only the entries that NATS has at once.
 const holdWait = 10 * time.Millisecond
 
-// The actions of the audit entries of the consumer of a sink.
+// The actions of the audit entries of the consumer of a sink, and of a
+// batch that the sink refused for good.
 const (
-	actionCreate = "audit_sink.create"
-	actionDelete = "audit_sink.delete"
+	actionCreate     = "audit_sink.create"
+	actionDelete     = "audit_sink.delete"
+	actionDeadLetter = "audit_sink.dead_letter"
 )
 
 // The attributes of a span of a delivery, and the label of a metric.
@@ -579,7 +582,7 @@ func (r *Runner) Steps() map[*reconciler.Definition]reconciler.Step {
 				"the error of its last try.",
 			reconciler.RunStep,
 			reconciler.Kind("AuditSink"),
-			reconciler.Audits(actionCreate, actionDelete),
+			reconciler.Audits(actionCreate, actionDelete, actionDeadLetter),
 			reconciler.Every(10*time.Second),
 			reconciler.Each(),
 			reconciler.NoPause(),
@@ -753,7 +756,8 @@ func (r *Runner) follow(
 }
 
 // deliver sends msgs to s until the sink takes them, then acks the batch. A
-// delivery that fails is tried again after a wait that doubles. The
+// delivery that fails is tried again after a wait that doubles. A batch that
+// the sink refuses for good is a dead letter, and its ack moves on. The
 // controller keeps the batch while it waits, so no later batch goes to the
 // sink first. It holds the batch and the pin at each try and at each part of
 // the wait, so NATS gives the batch and the entries after it to no other
@@ -786,6 +790,14 @@ func (r *Runner) deliver(
 			s.fail(first, last, attempt, err)
 			r.note(ctx, s.name, err)
 		}
+		if err != nil {
+			r.failures.Add(ctx, 1, r.labels(s))
+		}
+		if errors.Is(err, sink.ErrRefused) {
+			r.deadLetter(ctx, s, items, first, last, err)
+			// The ack moves the sink past the dead letter.
+			err = nil
+		}
 		if err == nil {
 			// With the ack policy all, the ack of the last entry acks the
 			// batch.
@@ -797,7 +809,6 @@ func (r *Runner) deliver(
 			return
 		}
 		delay := r.backoff(attempt)
-		r.failures.Add(ctx, 1, r.labels(s))
 		r.log.Warn("a delivery to an audit sink failed",
 			slog.String("sink", s.name), slog.String("error", err.Error()),
 			slog.Duration("retry_in", delay))
@@ -810,6 +821,54 @@ func (r *Runner) deliver(
 			delay -= part
 		}
 	}
+}
+
+// deadLetter records the batch first to last, which s refused for good with
+// err, as audit_sink.dead_letter, and logs it. The stream keeps the
+// entries, so an export gives them again. A batch of only dead letters
+// writes no entry: a sink that refuses each batch would else get a new
+// entry for each entry that it refused.
+func (r *Runner) deadLetter(
+	ctx context.Context,
+	s *delivery,
+	items []sink.Entry,
+	first uint64,
+	last uint64,
+	err error,
+) {
+	r.log.Error(
+		"an audit sink refused a batch for good: it is a dead letter, and the sink gets the next batch",
+		slog.String("sink", s.name),
+		slog.Uint64("first_seq", first),
+		slog.Uint64("last_seq", last),
+		slog.String("error", err.Error()),
+	)
+	if !slices.ContainsFunc(
+		items,
+		func(e sink.Entry) bool { return e.Action != actionDeadLetter },
+	) {
+		return
+	}
+	r.record(ctx, actionDeadLetter, s.name, map[string]string{
+		"first_seq": strconv.FormatUint(first, 10),
+		"last_seq":  strconv.FormatUint(last, 10),
+		"entries":   strconv.Itoa(len(items)),
+	}, err)
+}
+
+// refusal is err, the error of an answer with the HTTP status code, and
+// sink.ErrRefused when a retry gets the same answer: a 4xx other than 408
+// and 429.
+func refusal(
+	err error,
+	code int,
+) error {
+	if code >= http.StatusBadRequest && code < http.StatusInternalServerError &&
+		code != http.StatusRequestTimeout && code != http.StatusTooManyRequests {
+		return fmt.Errorf("%w: %w", err, sink.ErrRefused)
+	}
+
+	return err
 }
 
 // hold tells NATS that msgs are still on their way, so their ack wait starts
@@ -882,6 +941,9 @@ func (r *Runner) attempt(
 		r.retries.Add(ctx, 1, labels)
 	}
 	result := "failed"
+	if errors.Is(err, sink.ErrRefused) {
+		result = "refused"
+	}
 	if err == nil {
 		result = "delivered"
 		size := 0

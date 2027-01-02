@@ -231,7 +231,10 @@ func (o *otlp) send(
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, answerLimit))
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("post to %s: the receiver answered %s", o.destination, resp.Status)
+		return refusal(
+			fmt.Errorf("post to %s: the receiver answered %s", o.destination, resp.Status),
+			resp.StatusCode,
+		)
 	}
 
 	return nil

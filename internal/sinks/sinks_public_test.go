@@ -989,6 +989,59 @@ func (s *SinksPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when a webhook refuses a batch for good it is a dead letter, and the next batch goes",
+			run: func(ctrl *gomock.Controller) {
+				w := mocks.NewMockWriter(ctrl)
+				w.EXPECT().Write(gomock.Any(), audittest.Action("audit_sink.create")).Return(nil)
+				w.EXPECT().Write(gomock.Any(), audittest.Action("audit_sink.dead_letter")).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						s.Equal("siem", e.Target)
+						s.Equal(http.StatusInternalServerError, e.ResponseCode)
+						s.Contains(e.RequestSummary, `"first_seq":"1"`)
+						s.Contains(e.RequestSummary, "refuses the batch for good")
+
+						return nil
+					})
+				h := newHookServer(s.T(), func(n int) int {
+					if n == 0 {
+						return http.StatusBadRequest
+					}
+
+					return http.StatusOK
+				})
+				log := &lockedBuffer{}
+				r := s.runner(settings(h.spec("siem")), w, log, nil)
+				s.publish(3)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Eventually(func() bool { return len(h.taken()) >= 1 },
+					10*time.Second, 20*time.Millisecond)
+				s.publish(2)
+
+				s.Eventually(func() bool { return slices.Contains(h.seqs(), 5) },
+					10*time.Second, 20*time.Millisecond)
+				s.NotContains(h.seqs(), uint64(1))
+				s.Contains(log.String(), "an audit sink refused a batch for good")
+			},
+		},
+		{
+			name: "when a sink refuses a batch of only dead letters it writes no entry",
+			run: func(ctrl *gomock.Controller) {
+				w := mocks.NewMockWriter(ctrl)
+				w.EXPECT().Write(gomock.Any(), audittest.Action("audit_sink.create")).Return(nil)
+				h := newHookServer(s.T(), func(int) int { return http.StatusBadRequest })
+				r := s.runner(settings(h.spec("siem")), w, nil, nil)
+				s.publishAction("audit_sink.dead_letter", 2)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+
+				s.Eventually(func() bool {
+					status, err := r.Status(context.Background())
+					return err == nil && status[0].Position == 2
+				}, 10*time.Second, 20*time.Millisecond)
+			},
+		},
+		{
 			name: "when a sink is slow the log takes each entry at once, and the sink falls behind",
 			run: func(*gomock.Controller) {
 				h := newHookServer(s.T(), ok)

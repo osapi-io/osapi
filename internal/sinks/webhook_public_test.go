@@ -206,8 +206,10 @@ func (s *WebhookPublicTestSuite) TestSend() {
 		// spec changes the sink of the server.
 		spec func(spec *config.AuditSink)
 		// entries are the entries of the batch, two of them when empty.
-		entries      []string
-		wantErr      string
+		entries []string
+		wantErr string
+		// wantRefused is an error that refuses the batch for good.
+		wantRefused  bool
 		validateFunc func(h *hookServer)
 	}{
 		{
@@ -228,6 +230,40 @@ func (s *WebhookPublicTestSuite) TestSend() {
 			name:    "when the sink answers 503 the error has the status and no query",
 			answer:  func(int) int { return http.StatusServiceUnavailable },
 			wantErr: "the sink answered 503 Service Unavailable",
+			validateFunc: func(h *hookServer) {
+				s.Len(h.taken(), 1)
+			},
+		},
+		{
+			name:        "when the sink answers 400 the batch is refused for good",
+			answer:      func(int) int { return http.StatusBadRequest },
+			wantErr:     "the sink answered 400 Bad Request",
+			wantRefused: true,
+			validateFunc: func(h *hookServer) {
+				s.Len(h.taken(), 1)
+			},
+		},
+		{
+			name:        "when the sink answers 413 the batch is refused for good",
+			answer:      func(int) int { return http.StatusRequestEntityTooLarge },
+			wantErr:     "the sink answered 413 Request Entity Too Large",
+			wantRefused: true,
+			validateFunc: func(h *hookServer) {
+				s.Len(h.taken(), 1)
+			},
+		},
+		{
+			name:    "when the sink answers 429 the batch is tried again",
+			answer:  func(int) int { return http.StatusTooManyRequests },
+			wantErr: "the sink answered 429 Too Many Requests",
+			validateFunc: func(h *hookServer) {
+				s.Len(h.taken(), 1)
+			},
+		},
+		{
+			name:    "when the sink answers 408 the batch is tried again",
+			answer:  func(int) int { return http.StatusRequestTimeout },
+			wantErr: "the sink answered 408 Request Timeout",
 			validateFunc: func(h *hookServer) {
 				s.Len(h.taken(), 1)
 			},
@@ -302,6 +338,7 @@ func (s *WebhookPublicTestSuite) TestSend() {
 				s.Require().Error(err)
 				s.Contains(err.Error(), tt.wantErr)
 				s.NotContains(err.Error(), "token=abc")
+				s.Equal(tt.wantRefused, errors.Is(err, sink.ErrRefused))
 			}
 			tt.validateFunc(h)
 		})
