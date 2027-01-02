@@ -323,7 +323,7 @@ func All() []TypeSpec {
 			Name: "Name",
 			Type: "string",
 		}, {
-			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint, reconciler, sink or vault.",
+			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint, reconciler, sink, vault or migration.",
 			JSON: "kind",
 			Name: "Kind",
 			Type: "ExtensionKind",

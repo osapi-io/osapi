@@ -98,7 +98,7 @@ type Extension struct {
 	// Name is the name of the extension, <vendor>.<name>.
 	Name string `json:"name" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
 	// Kind is the kind of the extension: collector, behavior, endpoint,
-	// reconciler, sink or vault.
+	// reconciler, sink, vault or migration.
 	Kind ExtensionKind `json:"kind" doc:"The kind of the extension: collector, behavior, endpoint, reconciler, sink, vault or migration." example:"behavior"`
 	// Module is the Go module of the package of the extension, from the build
 	// information of the binary.

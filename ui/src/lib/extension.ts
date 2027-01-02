@@ -6,7 +6,7 @@ import { ExtensionKind, type FleetExtension } from "@/sdk/gen/schemas";
  * its behavior, of its endpoint group or of its reconciler, the Audit page,
  * which lists the sinks, for a sink type, or the Secrets page, which lists the
  * vaults, for a vault type. A behavior or a group that the catalog of this
- * controller does not have, and a gohai collector, have none.
+ * controller does not have, a migration and a gohai collector have none.
  */
 export function partOf(
   e: FleetExtension,
