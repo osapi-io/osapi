@@ -24,35 +24,52 @@
   <a href="https://pkg.go.dev/github.com/osapi-io/osapi"><img alt="go reference" src="https://img.shields.io/badge/go-reference-00ADD8?style=for-the-badge&logo=go&logoColor=white"></a>
 </p>
 
-# Give your agent a fleet, not a shell
+# A control plane for a Linux fleet
 
-osapi lets an AI agent manage Linux hosts through typed operations, not through
-a login. Each operation is a behavior: one thing on a host, defined one time,
-with a fixed input and output. osapi checks each request before it queues it. A
-second run changes nothing. Each change is recorded.
+You declare the state of your hosts, and osapi keeps them there. A cluster file
+names each host, its roles, its labels and its config. `osapi cluster apply`
+installs osapi on the hosts, and reconcilers keep each host at the state of the
+file.
 
-The agent does not guess commands. It asks osapi what exists, and osapi answers
-with the behaviors that this binary has. No model runs at run time. The same
-input always does the same thing.
+Each change to a host is a typed operation that osapi checks, confines and
+audits. A person, a script or an AI agent uses the same API. No model runs in
+osapi, and the same input always does the same thing.
 
 ## ✨ Features
 
-- 🤖 The agent asks the binary. `osapi dsl behavior get`, `osapi help --json` and
-  `osapi skill get` give each input, output, permission and skill. The agent
-  reads them before it acts.
-- 🛠️ The agent can build a behavior. A behavior is one directory. osapi
-  generates its API, CLI command, permission, docs and tests.
-- 🔁 A second run is safe. A write reports `changed: true` one time. After that,
-  it reports `changed: false`.
+- 📋 The desired state is a file. `osapi cluster apply` installs osapi on each
+  host of the cluster file, and writes the Cluster spec to the controller. A
+  second run of the same file and build changes nothing.
+- 🔄 Reconcilers keep it there. A reconciler compares the desired state with each
+  host, and fixes each difference. `osapi client reconciler list` shows each
+  reconciler, the process where it runs, and its last error.
+- 🚦 A release reaches the fleet in batches. A `rollout` block changes the hosts
+  in batches, such as a canary first, with an approval gate between them.
+  `osapi install` runs the migrations of a release one time on each host.
+- 🛠️ Each operation is typed. A behavior is one thing on a host, with a fixed
+  input and output. osapi checks each request before it queues it. A write
+  reports `changed: true` one time, then `changed: false`.
 - 🌐 One host or the fleet. Target a hostname, any host, each host, or a label
-  such as `group:web`. Each host answers for itself.
-- 📬 A slow host does not stop you. A request becomes a job, and the agent on
-  each host runs it. There is no SSH.
-- 🔍 You can see what occurred. osapi keeps each job, an audit log and
-  OpenTelemetry traces. A secret input never goes to a log or a trace.
-- 🔐 Root is a decision, not a default. Command exec is off until you turn it on.
-  Work is under way so that the agent does not run as root.
-- 🖥️ A dashboard, an API, a CLI and a Go SDK, from one binary.
+  such as `group:web`. A request becomes a job, and the agent on each host runs
+  it. A slow host does not stop the others.
+- 🔐 The agent is confined. It runs as the `osapi` user with no capability, in
+  its own SELinux domain or AppArmor profile. A root broker runs only what each
+  behavior declares, for the behaviors that the admin enabled.
+- 🔍 osapi audits each change. An audit sink sends each entry of the audit log to
+  syslog or OTLP. Each operation has OpenTelemetry spans. A secret never goes to
+  a log or a trace.
+- 🛡️ FIPS 140-3 and signed builds. Each release binary starts in FIPS 140-3
+  mode. A host accepts an update only when it is a release whose attestation
+  verifies, or a binary that the controller signed.
+- 🔌 Extensible. Your own behaviors, endpoints, reconcilers, audit sinks, vaults,
+  migrations and gohai collectors compile into one binary with `osapi xbuild`.
+  `osapi extension create` writes the module of each one.
+- 🤖 An AI agent learns osapi from the binary. `osapi help --json`,
+  `osapi dsl behavior get` and `osapi sdk` describe each command, input, output
+  and permission. `osapi skill install` gives the agent its skills. The
+  controller also serves MCP at `/mcp`.
+- 🖥️ One binary runs NATS, the controller and the agent, and is the CLI. The
+  controller serves the API and the UI. The Go SDK calls the same API.
 
 osapi manages the hostname, DNS, network interfaces and routes, NTP, the
 timezone, packages, services, users, files, kernel parameters, schedules,
@@ -66,37 +83,56 @@ Install the skills with `osapi skill install`, then ask your agent:
 - _"Set vm.swappiness to 10 on each host in group:web, and tell me which hosts
   changed."_
 - _"Which hosts have package updates?"_
-- _"Find each host with disk or memory pressure."_
-- _"Add a behavior that manages the message of the day."_
+- _"Apply the cluster file, and tell me each host that needs attention."_
+- _"Which reconciler has an error, and what did it do last?"_
+- _"Write an audit sink that sends each entry to our SIEM."_
 
-The agent finds the behavior, runs it with `--json`, and reads the result of
-each host. You can run the same commands from the CLI.
+The agent finds the command, runs it with `--json`, and reads the result of each
+host. You can run the same commands from the CLI. In a checkout of osapi, ask
+_"Add a behavior that manages the message of the day"_. The `build-a-behavior`
+skill writes it.
 
 ## 🧭 Where osapi goes next
 
-osapi starts with behaviors on hosts. The next steps make it a platform for
-automation:
+Today `osapi cluster apply` installs one controller and one NATS server. The
+plan of [high availability][ha] comes next, in the order of its build
+([osapi#2298][ha-issue]):
 
-- Workflows: a file with named, ordered behavior calls. osapi checks the file
-  before it runs. A step can run only where an earlier step changed something.
-- Behaviors on one system: a behavior that runs on the controller, not on a
-  fleet host. For example, it gets data from AWS, and a workflow then uses that
-  data to configure the hosts.
-- Scheduled workflows: a workflow declares a schedule, and osapi runs it.
-- More behaviors: each hand-written domain moves to a behavior, one at a time.
+- Agent identity for each NATS auth type. osapi knows which agent wrote each
+  record, and can remove each agent.
+- A NATS that you run. `osapi cluster apply` joins the NATS server or cluster of
+  an admin, from the `nats` block of the cluster file.
+- Several controllers on a NATS cluster. Each controller answers the API and
+  does a share of the reconcile work. The work continues after the loss of one
+  controller or one NATS server.
+
+osapi also plans these parts:
+
+- Host pools that join with no SSH ([osapi#2518][pools-issue]). A pool of the
+  cluster file selects hosts by label. A host joins at its first boot, and the
+  reconcilers give it the spec of its pool.
+- Workflows. A workflow is a file of named, ordered behavior calls across hosts.
+  osapi checks the file before it runs. The [design][workflows] has the plan,
+  and [osapi-orchestrator#151][orchestrator-151] decides where the runner lives.
 
 The [design pages][specs] in osapi-io/specs have the plans.
 
 ## ⚖️ Alternatives
 
-[Cockpit] and [webmin] give a person a web console for one server. [Ansible]
-pushes configuration over SSH. osapi is built for an agent:
+[Ansible], [Salt] and [Puppet] give desired state over SSH or with their own
+agents. Container orchestrators manage containers, not the OS of the host.
+[Cockpit] and [webmin] give a person a web console for one server. osapi is
+different in these ways:
 
-- The agent asks osapi what exists, and gets typed answers for each host.
-- The agent can build a new behavior, and each osapi user then gets it.
-- There is no SSH. A request is a job, and a slow host does not block the
-  others.
-- Workflows of behaviors are next.
+- No SSH for operations. `osapi cluster apply` uses SSH to install and update
+  osapi on the hosts. Each operation is a job on NATS, and a slow host does not
+  block the others.
+- osapi checks each typed operation before it runs. The binary gives each input,
+  output and permission as JSON, to a person or to an AI agent.
+- The agent is confined. It has no root, and a root broker runs only what each
+  behavior declares.
+- Your own behaviors and reconcilers compile into the one binary, with
+  `osapi xbuild`.
 
 [Why osapi][why] has the full comparison, and when to use the others.
 
@@ -143,22 +179,30 @@ setup, the conventions and the PR workflow.
 
 The [MIT] License.
 
+[ansible]: https://www.ansible.com/
 [api]: https://osapi-io.github.io/osapi/category/api
 [behaviors]: https://osapi-io.github.io/osapi/sidebar/reference/behaviors
 [cockpit]: https://cockpit-project.org/
 [concepts]: https://osapi-io.github.io/osapi/sidebar/concepts
 [getting started]: https://osapi-io.github.io/osapi/
 [gohai]: https://github.com/osapi-io/gohai
+[ha]: https://github.com/osapi-io/specs/blob/main/components/osapi/high-availability.md
+[ha-issue]: https://github.com/osapi-io/osapi/issues/2298
 [mit]: LICENSE
 [nats-client]: https://github.com/osapi-io/nats-client
 [nats-server]: https://github.com/osapi-io/nats-server
+[orchestrator-151]: https://github.com/osapi-io/osapi-orchestrator/issues/151
 [osapi-justfiles]: https://github.com/osapi-io/osapi-justfiles
 [osapi-lab]: https://github.com/osapi-io/osapi-lab
 [osapi-mcp]: https://github.com/osapi-io/osapi-mcp
 [osapi-orchestrator]: https://github.com/osapi-io/osapi-orchestrator
+[pools-issue]: https://github.com/osapi-io/osapi/issues/2518
+[puppet]: https://www.puppet.com/
+[salt]: https://saltproject.io/
 [sdk]: https://osapi-io.github.io/osapi/sidebar/sdk
 [specs]: https://github.com/osapi-io/specs
 [usage]: https://osapi-io.github.io/osapi/sidebar/usage
 [webmin]: https://webmin.com/
 [why]: https://osapi-io.github.io/osapi/#why-osapi
+[workflows]: https://github.com/osapi-io/specs/blob/main/components/osapi/workflows.md
 [working with an agent]: https://osapi-io.github.io/osapi/sidebar/agents
