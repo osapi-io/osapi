@@ -25,6 +25,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -228,15 +229,16 @@ components:
 
 func (s *ContractPublicTestSuite) TestFacts() {
 	tests := []struct {
-		name string
-		doc  string
-		want []string
+		name         string
+		doc          string
+		validateFunc func(got []string)
 	}{
 		{
 			name: "when an operation is split into facts",
 			doc: `
 paths:
   /api/agent:
+    parameters: [{name: ignored}]
     get:
       operationId: listAgent
       parameters:
@@ -245,11 +247,13 @@ paths:
         "200": {content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}}
         "404": {description: none}
 `,
-			want: []string{
-				"op GET /api/agent id=listAgent tags=[] auth=public",
-				"op GET /api/agent param query:limit:integer",
-				"op GET /api/agent response 200=application/json:Agent",
-				"op GET /api/agent response 404=-",
+			validateFunc: func(got []string) {
+				s.Equal([]string{
+					"op GET /api/agent id=listAgent tags=[] auth=public",
+					"op GET /api/agent param query:limit = integer",
+					"op GET /api/agent response 200 application/json = Agent",
+					"op GET /api/agent response 404 = -",
+				}, got)
 			},
 		},
 		{
@@ -275,32 +279,86 @@ components:
         host: {type: string, x-osapi-removed-in: v0.5.0}
     Old: {type: string, x-osapi-removed-in: v0.6.0}
 `,
-			want: []string{
-				"op GET /api/new id= tags=[] auth=public",
-				"op GET /api/new param query:all:boolean~v0.5.0",
-				"op GET /api/new response 204=-",
-				"op POST /api/old body application/json:string~v0.6.0",
-				"op POST /api/old id= tags=[] auth=public~v0.6.0",
-				"op POST /api/old response 204=-~v0.6.0",
-				"schema Agent.host = string~v0.5.0",
-				"schema Agent.name = string",
-				"schema Old = string~v0.6.0",
+			validateFunc: func(got []string) {
+				s.Equal([]string{
+					"op GET /api/new id= tags=[] auth=public",
+					"op GET /api/new param query:all = boolean~v0.5.0",
+					"op GET /api/new response 204 = -",
+					"op POST /api/old body application/json = string~v0.6.0",
+					"op POST /api/old id= tags=[] auth=public~v0.6.0",
+					"op POST /api/old response 204 = -~v0.6.0",
+					"schema Agent.host = string~v0.5.0",
+					"schema Agent.name = string",
+					"schema Old = string~v0.6.0",
+				}, got)
+			},
+		},
+		{
+			name: "when a schema has an enum, an anyOf, an array, a map and an object in place",
+			doc: `
+tags: [{name: job}]
+paths:
+  /api/job:
+    put:
+      parameters:
+        - {$ref: '#/components/parameters/Missing'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {id: {type: string}}}}}
+      responses: {"204": {description: none}}
+components:
+  schemas:
+    Job:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [done, failed]}
+        steps: {type: array, items: {type: object, properties: {error: {type: string, nullable: true}}}}
+        labels: {type: object, additionalProperties: {type: string}}
+        facts: {type: object, additionalProperties: true}
+    Permission: {type: string, anyOf: [{type: string, enum: ["a:read"]}, {type: string, format: uri}]}
+    Agent: {$ref: '#/components/schemas/Host'}
+    Error: {$ref: '../components/gen/api.yaml#/components/schemas/Error'}
+`,
+			validateFunc: func(got []string) {
+				s.Equal([]string{
+					"op PUT /api/job body! application/json = object",
+					"op PUT /api/job body! application/json.id = string",
+					"op PUT /api/job id= tags=[] auth=public",
+					"op PUT /api/job param ref:Missing",
+					"op PUT /api/job response 204 = -",
+					"schema Agent = Host",
+					"schema Job.facts = map[any]",
+					"schema Job.labels = map",
+					"schema Job.labels{} = string",
+					"schema Job.state! = string",
+					"schema Job.state! value done",
+					"schema Job.state! value failed",
+					"schema Job.steps = array",
+					"schema Job.steps[] = object",
+					"schema Job.steps[].error = string|null",
+					"schema Permission = string",
+					"schema Permission anyOf = string",
+					"schema Permission anyOf = string/uri",
+					"schema Permission anyOf value a:read",
+					"tag job",
+				}, got)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, apicontract.Facts(s.load(tc.doc)))
+			tc.validateFunc(apicontract.Facts(s.load(tc.doc)))
 		})
 	}
 }
 
 func (s *ContractPublicTestSuite) TestCommands() {
 	tests := []struct {
-		name string
-		root func() *cobra.Command
-		want []string
+		name         string
+		root         func() *cobra.Command
+		validateFunc func(got []string)
 	}{
 		{
 			name: "when a tree has aliases, required, hidden and deprecated parts",
@@ -337,22 +395,24 @@ func (s *ContractPublicTestSuite) TestCommands() {
 
 				return root
 			},
-			want: []string{
-				"alias osapi list ls",
-				"cmd osapi",
-				"cmd osapi list",
-				"cmd osapi old~v0.5.0",
-				"flag osapi list --all:bool~v0.6.0",
-				"flag osapi list --limit:int",
-				"flag osapi list --target/-t!:string",
-				"flag osapi old --name:string~v0.5.0",
+			validateFunc: func(got []string) {
+				s.Equal([]string{
+					"alias osapi list ls",
+					"cmd osapi",
+					"cmd osapi list",
+					"cmd osapi old~v0.5.0",
+					"flag osapi list --all:bool~v0.6.0",
+					"flag osapi list --limit:int",
+					"flag osapi list --target/-t!:string",
+					"flag osapi old --name:string~v0.5.0",
+				}, got)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, apicontract.Commands(tc.root()))
+			tc.validateFunc(apicontract.Commands(tc.root()))
 		})
 	}
 }
@@ -363,72 +423,151 @@ func (s *ContractPublicTestSuite) TestBroken() {
 		"flag osapi list --all:bool~v0.5.0",
 		"flag osapi list --old:bool~v0.6.0",
 		"flag osapi list --target:string",
+		"op GET /api/job response 200 application/json = object",
+		"op GET /api/job response 200 application/json.id = string",
+		"schema Job.state! = string",
+		"schema Job.state! value done",
+	}
+	// with is the facts and extra; without is the facts with no f.
+	with := func(extra ...string) []string {
+		return append(slices.Clone(facts), extra...)
+	}
+	without := func(f ...string) []string {
+		return slices.DeleteFunc(slices.Clone(facts), func(x string) bool {
+			return slices.Contains(f, x)
+		})
 	}
 	tests := []struct {
-		name    string
-		current []string
-		want    []string
+		name         string
+		version      string
+		current      []string
+		validateFunc func(got []string, err error)
 	}{
 		{
-			name: "when each fact stays and one is added",
-			current: []string{
-				"cmd osapi list",
-				"flag osapi list --all:bool~v0.5.0",
-				"flag osapi list --new:bool",
-				"flag osapi list --old:bool~v0.6.0",
-				"flag osapi list --target:string",
+			name:    "when each fact stays and a flag is added",
+			version: "v0.4.1",
+			current: with("flag osapi list --new:bool"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
 			},
 		},
 		{
-			name: "when a fact gains a mark, it stays",
-			current: []string{
+			name:    "when a value is added to an enum",
+			version: "v0.4.1",
+			current: with("schema Job.state! value failed"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
+			},
+		},
+		{
+			name:    "when a field is added to an object in place",
+			version: "v0.4.1",
+			current: with("op GET /api/job response 200 application/json.error = string"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
+			},
+		},
+		{
+			name:    "when a fact gains a mark, it stays",
+			version: "v0.4.1",
+			current: append(
+				without("cmd osapi list", "flag osapi list --target:string"),
 				"cmd osapi list~v0.6.0",
-				"flag osapi list --all:bool~v0.5.0",
-				"flag osapi list --old:bool~v0.6.0",
 				"flag osapi list --target:string~v0.6.0",
+			),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
 			},
 		},
 		{
-			name: "when a fact with a mark of the next minor goes",
-			current: []string{
-				"cmd osapi list",
-				"flag osapi list --old:bool~v0.6.0",
-				"flag osapi list --target:string",
+			name:    "when a fact with a mark of the next minor goes",
+			version: "v0.4.1",
+			current: without("flag osapi list --all:bool~v0.5.0"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
 			},
 		},
 		{
-			name: "when a fact with no mark goes",
-			current: []string{
-				"cmd osapi list",
-				"flag osapi list --all:bool~v0.5.0",
-				"flag osapi list --old:bool~v0.6.0",
+			name:    "when a fact with no mark goes",
+			version: "v0.4.1",
+			current: without("flag osapi list --target:string"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"flag osapi list --target:string"}, got)
 			},
-			want: []string{"flag osapi list --target:string"},
 		},
 		{
-			name: "when a fact changes",
-			current: []string{
-				"cmd osapi list",
-				"flag osapi list --all:bool~v0.5.0",
-				"flag osapi list --old:bool~v0.6.0",
+			name:    "when a value of an enum goes",
+			version: "v0.4.1",
+			current: without("schema Job.state! value done"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"schema Job.state! value done"}, got)
+			},
+		},
+		{
+			name:    "when a fact changes",
+			version: "v0.4.1",
+			current: append(
+				without("flag osapi list --target:string"),
 				"flag osapi list --target:int",
+			),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"flag osapi list --target:string"}, got)
 			},
-			want: []string{"flag osapi list --target:string"},
 		},
 		{
-			name: "when a fact with a mark of a later minor goes",
-			current: []string{
-				"cmd osapi list",
-				"flag osapi list --all:bool~v0.5.0",
-				"flag osapi list --target:string",
+			name:    "when a fact with a mark of a later minor goes",
+			version: "v0.4.1",
+			current: without("flag osapi list --old:bool~v0.6.0"),
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"flag osapi list --old:bool~v0.6.0"}, got)
 			},
-			want: []string{"flag osapi list --old:bool~v0.6.0"},
+		},
+		{
+			name:    "when the release is not a version",
+			version: "main",
+			current: facts,
+			validateFunc: func(got []string, err error) {
+				s.ErrorContains(err, `the release "main" is not a version vX.Y.Z`)
+				s.Nil(got)
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, apicontract.Broken(facts, "v0.4.1", tc.current))
+			tc.validateFunc(apicontract.Broken(facts, tc.version, tc.current))
+		})
+	}
+}
+
+func (s *ContractPublicTestSuite) TestParseRelease() {
+	tests := []struct {
+		name         string
+		data         []byte
+		validateFunc func(version string, facts []string)
+	}{
+		{
+			name: "when a golden file comes from FormatRelease",
+			data: apicontract.FormatRelease("v0.4.1", []string{"cmd osapi", "tag agent"}),
+			validateFunc: func(version string, facts []string) {
+				s.Equal("v0.4.1", version)
+				s.Equal([]string{"cmd osapi", "tag agent"}, facts)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(apicontract.ParseRelease(tc.data))
 		})
 	}
 }
@@ -455,7 +594,10 @@ func (s *ContractPublicTestSuite) TestRelease() {
 				data, err := os.ReadFile(golden)
 				s.Require().NoError(err)
 				version, facts := apicontract.ParseRelease(data)
-				s.Empty(apicontract.Broken(facts, version, current))
+				s.Require().NotEmpty(facts)
+				broken, err := apicontract.Broken(facts, version, current)
+				s.Require().NoError(err)
+				s.Empty(broken)
 			},
 		},
 	}

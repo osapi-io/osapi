@@ -352,7 +352,10 @@ func (s *RootTestSuite) TestCommandsKeepTheRelease() {
 				data, err := os.ReadFile(golden)
 				s.Require().NoError(err)
 				version, facts := apicontract.ParseRelease(data)
-				s.Empty(apicontract.Broken(facts, version, current))
+				s.Require().NotEmpty(facts)
+				broken, err := apicontract.Broken(facts, version, current)
+				s.Require().NoError(err)
+				s.Empty(broken)
 			},
 		},
 	}

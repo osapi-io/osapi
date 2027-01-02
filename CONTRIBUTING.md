@@ -1195,15 +1195,18 @@ The diff of the file shows the change to the API. A change that you did not
 make, such as a schema that a generator changed, fails the test.
 
 `internal/apicontract/testdata/release-api.golden` and `release-commands.golden`
-are the facts of the last release. Each route, parameter, body, response and
-schema property is a fact, and each command, alias and flag is a fact.
-`TestRelease`, in `internal/apicontract`, and `TestCommandsKeepTheRelease`, in
-`cmd`, fail when a change removes or changes a fact of the release. To remove or
-rename a form, keep the old form for one minor release, with the release that
-removes it:
+are the facts of the last release. Each tag, route, parameter, body, response,
+schema, schema property and enum value is a fact, and each command, alias and
+flag is a fact. `TestRelease`, in `internal/apicontract`, and
+`TestCommandsKeepTheRelease`, in `cmd`, fail when a change removes or changes a
+fact of the release. To remove or rename a form, keep the old form for one minor
+release, with the release that removes it:
 
 - An operation, a parameter, a schema or a property of the spec gets
-  `x-osapi-removed-in: v0.6.0`.
+  `x-osapi-removed-in: v0.6.0`. The DSLs of a behavior and an endpoint do not
+  write this mark yet, and `just generate` writes each spec under `gen/` again.
+  Thus, until a DSL writes the mark, keep each route and each field of a
+  release.
 - A command gets `Deprecated`, and a flag gets `MarkDeprecated`, with a message
   that names the release, such as `removed in v0.6.0; use --target`. Cobra
   writes the message as the warning.

@@ -31,7 +31,6 @@ package apicontract
 import (
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -74,17 +73,19 @@ func Lines(
 	return out
 }
 
-// Facts is Lines with each operation split into its head, each parameter,
-// its body and each response. A parameter or a response that a change adds
-// is a new fact, and each fact of the release stays.
+// Facts is the contract of doc as facts: a fact for each tag, the head of
+// each operation (its operationId, tags and auth), each parameter, body and
+// response, and each property of a schema. A schema in place gives a fact
+// for each of its properties, items and values, also for each value of an
+// enum and each alternative of an anyOf. Thus a parameter, a response, a
+// field or a value that a change adds is a new fact, and each fact of the
+// release stays.
 func Facts(
 	doc map[string]any,
 ) []string {
 	var out []string
-	for _, line := range Lines(doc) {
-		if !strings.HasPrefix(line, "op ") {
-			out = append(out, line)
-		}
+	for _, t := range list(doc["tags"]) {
+		out = append(out, "tag "+str(obj(t)["name"]))
 	}
 	for path, item := range obj(doc["paths"]) {
 		for verb, raw := range obj(item) {
@@ -96,22 +97,162 @@ func Facts(
 			mark := removedIn(op)
 			out = append(out, fmt.Sprintf("%s id=%s tags=%v auth=%s%s",
 				at, str(op["operationId"]), sortedTags(op), auth(op), mark))
-			for _, p := range list(op["parameters"]) {
-				out = append(out, at+" param "+parameter(doc, obj(p))+mark)
+			for _, raw := range list(op["parameters"]) {
+				out = append(out, parameterFacts(doc, at+" param ", obj(raw), mark)...)
 			}
 			if rb := obj(op["requestBody"]); rb != nil {
-				body := content(obj(rb["content"]))
+				required := ""
 				if rb["required"] == true {
-					body += "!"
+					required = "!"
 				}
-				out = append(out, at+" body "+body+mark)
+				out = append(out, contentFacts(at+" body"+required, obj(rb["content"]), mark)...)
 			}
 			for code, r := range obj(op["responses"]) {
-				out = append(out, at+" response "+code+"="+content(obj(obj(r)["content"]))+mark)
+				out = append(
+					out,
+					contentFacts(at+" response "+code, obj(obj(r)["content"]), mark)...)
 			}
 		}
 	}
+	for name, raw := range obj(obj(doc["components"])["schemas"]) {
+		s := obj(raw)
+		if refName(str(s["$ref"])) == name {
+			continue
+		}
+		mark := removedIn(s)
+		props := obj(s["properties"])
+		if str(s["$ref"]) != "" || len(props) == 0 {
+			out = append(out, schemaFacts("schema "+name, s, "")...)
+
+			continue
+		}
+		out = append(out, propertyFacts("schema "+name+".", s, mark)...)
+	}
 	sort.Strings(out)
+
+	return out
+}
+
+// parameterFacts is the facts of a parameter: its place, its name, ! when it
+// is required, and its schema, with a $ref to components/parameters resolved.
+func parameterFacts(
+	doc map[string]any,
+	at string,
+	p map[string]any,
+	mark string,
+) []string {
+	if r := str(p["$ref"]); r != "" {
+		resolved := obj(obj(obj(doc["components"])["parameters"])[refName(r)])
+		if resolved == nil {
+			return []string{at + "ref:" + refName(r) + mark}
+		}
+		p = resolved
+	}
+	required := ""
+	if p["required"] == true {
+		required = "!"
+	}
+
+	return schemaFacts(
+		at+str(p["in"])+":"+str(p["name"])+required,
+		obj(p["schema"]),
+		mark+removedIn(p),
+	)
+}
+
+// contentFacts is the facts of a body or a response: each media type with
+// its schema, or - when it has none.
+func contentFacts(
+	at string,
+	c map[string]any,
+	mark string,
+) []string {
+	if len(c) == 0 {
+		return []string{at + " = -" + mark}
+	}
+	var out []string
+	for media, raw := range c {
+		out = append(out, schemaFacts(at+" "+media, obj(obj(raw)["schema"]), mark)...)
+	}
+
+	return out
+}
+
+// schemaFacts is the facts of a schema at a key: its shape, then a fact for
+// each property, the items of an array, the values of a map, each value of
+// an enum and each alternative of an anyOf.
+func schemaFacts(
+	key string,
+	s map[string]any,
+	mark string,
+) []string {
+	mark += removedIn(s)
+	if r := str(s["$ref"]); r != "" {
+		return []string{key + " = " + refName(r) + mark}
+	}
+	out := []string{key + " = " + shape(s) + mark}
+	switch {
+	case str(s["type"]) == typeArray:
+		out = append(out, schemaFacts(key+"[]", obj(s["items"]), mark)...)
+	case obj(s["additionalProperties"]) != nil:
+		out = append(out, schemaFacts(key+"{}", obj(s["additionalProperties"]), mark)...)
+	case len(obj(s["properties"])) > 0:
+		out = append(out, propertyFacts(key+".", s, mark)...)
+	}
+	for _, v := range list(s["enum"]) {
+		out = append(out, fmt.Sprintf("%s value %v%s", key, v, mark))
+	}
+	for _, a := range list(s["anyOf"]) {
+		out = append(out, schemaFacts(key+" anyOf", obj(a), mark)...)
+	}
+
+	return out
+}
+
+// propertyFacts is the facts of each property of an object, with ! on what
+// is required.
+func propertyFacts(
+	at string,
+	s map[string]any,
+	mark string,
+) []string {
+	required := map[string]bool{}
+	for _, r := range list(s["required"]) {
+		required[str(r)] = true
+	}
+	out := make([]string, 0, len(obj(s["properties"])))
+	for prop, raw := range obj(s["properties"]) {
+		key := at + prop
+		if required[prop] {
+			key += "!"
+		}
+		out = append(out, schemaFacts(key, obj(raw), mark)...)
+	}
+
+	return out
+}
+
+// shape is the kind of a schema with no parts: array, map, map[any] or
+// object, or its type with its format after a slash and |null when it is
+// nullable.
+func shape(
+	s map[string]any,
+) string {
+	switch {
+	case str(s["type"]) == typeArray:
+		return typeArray
+	case obj(s["additionalProperties"]) != nil:
+		return "map"
+	case s["additionalProperties"] == true:
+		return "map[any]"
+	}
+	out := str(s["type"])
+	if f := str(s["format"]); f != "" {
+		out += "/" + f
+	}
+	if s["nullable"] == true {
+		out += "|null"
+	}
 
 	return out
 }
@@ -162,6 +303,9 @@ func Commands(
 	return out
 }
 
+// typeArray is the type of an array schema.
+const typeArray = "array"
+
 var (
 	// removal is the release that removes a fact, in a line: ~v0.6.0.
 	removal = pattern.New(`~(v[0-9]+\.[0-9]+\.[0-9]+)`)
@@ -178,12 +322,15 @@ func Broken(
 	facts []string,
 	version string,
 	current []string,
-) []string {
+) ([]string, error) {
+	next, err := nextMinor(version)
+	if err != nil {
+		return nil, err
+	}
 	have := make(map[string]bool, len(current))
 	for _, f := range current {
 		have[removal.ReplaceAllString(f, "")] = true
 	}
-	next := nextMinor(version)
 
 	var out []string
 	for _, f := range facts {
@@ -201,7 +348,7 @@ func Broken(
 		}
 	}
 
-	return out
+	return out, nil
 }
 
 // ParseRelease reads a golden file of a release: its first line is
@@ -226,14 +373,13 @@ func FormatRelease(
 // v0.4.1.
 func nextMinor(
 	version string,
-) string {
-	parts := strings.Split(strings.TrimPrefix(semver.MajorMinor(version), "v"), ".")
-	if len(parts) != 2 {
-		return "v0.0.0"
+) (string, error) {
+	var major, minor int
+	if _, err := fmt.Sscanf(version, "v%d.%d.", &major, &minor); err != nil {
+		return "", fmt.Errorf("the release %q is not a version vX.Y.Z: %w", version, err)
 	}
-	minor, _ := strconv.Atoi(parts[1])
 
-	return fmt.Sprintf("v%s.%d.0", parts[0], minor+1)
+	return fmt.Sprintf("v%d.%d.0", major, minor+1), nil
 }
 
 // removedIn is the mark of the release that removes an operation, a
@@ -405,7 +551,7 @@ func sig(
 		return refName(r)
 	}
 	switch str(s["type"]) {
-	case "array":
+	case typeArray:
 		return "[" + sig(obj(s["items"])) + "]"
 	case "object":
 		if ap := obj(s["additionalProperties"]); ap != nil {
