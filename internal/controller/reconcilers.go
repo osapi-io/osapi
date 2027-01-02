@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/agentcache"
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
@@ -45,12 +46,14 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/jobcut"
+	"github.com/osapi-io/osapi/internal/reconcilers/jobevict"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // provideFn gives each reconciler its deps, and newManagerFn makes the
@@ -70,7 +73,9 @@ type provided struct {
 	Conditions    conditions.Deps
 	Pending       pendingconfirm.Deps
 	JobCut        jobcut.Deps
+	JobEvict      jobevict.Deps
 	KeyCache      keycache.Deps
+	AgentCache    agentcache.Deps
 	Cluster       cluster.Deps
 	// Steps are the step of each reconciler whose work is one function of the
 	// controller, by reconciler.
@@ -106,6 +111,10 @@ func provide(
 			func() pendingconfirm.Deps { return d.Pending }),
 		reconciler.Provide(reconciler.Lookup(jobcut.Reconciler.Name()),
 			func() jobcut.Deps { return d.JobCut }),
+		reconciler.Provide(reconciler.Lookup(jobevict.Reconciler.Name()),
+			func() jobevict.Deps { return d.JobEvict }),
+		reconciler.Provide(reconciler.Lookup(agentcache.Reconciler.Name()),
+			func() agentcache.Deps { return d.AgentCache }),
 		reconciler.Provide(
 			reconciler.Lookup(keycache.Reconciler.Name()),
 			func() keycache.Deps { return d.KeyCache },
@@ -174,6 +183,12 @@ func newReconcilers(
 	// The key cache of this controller follows the enrollment bucket, so a
 	// change that another controller makes reaches it.
 	keys := keycache.Deps{Keys: enrolled.watcher, Audit: auditLog}
+	// The list of the agents of this controller follows the registry, so a
+	// job to a name that moved does not go to the machine that had it.
+	agents := agentcache.Deps{
+		Registry: conn.NATS, Bucket: conn.RegistryBucket, Cache: validation.AgentCache{},
+		Audit: auditLog,
+	}
 	// The Cluster reconciler runs install update on the agent of each host
 	// of the spec, or install delete, through reconciler.Fix. It deletes the
 	// admission record of a host that leaves, and runs the rollout of the
@@ -208,7 +223,9 @@ func newReconcilers(
 		Conditions:    cond,
 		Pending:       pending,
 		JobCut:        jobcut.Deps{Jobs: conn.Jobs},
+		JobEvict:      jobevict.Deps{Jobs: conn.Jobs, Bucket: conn.JobsBucket, Audit: auditLog},
 		KeyCache:      keys,
+		AgentCache:    agents,
 		Cluster:       spec,
 		Steps:         steps,
 	}); err != nil {
@@ -219,6 +236,7 @@ func newReconcilers(
 		reconciler.BucketState:      conn.StateBucket,
 		reconciler.BucketJobs:       conn.JobsBucket,
 		reconciler.BucketEnrollment: bus.EnrollmentKV(namespace, cfg.NATS.Enrollment).Bucket,
+		reconciler.BucketReconcile:  kv.Bucket,
 	}
 	// A reconciler that the config turns off does not run, and no command
 	// lists it.

@@ -34,6 +34,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -43,12 +44,15 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
+	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/secret/seal"
@@ -142,7 +146,49 @@ func natsConfig(
 		Registry: config.NATSRegistry{Bucket: "agent-registry"},
 		Facts:    config.NATSFacts{Bucket: "agent-facts"},
 		State:    config.NATSState{Bucket: "agent-state"},
+		// The controller makes the reconcile bucket, not Connect:
+		// reconcileBucket makes it in a test.
+		Reconcile: config.NATSReconcile{Bucket: "reconcile", Storage: "memory", Replicas: 1},
 	}
+}
+
+// reconcileBucket makes the reconcile bucket of cfg on the server of c, in
+// namespace, as a controller does at its start, and returns its name.
+func (s *ConnectPublicTestSuite) reconcileBucket(
+	c *client.Connection,
+	cfg config.NATS,
+	namespace string,
+) string {
+	kv := bus.ReconcileKV(namespace, cfg.Reconcile)
+	s.Require().NoError(c.NATS.KVCreateOrUpdate(context.Background(), kv))
+
+	return kv.Bucket
+}
+
+// evictor removes the oldest finished jobs with jobs for each marker of a
+// full job store in bucket, until ctx ends, as the job-evict reconciler of
+// the leader does. Each removal is under one span evictor.
+func evictor(
+	ctx context.Context,
+	c *client.Connection,
+	jobs *client.Client,
+	bucket string,
+) {
+	ctx, span := otel.Tracer("test").Start(ctx, "evictor")
+	updates, err := c.NATS.KVWatch(ctx, bucket, bus.JobStoreFullKey)
+	if err != nil {
+		span.End()
+
+		return
+	}
+	go func() {
+		defer span.End()
+		for entry := range updates {
+			if entry.Operation() == jetstream.KeyValuePut {
+				_, _ = jobs.EvictFull(ctx, entry.Key())
+			}
+		}
+	}()
 }
 
 // startServer runs an embedded server and returns how to connect to it.
@@ -168,13 +214,20 @@ func (s *ConnectPublicTestSuite) startServer() (config.NATS, config.NATSConnecti
 
 // fullServer is a server whose job bucket holds at most 16 KiB.
 func (s *ConnectPublicTestSuite) fullServer() (config.NATS, config.NATSConnection) {
+	return s.fullServerOf(16 * 1024)
+}
+
+// fullServerOf is a server whose job bucket holds at most maxBytes.
+func (s *ConnectPublicTestSuite) fullServerOf(
+	maxBytes int64,
+) (config.NATS, config.NATSConnection) {
 	cfg := natsConfig(config.NATSServer{
 		Host:     "127.0.0.1",
 		Port:     s.freePort(),
 		StoreDir: s.T().TempDir(),
 		Auth:     config.NATSServerAuth{Type: "none"},
 	})
-	cfg.KV.MaxBytes = 16 * 1024
+	cfg.KV.MaxBytes = maxBytes
 	srv, err := server.New(context.Background(), slog.Default(), cfg, nil)
 	s.Require().NoError(err)
 	s.T().Cleanup(func() { srv.Stop(context.Background()) })
@@ -186,45 +239,79 @@ func (s *ConnectPublicTestSuite) fullServer() (config.NATS, config.NATSConnectio
 	}
 }
 
-// fill creates 200 jobs with ctx on the bucket of fullServer, and marks
-// each one finished, so the bucket fills and the client purges.
+// fill creates 200 jobs with ctx on the bucket of fullServer, from each of
+// writers at the same time, and marks each one finished, so the bucket fills
+// and the evictor removes jobs. With no writers, c.Jobs writes.
 func (s *ConnectPublicTestSuite) fill(
 	ctx context.Context,
 	c *client.Connection,
+	writers ...*client.Client,
 ) {
-	trust(c.Jobs, nil)
+	if len(writers) == 0 {
+		writers = []*client.Client{c.Jobs}
+	}
 	// A finished job stays for the timeout of the client: the clock is a
 	// minute ahead, so each job is older than it.
 	client.SetNowFn(func() time.Time { return time.Now().Add(time.Minute) })
+	errs := make([]error, len(writers))
+	var wg sync.WaitGroup
+	for w, jobs := range writers {
+		trust(jobs, nil)
+		wg.Go(func() { errs[w] = fillFrom(ctx, c, jobs, 200/len(writers)) })
+	}
+	wg.Wait()
+	s.Require().NoError(errors.Join(errs...))
+}
+
+// fillFrom creates n jobs with jobs, and marks each job of the bucket
+// finished after each one.
+func fillFrom(
+	ctx context.Context,
+	c *client.Connection,
+	jobs *client.Client,
+	n int,
+) error {
 	done := map[string]bool{}
-	for i := range 200 {
-		_, err := c.Jobs.CreateJob(ctx, types.JobTypeQuery, map[string]interface{}{
+	for i := range n {
+		_, err := jobs.CreateJob(ctx, types.JobTypeQuery, map[string]interface{}{
 			"type": "node.hostname.get",
 			"data": map[string]interface{}{"padding": strings.Repeat("x", 256)},
 		}, "web-01")
-		s.Require().NoError(err)
+		if err != nil {
+			return err
+		}
 		// The agent finished each job.
 		keys, err := c.NATS.KVKeys(ctx, c.JobsBucket, "jobs.>")
-		s.Require().NoError(err)
+		if err != nil {
+			return err
+		}
 		for _, key := range keys {
 			id := strings.TrimPrefix(key, "jobs.")
 			if done[id] {
 				continue
 			}
-			done[id] = true
+			// A full bucket refuses the event, and the next job tries again.
 			_, err = c.NATS.KVPut(ctx, c.JobsBucket,
 				fmt.Sprintf("status.%s.completed.web-01.%d", id, i), []byte("{}"))
-			if err != nil {
-				s.Require().ErrorContains(err, "maximum bytes exceeded")
+			if err != nil && !strings.Contains(err.Error(), "maximum bytes exceeded") {
+				return err
 			}
+			done[id] = err == nil
 		}
 	}
+
+	return nil
 }
 
 func (s *ConnectPublicTestSuite) TestConnect() {
 	var recorder *tracetest.SpanRecorder
 	// storeDir is the store of the row that reads it.
 	var storeDir string
+	// twoCfg and twoConn are the server of the row of two controllers.
+	var (
+		twoCfg  config.NATS
+		twoConn config.NATSConnection
+	)
 	tests := []struct {
 		name  string
 		setup func() (config.NATS, config.NATSConnection)
@@ -426,19 +513,103 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			wantErr: "create KV bucket test-unmade: ",
 		},
 		{
-			// A bucket at its max_bytes refuses each new write. The job
-			// client purges the oldest finished jobs and writes again, so
-			// it keeps taking jobs. Before, the job after the bucket
-			// filled failed.
+			// A bucket at its max_bytes refuses each new write. A write
+			// asks for room with a marker, the evictor purges the oldest
+			// finished jobs, as the job-evict reconciler does, and the
+			// write writes again. So the bucket keeps taking jobs.
 			name:      "when the job bucket is full removes the oldest finished jobs",
 			setup:     s.fullServer,
 			wantFacts: true,
 			validate: func(c *client.Connection) {
-				s.fill(context.Background(), c)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				evictor(ctx, c, c.Jobs, s.reconcileBucket(c, natsConfig(config.NATSServer{}), ""))
+				s.fill(ctx, c)
 
 				status, err := c.NATS.KVStatus(context.Background(), c.JobsBucket)
 				s.Require().NoError(err)
 				s.LessOrEqual(status.Bytes(), uint64(16*1024))
+			},
+		},
+		{
+			// Before, each controller kept the machines that it refused in
+			// memory, so each wrote an entry and an event.
+			name: "when each of two controllers refuses a result of a machine, one writes " +
+				"the audit entry and the event",
+			setup: func() (config.NATS, config.NATSConnection) {
+				twoCfg, twoConn = s.startServer()
+
+				return twoCfg, twoConn
+			},
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				ctx := context.Background()
+				other, err := client.Connect(ctx, slog.Default(), twoConn, bus.RoleController,
+					twoCfg, time.Second, nil, nil)
+				s.Require().NoError(err)
+				defer other.NATS.Close()
+				s.reconcileBucket(c, twoCfg, "test")
+				var entries []audit.Entry
+				for _, jobs := range []*client.Client{c.Jobs, other.Jobs} {
+					trust(jobs, nil)
+					jobs.SetAudit(auditLog(gomock.NewController(s.T()), &entries, nil))
+				}
+
+				for i, jobs := range []*client.Client{c.Jobs, other.Jobs, c.Jobs} {
+					_, ok := client.ExportRefused(ctx, jobs, fmt.Sprintf("j-%d", i),
+						&client.RefusedError{
+							MachineID: "m-1", Hostname: "web-01", Fingerprint: "SHA256:aa",
+						})
+					s.Require().True(ok)
+				}
+
+				s.Require().Len(entries, 1)
+				s.Equal("agent.refuse", entries[0].Action)
+				s.Equal("m-1", entries[0].Target)
+				keys, err := c.NATS.KVKeys(ctx, c.StateBucket, "timeline.>")
+				s.Require().NoError(err)
+				events := 0
+				for _, k := range keys {
+					if strings.Contains(k, ".refused.") {
+						events++
+					}
+				}
+				s.Equal(1, events)
+			},
+		},
+		{
+			// Before, each controller that found the bucket full removed
+			// a third of its jobs, under a lock of its own process.
+			name: "when two controllers find the job bucket full, no write removes a job: " +
+				"the evictor of the leader removes them",
+			// A third of the jobs of the bucket is room for a job of each
+			// writer: a job's record has the signature of the controller.
+			setup: func() (config.NATS, config.NATSConnection) {
+				return s.fullServerOf(64 * 1024)
+			},
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				bucket := s.reconcileBucket(c, natsConfig(config.NATSServer{}), "")
+				evictor(ctx, c, c.Jobs, bucket)
+				// The purger of each writer fails the test at a purge.
+				purger := jobmocks.NewMockStorePurger(gomock.NewController(s.T()))
+				writers := make([]*client.Client, 2)
+				for i := range writers {
+					var err error
+					writers[i], err = client.New(slog.Default(), c.NATS, &client.Options{
+						Timeout: time.Second, JobsBucket: c.JobsBucket, ConfigBucket: bucket,
+						StreamName: "JOBS", Purger: purger,
+					})
+					s.Require().NoError(err)
+				}
+
+				s.fill(ctx, c, writers...)
+
+				status, err := c.NATS.KVStatus(context.Background(), c.JobsBucket)
+				s.Require().NoError(err)
+				s.LessOrEqual(status.Bytes(), uint64(64*1024))
 			},
 		},
 		{
@@ -454,9 +625,20 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			},
 			wantFacts: true,
 			validate: func(c *client.Connection) {
-				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
+				ctx, cancel := context.WithCancel(context.Background())
+				evictor(ctx, c, c.Jobs, s.reconcileBucket(c, natsConfig(config.NATSServer{}), ""))
 				s.fill(ctx, c)
-				request.End()
+				cancel()
+				// The removal is in the trace of the evictor, not of a write.
+				var request sdktrace.ReadOnlySpan
+				s.Eventually(func() bool {
+					for _, sp := range recorder.Ended() {
+						if sp.Name() == "evictor" {
+							request = sp
+						}
+					}
+					return request != nil
+				}, 5*time.Second, 10*time.Millisecond)
 
 				// subjects holds the subject of each span of the request, by
 				// the name of the span.

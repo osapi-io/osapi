@@ -68,6 +68,10 @@ const (
 	BucketJobs Bucket = "jobs"
 	// BucketCluster is the bucket of the Cluster spec.
 	BucketCluster Bucket = "cluster"
+	// BucketReconcile is the reconcile bucket, where a process writes a
+	// marker that a reconciler of the controller acts on, such as the marker
+	// of a full job store.
+	BucketReconcile Bucket = "reconcile"
 )
 
 // Outcome is how a reconcile of a key ended.

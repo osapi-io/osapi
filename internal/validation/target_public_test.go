@@ -1580,6 +1580,177 @@ func (s *TargetPublicTestSuite) TestInScope() {
 	}
 }
 
+// TestForgetAgent is a registration that changed after the list of the
+// agents was read. Before, a job to a name that moved went to the machine
+// that had the name for up to the 5 seconds of the cache.
+func (s *TargetPublicTestSuite) TestForgetAgent() {
+	// before and after are the list of the registry before and after the
+	// registration changed.
+	before := []validation.AgentTarget{
+		{MachineID: "m-a", Hostname: "web-01"},
+		{MachineID: "m-c", Hostname: "web-03"},
+	}
+	after := []validation.AgentTarget{
+		{MachineID: "m-a", Hostname: "web-02"},
+		{MachineID: "m-b", Hostname: "web-01"},
+	}
+
+	tests := []struct {
+		name string
+		// reads is how many requests read the list before the change, and
+		// drops how many times the change is reported before the last.
+		reads int
+		drops int
+		// inFlight is a read of the registry that starts before the last
+		// report, and gives the list from before the change after it.
+		inFlight   bool
+		machineID  string
+		hostname   string
+		registered bool
+		// validateFunc gets whether the last report dropped the list, and
+		// the machine of web-01 after it.
+		validateFunc func(dropped bool, web01 string)
+	}{
+		{
+			name:       "when a registration has a new hostname, the list drops and web-01 is the new machine",
+			reads:      1,
+			machineID:  "m-a",
+			hostname:   "web-02",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.True(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+		{
+			name:       "when a machine that the list does not have registers, the list drops",
+			reads:      1,
+			machineID:  "m-b",
+			hostname:   "web-01",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.True(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+		{
+			name:      "when the registration of a machine of the list goes, the list drops",
+			reads:     1,
+			machineID: "m-c",
+			validateFunc: func(dropped bool, web01 string) {
+				s.True(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+		{
+			name:       "when a registration only reports again, the list stays",
+			reads:      1,
+			machineID:  "m-a",
+			hostname:   "web-01",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.False(dropped)
+				s.Equal("m-a", web01)
+			},
+		},
+		{
+			name:      "when a machine that the list does not have goes, the list stays",
+			reads:     1,
+			machineID: "m-z",
+			validateFunc: func(dropped bool, web01 string) {
+				s.False(dropped)
+				s.Equal("m-a", web01)
+			},
+		},
+		{
+			name:       "when no request read the list, it has nothing to drop",
+			machineID:  "m-a",
+			hostname:   "web-02",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.False(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+		{
+			// Each registration reports each 10 seconds: a list that a drop
+			// ended writes no second audit entry for the same change.
+			name:       "when a drop ended the list, a second report of the change drops nothing",
+			reads:      1,
+			drops:      1,
+			machineID:  "m-b",
+			hostname:   "web-01",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.False(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+		{
+			name: "when a read of the registry is in progress at a report of the change, " +
+				"the read fills no list, so the next request reads the new list",
+			reads:      1,
+			drops:      1,
+			inFlight:   true,
+			machineID:  "m-a",
+			hostname:   "web-02",
+			registered: true,
+			validateFunc: func(dropped bool, web01 string) {
+				s.False(dropped)
+				s.Equal("m-b", web01)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var changed, block atomic.Bool
+			started, release := make(chan struct{}), make(chan struct{})
+			validation.RegisterTargetValidator(
+				func(context.Context) ([]validation.AgentTarget, error) {
+					if block.CompareAndSwap(true, false) {
+						close(started)
+						<-release
+
+						return before, nil
+					}
+					if changed.Load() {
+						return after, nil
+					}
+
+					return before, nil
+				},
+			)
+			for range tc.reads {
+				validation.ResolveTarget(context.Background(), "web-01")
+			}
+			changed.Store(true)
+			cache := validation.AgentCache{}
+			for range tc.drops {
+				cache.ForgetAgent(tc.machineID, tc.hostname, tc.registered)
+			}
+
+			read := make(chan struct{})
+			if tc.inFlight {
+				block.Store(true)
+				go func() {
+					defer close(read)
+					validation.ResolveTarget(context.Background(), "web-01")
+				}()
+				<-started
+			}
+
+			dropped := cache.ForgetAgent(tc.machineID, tc.hostname, tc.registered)
+
+			if tc.inFlight {
+				close(release)
+				<-read
+			}
+			tc.validateFunc(dropped, validation.ResolveTarget(context.Background(), "web-01"))
+		})
+	}
+}
+
 func (s *TargetPublicTestSuite) TestTargetsOf() {
 	web1 := validation.AgentTarget{MachineID: "m-web1", Hostname: "web-01"}
 	web1Again := validation.AgentTarget{MachineID: "m-web2", Hostname: "web-01"}

@@ -54,7 +54,7 @@ watched bucket, after a delete or after its TTL, forgets it and removes its
 result, so the resync does not run it again. A read that fails keeps the key. A
 start also runs the key of each stored result, for a key that went while no
 process ran the reconciler. Buckets() lists the buckets: BucketRegistry,
-BucketEnrollment, BucketState, BucketJobs and BucketCluster.
+BucketEnrollment, BucketState, BucketJobs, BucketCluster and BucketReconcile.
 
 Use: For a state in a bucket, such as the registration of each agent
 (agents.&gt;).
