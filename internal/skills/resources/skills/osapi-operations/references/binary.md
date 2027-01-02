@@ -60,13 +60,12 @@ osapi extension spec get --json               # the parts of an extension, and w
 osapi extension validate --json               # each problem of each extension, with its fix
 ```
 
-An extension is a behavior, an endpoint group, a reconciler, a sink type of the
-audit log, a vault type or a migration of osapi, or a collector of gohai, that a
-build of `osapi xbuild` compiles in. Its name is `<vendor>.<name>`, such as
-`acme.hello`, and no built-in name has a dot. The dot stays in its route, its
-permission, its command and its setting: `/api/node/{hostname}/acme.hello`,
-`acme.hello:read` and `behaviors.acme.hello.<key>`. A behavior of an extension
-is on the API, as a built-in is.
+An extension is a part of osapi, or a collector of gohai, that a build of
+`osapi xbuild` compiles in. Its name is `<vendor>.<name>`, such as `acme.hello`,
+and no built-in name has a dot. The dot stays in its route, its permission, its
+command and its setting: `/api/node/{hostname}/acme.hello`, `acme.hello:read`
+and `behaviors.acme.hello.<key>`. A behavior of an extension is on the API, as a
+built-in is.
 
 Each part of an extension has `source`: its vendor and its `module@version`,
 such as `acme github.com/acme/osapi-backup@v0.4.0`. Each behavior and each group
