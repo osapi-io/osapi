@@ -1,4 +1,4 @@
-// Copyright (c) 2026 John Dewey
+// Copyright (c) 2027 John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -24,12 +24,13 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sync"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/sync/errgroup"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/job"
@@ -44,8 +45,20 @@ var ErrNoMigration = errors.New("no migration of the build of the controller has
 	"osapi dsl migration list has each one")
 
 // installRead is the permission of the plan of a migration: that of install
-// get, which it sends to the agent of each host.
-var installRead = types.NewPermission(install.Behavior.Name(), types.VerbRead)
+// get, which it sends to the agent of each host. The plan also names the
+// hosts of the spec, so the token needs clusterRead too.
+var (
+	installRead = types.NewPermission(install.Behavior.Name(), types.VerbRead)
+	clusterRead = types.NewPermission("cluster", types.VerbRead)
+)
+
+// ErrNotPermitted is a token with no cluster:read, which the plan of a
+// migration needs for the hosts of the spec that it names.
+var ErrNotPermitted = errors.New("the token does not have cluster:read, which the hosts " +
+	"of the plan need")
+
+// planLimit is the most reads of a plan that one request sends at a time.
+const planLimit = 16
 
 // The notes of a host with no state or no plan of a migration.
 const (
@@ -62,7 +75,7 @@ type fleetHost struct {
 	agent *job.AgentInfo
 }
 
-// fleet is each host of the spec that stays, in its order, with its agent,
+// fleet is each host that stays in the spec, in its order, with its agent,
 // then each other agent of the registry.
 func fleet(
 	ctx context.Context,
@@ -178,8 +191,8 @@ type planAnswer struct {
 
 // Migration is what the migration of in changes on each host where it did
 // not run, from the ledger that the agent of the host sends. To each such
-// agent, it sends install get, the read of the plan of the install, with the
-// build of the agent. A build of the agent that does not have the migration
+// agent, by its machine ID, it sends install get, the read of the plan of
+// the install, with the build of the agent, at most planLimit at a time. A build of the agent that does not have the migration
 // has no plan of it: osapi cluster apply --dry-run plans the new build over
 // SSH. A host of the spec with no agent has no plan. It changes nothing.
 func Migration(
@@ -187,14 +200,17 @@ func Migration(
 	d Deps,
 	in MigrationInput,
 ) (MigrationPlan, error) {
-	ms := buildOf(d)
-	i := slices.IndexFunc(ms, func(m *migration.Migration) bool { return m.Name == in.Name })
-	if i < 0 {
-		return MigrationPlan{}, ErrNoMigration
+	if !authtoken.Granted(ctx, clusterRead) {
+		return MigrationPlan{}, ErrNotPermitted
 	}
 	hosts, err := fleet(ctx, d)
 	if err != nil {
 		return MigrationPlan{}, err
+	}
+	ms := buildOf(d)
+	i := slices.IndexFunc(ms, func(m *migration.Migration) bool { return m.Name == in.Name })
+	if i < 0 {
+		return MigrationPlan{}, ErrNoMigration
 	}
 	out := MigrationPlan{Name: in.Name, Hosts: []MigrationHost{}}
 	for _, h := range hosts {
@@ -205,14 +221,20 @@ func Migration(
 		row.Migrations = []install.Migration{}
 		out.Hosts = append(out.Hosts, row)
 	}
-	var wg sync.WaitGroup
+	var g errgroup.Group
+	g.SetLimit(planLimit)
 	for i := range out.Hosts {
 		if !out.Hosts[i].Agent {
 			continue
 		}
-		wg.Go(func() { planOn(ctx, d, in.Name, &out.Hosts[i]) })
+		g.Go(func() error {
+			planOn(ctx, d, in.Name, &out.Hosts[i])
+
+			return nil
+		})
 	}
-	wg.Wait()
+	// planOn gives each error to the note of its host.
+	_ = g.Wait()
 
 	return out, nil
 }
@@ -230,7 +252,7 @@ func planOn(
 		trace.WithAttributes(attribute.String("osapi.install.migration", name)))
 	defer span.End()
 	answer, err := dispatch.Run[planAnswer](ctx, d.Jobs,
-		internalbehavior.Lookup(install.Behavior.Name()), "get", row.Host, false,
+		behavior.Lookup(install.Behavior.Name()), "get", row.MachineID, false,
 		install.GetInput{Components: []install.Part{install.Agent}})
 	if err == nil && len(answer.Results) > 0 && answer.Results[0].Error != nil {
 		err = errors.New(*answer.Results[0].Error)

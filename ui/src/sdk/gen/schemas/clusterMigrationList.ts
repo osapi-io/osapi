@@ -7,7 +7,7 @@
 import type { ClusterMigrationHost } from './clusterMigrationHost';
 
 export interface ClusterMigrationList {
-  /** Each host of the Cluster spec that stays, in its order, then each other agent of the registry. */
+  /** Each host that stays in the Cluster spec, in its order, then each other agent of the registry. */
   items: ClusterMigrationHost[];
   /** The number of hosts. */
   total_items: number;

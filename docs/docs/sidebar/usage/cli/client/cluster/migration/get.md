@@ -3,9 +3,11 @@
 Get what one migration changes on each host where it is pending.
 
 The agent of each host where the migration did not run reads its plan, with the
-build of the agent, as osapi install --dry-run does. It changes no host. A host
-whose build does not have the migration has a note: before an upgrade, osapi
-cluster apply --dry-run plans the new build over SSH.
+build of the agent, as osapi install --dry-run does. It changes no host. Only a
+migration of the build of the controller has a plan: a different name is a 404.
+A host whose build does not have the migration has a note, such as in a rollout
+before the upgrade of the host. To preview a build that the fleet does not run
+yet, osapi cluster apply --dry-run plans it over SSH.
 
 ```bash
 osapi client cluster migration get [flags]

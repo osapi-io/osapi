@@ -168,15 +168,17 @@ Each command has `--json`. A migration is `ran`, `pending` or `failed`. A
   `osapi client agent get --hostname web-01 --json` has them in `migrations`.
 - `osapi client cluster migration list` gives the state of each migration of the
   build of the controller on each host, from those rows. It needs no cluster
-  file and no SSH. It has each host of the Cluster spec, then each other agent.
-  A host with no agent has `agent: false`. An agent that sends no row has a
-  `note`.
+  file and no SSH. It has each host that stays in the Cluster spec, then each
+  other agent. A host with no agent has `agent: false`. An agent that sends no
+  row has a `note`.
 - `osapi client cluster migration get --name move-audit-log` sends `install get`
   to the agent of each host where the migration is pending. It gives what the
-  migration changes there, in `changes`, and needs `install:read`. The agent
-  plans with its own build. Before an upgrade, that build does not have a new
-  migration, and the `note` of the host says so. Then
-  `osapi cluster apply --dry-run` plans the new build over SSH. The Migrations
+  migration changes there, in `changes`, and needs `install:read` and
+  `cluster:read`. Only a migration of the build of the controller has a plan: a
+  different name is a 404. The agent plans with its own build. A host whose
+  build does not have the migration has a `note`, such as in a rollout before
+  the upgrade of the host. To preview a build that the fleet does not run yet,
+  use `osapi cluster apply --dry-run`, which plans it over SSH. The Migrations
   tab of the rollout page of the UI shows the same two reads.
 - Before a migration moves a state, the install stops each active unit that the
   migration names. A unit does not start while a migration that names it is

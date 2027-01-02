@@ -96,10 +96,14 @@ const migrations = {
   ],
   total_items: 1,
 };
+let listAnswer: { status: number; data: unknown } = {
+  status: 200,
+  data: migrations,
+};
 void mock.module(path, () => ({
   ...real,
   getClusterRollout: async () => ({ status: 200, data: rollout }),
-  listClusterMigrations: async () => ({ status: 200, data: migrations }),
+  listClusterMigrations: async () => listAnswer,
   approveClusterGate,
   denyClusterGate,
   resumeClusterRollout,
@@ -267,6 +271,20 @@ describe("RolloutPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("tab", { name: /^Migrations/ }));
     expect(await screen.findByText(/the files differ/)).toBeDefined();
+  });
+
+  test("a list of the migrations that fails shows its error in the tab", async () => {
+    allowed = ["GetClusterRollout", "ListClusterMigrations"];
+    listAnswer = {
+      status: 503,
+      data: { error: "The config names no bucket for the spec." },
+    };
+    renderPage();
+    fireEvent.click(await screen.findByRole("tab", { name: /^Migrations/ }));
+    expect(
+      await screen.findByText("The config names no bucket for the spec."),
+    ).toBeDefined();
+    listAnswer = { status: 200, data: migrations };
   });
 
   test("a role that cannot list the migrations has no Migrations tab", async () => {

@@ -203,7 +203,7 @@ type ClusterMigrationHost struct {
 
 // ClusterMigrationList is the ClusterMigrationList of the spec.
 type ClusterMigrationList struct {
-	// Each host of the Cluster spec that stays, in its order, then each other
+	// Each host that stays in the Cluster spec, in its order, then each other
 	// agent of the registry.
 	Items []ClusterMigrationHost `json:"items"`
 

@@ -160,7 +160,7 @@ var clusterMigrationCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client cluster migration get --name move-audit-log\n  osapi client cluster migration get --name move-audit-log --json",
-	Long:    "The agent of each host where the migration did not run reads its plan, with the\nbuild of the agent, as osapi install --dry-run does. It changes no host. A host\nwhose build does not have the migration has a note: before an upgrade, osapi\ncluster apply --dry-run plans the new build over SSH.",
+	Long:    "The agent of each host where the migration did not run reads its plan, with the\nbuild of the agent, as osapi install --dry-run does. It changes no host. Only a\nmigration of the build of the controller has a plan: a different name is a 404.\nA host whose build does not have the migration has a note, such as in a rollout\nbefore the upgrade of the host. To preview a build that the fleet does not run\nyet, osapi cluster apply --dry-run plans it over SSH.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 

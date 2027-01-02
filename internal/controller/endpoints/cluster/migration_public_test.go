@@ -1,4 +1,4 @@
-// Copyright (c) 2026 John Dewey
+// Copyright (c) 2027 John Dewey
 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -116,7 +117,8 @@ func (s *MigrationPublicTestSuite) SetupSubTest() {
 	s.jobs = jobmocks.NewMockJobClient(s.ctrl)
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
-	s.ctx, _ = otel.Tracer("test").Start(context.Background(), "request")
+	s.ctx, _ = otel.Tracer("test").Start(authtoken.WithPermissions(context.Background(),
+		map[authtoken.Permission]bool{"cluster:read": true}), "request")
 }
 
 func (s *MigrationPublicTestSuite) TearDownSubTest() {
@@ -261,6 +263,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 	tests := []struct {
 		name         string
 		in           cluster.MigrationInput
+		ctx          context.Context
 		setup        func()
 		deps         func() cluster.Deps
 		validateFunc func(cluster.MigrationPlan, error)
@@ -272,11 +275,11 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			setup: func() {
 				s.fleet()
 				s.jobs.EXPECT().
-					Query(gomock.Any(), "web-01", job.CategoryBehavior, gomock.Any(), get).
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
 					Return("job-1", plan("web-01",
 						install.Migration{Number: 1, Name: "other", State: "ran"}, movePlan), nil)
 				s.jobs.EXPECT().
-					Query(gomock.Any(), "lab-01", job.CategoryBehavior, gomock.Any(), get).
+					Query(gomock.Any(), strayID, job.CategoryBehavior, gomock.Any(), get).
 					Return("job-2", plan("lab-01"), nil)
 			},
 			deps: func() cluster.Deps { return s.deps(moveLog) },
@@ -314,7 +317,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				ran := movePlan
 				ran.State = "ran"
 				s.jobs.EXPECT().
-					Query(gomock.Any(), "web-01", job.CategoryBehavior, gomock.Any(), get).
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
 					Return("job-1", plan("web-01", ran), nil)
 			},
 			deps: func() cluster.Deps { return s.deps(moveLog) },
@@ -332,7 +335,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
 				s.agents.EXPECT().ListAgents(gomock.Any()).Return(fleetAgents()[1:2], nil)
 				s.jobs.EXPECT().
-					Query(gomock.Any(), "web-01", job.CategoryBehavior, gomock.Any(), get).
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
 					Return("job-1", nil, &job.ResponseError{
 						Hostname: "web-01", Message: "install is not in the enabled list",
 					})
@@ -352,7 +355,7 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
 				s.agents.EXPECT().ListAgents(gomock.Any()).Return(fleetAgents()[1:2], nil)
 				s.jobs.EXPECT().
-					Query(gomock.Any(), "web-01", job.CategoryBehavior, gomock.Any(), get).
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
 					Return("", nil, errBoom)
 			},
 			deps: func() cluster.Deps { return s.deps(moveLog) },
@@ -363,9 +366,43 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			},
 		},
 		{
-			name: "when no migration of the build has the name, it is ErrNoMigration",
-			in:   cluster.MigrationInput{Name: "no-such"},
+			name: "when two agents claim one hostname, each gets its own read, by its machine ID",
+			in:   cluster.MigrationInput{Name: "move-audit-log"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+				twin := fleetAgents()[1]
+				twin.MachineID = strayID
+				s.agents.EXPECT().ListAgents(gomock.Any()).
+					Return([]job.AgentInfo{fleetAgents()[1], twin}, nil)
+				s.jobs.EXPECT().
+					Query(gomock.Any(), pendingID, job.CategoryBehavior, gomock.Any(), get).
+					Return("job-1", plan("web-01", movePlan), nil)
+				s.jobs.EXPECT().
+					Query(gomock.Any(), strayID, job.CategoryBehavior, gomock.Any(), get).
+					Return("job-2", plan("web-01"), nil)
+			},
 			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(out cluster.MigrationPlan, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(out.Hosts, 2)
+				s.Equal([]install.Migration{movePlan}, out.Hosts[0].Migrations)
+				s.Equal(cluster.NoteNotInBuild, out.Hosts[1].Note)
+			},
+		},
+		{
+			name: "when the token does not have cluster:read, it is ErrNotPermitted",
+			in:   cluster.MigrationInput{Name: "move-audit-log"},
+			ctx:  context.Background(),
+			deps: func() cluster.Deps { return s.deps(moveLog) },
+			validateFunc: func(_ cluster.MigrationPlan, err error) {
+				s.ErrorIs(err, cluster.ErrNotPermitted)
+			},
+		},
+		{
+			name:  "when no migration of the build has the name, it is ErrNoMigration",
+			in:    cluster.MigrationInput{Name: "no-such"},
+			setup: s.fleet,
+			deps:  func() cluster.Deps { return s.deps(moveLog) },
 			validateFunc: func(_ cluster.MigrationPlan, err error) {
 				s.ErrorIs(err, cluster.ErrNoMigration)
 			},
@@ -390,7 +427,11 @@ func (s *MigrationPublicTestSuite) TestMigration() {
 			if tc.setup != nil {
 				tc.setup()
 			}
-			out, err := cluster.Migration(s.ctx, tc.deps(), tc.in)
+			ctx := s.ctx
+			if tc.ctx != nil {
+				ctx = tc.ctx
+			}
+			out, err := cluster.Migration(ctx, tc.deps(), tc.in)
 			tc.validateFunc(out, err)
 		})
 	}

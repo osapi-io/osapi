@@ -96,7 +96,7 @@ type MigrationInput struct {
 type MigrationList struct {
 	_ struct{} `schema:"ClusterMigrationList"`
 
-	Items      []MigrationHost `json:"items"       doc:"Each host of the Cluster spec that stays, in its order, then each other agent of the registry." table:"sections" empty:"A host appears here when the Cluster spec names it or its agent connects."`
+	Items      []MigrationHost `json:"items"       doc:"Each host that stays in the Cluster spec, in its order, then each other agent of the registry." table:"sections" empty:"A host appears here when the Cluster spec names it or its agent connects."`
 	TotalItems int             `json:"total_items" doc:"The number of hosts."`
 }
 
@@ -106,7 +106,7 @@ type MigrationPlan struct {
 	_ struct{} `schema:"ClusterMigrationPlan"`
 
 	Name  string          `json:"name"  doc:"The name of the migration."                                                                                                          example:"move-audit-log"`
-	Hosts []MigrationHost `json:"hosts" doc:"Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads."                          table:"sections"`
+	Hosts []MigrationHost `json:"hosts" doc:"Each host where the migration did not run, from the ledger that its agent sends, with the plan that the install of its agent reads."                          table:"sections" empty:"The migration ran on each host."`
 }
 
 // MigrationHost is one host and its migrations: in the state of each, or in

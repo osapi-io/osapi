@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { WithCatalog } from "@/test/with-catalog";
 import type {
@@ -66,7 +66,9 @@ function renderTable(canPlan = true) {
   );
 }
 
-const row = (name: string) => screen.getByText(name).closest("tr")!;
+const row = (name: string) => screen.getAllByText(name)[0].closest("tr")!;
+const planOf = (name: string) =>
+  within(row(name)).getByRole("button", { name: "plan ›" });
 
 describe("ClusterMigrations", () => {
   beforeEach(() => {
@@ -113,36 +115,43 @@ describe("ClusterMigrations", () => {
     ).toBeDefined();
   });
 
-  test("a host where a migration did not run expands to what it changes there", async () => {
+  test("the plan button shows the plan of the migration on each host where it is pending", async () => {
     renderTable();
-    fireEvent.click(row("web-01"));
+    fireEvent.click(planOf("web-01"));
+    expect(await screen.findByText("Plan of move-audit-log")).toBeDefined();
     expect(
       await screen.findByText(
         "/var/lib/osapi/audit.log: move to /var/lib/osapi/audit/audit.log",
       ),
     ).toBeDefined();
-    expect(getClusterMigration).toHaveBeenCalledWith("move-audit-log");
-    fireEvent.click(row("lab-01"));
     expect(
-      await screen.findByText(
-        "the build of the agent does not have the migration",
-      ),
+      screen.getByText("the build of the agent does not have the migration"),
     ).toBeDefined();
-    // The page read the plan of the migration one time.
-    expect(getClusterMigration).toHaveBeenCalledTimes(1);
+    expect(getClusterMigration).toHaveBeenCalledWith("move-audit-log");
+    // A second click of the same migration closes the plan.
+    fireEvent.click(planOf("web-01"));
+    expect(screen.queryByText("Plan of move-audit-log")).toBeNull();
+  });
+
+  test("a plan with no host says that the migration ran on each host", async () => {
+    answer = { status: 200, data: { name: "move-audit-log", hosts: [] } };
+    renderTable();
+    fireEvent.click(planOf("ops-01"));
+    expect(
+      await screen.findByText("The migration ran on each host."),
+    ).toBeDefined();
   });
 
   test("a read of the plan that fails shows its error", async () => {
     answer = { status: 403, data: { error: "Insufficient permissions" } };
     renderTable();
-    fireEvent.click(row("web-01"));
+    fireEvent.click(planOf("web-01"));
     expect(await screen.findByText("Insufficient permissions")).toBeDefined();
   });
 
-  test("a host where each migration ran, and a role with no plan, do not expand", () => {
+  test("a role that cannot read a plan has no plan button", () => {
     renderTable(false);
-    expect(row("web-01").hasAttribute("aria-expanded")).toBe(false);
-    fireEvent.click(row("web-01"));
+    expect(screen.queryByRole("button", { name: "plan ›" })).toBeNull();
     expect(getClusterMigration).not.toHaveBeenCalled();
   });
 });

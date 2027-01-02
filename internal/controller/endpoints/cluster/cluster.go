@@ -242,7 +242,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Explain("Returns the state of each migration of the build of the controller on each "+
 			"host, by module and by number: ran, pending, or failed with the error. The state "+
 			"comes from the ledger that the agent of the host sends with its registration. The "+
-			"list has each host of the Cluster spec that stays, in its order, then each other "+
+			"list has each host that stays in the Cluster spec, in its order, then each other "+
 			"agent of the registry. A host with no agent in the registry has agent false and no "+
 			"state. An agent that sends no row of the ledger has a note. It sends no job.").
 		Returns("The state of each migration on each host.").
@@ -257,7 +257,6 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--json").
 		Errors(endpoint.Unavailable(ErrOff, "The config names no bucket for the spec.")),
 	endpoint.Get[MigrationInput, MigrationPlan]("migration").
-		Fails("no name", MigrationInput{}).
 		Fails("a name over 255 characters", MigrationInput{Name: strings.Repeat("a", 256)}).
 		Handle(Migration).
 		Sub("migration").
@@ -271,18 +270,22 @@ var Group = endpoint.Register(endpoint.Define(
 			"the migration with the build of the agent. A host whose build does not have the "+
 			"migration has a note: osapi cluster apply --dry-run plans the new build over SSH. A "+
 			"host of the Cluster spec with no agent in the registry has agent false. It needs "+
-			"install:read, the permission of install get. A name that no migration of the build "+
-			"of the controller has is a 404.").
+			"install:read, the permission of install get, and cluster:read, because it names the "+
+			"hosts of the spec. It reads at most 16 hosts at a time. A name that no migration of "+
+			"the build of the controller has is a 404.").
 		Returns("What the migration changes on each host where it is pending.").
 		Command("Get what one migration changes on each host where it is pending",
 			"The agent of each host where the migration did not run reads its plan, with the\n"+
-				"build of the agent, as osapi install --dry-run does. It changes no host. A host\n"+
-				"whose build does not have the migration has a note: before an upgrade, osapi\n"+
-				"cluster apply --dry-run plans the new build over SSH.").
+				"build of the agent, as osapi install --dry-run does. It changes no host. Only a\n"+
+				"migration of the build of the controller has a plan: a different name is a 404.\n"+
+				"A host whose build does not have the migration has a note, such as in a rollout\n"+
+				"before the upgrade of the host. To preview a build that the fleet does not run\n"+
+				"yet, osapi cluster apply --dry-run plans it over SSH.").
 		Example("--name move-audit-log").
 		Prints(sampleMigrationPlan).
 		Example("--name move-audit-log --json").
 		Errors(
+			endpoint.Forbidden(ErrNotPermitted, "The token does not have cluster:read."),
 			endpoint.NotFound(ErrNoMigration,
 				"No migration of the build of the controller has the name."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),

@@ -160,8 +160,8 @@ osapi cluster apply --dry-run --json            # what the upgrade changes on ea
 ```
 
 A `failed` migration has the error in `why`, and each one after it waits for it.
-The next `osapi install` continues from it. `get` needs `install:read`. A host
-whose build does not have the migration has a `note`:
+The next `osapi install` continues from it. `get` needs `install:read` and
+`cluster:read`. A host whose build does not have the migration has a `note`:
 `osapi cluster apply --dry-run` plans the new build. A unit does not start while
 a migration that names it is pending. Through the controller, the old broker
 refuses an upgrade whose pending migration stops the agent, the broker or NATS:

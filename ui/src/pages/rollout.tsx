@@ -269,17 +269,24 @@ export function RolloutPage() {
                   </div>
                 ),
               },
-              ...(migrations.data
+              ...(canCall("ListClusterMigrations")
                 ? [
                     {
                       id: "migrations",
                       label: "Migrations",
-                      count: migrations.data.total_items,
-                      content: (
+                      count: migrations.data?.total_items,
+                      content: migrations.data ? (
                         <ClusterMigrations
                           hosts={migrations.data.items}
                           canPlan={canCall("GetClusterMigration")}
                         />
+                      ) : (
+                        <Text
+                          variant={migrations.error ? "error" : "muted"}
+                          as="p"
+                        >
+                          {migrations.error ?? "Reading the migrations"}
+                        </Text>
                       ),
                     },
                   ]

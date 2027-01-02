@@ -53,7 +53,7 @@ func (s *ClusterService) Delete(
 // Returns the state of each migration of the build of the controller on each
 // host, by module and by number: ran, pending, or failed with the error. The
 // state comes from the ledger that the agent of the host sends with its
-// registration. The list has each host of the Cluster spec that stays, in its
+// registration. The list has each host that stays in the Cluster spec, in its
 // order, then each other agent of the registry. A host with no agent in the
 // registry has agent false and no state. An agent that sends no row of the
 // ledger has a note. It sends no job.
@@ -75,8 +75,9 @@ func (s *ClusterService) Migrations(
 // build does not have the migration has a note: osapi cluster apply --dry-run
 // plans the new build over SSH. A host of the Cluster spec with no agent in
 // the registry has agent false. It needs install:read, the permission of
-// install get. A name that no migration of the build of the controller has is
-// a 404.
+// install get, and cluster:read, because it names the hosts of the spec. It
+// reads at most 16 hosts at a time. A name that no migration of the build of
+// the controller has is a 404.
 //
 // It sends GET /api/cluster/migration/{name}, and needs the permission
 // install:read.
