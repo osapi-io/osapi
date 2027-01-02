@@ -79,7 +79,7 @@ var clusterMigrationStatusCmd = &cobra.Command{
 	Args:       cobra.NoArgs,
 	Deprecated: "removed in v0.6.0; use osapi client cluster migration list",
 	Example:    "  osapi cluster migration status\n  osapi cluster migration status --json",
-	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It also lists each agent\nthat the Cluster spec does not name, with its hostname as the address. A host\nof the spec with no agent has a note. It needs no cluster file and no SSH, and\nignores --file. It needs the controller of the CLI config and a token with\ncluster:read. The migrations are those of the build of the controller, not of\nthis CLI: osapi cluster apply --dry-run plans a newer build over SSH.",
+	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. With agent:read, it also\nlists each agent that the Cluster spec does not name, with its hostname as the\naddress. A host of the spec with no agent has a note, except for a token with a\nscope, which sees only the agents of its scope. It needs no cluster file and no\nSSH, and ignores --file. It needs the controller of the CLI config and a token\nwith cluster:read. The migrations are those of the build of the controller, not\nof this CLI: osapi cluster apply --dry-run plans a newer build over SSH.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		file, _ := cmd.Flags().GetString("file")
 
