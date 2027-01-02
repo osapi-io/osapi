@@ -79,7 +79,7 @@ var clusterMigrationStatusCmd = &cobra.Command{
 	Args:       cobra.NoArgs,
 	Deprecated: "removed in v0.6.0; use osapi client cluster migration list",
 	Example:    "  osapi cluster migration status\n  osapi cluster migration status --json",
-	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It also lists each agent\nthat the Cluster spec does not name, with its hostname as the address. A host\nof the spec with no agent has a note. It needs no cluster file and no SSH, and\nignores --file.",
+	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration list.\nIt warns, then reads GET /api/cluster/migration, as the new command does, and\nprints the answer in the shape that this command had. It also lists each agent\nthat the Cluster spec does not name, with its hostname as the address. A host\nof the spec with no agent has a note. It needs no cluster file and no SSH, and\nignores --file. It needs the controller of the CLI config and a token with\ncluster:read. The migrations are those of the build of the controller, not of\nthis CLI: osapi cluster apply --dry-run plans a newer build over SSH.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		file, _ := cmd.Flags().GetString("file")
 
@@ -97,7 +97,7 @@ var clusterMigrationGetCmd = &cobra.Command{
 	Args:       cobra.NoArgs,
 	Deprecated: "removed in v0.6.0; use osapi client cluster migration get",
 	Example:    "  osapi cluster migration get --name move-audit-log\n  osapi cluster migration get --name move-audit-log --json",
-	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It lists only the\nhosts where the migration did not run. It needs no cluster file and no SSH, and\nignores --file and --allow-unsigned.",
+	Long:       "Deprecated, and v0.6.0 removes it: run osapi client cluster migration get.\nIt warns, then reads GET /api/cluster/migration/{name}, as the new command does,\nand prints the answer in the shape that this command had. It lists only the\nhosts where the migration did not run. It needs no cluster file and no SSH, and\nignores --file and --allow-unsigned. It needs the controller of the CLI config\nand a token with install:read and cluster:read. A migration that only this CLI\nhas, and not the build of the controller, is a 404: osapi cluster apply\n--dry-run plans a newer build over SSH.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		name, _ := cmd.Flags().GetString("name")
 		file, _ := cmd.Flags().GetString("file")

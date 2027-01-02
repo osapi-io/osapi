@@ -7,7 +7,9 @@ warns, then reads GET /api/cluster/migration, as the new command does, and
 prints the answer in the shape that this command had. It also lists each agent
 that the Cluster spec does not name, with its hostname as the address. A host of
 the spec with no agent has a note. It needs no cluster file and no SSH, and
-ignores --file.
+ignores --file. It needs the controller of the CLI config and a token with
+cluster:read. The migrations are those of the build of the controller, not of
+this CLI: osapi cluster apply --dry-run plans a newer build over SSH.
 
 ```bash
 osapi cluster migration status [flags]

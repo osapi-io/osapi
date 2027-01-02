@@ -66,7 +66,7 @@ osapi-operations:
   # of a job and the host fields of rollout get. The events of a host that
   # upgrades and of its migrations, and the migrations of rollout get. The
   # typed steps that extension generate writes, and the tidy after it.
-  references: 116200
+  references: 116300
   tasks:
     - task: check the health of osapi
       steps: 2

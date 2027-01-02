@@ -90,7 +90,8 @@ from the ledger that the agent of the host sends with its registration. The list
 has each host that stays in the Cluster spec, in its order, then each other
 agent of the registry, by hostname. A host with no agent in the registry has
 agent false and no state. An agent that sends no row of the ledger has a note. A
-token with a scope sees only the agents of its scope. It sends no job.
+token with a scope sees only the agents of its scope. An agent that the spec
+does not name shows only to a token with agent:read. It sends no job.
 
 It sends `GET /api/cluster/migration`, and needs the permission `cluster:read`.
 
@@ -122,7 +123,8 @@ over SSH. A host of the Cluster spec with no agent in the registry has agent
 false. It needs install:read, the permission of install get, and cluster:read,
 because it names the hosts of the spec. It reads at most 16 hosts at a time, for
 at most 5 minutes: a host that it did not read in time has a note. A token with
-a scope sees only the agents of its scope. An agent that is pending, or whose
+a scope sees only the agents of its scope. An agent that the spec does not name
+shows only to a token with agent:read. An agent that is pending, or whose
 registration does not verify, gets no job. A name that no migration of the build
 of the controller has is a 404.
 

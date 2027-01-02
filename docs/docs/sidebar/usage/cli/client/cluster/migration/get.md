@@ -78,7 +78,8 @@ It needs the `install:read` permission.
 
 It needs install:read, the permission of install get, and cluster:read, because
 the plan names the hosts of the Cluster spec. A token with no cluster:read gets
-a 403. A token with a scope sees only the agents of its scope. It reads at most
+a 403. A token with a scope sees only the agents of its scope, and an agent that
+the spec does not name shows only to a token with agent:read. It reads at most
 16 hosts at a time, for at most 5 minutes, less than the CLI waits: a host that
 it did not read in time has a note. Only a migration of the build of the
 controller has a plan: a different name is a 404. A host whose build does not

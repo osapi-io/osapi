@@ -161,7 +161,8 @@ osapi cluster apply --dry-run --json            # what the upgrade changes on ea
 
 A `failed` migration has the error in `why`, and each one after it waits for it.
 The next `osapi install` continues from it. `get` needs `install:read` and
-`cluster:read`.
+`cluster:read`. Each shows an agent that the spec does not name only with
+`agent:read`.
 [`osapi cluster migration status`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/status)
 and
 [`get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/migration/get)

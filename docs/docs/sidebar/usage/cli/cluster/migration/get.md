@@ -6,7 +6,10 @@ Deprecated, and v0.6.0 removes it: run osapi client cluster migration get. It
 warns, then reads GET /api/cluster/migration/&#123;name&#125;, as the new
 command does, and prints the answer in the shape that this command had. It lists
 only the hosts where the migration did not run. It needs no cluster file and no
-SSH, and ignores --file and --allow-unsigned.
+SSH, and ignores --file and --allow-unsigned. It needs the controller of the CLI
+config and a token with install:read and cluster:read. A migration that only
+this CLI has, and not the build of the controller, is a 404: osapi cluster apply
+--dry-run plans a newer build over SSH.
 
 ```bash
 osapi cluster migration get [flags]

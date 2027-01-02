@@ -226,7 +226,9 @@ var Group = command.Register(command.Define(
 			"prints the answer in the shape that this command had. It also lists each agent\n"+
 			"that the Cluster spec does not name, with its hostname as the address. A host\n"+
 			"of the spec with no agent has a note. It needs no cluster file and no SSH, and\n"+
-			"ignores --file.").
+			"ignores --file. It needs the controller of the CLI config and a token with\n"+
+			"cluster:read. The migrations are those of the build of the controller, not of\n"+
+			"this CLI: osapi cluster apply --dry-run plans a newer build over SSH.").
 		Example("").
 		Prints(sampleMigrationStatus).
 		Example("--json").
@@ -241,7 +243,10 @@ var Group = command.Register(command.Define(
 			"It warns, then reads GET /api/cluster/migration/{name}, as the new command does,\n"+
 			"and prints the answer in the shape that this command had. It lists only the\n"+
 			"hosts where the migration did not run. It needs no cluster file and no SSH, and\n"+
-			"ignores --file and --allow-unsigned.").
+			"ignores --file and --allow-unsigned. It needs the controller of the CLI config\n"+
+			"and a token with install:read and cluster:read. A migration that only this CLI\n"+
+			"has, and not the build of the controller, is a 404: osapi cluster apply\n"+
+			"--dry-run plans a newer build over SSH.").
 		Example("--name move-audit-log").
 		Prints(sampleMigrationGet).
 		Example("--name move-audit-log --json").
