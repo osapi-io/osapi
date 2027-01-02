@@ -350,11 +350,11 @@ func auditSinkScenarios() []scenario {
 							want: "audit-sink-int-down",
 						},
 						// The step does not check the backlog of the filter. The
-						// log gets entries while it polls: each poll writes one,
-						// and the webhook writes one for each batch, because it
-						// reads its key from the vault through the signer, which
-						// writes signer.open for each read, and the webhook then
-						// sends that entry in its next batch. An entry that the
+						// log gets entries while it polls: the webhook writes one
+						// for each batch, because it reads its key from the vault
+						// through the signer, which writes signer.open for each
+						// read, and the webhook then sends that entry in its next
+						// batch. An entry that the
 						// filter leaves out waits in a pull for up to
 						// controller.audit.wait, so its backlog is seldom 0. The
 						// next step reads what the filter sent.

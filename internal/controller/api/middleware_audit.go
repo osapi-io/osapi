@@ -62,44 +62,27 @@ var excludedAuditPaths = []string{
 	"/mcp",
 }
 
-const (
-	// auditQueueSize is how many entries of requests that change nothing
-	// wait for the writer. A slow store fills it, and then a request waits
-	// for room.
-	auditQueueSize = 1024
-	// auditEnqueueWait is how long a request that changes nothing waits for
-	// room in a full queue. Past it, the entry is dropped and the drop is
-	// logged and counted, so a store that does not answer cannot hold the
-	// reads of the API.
-	auditEnqueueWait = time.Second
-)
-
 // auditUnavailable is the message of the 503 of a write while the entry of
 // an earlier write waits for the store.
 const auditUnavailable = "the audit log is not available: the controller makes no change " +
 	"until it stores the entries that wait"
 
-// auditWriter writes audit entries. The entry of a write, a request that
-// can change something, is written by its request, which waits for the
-// store: an entry that the store does not take is kept and tried again
-// until it does, and while one waits each write is refused. The entry of a
-// read goes through a bounded queue to one goroutine, so a slow store
-// neither adds latency to a read nor makes the count of goroutines grow.
-// close drains the queue and the kept entries at shutdown.
+// auditWriter writes the audit entry of each write, a request that can
+// change something. The request waits for the store: an entry that the
+// store does not take is kept and tried again until it does, and while one
+// waits each write is refused. A read writes no entry. close writes the
+// kept entries at shutdown.
 type auditWriter struct {
 	// ctx is the base of each write. It is not the ctx of a request: a
-	// client that goes away must not cancel the entry of its request, and
-	// the writer drains its queue at shutdown.
+	// client that goes away must not cancel the entry of its request.
 	ctx     context.Context
 	store   audit.Store
 	logger  *slog.Logger
 	timeout time.Duration
-	queue   chan audit.Entry
-	done    chan struct{}
 	metrics auditMetrics
 
-	// mu guards closed against a send on the closed queue: enqueue and
-	// save hold it to read, close holds it to write.
+	// mu guards closed against a keep after close: save holds it to read,
+	// close holds it to write.
 	mu     sync.RWMutex
 	closed bool
 
@@ -120,8 +103,8 @@ type auditWriter struct {
 }
 
 // auditMetrics are the instruments of the writer: each write to the store
-// by its result and its time, each entry that a full queue dropped, and
-// each write that the writer refused.
+// by its result and its time, each entry that the store refused for good,
+// and each write that the writer refused.
 type auditMetrics struct {
 	writes  metric.Int64Counter
 	seconds metric.Float64Histogram
@@ -130,7 +113,7 @@ type auditMetrics struct {
 }
 
 // newAuditWriter starts the writer of store, with the values of ctx and not
-// its end, so it drains its queue at shutdown. Its writes wait at most
+// its end, so it writes its kept entries at shutdown. Its writes wait at most
 // timeout, with the instruments of meter. An instrument that meter does not
 // make is the error.
 func newAuditWriter(
@@ -145,8 +128,6 @@ func newAuditWriter(
 		store:   store,
 		logger:  logger,
 		timeout: timeout,
-		queue:   make(chan audit.Entry, auditQueueSize),
-		done:    make(chan struct{}),
 		wake:    make(chan struct{}, 1),
 		stop:    make(chan struct{}),
 		retried: make(chan struct{}),
@@ -155,7 +136,6 @@ func newAuditWriter(
 	if err := w.instruments(meter); err != nil {
 		return nil, err
 	}
-	go w.run()
 	go w.retry()
 
 	return w, nil
@@ -207,15 +187,6 @@ func (w *auditWriter) instruments(
 	}
 
 	return nil
-}
-
-// run writes each queued entry until close closes the queue.
-func (w *auditWriter) run() {
-	defer close(w.done)
-
-	for entry := range w.queue {
-		_ = w.write(w.ctx, entry)
-	}
 }
 
 // write puts entry in the store, waits for it at most the timeout, counts
@@ -365,15 +336,31 @@ func (w *auditWriter) flush() bool {
 	}
 }
 
+// capped is a store that tells why its byte cap removes entries younger
+// than its max age, or "" when it does not. *audit.StreamStore is one.
+type capped interface {
+	Capped(ctx context.Context) (string, error)
+}
+
 // conditions is AuditBehind: true while an entry of a write waits for the
-// store, or the last write to the store failed, with the count and the
-// error in its reason.
+// store, the last write to the store failed, or the byte cap of the store
+// removes entries younger than its max age, with the count and the error
+// in its reason.
 func (w *auditWriter) conditions(
-	context.Context,
+	ctx context.Context,
 ) []job.Condition {
+	var reasons []string
+	if c, ok := w.store.(capped); ok {
+		reason, err := c.Capped(ctx)
+		if err != nil {
+			reason = "the size of the audit log does not read: " + err.Error()
+		}
+		if reason != "" {
+			reasons = append(reasons, reason)
+		}
+	}
 	w.keptMu.Lock()
 	defer w.keptMu.Unlock()
-	var reasons []string
 	if n := len(w.kept); n > 0 {
 		reasons = append(reasons, fmt.Sprintf(
 			"entries of writes that wait for the audit log: %d, and the controller refuses each write",
@@ -396,40 +383,9 @@ func (w *auditWriter) conditions(
 	}}
 }
 
-// enqueue gives the entry of a request that changes nothing to the writer.
-// After close, a request that the server is still draining writes its
-// entry itself. A queue that stays full drops the entry, and counts it.
-func (w *auditWriter) enqueue(
-	entry audit.Entry,
-) {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-
-	if w.closed {
-		_ = w.write(w.ctx, entry)
-
-		return
-	}
-
-	timer := time.NewTimer(auditEnqueueWait)
-	defer timer.Stop()
-
-	select {
-	case w.queue <- entry:
-	case <-timer.C:
-		w.metrics.dropped.Add(w.ctx, 1)
-		w.logger.Error(
-			"audit queue full, entry dropped",
-			slog.String("entry_id", entry.ID),
-			slog.String("path", entry.Path),
-		)
-	}
-}
-
-// close stops the queue and the retries, and waits until the writer has
-// written each queued entry, or until ctx ends. Then it tries each kept
-// entry one more time, and logs each one that the store does not take. A
-// second close does nothing.
+// close stops the retries. Then, until ctx ends, it tries each kept entry
+// one more time, and logs each one that the store does not take. A second
+// close does nothing.
 func (w *auditWriter) close(
 	ctx context.Context,
 ) {
@@ -440,19 +396,10 @@ func (w *auditWriter) close(
 		return
 	}
 	w.closed = true
-	close(w.queue)
 	close(w.stop)
 	w.mu.Unlock()
 	<-w.retried
 
-	select {
-	case <-w.done:
-	case <-ctx.Done():
-		w.logger.Warn(
-			"audit entries not written at shutdown",
-			slog.Int("count", len(w.queue)),
-		)
-	}
 	if ctx.Err() == nil {
 		w.flush()
 	}
@@ -463,9 +410,11 @@ func (w *auditWriter) close(
 	}
 }
 
-// auditMiddleware returns Echo middleware that records audit entries for
-// authenticated requests, through w. A handler that panics gets an entry
-// too, with status 500. The middleware logs the panic and its stack, and
+// auditMiddleware returns Echo middleware that records the audit entry of
+// each authenticated write, through w. A read changes nothing, so it writes
+// no entry: the span of its request, with the user, and the HTTP metrics of
+// the server record it, and the stream keeps the changes for its max age. A
+// handler that panics gets an entry too, with status 500. The middleware logs the panic and its stack, and
 // answers 500 with no detail of the panic.
 func auditMiddleware(
 	w *auditWriter,
@@ -482,24 +431,22 @@ func auditMiddleware(
 				}
 			}
 
+			if !isWrite(c.Request().Method) {
+				return next(c)
+			}
+
 			start := time.Now()
 
 			// A write while the entry of an earlier write waits for the store
 			// would be a change with no entry: its handler does not run.
-			write := isWrite(c.Request().Method)
-			if write && !w.available() {
+			if !w.available() {
 				w.refused(c.Request())
 
 				return echo.NewHTTPError(http.StatusServiceUnavailable, auditUnavailable)
 			}
 
-			// Read the body before the handler consumes it, and put it back. Only
-			// for methods that change something: a GET carries nothing worth
-			// recording, and buffering every read would cost memory for nothing.
-			summary := ""
-			if isMutatingMethod(c.Request().Method) {
-				summary = summarizeRequest(c, logger)
-			}
+			// Read the body before the handler consumes it, and put it back.
+			summary := summarizeRequest(c, logger)
 
 			// The sink collects the job ID the handler's dispatch creates, which
 			// the job client fills in as it publishes, and the steps of each
@@ -511,7 +458,7 @@ func auditMiddleware(
 				if r == nil {
 					return
 				}
-				record(w, c, start, summary, http.StatusInternalServerError, write)
+				record(w, c, start, summary, http.StatusInternalServerError)
 				logger.Error(
 					"handler panicked",
 					slog.String("path", path),
@@ -524,7 +471,7 @@ func auditMiddleware(
 			}()
 
 			err = next(c)
-			record(w, c, start, summary, statusOf(c, err), write)
+			record(w, c, start, summary, statusOf(c, err))
 
 			return err
 		}
@@ -559,15 +506,14 @@ func statusOf(
 	return 0
 }
 
-// record writes the entry of the request c, when it is authenticated: a
-// write waits for the store, and a read goes through the queue.
+// record writes the entry of the write c, when it is authenticated, and
+// waits for the store.
 func record(
 	w *auditWriter,
 	c *echo.Context,
 	start time.Time,
 	summary string,
 	responseCode int,
-	write bool,
 ) {
 	subject, _ := c.Get(ContextKeySubject).(string)
 	if subject == "" {
@@ -602,12 +548,7 @@ func record(
 		entry.TraceID = spanCtx.TraceID().String()
 	}
 
-	if write {
-		w.save(entry)
-
-		return
-	}
-	w.enqueue(entry)
+	w.save(entry)
 }
 
 // isWrite reports whether a request can change something: each method but
@@ -616,19 +557,6 @@ func isWrite(
 	method string,
 ) bool {
 	return method != http.MethodGet && method != http.MethodHead
-}
-
-// isMutatingMethod reports whether a request can change something, which is what
-// makes its body worth recording.
-func isMutatingMethod(
-	method string,
-) bool {
-	switch method {
-	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-		return true
-	}
-
-	return false
 }
 
 // routeParam is a parameter of a route of echo, such as :hostname.

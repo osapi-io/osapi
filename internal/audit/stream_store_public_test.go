@@ -190,6 +190,83 @@ func (s *StreamStorePublicTestSuite) TestWrite() {
 	}
 }
 
+func (s *StreamStorePublicTestSuite) TestCapped() {
+	capped := func(bytes uint64, firstSeq uint64, age time.Duration) *jetstream.StreamInfo {
+		return &jetstream.StreamInfo{
+			Config: jetstream.StreamConfig{Name: "AUDIT", MaxBytes: 1000, MaxAge: 720 * time.Hour},
+			State: jetstream.StreamState{
+				Bytes: bytes, FirstSeq: firstSeq, FirstTime: time.Now().Add(-age),
+			},
+		}
+	}
+	tests := []struct {
+		name         string
+		info         *jetstream.StreamInfo
+		err          error
+		validateFunc func(string, error)
+	}{
+		{
+			name: "a stream at its byte cap whose oldest entry is younger than max_age",
+			info: capped(990, 5000, 48*time.Hour),
+			validateFunc: func(reason string, err error) {
+				s.NoError(err)
+				s.Contains(reason, "the audit stream is at its max_bytes of 1000")
+				s.Contains(reason, "its oldest entry is 48h0m0s old")
+			},
+		},
+		{
+			name: "a stream that removed entries by age only",
+			info: capped(990, 5000, 720*time.Hour+time.Minute),
+			validateFunc: func(reason string, err error) {
+				s.NoError(err)
+				s.Empty(reason)
+			},
+		},
+		{
+			name: "a stream below its byte cap",
+			info: capped(500, 5000, time.Hour),
+			validateFunc: func(reason string, err error) {
+				s.NoError(err)
+				s.Empty(reason)
+			},
+		},
+		{
+			name: "a full stream that removed no entry",
+			info: capped(1000, 1, time.Hour),
+			validateFunc: func(reason string, err error) {
+				s.NoError(err)
+				s.Empty(reason)
+			},
+		},
+		{
+			name: "a stream with no byte cap",
+			info: &jetstream.StreamInfo{
+				Config: jetstream.StreamConfig{MaxBytes: -1, MaxAge: time.Hour},
+				State:  jetstream.StreamState{Bytes: 1 << 30, FirstSeq: 9, FirstTime: time.Now()},
+			},
+			validateFunc: func(reason string, err error) {
+				s.NoError(err)
+				s.Empty(reason)
+			},
+		},
+		{
+			name: "a stream info that does not read",
+			err:  errors.New("no responders"),
+			validateFunc: func(reason string, err error) {
+				s.ErrorContains(err, "get stream info: no responders")
+				s.Empty(reason)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.mockStream.EXPECT().StreamInfo(gomock.Any(), "AUDIT").Return(tt.info, tt.err)
+			tt.validateFunc(s.store.Capped(context.Background()))
+		})
+	}
+}
+
 func (s *StreamStorePublicTestSuite) TestGet() {
 	entry := s.newEntry("entry-1")
 	data, err := json.Marshal(entry)

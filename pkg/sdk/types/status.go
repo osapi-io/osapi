@@ -199,8 +199,10 @@ const (
 	ConditionLimitsDiffer ConditionType = "LimitsDiffer"
 	// ConditionAuditBehind is set by the controller, not the agent, while
 	// the entry of a request that changed something waits for the audit log,
-	// or while the last write to the audit log failed. While an entry waits,
-	// the controller refuses each request that changes something.
+	// while the last write to the audit log failed, or while the byte cap of
+	// the audit stream removes entries younger than its max_age. While an
+	// entry waits, the controller refuses each request that changes
+	// something.
 	ConditionAuditBehind ConditionType = "AuditBehind"
 	// ConditionVaultUnreachable is set by the controller, not the agent,
 	// while a vault of controller.secrets.vaults does not answer the read of

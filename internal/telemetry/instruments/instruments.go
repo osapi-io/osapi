@@ -162,7 +162,7 @@ var (
 		Name:      "audit_dropped_total",
 		Kind:      KindCounter,
 		Component: componentController,
-		Doc:       "Entries that the audit log dropped: an entry of a request that changed nothing, which a full queue dropped, or an entry that the store refused for good, such as one larger than a NATS message, which the controller logs.",
+		Doc:       "Entries of requests that changed something, which the store refused for good, such as one larger than a NATS message: the controller logs each one.",
 	}
 	AuditRefused = Instrument{
 		Name:      "audit_refused_total",

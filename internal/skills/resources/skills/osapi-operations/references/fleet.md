@@ -190,7 +190,8 @@ through it (`system`, `join-token`, `agent`, `local`, `reconciler`). An entry
 that names a machine by its machine ID has its `hostname`: of `user` for an
 agent, else of `target`. A job and a dead letter whose target is a machine ID
 have `target_host`, and a result of a reconciler whose key ends in one has
-`key_name`, such as `agents.web-01`.
+`key_name`, such as `agents.web-01`. A read, `GET` or `HEAD`, writes no entry:
+its span and the HTTP metrics record it.
 
 Each entry has `what`: what it did, in words, such as
 `Paused reconciler cluster`, `Admitted machine <id>` or `Wrote a secret`. Each

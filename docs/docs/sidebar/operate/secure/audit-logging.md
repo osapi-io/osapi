@@ -1,13 +1,13 @@
 # Audit logging
 
-OSAPI records a structured audit trail of every API request. Audit entries
-capture who made the request, what they did, and how long it took. This provides
+OSAPI records a structured audit trail of each change. Audit entries capture who
+made the change, what they did, and how long it took. This provides
 accountability and supports compliance requirements.
 
 ## How it works
 
 A middleware in the API server records audit entries automatically. Each
-authenticated request makes an audit entry. osapi stores it in its own NATS
+authenticated write makes an audit entry. osapi stores it in its own NATS
 JetStream stream. No application code needs to log audit events. The middleware
 does it.
 
@@ -18,7 +18,7 @@ sequenceDiagram
     participant Handler
     participant Stream as NATS Stream
 
-    Client->>Middleware: API request
+    Client->>Middleware: API write
     Middleware->>Handler: forward request
     Handler-->>Middleware: response
     Middleware->>Stream: write audit entry
@@ -38,13 +38,17 @@ that has no entry. The stream can refuse an entry for good, such as an entry
 that is larger than a NATS message. The controller does not keep such an entry,
 because each retry gets the same answer. It logs the entry with
 `audit entry of a write not stored`, counts it in `osapi_audit_dropped_total`,
-and does not refuse the writes that follow. A read gets its answer at once: its
-entry goes through a queue of 1024 entries, and a full queue drops it after 1
-second.
+and does not refuse the writes that follow.
+
+A read, `GET` or `HEAD`, changes nothing, so it writes no entry. The span of its
+request has the user, `enduser.id`, and the HTTP metrics of the server count it
+by route. Thus the polls of the UI, of a script or of an MCP client do not fill
+the stream, and the stream keeps the changes for `max_age`.
 
 The controller sets the condition `AuditBehind` while an entry of a write waits,
-or while the last write to the stream failed. `osapi client health status` and
-the Health page show it. The metrics `osapi_audit_writes_total`,
+while the last write to the stream failed, or while the stream is at `max_bytes`
+and removes entries younger than `max_age`. `osapi client health status` and the
+Health page show it. The metrics `osapi_audit_writes_total`,
 `osapi_audit_write_seconds`, `osapi_audit_dropped_total`,
 `osapi_audit_refused_total` and `osapi_audit_waiting` count the writes, their
 time, the drops, the refusals and the entries that wait
@@ -59,7 +63,7 @@ Each audit entry contains:
 | `user`            | Identity from the JWT `sub` claim                          |
 | `what`            | What it did, in words, such as `Paused reconciler cluster` |
 | `roles`           | Roles from the JWT token                                   |
-| `method`          | HTTP method (`GET`, `POST`, etc.)                          |
+| `method`          | HTTP method (`POST`, `PUT`, etc.)                          |
 | `path`            | Request path (e.g., `/node/hostname`)                      |
 | `operation_id`    | OpenAPI operation ID (if available)                        |
 | `source_ip`       | Client IP address                                          |
@@ -97,7 +101,6 @@ as JSON. osapi replaces the values of sensitive fields with `[redacted]`.
   keep the upload.
 - **A body that is not JSON.** osapi records its content type and size. It does
   not store the body.
-- **A read records no summary.** A `GET` has nothing that osapi must keep.
 
 `job_id` connects an entry to the status timeline of its job. Thus "who asked
 for this" and "what the agents did" are one trail, not two. A request that makes
@@ -544,7 +547,12 @@ delete of the consumer of a sink write `audit_sink.create` and
 osapi stores audit entries in a NATS JetStream stream, with retention settings
 that you can set. When entries are older than `max_age`, or when the stream is
 at its size limit, NATS removes the oldest entries automatically. If you must
-keep entries for a long time, export them before they expire.
+keep entries for a long time, export them before they expire, or add a sink.
+
+`max_age` is the limit of the log. When the stream is at `max_bytes` and its
+oldest entry is younger than `max_age`, the size limit removes entries before
+their time. The controller then sets `AuditBehind`, with the size, the age of
+the oldest entry and the fix: raise `nats.audit.max_bytes`, or add a sink.
 
 ## Configuration
 

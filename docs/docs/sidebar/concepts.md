@@ -56,7 +56,7 @@ it.
 
 osapi does not call a host. It puts a job on a queue. The agent on each target
 host takes the job, runs it and writes the result. Thus a slow host does not
-block the others. osapi keeps each job, and the audit log records each request.
+block the others. osapi keeps each job, and the audit log records each change.
 
 Refer to [Job system](features/platform/job-system.md).
 

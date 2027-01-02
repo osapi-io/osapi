@@ -54,6 +54,7 @@ osapi controller token generate --roles read --subject agent@example.com \
   `auditor` have. The lists give only the resources of the permissions of the
   token. A read of an item that the route does not find is "Resource not found".
   The span of a read is `resources/read`, with `mcp.resource.uri`.
-- Each call has one audit entry, from its API request. `osapi client audit list`
-  shows it as the same request from the CLI. The span of a call,
-  `tools/call <tool>`, is the parent of the span of its API request.
+- Each call that changes something has one audit entry, from its API request.
+  `osapi client audit list` shows it as the same request from the CLI. A read
+  writes no entry: its span records it. The span of a call, `tools/call <tool>`,
+  is the parent of the span of its API request.

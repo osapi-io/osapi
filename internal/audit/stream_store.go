@@ -290,5 +290,39 @@ func (s *StreamStore) Scan(
 	return opspan.Status(span, err)
 }
 
+// capFull is the part of max_bytes, in percent, at which the stream is at
+// its byte cap: with discard old, a stream at the cap stays one entry
+// below it.
+const capFull = 95
+
+// Capped is why the byte cap of the stream removes entries younger than its
+// max age, or "" when it does not: the stream removed an entry, holds
+// capFull percent of max_bytes or more, and its oldest entry is younger
+// than max_age. An entry that the cap removes is lost before its time, so
+// the controller reports it in the condition AuditBehind.
+func (s *StreamStore) Capped(
+	ctx context.Context,
+) (string, error) {
+	info, err := s.nc.StreamInfo(ctx, s.stream)
+	if err != nil {
+		return "", fmt.Errorf("get stream info: %w", err)
+	}
+	c, st := info.Config, info.State
+	if c.MaxBytes <= 0 || c.MaxAge <= 0 || st.FirstSeq <= 1 ||
+		st.Bytes*100 < uint64(c.MaxBytes)*capFull {
+		return "", nil
+	}
+	age := time.Since(st.FirstTime)
+	if age >= c.MaxAge {
+		return "", nil
+	}
+
+	return fmt.Sprintf(
+		"the audit stream is at its max_bytes of %d, and removes entries younger than its "+
+			"max_age of %s: its oldest entry is %s old; raise nats.audit.max_bytes, or add a sink",
+		c.MaxBytes, c.MaxAge, age.Round(time.Second),
+	), nil
+}
+
 // tracerName names the spans of the audit store in a trace.
 const tracerName = "osapi-audit"

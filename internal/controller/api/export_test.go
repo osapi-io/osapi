@@ -55,9 +55,6 @@ func ExportAuditMiddleware(
 // ExportAuditUnavailable is the message of the 503 of a refused write.
 const ExportAuditUnavailable = auditUnavailable
 
-// ExportAuditQueueSize is the size of the audit queue.
-const ExportAuditQueueSize = auditQueueSize
-
 // ExportScopeMiddleware exposes ScopeMiddleware for testing.
 func ExportScopeMiddleware(
 	next StrictHandlerFunc,
@@ -153,13 +150,6 @@ func (a *AuditWriter) Conditions(
 	ctx context.Context,
 ) []job.Condition {
 	return a.w.conditions(ctx)
-}
-
-// Enqueue gives entry to the writer.
-func (a *AuditWriter) Enqueue(
-	entry audit.Entry,
-) {
-	a.w.enqueue(entry)
 }
 
 // Close drains the writer until ctx ends.

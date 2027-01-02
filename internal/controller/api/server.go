@@ -50,8 +50,8 @@ import (
 const shutdownGracePeriod = 10 * time.Second
 
 // New initializes a new Server and configure an Echo server. ctx is the
-// lifetime of the server: its audit writer keeps the values of ctx and drains
-// its queue after ctx ends.
+// lifetime of the server: its audit writer keeps the values of ctx and writes
+// its kept entries after ctx ends.
 func New(
 	ctx context.Context,
 	appConfig config.Config,
@@ -223,8 +223,8 @@ var listenFn = func(
 // command then runs the cleanups within one shutdown budget. That budget bounds
 // the process, not this call.
 //
-// Stop then writes the audit entries still queued, until ctx ends. A
-// request that finishes during the drain writes its own entry.
+// Stop then writes the audit entries that wait for the store, until ctx
+// ends. A request that finishes during the drain writes its own entry.
 func (s *Server) Stop(
 	ctx context.Context,
 ) {
