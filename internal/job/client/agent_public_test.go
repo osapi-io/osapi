@@ -1219,6 +1219,19 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 		},
 		{
+			name: "when Get fails with an error other than not found returns error",
+			setupClient: func() *client.Client {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.server1", "agents.server2"}, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.server1").
+					Return(nil, errors.New("nats: timeout"))
+				return s.newClientWithAllKVs("registry", "", "")
+			},
+			expectedErr: "read agent registration agents.server1: nats: timeout",
+		},
+		{
 			name: "when unmarshal fails for a key continues to next",
 			setupClient: func() *client.Client {
 				s.mockNATSClient.EXPECT().

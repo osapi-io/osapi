@@ -290,13 +290,27 @@ func (c *Client) listAgents(
 			continue
 		}
 
+		// A registration that expired after the list is an agent that left.
+		// Another failed read is the error: the expected hosts of a broadcast
+		// come from this list, so a host that it hides gets no row.
 		entry, err := c.natsClient.KVGet(ctx, c.registryBucket, key)
-		if err != nil {
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
 			continue
 		}
+		if err != nil {
+			return nil, readError("agent registration", key, err)
+		}
 
+		// A value that does not decode is not the registration of an agent:
+		// it is skipped, and the rest of the fleet lists.
 		var reg job.AgentRegistration
 		if err := json.Unmarshal(entry.Value(), &reg); err != nil {
+			c.logger.WarnContext(ctx, "an agent registration does not decode",
+				slog.String("key", key), slog.String("error", err.Error()))
+			trace.SpanFromContext(ctx).AddEvent("agent.registration_invalid",
+				trace.WithAttributes(attribute.String("osapi.agent.machine_id",
+					strings.TrimPrefix(key, "agents."))))
+
 			continue
 		}
 

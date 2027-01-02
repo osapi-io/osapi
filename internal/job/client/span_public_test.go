@@ -29,6 +29,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -184,9 +185,13 @@ func (s *SpanPublicTestSuite) TestReads() {
 	errKV := errors.New("kv down")
 
 	tests := []struct {
-		name     string
-		span     string
-		keysErr  error
+		name    string
+		span    string
+		keysErr error
+		// keys are the keys of the store, and value is the value of each
+		// one: with none, each read fails.
+		keys     []string
+		value    []byte
 		call     func(c *client.Client, ctx context.Context) error
 		validate func(span sdktrace.ReadOnlySpan)
 	}{
@@ -250,6 +255,26 @@ func (s *SpanPublicTestSuite) TestReads() {
 			validate: func(span sdktrace.ReadOnlySpan) {
 				s.Contains(attrMap(span), "osapi.agent.count=0")
 				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name:  "when a registration does not decode names its machine ID in an event",
+			span:  "agent.list",
+			keys:  []string{"agents.m-1"},
+			value: []byte("{"),
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListAgents(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.agent.count=0")
+				s.Equal(codes.Unset, span.Status().Code)
+				s.Require().Len(span.Events(), 1)
+				s.Equal("agent.registration_invalid", span.Events()[0].Name)
+				s.Equal(
+					[]attribute.KeyValue{attribute.String("osapi.agent.machine_id", "m-1")},
+					span.Events()[0].Attributes,
+				)
 			},
 		},
 		{
@@ -397,11 +422,18 @@ func (s *SpanPublicTestSuite) TestReads() {
 			s.nats.EXPECT().KVKeys(gomock.Any(), "jobs", gomock.Any()).
 				DoAndReturn(func(ctx context.Context, _ string, _ ...string) ([]string, error) {
 					calls = append(calls, trace.SpanContextFromContext(ctx))
-					return []string{}, tc.keysErr
+					return tc.keys, tc.keysErr
 				}).AnyTimes()
 			s.nats.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).
 				DoAndReturn(func(ctx context.Context, _, _ string) (jetstream.KeyValueEntry, error) {
 					calls = append(calls, trace.SpanContextFromContext(ctx))
+					if tc.value != nil {
+						e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+						e.EXPECT().Value().Return(tc.value).AnyTimes()
+
+						return e, nil
+					}
+
 					return nil, errKV
 				}).
 				AnyTimes()
