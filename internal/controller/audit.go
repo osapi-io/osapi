@@ -43,8 +43,9 @@ type auditStreams interface {
 	audit.Stream
 }
 
-// newAuditStore makes the audit stream and a store on it. It returns nil if
-// cfg names no stream, because then the controller keeps no audit log.
+// newAuditStore makes the audit stream and a store on it. A cfg that names
+// no stream is the error: the controller always keeps an audit log, so it
+// does not start with no stream.
 func newAuditStore(
 	ctx context.Context,
 	log *slog.Logger,
@@ -53,7 +54,7 @@ func newAuditStore(
 	cfg config.NATSAudit,
 ) (*audit.StreamStore, error) {
 	if cfg.Stream == "" {
-		return nil, nil
+		return nil, audit.ErrNoStream
 	}
 
 	stream, err := bus.AuditStream(namespace, cfg)

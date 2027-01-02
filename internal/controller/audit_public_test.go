@@ -111,7 +111,8 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 		wantErr   string
 	}{
 		{
-			name: "when the config names no stream returns no store",
+			name:    "when the config names no stream returns the error",
+			wantErr: audit.ErrNoStream.Error(),
 		},
 		{
 			name:   "when the stream opens returns a store",

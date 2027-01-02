@@ -30,6 +30,13 @@ import (
 // which is how every other layer here reports a thing that is not there.
 var ErrNotFound = errors.New("audit entry not found")
 
+// ErrNoStream is a config with an empty nats.audit.stream. osapi always
+// keeps an audit log: the controller does not start with it, and a local
+// command says that its change is not in the log.
+var ErrNoStream = errors.New(
+	"nats.audit.stream is empty: osapi keeps an audit log, so set it, such as to AUDIT",
+)
+
 // ErrPermanent is a write that the store refuses for good, such as an entry
 // larger than a NATS message: each retry gets the same answer, so a writer
 // does not keep the entry to try it again.

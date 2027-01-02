@@ -223,7 +223,7 @@ request made.
 
 `osapi nats auth ... create` and `pki key create` often run before NATS starts.
 Then the change is made, and the command warns that the audit log does not have
-it: `the change is not in the audit log: NATS could not be reached`.
+it: `the change is not in the audit log`, with the error.
 
 An agent host keeps no local audit log. Its config file sets only `agent`, so it
 has no `controller.nats` to connect with. A local command there, such as
@@ -567,8 +567,9 @@ nats:
     replicas: 1 # Number of stream replicas
 ```
 
-When `stream` is empty, the controller keeps no audit log. Each audit endpoint
-then answers 503, with a message that names `nats.audit.stream`.
+osapi always keeps an audit log. An empty `stream` is an error: the controller
+does not start, and a local command warns that its change is not in the audit
+log, with an error that names `nats.audit.stream`.
 
 When distributed tracing is enabled, each audit entry has a `trace_id` field.
 Use it to find the OpenTelemetry trace of the entry.

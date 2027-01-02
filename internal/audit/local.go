@@ -47,10 +47,9 @@ type Local struct {
 	Timeout time.Duration
 }
 
-// Write writes e to the audit log of the controller. The controller keeps
-// no audit log when nats.audit.stream is empty. An agent host keeps no
-// local audit log: the controller audits what reaches it, such as
-// agent.key.rotate.
+// Write writes e to the audit log of the controller. An empty
+// nats.audit.stream is ErrNoStream. An agent host keeps no local audit log:
+// the controller audits what reaches it, such as agent.key.rotate.
 func (l Local) Write(
 	ctx context.Context,
 	e Entry,
@@ -69,7 +68,7 @@ func (l Local) Write(
 	if err != nil {
 		// The change was made. Say that the audit log does not have it,
 		// such as for nats auth create before NATS starts.
-		l.Logger.Warn("the change is not in the audit log: NATS could not be reached",
+		l.Logger.Warn("the change is not in the audit log",
 			slog.String("action", e.Action),
 			slog.String("error", err.Error()),
 		)
@@ -85,7 +84,7 @@ func (l Local) write(
 ) error {
 	a := l.Config.NATS.Audit
 	if a.Stream == "" {
-		return nil
+		return ErrNoStream
 	}
 	n := l.Config.Controller.NATS
 	opts, err := bus.ConnectionOptions(n, "osapi-audit")

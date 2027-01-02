@@ -160,14 +160,15 @@ func (s *LocalPublicTestSuite) TestWrite() {
 			},
 		},
 		{
-			name:       "when the controller keeps no audit log it writes nothing",
+			name:       "an empty audit stream is the error, and the warning says so",
 			controller: true,
 			setup: func(c *config.Config, _ *time.Duration) {
 				c.NATS.Audit.Stream = ""
 			},
 			validateFunc: func(err error, logs string) {
-				s.NoError(err)
-				s.Empty(logs)
+				s.ErrorIs(err, audit.ErrNoStream)
+				s.Contains(logs, "the change is not in the audit log")
+				s.Contains(logs, "nats.audit.stream is empty")
 			},
 		},
 		{
