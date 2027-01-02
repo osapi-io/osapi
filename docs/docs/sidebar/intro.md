@@ -185,9 +185,10 @@ how to see the fleet, change it, and find a problem.
 
 ### Why osapi
 
-- **Desired state for the OS.** A cluster file declares the hosts, and
-  reconcilers keep each host at that state. A `rollout` block changes the hosts
-  in batches, with an approval gate between them.
+- **Desired state for the fleet.** A cluster file declares the hosts, their
+  roles, their labels and the config of osapi. Reconcilers keep each host at
+  that state. A `rollout` block changes the hosts in batches, with an approval
+  gate between them.
 - **No SSH for operations.** `osapi cluster apply` uses SSH to install and
   update osapi on the hosts. An agent on each host connects out to the message
   bus. A request becomes a job. A slow host does not block the others.

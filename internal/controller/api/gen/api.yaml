@@ -6,8 +6,8 @@ info:
     A control plane for a Linux fleet.
 
     You declare the state of your hosts, and osapi keeps them there. Each
-    change to a host is a behavior: one typed operation, with a fixed input
-    and output. osapi checks each request before it queues it. A second run
+    change that this API makes to a host is a behavior: one typed operation,
+    with a fixed input and output. osapi checks each request before it queues it. A second run
     changes nothing. The audit log records each change. A person, a script
     or an AI agent uses this API.
   version: 1.0.0

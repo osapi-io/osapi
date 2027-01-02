@@ -39,7 +39,7 @@ osapi, and the same input always does the same thing.
 
 - 📋 The desired state is a file. `osapi cluster apply` installs osapi on each
   host of the cluster file, and writes the Cluster spec to the controller. A
-  second run of the same file changes nothing.
+  second run of the same file and build changes nothing.
 - 🔄 Reconcilers keep it there. A reconciler compares the desired state with each
   host, and fixes each difference. `osapi client reconciler list` shows each
   reconciler, the process where it runs, and its last error.
@@ -55,12 +55,12 @@ osapi, and the same input always does the same thing.
 - 🔐 The agent is confined. It runs as the `osapi` user with no capability, in
   its own SELinux domain or AppArmor profile. A root broker runs only what each
   behavior declares, for the behaviors that the admin enabled.
-- 🔍 Each change is audited. The audit log records each change, and a sink sends
-  each entry to syslog or OTLP. Each operation has OpenTelemetry spans. A secret
-  never goes to a log or a trace.
+- 🔍 osapi audits each change. An audit sink sends each entry of the audit log to
+  syslog or OTLP. Each operation has OpenTelemetry spans. A secret never goes to
+  a log or a trace.
 - 🛡️ FIPS 140-3 and signed builds. Each release binary starts in FIPS 140-3
-  mode. `osapi cluster apply` checks the attestation of a release, and the
-  controller signs each binary before it goes to a host.
+  mode. A host accepts an update only when it is a release whose attestation
+  verifies, or a binary that the controller signed.
 - 🔌 Extensible. Your own behaviors, endpoints, reconcilers, audit sinks, vaults,
   migrations and gohai collectors compile into one binary with `osapi xbuild`.
   `osapi extension create` writes the module of each one.
@@ -108,11 +108,12 @@ plan of [high availability][ha] comes next, in the order of its build
 
 osapi also plans these parts:
 
-- Host pools that join with no SSH. A pool of the cluster file selects hosts by
-  label. A host joins at its first boot, and the reconcilers give it the spec of
-  its pool.
-- Workflows through [osapi-orchestrator]. A workflow is a file of named, ordered
-  behavior calls across hosts. osapi checks the file before it runs.
+- Host pools that join with no SSH ([osapi#2518][pools-issue]). A pool of the
+  cluster file selects hosts by label. A host joins at its first boot, and the
+  reconcilers give it the spec of its pool.
+- Workflows. A workflow is a file of named, ordered behavior calls across hosts.
+  osapi checks the file before it runs. The [design][workflows] has the plan,
+  and [osapi-orchestrator#151][orchestrator-151] decides where the runner lives.
 
 The [design pages][specs] in osapi-io/specs have the plans.
 
@@ -126,8 +127,8 @@ different in these ways:
 - No SSH for operations. `osapi cluster apply` uses SSH to install and update
   osapi on the hosts. Each operation is a job on NATS, and a slow host does not
   block the others.
-- Each operation is typed and checked before it runs. The binary gives each
-  input, output and permission as JSON, to a person or to an AI agent.
+- osapi checks each typed operation before it runs. The binary gives each input,
+  output and permission as JSON, to a person or to an AI agent.
 - The agent is confined. It has no root, and a root broker runs only what each
   behavior declares.
 - Your own behaviors and reconcilers compile into the one binary, with
@@ -190,10 +191,12 @@ The [MIT] License.
 [mit]: LICENSE
 [nats-client]: https://github.com/osapi-io/nats-client
 [nats-server]: https://github.com/osapi-io/nats-server
+[orchestrator-151]: https://github.com/osapi-io/osapi-orchestrator/issues/151
 [osapi-justfiles]: https://github.com/osapi-io/osapi-justfiles
 [osapi-lab]: https://github.com/osapi-io/osapi-lab
 [osapi-mcp]: https://github.com/osapi-io/osapi-mcp
 [osapi-orchestrator]: https://github.com/osapi-io/osapi-orchestrator
+[pools-issue]: https://github.com/osapi-io/osapi/issues/2518
 [puppet]: https://www.puppet.com/
 [salt]: https://saltproject.io/
 [sdk]: https://osapi-io.github.io/osapi/sidebar/sdk
@@ -201,4 +204,5 @@ The [MIT] License.
 [usage]: https://osapi-io.github.io/osapi/sidebar/usage
 [webmin]: https://webmin.com/
 [why]: https://osapi-io.github.io/osapi/#why-osapi
+[workflows]: https://github.com/osapi-io/specs/blob/main/components/osapi/workflows.md
 [working with an agent]: https://osapi-io.github.io/osapi/sidebar/agents
