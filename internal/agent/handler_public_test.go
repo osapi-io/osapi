@@ -57,6 +57,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
 	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
@@ -545,6 +546,50 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						// blocked, so TearDownSubTest may put it back.
 						<-entered
 						s.Contains(errMsg, "the job ran past 50ms")
+
+						return nil
+					})
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the deadline of the job does not parse, the job fails",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("test-job-deadline"))
+			},
+			setupMocks: func() {
+				cfg := s.appConfig
+				cfg.Agent.Broker.Runtime = "soon"
+				agent.SetAgentAppConfig(s.testAgent, cfg)
+				s.expectNotAnswered("test-job-deadline")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.test-job-deadline").
+					Return(signedJob(`{
+						"id": "test-job-deadline",
+						"subject": "jobs.query.host.test-agent",
+						"operation": {"type": "node.hostname.get", "data": {}}
+					}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "test-job-deadline", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "test-job-deadline", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						_ string,
+						_ string,
+						_ []byte,
+						_ types.AgentJobStatus,
+						errMsg string,
+						_ job.ErrorCode,
+						_ *bool,
+						_ []types.Step,
+						_ bool,
+					) error {
+						s.Contains(errMsg, "the job has no deadline: agent.broker.runtime")
 
 						return nil
 					})
@@ -2385,6 +2430,111 @@ func (s *HandlerPublicTestSuite) TestKeepAliveInterval() {
 			}
 			s.NoError(err)
 			s.Equal(tt.want, got)
+		})
+	}
+}
+
+// TestJobDeadline is the longest that a job runs: it outlasts each bound of
+// the work inside the job, so it never stops a root call in its runtime.
+func (s *HandlerPublicTestSuite) TestJobDeadline() {
+	tests := []struct {
+		name         string
+		broker       string
+		exec         string
+		timeout      time.Duration
+		declare      func()
+		validateFunc func(time.Duration, error)
+	}{
+		{
+			name:   "when agent.broker.runtime is the longest bound, it and the grace",
+			broker: "100h",
+			exec:   "1s",
+			validateFunc: func(got time.Duration, err error) {
+				s.NoError(err)
+				s.Equal(100*time.Hour+2*privileged.StopGrace, got)
+			},
+		},
+		{
+			name:   "when agent.exec.timeout is the longest bound, it and the grace",
+			broker: "1s",
+			exec:   "200h",
+			validateFunc: func(got time.Duration, err error) {
+				s.NoError(err)
+				s.Equal(200*time.Hour+2*privileged.StopGrace, got)
+			},
+		},
+		{
+			name:   "when a declared runtime is the longest bound, it and the grace",
+			broker: "1s",
+			exec:   "1s",
+			declare: func() {
+				behavior.Register(behavior.Define("longcall", "Runs long", behavior.Node,
+					behavior.Root("sleep").MaxRuntime(300*time.Hour)))
+				s.T().Cleanup(func() { behavior.Unregister("longcall") })
+			},
+			validateFunc: func(got time.Duration, err error) {
+				s.NoError(err)
+				s.Equal(300*time.Hour+2*privileged.StopGrace, got)
+			},
+		},
+		{
+			name:   "when the runtime of a step is the longest bound, it and the grace",
+			broker: "1s",
+			exec:   "1s",
+			declare: func() {
+				behavior.Register(behavior.Define("longstep", "Runs long", behavior.Node,
+					behavior.Privileged("long", func(context.Context, any, struct{}) (struct{}, error) {
+						return struct{}{}, nil
+					}).MaxRuntime(400*time.Hour)))
+				s.T().Cleanup(func() { behavior.Unregister("longstep") })
+			},
+			validateFunc: func(got time.Duration, err error) {
+				s.NoError(err)
+				s.Equal(400*time.Hour+2*privileged.StopGrace, got)
+			},
+		},
+		{
+			name:    "when a test sets the timeout, the timeout",
+			broker:  "100h",
+			timeout: time.Second,
+			validateFunc: func(got time.Duration, err error) {
+				s.NoError(err)
+				s.Equal(time.Second, got)
+			},
+		},
+		{
+			name:   "when agent.broker.runtime does not parse, an error",
+			broker: "soon",
+			exec:   "1s",
+			validateFunc: func(_ time.Duration, err error) {
+				s.ErrorContains(err, "agent.broker.runtime")
+			},
+		},
+		{
+			name:   "when agent.exec.timeout does not parse, an error",
+			broker: "1s",
+			exec:   "soon",
+			validateFunc: func(_ time.Duration, err error) {
+				s.ErrorContains(err, "agent.exec.timeout")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			cfg := s.appConfig
+			cfg.Agent.Broker.Runtime = tt.broker
+			cfg.Agent.Exec.Timeout = tt.exec
+			agent.SetAgentAppConfig(s.testAgent, cfg)
+			if tt.timeout > 0 {
+				agent.SetJobTimeoutFn(tt.timeout)
+			}
+			if tt.declare != nil {
+				tt.declare()
+			}
+
+			got, err := agent.ExportJobDeadline(s.testAgent)
+			tt.validateFunc(got, err)
 		})
 	}
 }

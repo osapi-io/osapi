@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret/seal"
@@ -244,20 +245,57 @@ func (a *Agent) keepAlive(
 	}
 }
 
-// jobTimeout is the longest that a job runs. It is longer than each bound of
-// the work inside a job, such as agent.exec.timeout, so it ends only a
-// job that one of those does not end. Tests swap it.
-var jobTimeout = 15 * time.Minute
+// jobTimeout, when it is not zero, is the longest that a job runs in place of
+// jobDeadline. Tests swap it.
+var jobTimeout time.Duration
+
+// jobGrace is the time that a job runs past the longest bound of its work:
+// the broker stops a run StopGrace after its runtime, and then answers.
+const jobGrace = 2 * privileged.StopGrace
+
+// jobDeadline is the longest that a job runs: the longest bound of the work
+// inside it, and jobGrace. The bounds are the runtime that each root call and
+// step declares, agent.broker.runtime for one that declares none, and
+// agent.exec.timeout. Thus the deadline ends only a job that none of them
+// ends, and never a root call that runs in its own runtime.
+func (a *Agent) jobDeadline() (time.Duration, error) {
+	if jobTimeout > 0 {
+		return jobTimeout, nil
+	}
+	broker, err := durationOf("agent.broker.runtime", a.appConfig.Agent.Broker.Runtime)
+	if err != nil {
+		return 0, err
+	}
+	exec, err := durationOf("agent.exec.timeout", a.appConfig.Agent.Exec.Timeout)
+	if err != nil {
+		return 0, err
+	}
+	longest := max(broker, exec)
+	for _, b := range behavior.All() {
+		for _, c := range b.EachRootCall() {
+			longest = max(longest, c.Runtime)
+		}
+		for _, s := range b.Steps {
+			longest = max(longest, s.Runtime)
+		}
+	}
+
+	return longest + jobGrace, nil
+}
 
 // runJob runs the operation of req, with the steps of the behaviors that it
-// called. It gives up at jobTimeout: a behavior that ignores its context,
+// called. It gives up at jobDeadline: a behavior that ignores its context,
 // such as a read of a hung mount, keeps its goroutine, but the job ends,
 // gives back its place among max_jobs, and stops the keepalive of its ack.
 func (a *Agent) runJob(
 	ctx context.Context,
 	req job.Request,
 ) (json.RawMessage, []types.Step, error) {
-	ctx, cancel := context.WithTimeout(ctx, jobTimeout)
+	deadline, err := a.jobDeadline()
+	if err != nil {
+		return nil, nil, fmt.Errorf("the job has no deadline: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 
 	type outcome struct {
@@ -304,7 +342,7 @@ func (a *Agent) runJob(
 			slog.String("operation", req.Operation),
 		)
 
-		return nil, nil, fmt.Errorf("the job ran past %s: %w", jobTimeout, ctx.Err())
+		return nil, nil, fmt.Errorf("the job ran past %s: %w", deadline, ctx.Err())
 	}
 }
 

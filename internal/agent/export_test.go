@@ -1408,6 +1408,13 @@ func ResetJobTimeoutFn() {
 	jobTimeout = origJobTimeout
 }
 
+// ExportJobDeadline exposes the private jobDeadline for testing.
+func ExportJobDeadline(
+	a *Agent,
+) (time.Duration, error) {
+	return a.jobDeadline()
+}
+
 // origProcessors are the processors that SetAgentProcessorFn swapped, by
 // agent and category, for ResetAgentProcessorFn.
 var origProcessors = map[*Agent]map[string]ProcessorFunc{}
