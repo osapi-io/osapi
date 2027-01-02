@@ -141,7 +141,9 @@ var Group = command.Register(command.Define(
 			"with an API, such as AcmeHelloGet for the method get of acme.hello. A\n"+
 			"plan calls it as it calls a built-in step. The package imports\n"+
 			"osapi-orchestrator, thus after the passes the command runs go mod\n"+
-			"tidy in the module.\n\n"+
+			"tidy in the module. Sometimes go mod tidy cannot get a module that the\n"+
+			"code imports, such as osapi-orchestrator with no module proxy. Then the\n"+
+			"command exits 1 with the error of go mod tidy.\n\n"+
 			"A generator sees only the parts that its own program links. Thus the\n"+
 			"command builds a program of the generators that links each package of\n"+
 			"the module, with the builder of osapi xbuild, and runs it. It runs two\n"+

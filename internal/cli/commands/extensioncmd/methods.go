@@ -466,8 +466,11 @@ func Generate(
 		}
 	}
 	// The first pass writes gen/step, which imports osapi-orchestrator, or
-	// removes it, so the module then requires what its code imports.
-	if _, err := r.Execute(ctx, "go", "-C", dir, "mod", "tidy"); err != nil {
+	// removes it, so the module then requires what its code imports. Each gen
+	// package is there now, so the tidy has no -e: an import that does not
+	// resolve is the error.
+	strict := runner{run: d.Run, strict: true}
+	if _, err := strict.Execute(ctx, "go", "-C", dir, "mod", "tidy"); err != nil {
 		return GenerateOutput{}, fmt.Errorf("require the modules of the generated code: %w", err)
 	}
 	if _, err := d.FS.Stat(filepath.Join(dir, "gen", "step", "step.go")); err == nil {
@@ -703,6 +706,8 @@ func (p pass) run(
 // extension.go with its subcommand.
 type runner struct {
 	run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
+	// strict runs go mod tidy with no -e.
+	strict bool
 }
 
 // Execute runs name with args through r.run.
@@ -728,7 +733,7 @@ func (r runner) Execute(
 	// such as a test of the routes of a group, which the first pass has not
 	// written yet. go mod tidy loads them, so it runs with -e, and the build
 	// compiles no test.
-	if len(words) == 2 && words[0] == "mod" && words[1] == "tidy" {
+	if !r.strict && len(words) == 2 && words[0] == "mod" && words[1] == "tidy" {
 		args = append(slices.Clone(args), "-e")
 	}
 

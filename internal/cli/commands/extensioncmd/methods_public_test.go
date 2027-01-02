@@ -161,7 +161,12 @@ func (s *MethodsPublicTestSuite) run(
 	if err := s.fail[k]; err != nil {
 		return nil, err
 	}
-	if strings.HasPrefix(k, "mod tidy") {
+	// Only the tidy of the module, after the passes, refuses an import that
+	// does not resolve.
+	switch k {
+	case "mod tidy of the module":
+		s.NotContains(args, "-e")
+	case "mod tidy":
 		s.Equal("-e", args[len(args)-1])
 	}
 	if k == "build" {

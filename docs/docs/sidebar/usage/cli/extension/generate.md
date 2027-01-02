@@ -12,7 +12,9 @@ The first pass also writes the package gen/step of the module. It has a typed
 step of osapi-orchestrator for each method of each behavior with an API, such as
 AcmeHelloGet for the method get of acme.hello. A plan calls it as it calls a
 built-in step. The package imports osapi-orchestrator, thus after the passes the
-command runs go mod tidy in the module.
+command runs go mod tidy in the module. Sometimes go mod tidy cannot get a
+module that the code imports, such as osapi-orchestrator with no module proxy.
+Then the command exits 1 with the error of go mod tidy.
 
 A generator sees only the parts that its own program links. Thus the command
 builds a program of the generators that links each package of the module, with
