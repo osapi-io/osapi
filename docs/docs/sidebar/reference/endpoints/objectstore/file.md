@@ -19,14 +19,14 @@ the same.
 
 ### Methods (6)
 
-| NAME   | VERB   | PATH                       | PERMISSION | OPERATION ID     |
-| ------ | ------ | -------------------------- | ---------- | ---------------- |
-| list   | GET    | /api/file                  | file:read  | GetFiles         |
-| upload | POST   | /api/file/&#123;name&#125; | file:write | PostFile         |
-| get    | GET    | /api/file/&#123;name&#125; | file:read  | GetFileByName    |
-| update | PUT    | /api/file/&#123;name&#125; | file:write | PutFileByName    |
-| delete | DELETE | /api/file/&#123;name&#125; | file:write | DeleteFileByName |
-| stale  | GET    | /api/file/stale            | file:read  | GetFileStale     |
+| NAME   | VERB   | PATH                       | PERMISSION        | OPERATION ID     |
+| ------ | ------ | -------------------------- | ----------------- | ---------------- |
+| list   | GET    | /api/file                  | objectstore:read  | GetFiles         |
+| upload | POST   | /api/file/&#123;name&#125; | objectstore:write | PostFile         |
+| get    | GET    | /api/file/&#123;name&#125; | objectstore:read  | GetFileByName    |
+| update | PUT    | /api/file/&#123;name&#125; | objectstore:write | PutFileByName    |
+| delete | DELETE | /api/file/&#123;name&#125; | objectstore:write | DeleteFileByName |
+| stale  | GET    | /api/file/stale            | objectstore:read  | GetFileStale     |
 
 ### Types (6)
 

@@ -66,10 +66,12 @@ func (s *DSLPublicTestSuite) TestBehavior() {
 		{
 			name: "a served behavior declares its permissions and operations, and an internal one none",
 			validateFunc: func() {
-				behavior.Register(behavior.Define("zzserved", "Served", behavior.Node, behavior.API,
-					behavior.Read("get", get),
-					behavior.Write("update", set).AdminOnly(),
-				))
+				served := behavior.Register(
+					behavior.Define("zzserved", "Served", behavior.Node, behavior.API,
+						behavior.Read("get", get),
+						behavior.Write("update", set).AdminOnly(),
+					),
+				)
 				behavior.Register(
 					behavior.Define("zzinner", "Inner", behavior.Node, behavior.Internal,
 						behavior.Read("get", get),
@@ -80,17 +82,27 @@ func (s *DSLPublicTestSuite) TestBehavior() {
 				s.True(d.ServesAPI())
 				s.Equal([]string{"dsl", "behavior"}, d.Command)
 				s.Equal([]dsl.Declared{
-					{Permission: types.Permission("zzserved:read"), Where: "behavior zzserved get"},
+					{
+						Permission: types.Permission("zzserved:read"),
+						Where:      "behavior zzserved get",
+						Owner:      "behavior zzserved",
+					},
 					{
 						Permission: types.Permission("zzserved:write"),
 						AdminOnly:  true,
 						Where:      "behavior zzserved update",
+						Owner:      "behavior zzserved",
 					},
 				}, d.Permissions())
 				ops := d.Operations()
 				s.Require().Len(ops, 2)
 				s.Equal(types.Permission("zzserved:write"), ops[1].Permission)
 				s.NotEmpty(ops[0].ID)
+
+				// A child has the permissions of its parent, so its parent owns them.
+				behavior.Register(behavior.Define("zzchild", "Child", behavior.Node, behavior.API,
+					behavior.Under(served), behavior.Read("list", get)))
+				s.Equal([]string{"behavior zzserved"}, dsl.Owners("zzserved"))
 			},
 		},
 	}

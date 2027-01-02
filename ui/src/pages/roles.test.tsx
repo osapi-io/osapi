@@ -66,8 +66,8 @@ describe("Roles", () => {
     show("/roles");
     fireEvent.click(screen.getByText("read").closest("tr")!);
     expect(screen.getByRole("heading", { name: "read" })).toBeTruthy();
-    expect(screen.getByText("file:read")).toBeTruthy();
-    expect(screen.queryByText("file:write")).toBeNull();
+    expect(screen.getByText("objectstore:read")).toBeTruthy();
+    expect(screen.queryByText("objectstore:write")).toBeNull();
     expect(screen.getByRole("tab", { name: /Raw/ })).toBeTruthy();
   });
 

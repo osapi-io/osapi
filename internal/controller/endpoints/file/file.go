@@ -74,6 +74,8 @@ var Group = endpoint.Register(endpoint.Define(
 	"file",
 	"Manage the files in the Object Store",
 	endpoint.Area(types.AreaObjectStore),
+	// objectstore, not file: file is the behavior that writes files on a host.
+	endpoint.Resource("objectstore"),
 	endpoint.SubDoc("stale", "Read the deployments whose file changed since"),
 	endpoint.Title("File Management API"),
 	endpoint.Tag("file_operations", "File", "Object Store file management operations."),
@@ -90,8 +92,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--json").
 		Errors(noStore503),
 	endpoint.Post[UploadInput, UploadResponse]("upload").
-		// file:write is the permission of the file behavior too, which
-		// writes as root, so it is admin only.
+		// A deploy writes the content of a stored file to a host as root, so a
+		// change to a stored file is a change to what the next deploy writes.
 		AdminOnly().
 		Fails("no file", UploadInput{Name: sampleName}).
 		Fails("a name over 255 characters", UploadInput{Name: long}).

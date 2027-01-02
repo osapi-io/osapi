@@ -849,6 +849,8 @@ components:
             - cluster:write
             - extension:read
             - extension:write
+            - objectstore:read
+            - objectstore:write
             - job:read
             - job:write
             - pki:read

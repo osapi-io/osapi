@@ -67,6 +67,9 @@ type Declared struct {
 	Named bool
 	// Where is the definition and its method, for an error.
 	Where string
+	// Owner is the definition whose resource the permission has, such as
+	// endpoint file: a child behavior's is its parent's.
+	Owner string
 }
 
 // Operation is a method that the API serves: its operationId and the
@@ -118,6 +121,30 @@ func Register(
 	dsls = append(dsls, d)
 
 	return d
+}
+
+// Owners are the definitions of each DSL that declare a permission of
+// resource, sorted, with no permission that a method only names. A resource
+// has one owner, so a token that may call one definition cannot call
+// another.
+func Owners(
+	resource string,
+) []string {
+	var out []string
+	for _, d := range All() {
+		if !d.ServesAPI() {
+			continue
+		}
+		for _, p := range d.Permissions() {
+			r, _, _ := strings.Cut(string(p.Permission), ":")
+			if !p.Named && r == resource && !slices.Contains(out, p.Owner) {
+				out = append(out, p.Owner)
+			}
+		}
+	}
+	slices.Sort(out)
+
+	return out
 }
 
 // All are the registered DSLs, by name.

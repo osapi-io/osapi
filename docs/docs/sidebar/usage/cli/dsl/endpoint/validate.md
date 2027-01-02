@@ -8,6 +8,13 @@ describes each part of a group.
 
 The rules:
 
+- `resource`: The resource of the group's permissions, its name or the one
+  Resource names, is lowercase letters and digits, or
+  &lt;vendor&gt;.&lt;name&gt; with the vendor of an extension's group, and no
+  behavior or other group declares a permission of it: a token that may call one
+  cannot call the other. Fix: Give the group a resource of its own with
+  endpoint.Resource, such as endpoint.Resource("objectstore") of the Object
+  Store, or rename the group.
 - `nullable`: No field of an output type, at any depth, is a pointer to a bool,
   a number or a string with omitempty or omitzero in its json tag. Without them,
   the spec makes the pointer required and nullable, the API sends null for nil,

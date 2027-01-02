@@ -43,8 +43,8 @@ With `--json`, the API's response:
 
 ## Permission
 
-It needs the `file:read` permission. `osapi controller role get --name <role>`
-shows what a role grants.
+It needs the `objectstore:read` permission.
+`osapi controller role get --name <role>` shows what a role grants.
 
 ## Flags
 

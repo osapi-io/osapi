@@ -18,7 +18,7 @@ type FileService struct {
 //
 // List all files stored in the Object Store.
 //
-// It sends GET /api/file, and needs the permission file:read.
+// It sends GET /api/file, and needs the permission objectstore:read.
 func (s *FileService) List(
 	ctx context.Context,
 ) (*Response[FileListResponse], error) {
@@ -31,7 +31,7 @@ func (s *FileService) List(
 // updated since the file was last deployed. Controller-only check that
 // compares state KV SHA-256 hashes against current object content.
 //
-// It sends GET /api/file/stale, and needs the permission file:read.
+// It sends GET /api/file/stale, and needs the permission objectstore:read.
 func (s *FileService) Stale(
 	ctx context.Context,
 ) (*Response[StaleDeploymentsResponse], error) {
@@ -42,7 +42,7 @@ func (s *FileService) Stale(
 //
 // Get metadata for a specific file in the Object Store.
 //
-// It sends GET /api/file/{name}, and needs the permission file:read.
+// It sends GET /api/file/{name}, and needs the permission objectstore:read.
 func (s *FileService) Get(
 	ctx context.Context,
 	name string,
@@ -54,7 +54,8 @@ func (s *FileService) Get(
 //
 // Delete a file from the Object Store.
 //
-// It sends DELETE /api/file/{name}, and needs the permission file:write.
+// It sends DELETE /api/file/{name}, and needs the permission
+// objectstore:write.
 func (s *FileService) Delete(
 	ctx context.Context,
 	name string,

@@ -10,15 +10,15 @@ title: File
 
 ## Methods
 
-| Method                                            | Returns                               | Permission   | Description                                                                                                         |
-| ------------------------------------------------- | ------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| [`List(ctx)`](#list)                              | `*Response[FileListResponse]`         | `file:read`  | List stored files.                                                                                                  |
-| [`Stale(ctx)`](#stale)                            | `*Response[StaleDeploymentsResponse]` | `file:read`  | List stale file deployments.                                                                                        |
-| [`Get(ctx, name)`](#get)                          | `*Response[FileInfoResponse]`         | `file:read`  | Get file metadata.                                                                                                  |
-| [`Delete(ctx, name)`](#delete)                    | `error`                               | `file:write` | Delete a file.                                                                                                      |
-| [`Upload(ctx, name, contentType, file)`](#upload) | `*Response[FileUploadResponse]`       | `file:write` | Upload a file.                                                                                                      |
-| [`Update(ctx, name, contentType, file)`](#update) | `*Response[FileUploadResponse]`       | `file:write` | Replace a file.                                                                                                     |
-| [`GetChanged(ctx, name, file)`](#getchanged)      | `*Response[FileChanged]`              |              | GetChanged computes the SHA-256 of the content as it reads it, and compares it with the SHA-256 of the stored file. |
+| Method                                            | Returns                               | Permission          | Description                                                                                                         |
+| ------------------------------------------------- | ------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`List(ctx)`](#list)                              | `*Response[FileListResponse]`         | `objectstore:read`  | List stored files.                                                                                                  |
+| [`Stale(ctx)`](#stale)                            | `*Response[StaleDeploymentsResponse]` | `objectstore:read`  | List stale file deployments.                                                                                        |
+| [`Get(ctx, name)`](#get)                          | `*Response[FileInfoResponse]`         | `objectstore:read`  | Get file metadata.                                                                                                  |
+| [`Delete(ctx, name)`](#delete)                    | `error`                               | `objectstore:write` | Delete a file.                                                                                                      |
+| [`Upload(ctx, name, contentType, file)`](#upload) | `*Response[FileUploadResponse]`       | `objectstore:write` | Upload a file.                                                                                                      |
+| [`Update(ctx, name, contentType, file)`](#update) | `*Response[FileUploadResponse]`       | `objectstore:write` | Replace a file.                                                                                                     |
+| [`GetChanged(ctx, name, file)`](#getchanged)      | `*Response[FileChanged]`              |                     | GetChanged computes the SHA-256 of the content as it reads it, and compares it with the SHA-256 of the stored file. |
 
 ### List
 
@@ -32,7 +32,7 @@ List stored files.
 
 List all files stored in the Object Store.
 
-It sends `GET /api/file`, and needs the permission `file:read`.
+It sends `GET /api/file`, and needs the permission `objectstore:read`.
 
 The examples of the method's definition:
 
@@ -56,7 +56,7 @@ Returns deployments where the source object in the Object Store has been updated
 since the file was last deployed. Controller-only check that compares state KV
 SHA-256 hashes against current object content.
 
-It sends `GET /api/file/stale`, and needs the permission `file:read`.
+It sends `GET /api/file/stale`, and needs the permission `objectstore:read`.
 
 The examples of the method's definition:
 
@@ -79,7 +79,7 @@ Get file metadata.
 
 Get metadata for a specific file in the Object Store.
 
-It sends `GET /api/file/{name}`, and needs the permission `file:read`.
+It sends `GET /api/file/{name}`, and needs the permission `objectstore:read`.
 
 The examples of the method's definition:
 
@@ -102,7 +102,8 @@ Delete a file.
 
 Delete a file from the Object Store.
 
-It sends `DELETE /api/file/{name}`, and needs the permission `file:write`.
+It sends `DELETE /api/file/{name}`, and needs the permission
+`objectstore:write`.
 
 The examples of the method's definition:
 

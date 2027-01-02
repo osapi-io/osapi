@@ -1537,6 +1537,23 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name:    "when the group's resource is the resource of another group, it is the resource rule",
+			builtIn: "zzowner",
+			group: endpoint.Define("node", "The nodes", endpoint.Resource("zzowner"),
+				endpoint.Get[noInput, Node]("list")),
+			want: []string{
+				"the resource zzowner of the group's permissions is the resource of endpoint zzowner too.",
+			},
+		},
+		{
+			name: "when the resource of an extension's group has no vendor of the group, it is the resource rule",
+			group: endpoint.Define("acme.node", "The nodes", endpoint.Resource("objectstore"),
+				endpoint.Get[noInput, Node]("list")),
+			want: []string{
+				`resource "objectstore" is not lowercase letters and digits, or <vendor>.<name> with the vendor of the group.`,
+			},
+		},
+		{
 			name: "when the group's area is not one of area.All",
 			group: endpoint.Define("node", "The nodes", endpoint.Area("kitchen"),
 				endpoint.Get[noInput, Node]("list")),
@@ -1604,7 +1621,8 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.builtIn != "" {
-				endpoint.Register(endpoint.Define(tc.builtIn, "A built-in group"))
+				endpoint.Register(endpoint.Define(tc.builtIn, "A built-in group",
+					endpoint.Get[noInput, Node]("list")))
 				defer endpoint.Unregister(tc.builtIn)
 			}
 			// Each group but the one about its area has one, so the other

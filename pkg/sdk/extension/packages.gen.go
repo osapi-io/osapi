@@ -1662,6 +1662,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Example",
 		}, {
+			Decl: "func Resource(name string) Option",
+			Doc:  "Resource is the resource of the permissions of the group, in place of its name: <resource>:read and <resource>:write. endpoint validate refuses a resource that a behavior or another group has.",
+			Kind: "func",
+			Name: "Resource",
+		}, {
 			Decl: "func SubDoc(segment string, short string) Option",
 			Doc:  "SubDoc is the one line of help of the command that the Sub segment makes, such as stale in osapi client file stale.",
 			Kind: "func",

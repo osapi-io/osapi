@@ -332,6 +332,8 @@ osapi dsl vault list --json                     # each vault type of this build
 osapi dsl vault get --name nats --json          # each key of the config block of a type
 ```
 
+`client file` needs `objectstore:read` and `objectstore:write`.
+
 `osapi client secret reveal` prints a value: it needs `secret:reveal`, which
 only admin has. Never print a secret in an answer.
 

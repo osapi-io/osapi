@@ -29,6 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -255,7 +256,10 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		name string
 		// builtIn, when set, is the name of a built-in behavior that the
 		// case registers first.
-		builtIn   string
+		builtIn string
+		// group, when set, is the name of an endpoint group with a method
+		// that the case registers first.
+		group     string
 		b         *behavior.Behavior
 		wantRules []string
 		// wantMessages, when set, are the messages of the settings
@@ -416,6 +420,16 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			wantRules: []string{behavior.RuleName},
 			wantMessagesOf: map[string][]string{behavior.RuleName: {
 				"the vendor sysctl of sysctl.hello is the name of a built-in behavior",
+			}},
+		},
+		{
+			name:  "when an endpoint group has the resource of a served behavior",
+			group: "zzres",
+			b: behavior.Define("zzres", "x", behavior.Node, onLinux, behavior.API,
+				behavior.Area("config"), behavior.Read("list", readList).Describe("List")),
+			wantRules: []string{behavior.RuleResource},
+			wantMessagesOf: map[string][]string{behavior.RuleResource: {
+				"the resource zzres of its permissions is the resource of endpoint zzres too",
 			}},
 		},
 		{
@@ -1283,6 +1297,12 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			if tc.builtIn != "" {
 				behavior.Register(behavior.Define(tc.builtIn, "x", behavior.Node))
 				defer behavior.Unregister(tc.builtIn)
+			}
+			if tc.group != "" {
+				endpoint.Register(
+					endpoint.Define(tc.group, "x", endpoint.Get[getRequest, entry]("list")),
+				)
+				defer endpoint.Unregister(tc.group)
 			}
 			for _, p := range behavior.ValidateBehavior(tc.b) {
 				assert.NotEmpty(s.T(), p.Message)

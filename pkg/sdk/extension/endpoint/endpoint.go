@@ -91,6 +91,15 @@ func Area(
 	return option{endpoint.Area(area)}
 }
 
+// Resource is the resource of the permissions of the group, in place of
+// its name: <resource>:read and <resource>:write. endpoint validate refuses
+// a resource that a behavior or another group has.
+func Resource(
+	name string,
+) Option {
+	return option{endpoint.Resource(name)}
+}
+
 // Title is the title of the spec of the group, such as "Cluster API".
 func Title(
 	title string,

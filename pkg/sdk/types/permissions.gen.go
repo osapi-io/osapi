@@ -78,6 +78,8 @@ const (
 	PermClusterWrite        Permission = "cluster:write"
 	PermExtensionRead       Permission = "extension:read"
 	PermExtensionWrite      Permission = "extension:write"
+	PermObjectstoreRead     Permission = "objectstore:read"
+	PermObjectstoreWrite    Permission = "objectstore:write"
 	PermJobRead             Permission = "job:read"
 	PermJobWrite            Permission = "job:write"
 	PermPkiRead             Permission = "pki:read"
@@ -163,6 +165,8 @@ func (Permission) Values() []Permission {
 		PermClusterWrite,
 		PermExtensionRead,
 		PermExtensionWrite,
+		PermObjectstoreRead,
+		PermObjectstoreWrite,
 		PermJobRead,
 		PermJobWrite,
 		PermPkiRead,

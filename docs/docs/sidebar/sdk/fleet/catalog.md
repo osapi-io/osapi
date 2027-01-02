@@ -325,9 +325,10 @@ A `string`, one of `health:read`, `trace:read`, `secret:use`, `secret:reveal`,
 `timezone:read`, `timezone:write`, `uptime:read`, `user:read`, `user:write`,
 `admission:read`, `admission:write`, `agent:read`, `agent:write`, `audit:read`,
 `audit:write`, `build:read`, `build:write`, `catalog:read`, `cluster:read`,
-`cluster:write`, `extension:read`, `extension:write`, `job:read`, `job:write`,
-`pki:read`, `pki:write`, `reconciler:read`, `reconciler:write`, `secret:read`,
-`secret:write`, `timeline:read`.
+`cluster:write`, `extension:read`, `extension:write`, `objectstore:read`,
+`objectstore:write`, `job:read`, `job:write`, `pki:read`, `pki:write`,
+`reconciler:read`, `reconciler:write`, `secret:read`, `secret:write`,
+`timeline:read`.
 
 ## Example
 

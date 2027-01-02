@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/dsl"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -139,6 +140,9 @@ const (
 	// call can have each rule of the model of its unit: its writes, its
 	// program and its capabilities. securitypolicy.Problems checks it.
 	RulePolicy = "policy"
+	// RuleResource: the resource of a served behavior's permissions is its
+	// own, not the resource of an endpoint group too.
+	RuleResource = "resource"
 )
 
 // tagProblems are the RuleTag problems of t's fields, and of the fields of
@@ -350,6 +354,19 @@ func ValidateBehavior(
 	}
 	if vendor, _, ok := strings.Cut(b.Name, "."); ok && Lookup(vendor) != nil {
 		add("", RuleName, "the vendor %s of %s is the name of a built-in behavior", vendor, b.Name)
+	}
+	if b.API && b.Parent == nil {
+		for _, o := range dsl.Owners(b.Name) {
+			if o != b.owner() {
+				add(
+					"",
+					RuleResource,
+					"the resource %s of its permissions is the resource of %s too",
+					b.Name,
+					o,
+				)
+			}
+		}
 	}
 	if b.Name == "all" {
 		add(

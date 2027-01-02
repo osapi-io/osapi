@@ -384,6 +384,12 @@ nats:
 
 ## Permissions
 
+The Object Store needs `objectstore:read` and `objectstore:write`. The file
+behavior on a host needs `file:read` and `file:write`. Thus a token that can
+upload a file cannot write a file on a host. A token that can write a file on a
+host cannot change a stored file. Only `admin` has `objectstore:write` and
+`file:write`, because a deploy writes a stored file as root.
+
 The [file](../../reference/endpoints/objectstore/file.md) and
 [node file](../../reference/behaviors/config/file/file.md) reference pages give
 the permission of each method.

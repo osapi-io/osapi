@@ -114,6 +114,8 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 				s.Equal("The notes of the fleet", def.Doc)
 				s.Equal(types.AreaFleet, def.Area)
 				s.Equal("Notes API", def.Title)
+				s.Equal("notebook", def.Resource)
+				s.Equal(types.Permission("notebook:read"), def.Declared()[0].Permission)
 				s.Equal("notes", def.Tag)
 				s.Equal("Notes", def.TagDisplay)
 				s.Equal("Read and write the notes.", def.TagDoc)
@@ -182,6 +184,7 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 			g := endpoint.Register(endpoint.Define("notes", "The notes of the fleet",
 				endpoint.Area(types.AreaFleet),
 				endpoint.Title("Notes API"),
+				endpoint.Resource("notebook"),
 				endpoint.Tag("notes", "Notes", "Read and write the notes."),
 				endpoint.Uses[deps](),
 				endpoint.Get[getInput, note]("get").

@@ -1109,7 +1109,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method:   http.MethodPost,
 			path:     "/api/file/nginx.conf?sha256=" + hexOf(content),
 			data:     content,
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    created("nginx.conf"),
 			wantCode: http.StatusCreated,
 			wantLoc:  "/api/file/nginx.conf",
@@ -1119,7 +1119,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPost,
 			path:   "/api/file/nginx.conf?sha256=" + hexOf(content),
 			data:   content,
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").
 					Return(&jetstream.ObjectInfo{Digest: digest(content)}, nil)
@@ -1130,7 +1130,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:     "when an upload has no body, it is a 400 before the handler",
 			method:   http.MethodPost,
 			path:     "/api/file/nginx.conf",
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    func() {},
 			wantCode: http.StatusBadRequest,
 		},
@@ -1139,20 +1139,20 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method:   http.MethodPost,
 			path:     "/api/file/nginx.conf?sha256=abc",
 			data:     content,
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    func() {},
 			wantCode: http.StatusBadRequest,
 		},
 		{
 			name:   "when an upload has a content type that is not raw or template, it is a 400",
 			method: http.MethodPost, path: "/api/file/nginx.conf?content_type=zip", data: content,
-			token: token("file:write"), setup: func() {}, wantCode: http.StatusBadRequest,
+			token: token("objectstore:write"), setup: func() {}, wantCode: http.StatusBadRequest,
 		},
 		{
 			name:   "when an upload is a template that reads the facts as a whole, it is a 400",
 			method: http.MethodPost, path: "/api/file/app.conf.tmpl?content_type=template",
 			data:  []byte("{{ .Facts.architecture }}"),
-			token: token("file:write"), setup: func() {
+			token: token("objectstore:write"), setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "app.conf.tmpl").
 					Return(nil, jetstream.ErrObjectNotFound)
 			}, wantCode: http.StatusBadRequest,
@@ -1162,7 +1162,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPost,
 			path:   "/api/file/app.conf.tmpl?content_type=template",
 			data:   []byte(`{{ .Fact "custom.gateway" }}`),
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "app.conf.tmpl").
 					Return(nil, jetstream.ErrObjectNotFound)
@@ -1173,7 +1173,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when an upload is a template that reads a fact and a var, it is a 201",
 			method: http.MethodPost, path: "/api/file/app.conf.tmpl?content_type=template",
 			data:     []byte(`{{ range .Fact "interfaces" }}{{ .Name }}{{ end }} {{ .Vars.port }}`),
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    created("app.conf.tmpl"),
 			wantCode: http.StatusCreated,
 			wantLoc:  "/api/file/app.conf.tmpl",
@@ -1182,7 +1182,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when a raw upload has the text of a template, it is not checked",
 			method: http.MethodPost, path: "/api/file/app.conf?content_type=raw",
 			data:     []byte("{{ .Facts.architecture }}"),
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    created("app.conf"),
 			wantCode: http.StatusCreated,
 			wantLoc:  "/api/file/app.conf",
@@ -1191,7 +1191,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when an update is a template that reads the facts as a whole, it is a 400",
 			method: http.MethodPut, path: "/api/file/app.conf.tmpl?content_type=template",
 			data:  []byte("{{ .Facts.architecture }}"),
-			token: token("file:write"), setup: func() {
+			token: token("objectstore:write"), setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "app.conf.tmpl").
 					Return(&jetstream.ObjectInfo{Digest: "SHA-256=old"}, nil)
 			}, wantCode: http.StatusBadRequest,
@@ -1201,7 +1201,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPost,
 			path:   "/api/file/nginx.conf",
 			data:   content,
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").
 					Return(&jetstream.ObjectInfo{Digest: "SHA-256=old"}, nil)
@@ -1213,7 +1213,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method:   http.MethodPost,
 			path:     "/api/file/osapi%2Fx",
 			data:     content,
-			token:    token("file:write"),
+			token:    token("objectstore:write"),
 			setup:    func() {},
 			wantCode: http.StatusForbidden,
 		},
@@ -1222,7 +1222,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPut,
 			path:   "/api/file/nginx.conf",
 			data:   content,
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").
 					Return(&jetstream.ObjectInfo{Digest: "SHA-256=old"}, nil)
@@ -1237,7 +1237,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPut,
 			path:   "/api/file/nginx.conf",
 			data:   content,
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").
 					Return(nil, jetstream.ErrObjectNotFound)
@@ -1245,16 +1245,32 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusNotFound,
 		},
 		{
-			name: "when the token has only file:read, an update is a 403", method: http.MethodPut,
-			path: "/api/file/nginx.conf", data: content, token: token("file:read"),
-			setup: func() {}, wantCode: http.StatusForbidden,
+			name:     "when the token has only objectstore:read, an update is a 403",
+			method:   http.MethodPut,
+			path:     "/api/file/nginx.conf",
+			data:     content,
+			token:    token("objectstore:read"),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
+			name:   "when the token has the file permissions of host files, an upload is a 403",
+			method: http.MethodPost,
+			path:   "/api/file/nginx.conf?sha256=" + hexOf(content),
+			data:   content,
+			token: token(
+				"file:read",
+				"file:write",
+			),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
 		},
 		{
 			name:   "when there is no Object Store, a list is a 503",
 			method: http.MethodGet,
 			path:   "/api/file",
 			token: token(
-				"file:read",
+				"objectstore:read",
 			),
 			noStore:  true,
 			setup:    func() {},
@@ -1264,7 +1280,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when a delete succeeds, it is a 204",
 			method: http.MethodDelete,
 			path:   "/api/file/nginx.conf",
-			token:  token("file:write"),
+			token:  token("objectstore:write"),
 			setup: func() {
 				s.objects.EXPECT().
 					Info(gomock.Any(), "nginx.conf").

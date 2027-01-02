@@ -2910,7 +2910,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: List stored files
       tags:
         - File_Management_API_file_operations
@@ -2975,7 +2975,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Delete a file
       tags:
         - File_Management_API_file_operations
@@ -3044,7 +3044,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: Get file metadata
       tags:
         - File_Management_API_file_operations
@@ -3152,7 +3152,7 @@ paths:
           description: The Object Store is at its max_bytes. Delete a file that no deploy needs to free room.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Upload a file
       tags:
         - File_Management_API_file_operations
@@ -3255,7 +3255,7 @@ paths:
           description: The Object Store is at its max_bytes. Delete a file that no deploy needs to free room.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Replace a file
       tags:
         - File_Management_API_file_operations
@@ -3303,7 +3303,7 @@ paths:
           description: The Object Store or the file state KV is not configured.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: List stale file deployments
       tags:
         - File_Management_API_file_operations
@@ -17404,6 +17404,8 @@ components:
             - cluster:write
             - extension:read
             - extension:write
+            - objectstore:read
+            - objectstore:write
             - job:read
             - job:write
             - pki:read

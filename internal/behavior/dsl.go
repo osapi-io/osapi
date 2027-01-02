@@ -61,11 +61,22 @@ func declaredPermissions() []dsl.Declared {
 				Permission: b.Permission(m.PermissionVerb()),
 				AdminOnly:  m.Admin,
 				Where:      "behavior " + b.Name + " " + m.Name,
+				Owner:      b.owner(),
 			})
 		}
 	}
 
 	return out
+}
+
+// owner is the behavior whose permissions b has, for dsl.Owners: b, or the
+// behavior at the top of its parents.
+func (b *Behavior) owner() string {
+	for b.Parent != nil {
+		b = b.Parent
+	}
+
+	return "behavior " + b.Name
 }
 
 // servedOperations are the methods of each registered behavior that the API

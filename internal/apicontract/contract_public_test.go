@@ -572,6 +572,22 @@ func (s *ContractPublicTestSuite) TestParseRelease() {
 	}
 }
 
+// exception is the fact that replaces f of the last release under a
+// security exception to ADR 0082, with no deprecated form, or f: each route
+// of the Object Store needs objectstore:read or objectstore:write, not
+// file:read or file:write, which the file behavior has and which write host
+// files. Delete it in v0.5.0: the goldens of that release have the
+// objectstore permissions, so it then matches nothing.
+func exception(
+	f string,
+) string {
+	if !strings.HasPrefix(f, "op ") || !strings.Contains(f, " /api/file") {
+		return f
+	}
+
+	return strings.Replace(f, "auth=BearerAuth:file:", "auth=BearerAuth:objectstore:", 1)
+}
+
 // TestRelease holds the full spec to the facts of the last release. Each
 // route, parameter, body, response and field of the release stays, until
 // the release marks it with x-osapi-removed-in for the next minor release
@@ -597,7 +613,13 @@ func (s *ContractPublicTestSuite) TestRelease() {
 				s.Require().NotEmpty(facts)
 				broken, err := apicontract.Broken(facts, version, current)
 				s.Require().NoError(err)
-				s.Empty(broken)
+				var left []string
+				for _, f := range broken {
+					if !slices.Contains(current, exception(f)) {
+						left = append(left, f)
+					}
+				}
+				s.Empty(left)
 			},
 		},
 	}

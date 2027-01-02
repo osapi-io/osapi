@@ -225,7 +225,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: List stored files
       tags:
         - file_operations
@@ -290,7 +290,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Delete a file
       tags:
         - file_operations
@@ -359,7 +359,7 @@ paths:
           description: The Object Store is not configured on the controller.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: Get file metadata
       tags:
         - file_operations
@@ -467,7 +467,7 @@ paths:
           description: The Object Store is at its max_bytes. Delete a file that no deploy needs to free room.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Upload a file
       tags:
         - file_operations
@@ -570,7 +570,7 @@ paths:
           description: The Object Store is at its max_bytes. Delete a file that no deploy needs to free room.
       security:
         - BearerAuth:
-            - file:write
+            - objectstore:write
       summary: Replace a file
       tags:
         - file_operations
@@ -618,7 +618,7 @@ paths:
           description: The Object Store or the file state KV is not configured.
       security:
         - BearerAuth:
-            - file:read
+            - objectstore:read
       summary: List stale file deployments
       tags:
         - file_operations

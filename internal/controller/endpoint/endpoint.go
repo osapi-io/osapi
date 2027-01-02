@@ -85,6 +85,9 @@ type Group struct {
 	// Defaults are the group's own settings and their defaults, which
 	// Config sets, or nil for a group with none.
 	Defaults any
+	// Resource is the resource of the group's permissions, which Resource
+	// sets, or "" for the group's name.
+	Resource string
 	// settings are the decoded settings, which SetSettings sets once the
 	// config is read.
 	settings any
@@ -109,6 +112,24 @@ func Area(
 	name types.Area,
 ) Option {
 	return optionFunc(func(g *Group) { g.Area = name })
+}
+
+// Resource names the resource of the group's permissions, in place of its
+// name: <resource>:read and <resource>:write.
+func Resource(
+	name string,
+) Option {
+	return optionFunc(func(g *Group) { g.Resource = name })
+}
+
+// resource is the resource of the group's permissions: the one Resource
+// names, or the group's name.
+func (g *Group) resource() string {
+	if g.Resource != "" {
+		return g.Resource
+	}
+
+	return g.Name
 }
 
 // Title sets the title of the group's spec.
@@ -274,8 +295,8 @@ func (g *Group) Path(
 }
 
 // Permission is the permission a method needs: the one it names, or
-// <group>:read for a GET and <group>:write for the other verbs. A public
-// method needs none, and has "".
+// <resource>:read for a GET and <resource>:write for the other verbs, with
+// the group's resource. A public method needs none, and has "".
 func (g *Group) Permission(
 	m *Method,
 ) types.Permission {
@@ -285,9 +306,9 @@ func (g *Group) Permission(
 	case m.permission != "":
 		return m.permission
 	case m.verb == http.MethodGet:
-		return types.NewPermission(g.Name, types.VerbRead)
+		return types.NewPermission(g.resource(), types.VerbRead)
 	default:
-		return types.NewPermission(g.Name, types.VerbWrite)
+		return types.NewPermission(g.resource(), types.VerbWrite)
 	}
 }
 

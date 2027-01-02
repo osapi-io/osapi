@@ -200,6 +200,11 @@ var Checks = guide.Checks{
 		Requires: "The SELinux domain and the AppArmor profile of the agent can have each read, run and write of each behavior and each gohai collector of the binary, the reads that a gohai extension declares with collector.ContentReads too. Each declared call and each privileged step has an SELinux domain and an AppArmor profile, but a call of a program with an SELinux domain of its own, which keeps that domain. The domain and the profile of each one can have each write, program, service of D-Bus and capability that it declares, and the calls or steps of two behaviors never get one domain.",
 		Fix:      "Give a clean absolute path, with no white space, no !, no \\ and no pattern, under a directory that has an SELinux label in osapi, such as /sys or /srv, or a ~/ path below such a directory of a home, such as ~/.config/acme, and a command whose first word is the name of a program. A path with no label needs its label in pathLabels or homePathLabels, and a program that a gohai extension runs needs its type in programLabels, bin_t too, of internal/securitypolicy of osapi. Rename a behavior whose call gets the domain of a call of a different behavior.",
 	},
+	{
+		Rule:     RuleResource,
+		Requires: "No endpoint group declares a permission of the resource of a served behavior, its name: a token that may call one cannot call the other.",
+		Fix:      "Rename the behavior, or give the group a resource of its own with endpoint.Resource.",
+	},
 }
 
 // withFixes sets the fix of each problem from its rule.

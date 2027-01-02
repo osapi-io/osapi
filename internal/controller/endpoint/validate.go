@@ -32,6 +32,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/dsl"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -103,6 +104,10 @@ const (
 	// or omitzero. The spec makes such a pointer required and nullable, so
 	// the SDK keeps a false or a 0 apart from null, which is not known.
 	RuleNullable = "nullable"
+	// RuleResource: the resource of the group's permissions is its own. No
+	// behavior or other group has it, so a permission of the group gives
+	// only the operations of the group.
+	RuleResource = "resource"
 )
 
 // inValues are the values of the in tag: where a field of a request comes
@@ -160,11 +165,41 @@ func pagesFields(
 	return in >= 0 && out >= 0
 }
 
+// resourceProblems is each problem of the resource of g's permissions: a
+// resource that is not a name, or that another definition has.
+func resourceProblems(
+	g *Group,
+) []string {
+	var out []string
+	res := g.resource()
+	vendor, _, extension := strings.Cut(g.Name, ".")
+	if g.Resource != "" &&
+		(!groupName.MatchString(res) || extension && !strings.HasPrefix(res, vendor+".")) {
+		out = append(out, fmt.Sprintf(
+			"resource %q is not lowercase letters and digits, or <vendor>.<name> with the vendor of the group.",
+			res,
+		))
+	}
+	for _, o := range dsl.Owners(res) {
+		if o != dslName+" "+g.Name {
+			out = append(out, fmt.Sprintf(
+				"the resource %s of the group's permissions is the resource of %s too.", res, o))
+		}
+	}
+
+	return out
+}
+
 // Checks are the rules Validate applies. osapi dsl endpoint
 // validate --help prints each one, and each problem carries the fix of its
 // rule, so an author or an agent can read the rules before breaking one.
 // The tests trigger each rule, and fail on a rule without a check.
 var Checks = guide.Checks{
+	{
+		Rule:     RuleResource,
+		Requires: "The resource of the group's permissions, its name or the one Resource names, is lowercase letters and digits, or <vendor>.<name> with the vendor of an extension's group, and no behavior or other group declares a permission of it: a token that may call one cannot call the other.",
+		Fix:      "Give the group a resource of its own with endpoint.Resource, such as endpoint.Resource(\"objectstore\") of the Object Store, or rename the group.",
+	},
 	{
 		Rule:     RuleNullable,
 		Requires: "No field of an output type, at any depth, is a pointer to a bool, a number or a string with omitempty or omitzero in its json tag. Without them, the spec makes the pointer required and nullable, the API sends null for nil, and the SDK field is a pointer too. With omitempty, the SDK field is a value, and it gives a false or a 0 the same value as null.",
@@ -337,6 +372,9 @@ func Validate(
 	if !g.Area.Valid() {
 		add("", RuleArea,
 			fmt.Sprintf("area %q is not one of %s.", g.Area, area.List()))
+	}
+	for _, msg := range resourceProblems(g) {
+		add("", RuleResource, msg)
 	}
 	var named []string
 	for t, examples := range g.Examples {

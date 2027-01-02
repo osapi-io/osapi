@@ -44,6 +44,16 @@ and the UI's client files get their names from the result.
 Use: When a group moves from a hand-written spec: copy its info.title, so no
 client file is renamed.
 
+### `Resource("name")`
+
+Names the resource of the group's permissions in place of its name:
+&lt;resource&gt;:read for each GET and &lt;resource&gt;:write for each other
+verb. The resource of an extension's group has the vendor of the group.
+
+Use: When the name of the group is the name of a behavior, as file is: the
+Object Store's group has Resource("objectstore"). endpoint validate and behavior
+validate refuse a resource that two definitions have.
+
 ### `Uses[Deps]()`
 
 Names the struct of what the group's handlers use, such as the job client. The
@@ -1323,8 +1333,9 @@ service:write, service:execute, status:read, sysctl:read, sysctl:write,
 timezone:read, timezone:write, uptime:read, user:read, user:write,
 admission:read, admission:write, agent:read, agent:write, audit:read,
 audit:write, build:read, build:write, catalog:read, cluster:read, cluster:write,
-extension:read, extension:write, job:read, job:write, pki:read, pki:write,
-reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
+extension:read, extension:write, objectstore:read, objectstore:write, job:read,
+job:write, pki:read, pki:write, reconciler:read, reconciler:write, secret:read,
+secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

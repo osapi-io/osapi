@@ -197,6 +197,10 @@ The rules:
   runs needs its type in programLabels, bin_t too, of internal/securitypolicy of
   osapi. Rename a behavior whose call gets the domain of a call of a different
   behavior.
+- `resource`: No endpoint group declares a permission of the resource of a
+  served behavior, its name: a token that may call one cannot call the other.
+  Fix: Rename the behavior, or give the group a resource of its own with
+  endpoint.Resource.
 
 `go test` runs the examples and refusals of each behavior on a fake host, and
 checks these. Each failure ends with its fix:

@@ -53,13 +53,19 @@ func (s *EndpointPublicTestSuite) TestDSL() {
 		}
 	}
 	s.Equal([]dsl.Declared{
-		{Permission: types.Permission("zzdsl:read"), Where: "endpoint zzdsl list"},
+		{
+			Permission: types.Permission("zzdsl:read"),
+			Where:      "endpoint zzdsl list",
+			Owner:      "endpoint zzdsl",
+		},
 		{
 			Permission: types.Permission("zzdsl:write"),
 			AdminOnly:  true,
 			Where:      "endpoint zzdsl drain",
+			Owner:      "endpoint zzdsl",
 		},
 	}, perms)
+	s.Equal([]string{"endpoint zzdsl"}, dsl.Owners("zzdsl"))
 
 	ids := map[string]types.Permission{}
 	for _, op := range d.Operations() {

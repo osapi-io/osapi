@@ -24,9 +24,13 @@ import (
 	"github.com/osapi-io/osapi/internal/dsl"
 )
 
+// dslName is the name of the endpoint DSL, the first word of the owner of
+// each of its permissions.
+const dslName = "endpoint"
+
 func init() {
 	dsl.Register(dsl.DSL{
-		Name:        "endpoint",
+		Name:        dslName,
 		Command:     []string{"dsl", "endpoint"},
 		Skill:       "build-an-endpoint",
 		Page:        "endpoint.md",
@@ -46,7 +50,8 @@ func declaredPermissions() []dsl.Declared {
 				Permission: d.Permission,
 				AdminOnly:  d.AdminOnly,
 				Named:      d.Named,
-				Where:      "endpoint " + d.Where,
+				Where:      dslName + " " + d.Where,
+				Owner:      dslName + " " + g.Name,
 			})
 		}
 	}

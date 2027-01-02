@@ -59,7 +59,7 @@ describe("the catalog", () => {
     const upload = catalogIndex.step("objectstore.upload");
     expect(upload?.controller).toBe(true);
     expect(upload?.area).toBe("objectstore");
-    expect(upload?.permission).toBe("file:write");
+    expect(upload?.permission).toBe("objectstore:write");
     expect(upload?.kind).toBe("write");
     expect(catalogIndex.step("objectstore.list")?.kind).toBe("read");
   });
@@ -147,7 +147,9 @@ describe("buildIndex", () => {
   });
 
   test("takes each step of the controller from the catalog, with its permission", () => {
-    expect(catalogIndex.step("objectstore.list")?.permission).toBe("file:read");
+    expect(catalogIndex.step("objectstore.list")?.permission).toBe(
+      "objectstore:read",
+    );
     expect(catalogIndex.step("objectstore.upload")?.kind).toBe("write");
     const index = buildIndex({ ...testCatalog, controller: [] });
     expect(index.step("objectstore.list")).toBeUndefined();

@@ -81,6 +81,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
+			Name: `Resource("name")`,
+			Does: "Names the resource of the group's permissions in place of its name: <resource>:read for each GET and <resource>:write for each other verb. The resource of an extension's group has the vendor of the group.",
+			When: "When the name of the group is the name of a behavior, as file is: the Object Store's group has Resource(\"objectstore\"). endpoint validate and behavior validate refuse a resource that two definitions have.",
+		},
+		{
+			Kind: KindOption,
 			Name: "Uses[Deps]()",
 			Does: "Names the struct of what the group's handlers use, such as the job client. The controller gives one at startup, and a test gives one with fakes. It is the place of the host in a behavior.",
 			When: "In each group that is served. Keep it to interfaces, so a test can fake each one.",

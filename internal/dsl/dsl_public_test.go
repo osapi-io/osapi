@@ -33,7 +33,15 @@ type DSLPublicTestSuite struct {
 }
 
 func (s *DSLPublicTestSuite) TestRegister() {
-	b := dsl.Register(dsl.DSL{Name: "zzb", Permissions: func() []dsl.Declared { return nil }})
+	b := dsl.Register(dsl.DSL{Name: "zzb", Permissions: func() []dsl.Declared {
+		return []dsl.Declared{
+			{Permission: "zzres:read", Owner: "endpoint zzres"},
+			{Permission: "zzres:write", Owner: "endpoint zzres"},
+			{Permission: "zzres:read", Owner: "behavior zzres"},
+			{Permission: "zzres:read", Named: true, Owner: "endpoint zzother"},
+			{Permission: "zzresx:read", Owner: "behavior zzresx"},
+		}
+	}})
 	dsl.Register(dsl.DSL{Name: "zza"})
 	dsl.Register(dsl.DSL{Name: "zza", Skill: "the same name sorts beside the first"})
 
@@ -45,6 +53,8 @@ func (s *DSLPublicTestSuite) TestRegister() {
 	s.Equal([]string{"zza", "zza", "zzb"}, names, "by name")
 	s.True(b.ServesAPI(), "a DSL with permissions serves the API")
 	s.False(dsl.All()[0].ServesAPI())
+	s.Equal([]string{"behavior zzres", "endpoint zzres"}, dsl.Owners("zzres"))
+	s.Empty(dsl.Owners("zznone"))
 }
 
 func (s *DSLPublicTestSuite) TestCommands() {
